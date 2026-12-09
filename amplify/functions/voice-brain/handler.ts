@@ -7,6 +7,7 @@ import type { Schema } from '../../data/resource';
 import { classifyCall } from './callIntent';
 import { ALARM, SYMPTOM, classify, extractVoiceFilter, isDislike, normalize } from './classify';
 import { assertMember } from '../shared/auth';
+import { alexaPhrase, programLabel, spokenTime, todaysProgram, upcoming } from '../shared/tv';
 import { presignGet } from '../shared/s3';
 import { INTENTS } from './types';
 import type { Intent, VoiceAction, VoiceBrainInput, VoiceBrainOutput } from './types';
@@ -18,7 +19,7 @@ Amplify.configure(resourceConfig, libraryOptions);
 const client = generateClient<Schema>();
 
 const HOUR = 3_600_000;
-const TZ = 'America/Mexico_City'; // TODO: zona horaria por Elder
+const TZ = 'America/Mexico_City'; // TODO: zona horaria por Elder (ver shared/tv.ts)
 const iso = (ms: number) => new Date(ms).toISOString();
 
 export const handler = async (
@@ -44,7 +45,7 @@ export const handler = async (
   const actions: VoiceAction[] = [];
   const first = elder.name.split(' ')[0];
 
-  const logCare = async (type: 'MEAL' | 'WATER' | 'SYMPTOM' | 'NOTE', value: string) => {
+  const logCare = async (type: 'MEAL' | 'WATER' | 'MOOD' | 'SYMPTOM' | 'NOTE', value: string) => {
     const { data } = await client.models.CareLog.create({
       careCircleId: elder.careCircleId,
       elderId: elder.id,
@@ -230,6 +231,74 @@ export const handler = async (
       const chapterTitle = p.chapterTitles?.[idx] ?? `capítulo ${idx + 1}`;
       actions.push({ type: 'PLAY_AUDIO', id: p.id, url: urls[idx], title: `${p.title}: ${chapterTitle}`, token: `bk:${p.id}:${idx}:${offset}`, offsetMs: offset });
       replyText = `Seguimos con ${p.title}. ${chapterTitle}.`;
+      break;
+    }
+    case 'BORED_SUGGEST': {
+      // Rotación: si lo repite en 3 horas, pasa a la siguiente sugerencia de la lista de prioridades.
+      const { data: prior } = await client.models.CareLog.listCareLogByElderId(
+        { elderId: elder.id },
+        { filter: { type: { eq: 'MOOD' }, value: { eq: 'aburrida' }, createdAt: { ge: iso(Date.now() - 3 * HOUR) } } },
+      );
+      await logCare('MOOD', 'aburrida'); // la familia lo ve en el resumen
+
+      const [{ data: voices }, { data: routines }, { data: suggestions }, { data: progress }] = await Promise.all([
+        client.models.FamilyVoice.listFamilyVoiceByElderId({ elderId: elder.id }),
+        client.models.TvRoutine.listTvRoutineByElderId({ elderId: elder.id }),
+        client.models.BookSuggestion.listBookSuggestionByElderId({ elderId: elder.id }),
+        client.models.BookProgress.listBookProgressByElderId({ elderId: elder.id }),
+      ]);
+      const active = routines.filter((r) => r.active !== false);
+      const candidates: string[] = [];
+
+      // 1. Voz de la familia sin escuchar.
+      const unheard = voices.filter((v) => !v.playCount).sort((x, y) => y.createdAt.localeCompare(x.createdAt))[0];
+      if (unheard) candidates.push(`${unheard.recordedByName} te mandó un mensaje. Para oírlo di: quiero oír a ${unheard.recordedByName}.`);
+
+      // 2. Programa de tele que toca pronto (en la próxima hora, o empezó hace menos de 15 minutos).
+      const soon = upcoming(active, new Date(), 60, 15)[0];
+      if (soon) {
+        const when = `${soon.category === 'NEWS' ? 'Las' : 'Tu'} ${programLabel(soon.category).replace(/^(tu|las) /, '')}`;
+        candidates.push(`${when} empieza a ${spokenTime(soon.scheduledTime!)}. Puedes decir: ${alexaPhrase(soon.phrase)}`);
+      }
+
+      // 3. Libro sugerido, o libro libre en progreso.
+      const book = suggestions.filter((b) => b.status === 'SUGGESTED').sort((x, y) => y.createdAt.localeCompare(x.createdAt))[0];
+      if (book) candidates.push(`${book.suggestedByName} te recomendó ${book.title}. Para escucharlo di: Alexa, lee ${book.title}.`);
+      const reading = progress.filter((p) => !p.completed)[0];
+      if (reading) candidates.push(`Puedes seguir con tu libro ${reading.title}. Di: sigue con mi libro.`);
+
+      // 4. Cualquier rutina de tele registrada, aunque no sea para ahora.
+      const any = active[0];
+      if (any) candidates.push(`Puedes decir: ${alexaPhrase(any.phrase)}`);
+
+      if (candidates.length === 0) {
+        await alert('INFO', `${elder.name} dice que está aburrida y no hay nada que sugerirle. Quizá quieran mandarle un mensaje de voz o agregar una rutina de tele.`);
+        replyText = `Aquí estoy contigo, ${first}. Le voy a avisar a tu familia para que te manden algo.`;
+      } else {
+        replyText = candidates[prior.length % candidates.length];
+      }
+      break;
+    }
+    case 'ASK_TV_SCHEDULE': {
+      const { data: routines } = await client.models.TvRoutine.listTvRoutineByElderId({ elderId: elder.id });
+      const today = todaysProgram(routines);
+      const asked = normalize(utterance);
+      const wanted = today.filter(
+        (r) =>
+          (/novela/.test(asked) && r.category === 'NOVELA') ||
+          (/noticia|noticiero/.test(asked) && r.category === 'NEWS') ||
+          (/musica/.test(asked) && r.category === 'MUSIC') ||
+          (/pelicula/.test(asked) && r.category === 'MOVIE'),
+      );
+      if (today.length === 0) {
+        replyText = 'Hoy no tienes programas anotados. Si quieres ver la tele, puedes pedirle ayuda a tu familia.';
+      } else if (wanted.length > 0) {
+        const r = wanted[0];
+        replyText = `${r.category === 'NEWS' ? 'Las noticias son' : `${programLabel(r.category).replace(/^tu/, 'Tu')} es`} a ${spokenTime(r.scheduledTime!)}. Para verlo di: ${alexaPhrase(r.phrase)}`;
+      } else {
+        const list = today.slice(0, 3).map((r) => `a ${spokenTime(r.scheduledTime!)}, ${programLabel(r.category)}`).join('; ');
+        replyText = `Hoy tienes: ${list}.`;
+      }
       break;
     }
     case 'ANSWER_CALL':

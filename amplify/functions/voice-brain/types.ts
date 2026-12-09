@@ -12,6 +12,8 @@ export type Intent =
   | 'ASK_BOOK_SUGGESTION'
   | 'RATE_BOOK'
   | 'RESUME_BOOK'
+  | 'BORED_SUGGEST'
+  | 'ASK_TV_SCHEDULE'
   | 'ANSWER_CALL'
   | 'DECLINE_CALL'
   | 'HANG_UP'
@@ -29,6 +31,8 @@ export const INTENTS: readonly Intent[] = [
   'ASK_BOOK_SUGGESTION',
   'RATE_BOOK',
   'RESUME_BOOK',
+  'BORED_SUGGEST',
+  'ASK_TV_SCHEDULE',
   'ANSWER_CALL',
   'DECLINE_CALL',
   'HANG_UP',

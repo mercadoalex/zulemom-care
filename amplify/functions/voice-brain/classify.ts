@@ -20,6 +20,8 @@ const LIKE = /me (gusto|encanto|fascino|gusta|gustaron)|estuvo (muy )?bonito|muy
 const RESUME_BOOK = /(sigue|seguir|sigamos|continua|continuar|retoma) (con|leyendo) (mi|el) (libro|cuento|audiolibro)|donde me quede|sigue leyendo/;
 const ASK_BOOK = /(que|cual) (libro|audiolibro|cuento) (me )?(recomendaron|sugirieron|mandaron|dejaron)|libro (nuevo|recomendado)|que me recomendaron/;
 const PLAY_VOICE = /(quiero|quisiera|me gustaria) (oir|escuchar) (a |un |el |los |las )?(mi|mis|mensaje|audio|voz|[a-z]+)|\bpon(me|er)? a [a-z]+|que me mandaron|mensajes? de (mi|mis)|(oir|escuchar) (a )?(mi|mis) (nieta|nieto|hij|familia)|(audio|mensaje|voz)(es)? de (mi|mis)/;
+const BORED = /(estoy|ando|me siento|me tiene) (muy |tan )?aburrid[ao]|\bme aburro\b|que hago|no hay nada que hacer|nada que hacer|quiero ver (la )?(tele|television)|quiero ver algo|pon(me)? la tele|que (puedo )?(veo|hago)|tengo ganas de hacer algo/;
+const ASK_TV = /(que|cual) (hay|dan|pasan|ponen|programa)[a-z ]*(tele|television|hoy)|que hay hoy en la tele|a que hora (es|son|empieza|empiezan|sale|salen|me toca|dan|pasan) (mi |el |la |las |los )?(novela|noticias|noticiero|programa|pelicula|musica|tele)|programa de hoy|que me toca ver|mi programa de hoy/;
 export const SYMPTOM = /(me duele|dolor|mareo|mareada|nausea|vomit|fiebre|tos |me siento mal|me siento rara|me siento muy|no puedo respirar|me falta el aire|me cai|sangre|desmay)/;
 /** Síntomas de alarma: generan Alert URGENT. */
 export const ALARM = /(dolor de pecho|me duele el pecho|no puedo respirar|me falta el aire|me cai|desmay|sangre|no me puedo (mover|levantar)|mareo fuerte|muy mal)/;
@@ -37,6 +39,8 @@ export function classify(utterance: string): Intent {
   if (HELP.test(t)) return 'CALL_FAMILY';
   if (ALARM.test(t)) return 'REPORT_SYMPTOM';
   if (REFUSE.test(t)) return 'REFUSE_DOSE';
+  if (BORED.test(t)) return 'BORED_SUGGEST';
+  if (ASK_TV.test(t)) return 'ASK_TV_SCHEDULE';
   if (DISLIKE.test(t)) return 'RATE_BOOK';
   if (LIKE.test(t) && !/gusta (el|la|los|las) /.test(t)) return 'RATE_BOOK';
   if (RESUME_BOOK.test(t)) return 'RESUME_BOOK';

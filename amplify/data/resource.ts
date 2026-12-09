@@ -248,6 +248,28 @@ const schema = a
         allow.ownersDefinedIn('caregiverMembers').to(['read']),
       ]),
 
+    /**
+     * Rutina de Alexa que la familia creó en la app de Alexa (prende el Fire TV y abre un programa).
+     * Nuestra skill NO controla el Fire TV: solo guarda la frase y la sugiere. Ver docs/TV.md.
+     */
+    TvRoutine: a
+      .model({
+        careCircleId: a.id().required(),
+        elderId: a.id().required(),
+        phrase: a.string().required(), // "Alexa, quiero ver las noticias"
+        description: a.string(), // "Prende la tele y pone el noticiero en YouTube"
+        category: a.enum(['NEWS', 'NOVELA', 'MUSIC', 'MOVIE', 'OTHER']),
+        scheduledTime: a.string(), // "HH:mm" en America/Mexico_City (opcional)
+        daysOfWeek: a.integer().array(), // 0 = domingo ... 6 = sábado; vacío = todos los días
+        active: a.boolean().default(true),
+        ...members,
+      })
+      .secondaryIndexes((i) => [i('elderId')])
+      .authorization((allow) => [
+        allow.ownersDefinedIn('familyMembers'),
+        allow.ownersDefinedIn('caregiverMembers').to(['read']),
+      ]),
+
     // ---- Telefonía ------------------------------------------------------
 
     /** Contacto que puede llamar a Zulemom. phoneE164 en formato "+525512345678". */
