@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { getClient } from '../lib/client';
 import IncomingCall from '../components/IncomingCall';
 import { phoneEnabled } from '../lib/phone';
+import { alexaPhrase, appliesOn, mxNow, startingText, type RoutineLike } from '../../amplify/functions/shared/tv';
 import { hhmm } from '../lib/time';
 import { createRecognition, playUrl, speakText, stopAudio } from '../lib/voice';
 
@@ -116,8 +117,26 @@ export default function Zulemom() {
       }
 
       const { data: books } = await client.models.BookSuggestion.listBookSuggestionByElderId({ elderId }, { filter: { status: { eq: 'SUGGESTED' } } });
-      const window = new Set([0, 1, 2, 3, 4].map((k) => hhmm(new Date(Date.now() - k * 60_000)))); // America/Mexico_City
-      const book = (books as Suggestion[]).find((b) => b.suggestedForTime && window.has(b.suggestedForTime) && !announced.current.has(b.id));
+      const nowWindow = new Set([0, 1, 2, 3, 4].map((k) => hhmm(new Date(Date.now() - k * 60_000)))); // America/Mexico_City
+      // Programa de tele a su hora: se anuncia en texto enorme (y en voz si ya hubo un primer toque).
+      const { data: routines } = await client.models.TvRoutine.listTvRoutineByElderId({ elderId });
+      const today = mxNow();
+      const show = (routines as RoutineLike[]).find(
+        (r) =>
+          r.id &&
+          r.active !== false &&
+          r.scheduledTime &&
+          nowWindow.has(r.scheduledTime) &&
+          appliesOn(r, today.weekday) &&
+          !announced.current.has(`${r.id}@${today.ymd}`),
+      );
+      if (show) {
+        announced.current.add(`${show.id}@${today.ymd}`);
+        await say(`${startingText(show.category)}. Di: ${alexaPhrase(show.phrase)}`);
+        return;
+      }
+
+      const book = (books as Suggestion[]).find((b) => b.suggestedForTime && nowWindow.has(b.suggestedForTime) && !announced.current.has(b.id));
       if (book) {
         announced.current.add(book.id);
         await say(`${book.suggestedByName} te recomendó ${book.title}. Para escucharlo di: Alexa, lee ${book.title}.`);

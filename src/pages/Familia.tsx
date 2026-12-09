@@ -4,6 +4,7 @@ import FreeBooks from '../components/FreeBooks';
 import CallsToday from '../components/CallsToday';
 import ListeningToday from '../components/ListeningToday';
 import PhoneContacts from '../components/PhoneContacts';
+import TvSection from '../components/TvSection';
 import VoiceRecorder from '../components/VoiceRecorder';
 import { getClient } from '../lib/client';
 import { membersOf, type ElderLite } from '../lib/types';
@@ -78,6 +79,9 @@ export default function Familia() {
 
           <h2>Libros libres</h2>
           <FreeBooks elder={elder} />
+
+          <h2>Tele</h2>
+          <TvSection elder={elder} />
 
           <h2>Contactos del teléfono</h2>
           <PhoneContacts elder={elder} />
