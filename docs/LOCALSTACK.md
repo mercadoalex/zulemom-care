@@ -1,0 +1,112 @@
+# Validación local con LocalStack
+
+Objetivo: probar el backend antes de usar una región real de AWS. **Resultado: con la licencia que tiene este equipo (LocalStack for AWS, plan Base) el backend de Amplify Gen 2 no se puede desplegar en LocalStack**, porque el plan no incluye AppSync ni Cognito. Lo que sí se puede validar sin AWS son las funciones Lambda, con pruebas de lógica.
+
+Nunca se usan credenciales reales: `scripts/localstack-env.sh` fuerza `test/test`, región `us-east-1`, cuenta `000000000000`, y anula `~/.aws` (`AWS_SHARED_CREDENTIALS_FILE=/dev/null`). No toca la cuenta real ni `AdminRole`.
+
+## Diagnóstico (9 de diciembre de 2026)
+
+| Pieza | Estado |
+|---|---|
+| CLI `localstack` | 2026.4.0 instalado. También `awslocal` |
+| `cdklocal` / `aws-cdk-local` | **No instalado.** Además está deprecado a favor de `lstk` (`lstk cdk`). No hizo falta: el CDK CLI respeta `AWS_ENDPOINT_URL`, así que se usó `npx aws-cdk` |
+| `lstk` | No instalado |
+| Docker | 28.0.4, corriendo (con otros contenedores de Kubernetes, no relacionados) |
+| Imagen | `localstack/localstack-pro:latest`, runtime 2026.10.7. Estaba parado; se arrancó con `localstack start -d` |
+| Token | Existe `~/.localstack/auth.json` con `LOCALSTACK_AUTH_TOKEN` (no se imprime) |
+| Edición | `pro` (imagen única; desde el 23-mar-2026 LocalStack exige cuenta y token) |
+| Licencia | Tipo **`base`**, emitida el 9-dic-2026, **vence el 14-dic-2026** |
+| Endpoint de salud | Lista 120 servicios como "available", pero **no refleja la licencia** |
+
+## Servicios que usa el proyecto
+
+Se sondeó cada uno con una llamada real a su API (`scripts/localstack-up.sh`). El endpoint de salud no basta: `appsync` aparece "available" y la llamada responde que no está incluido en la licencia.
+
+| Servicio | Uso en el proyecto | Resultado con licencia Base |
+|---|---|---|
+| AppSync | API de Data (GraphQL), todos los modelos y operaciones | **No incluido en la licencia** |
+| Cognito User Pools | Login, grupos FAMILY y CAREGIVER | **No incluido en la licencia** |
+| Cognito Identity | Credenciales de la identity pool | **No incluido en la licencia** |
+| Bedrock y Bedrock Runtime | `dailySummary`, `parse-prescription` | **No incluido en la licencia.** La documentación de LocalStack solo describe un modo simulado o un proxy a un servidor de inferencia compatible con OpenAI, no modelos Nova ni Claude reales |
+| Polly | `speak` (voz es-MX) | **No soportado por LocalStack** (ni siquiera con licencia): "not currently supported" |
+| DynamoDB | Tablas de Data | Funciona (pero solo se crean a través de AppSync) |
+| S3 | Voces y recetas | Funciona. La pila `storage` se desplegó |
+| Lambda | 11 funciones | Funciona (no se pudo probar: viven en la pila de Data) |
+| EventBridge y Scheduler | `check-doses` cada 15 min | Funciona (no se pudo probar) |
+| SSM | Parámetro de bootstrap, token del puente telefónico | Funciona |
+| IAM, STS, CloudFormation, Logs | Despliegue | Funcionan. IAM es el proveedor básico: no se sabe cómo imita las políticas de las Lambdas |
+| SES (v1) | No lo usa el código; Cognito manda correos con su remitente por defecto | Funciona. SES v2 **no incluido** |
+| SNS | No lo usa el código | Funciona |
+| Amplify | Solo la API del servicio de consola, no se usa con Gen 2 | Listado |
+
+Qué plan sí los incluye: la documentación de LocalStack sobre Amplify Gen 2 dice que Cognito y AppSync requieren una prueba activa o un plan con licencia, y no lo detalla por plan. LocalStack describe el plan Ultimate como el que "desbloquea más de 100 servicios". Mi inferencia, **sin confirmar**, es que AppSync, Cognito y Bedrock están en Ultimate o en una prueba de ese plan. Confírmelo en https://www.localstack.cloud/pricing-comparison antes de comprar.
+
+Fuentes: [Running Amplify Gen 2 apps locally with LocalStack](https://blog.localstack.cloud/running-amplify-gen2-apps-locally-with-localstack/), [servicio Bedrock](https://docs.localstack.cloud/aws/services/bedrock/), [wrappers deprecados](https://docs.localstack.cloud/aws/connecting/infrastructure-as-code/deprecated-wrapper-scripts/), [precios y planes](https://www.localstack.cloud/pricing-comparison).
+
+## Ruta de despliegue y resultado
+
+LocalStack documenta que `ampx sandbox` funciona contra LocalStack si los endpoints apuntan allí. Se usó esa ruta, sin escribir perfiles en `~/.aws`:
+
+```bash
+scripts/localstack-up.sh            # arranca LocalStack, informa la licencia y hace el bootstrap de CDK
+scripts/localstack-up.sh --deploy   # npx ampx sandbox --once --identifier local
+```
+
+Pasos reales de la ejecución:
+1. `npx aws-cdk bootstrap aws://000000000000/us-east-1`: correcto (versión 34).
+2. `npx ampx sandbox --once --identifier local`: la síntesis, el chequeo de tipos y la publicación de assets pasaron. Las pilas `auth` y `storage` se crearon. **La pila `data` falló** en `GraphqlAccessPolicy`: LocalStack no pudo crear la API de AppSync (licencia), así que el ARN de la API quedó como `unknown` y la política IAM resultó inválida (`Resource unknown/types/Mutation/* must be in ARN format`). Todo revirtió.
+3. `ampx sandbox delete` contra LocalStack falló con `Fn::Select requires a list argument` (comportamiento de LocalStack al borrar). Como LocalStack no conserva estado al detenerse, bastó `scripts/localstack-up.sh --down`.
+
+No se agregó ninguna variable `ZULEMOM_TARGET` en `amplify/backend.ts`: el fallo es de licencia, no de configuración, y ningún cambio de código lo arregla. Cuando haya licencia, es probable que aparezcan diferencias que hoy no se pueden ver (por ejemplo, la arquitectura de la Lambda auxiliar de Amplify: `scripts/localstack-up.sh` ya arranca con `LAMBDA_IGNORE_ARCHITECTURE=1`).
+
+## Pruebas
+
+### 1. Pruebas de lógica (sin AWS ni LocalStack): `npm run test:logic`
+
+Corren el código real de `check-doses` y `voice-brain` con un cliente de Data **en memoria** (`scripts/fake-data-client.ts`). Para eso se separó la lógica del arranque (`logic.ts` recibe el cliente por parámetro; `handler.ts` solo lo crea). El comportamiento en AWS no cambia.
+
+Estado actual: **31 PASS, 0 FAIL.** Cubren:
+- Conversión de CDMX a UTC (19:00 CDMX es 01:00 UTC del día siguiente; sin horario de verano) y límites del día.
+- `check-doses`: genera dosis desde `Medication.schedule`, las guarda en UTC, marca MISSED a los 30 minutos con la hora hablada en CDMX, es idempotente y no inventa dosis anteriores a la creación de la medicina.
+- `voiceBrain`: "ya me tomé la pastilla" deja la dosis TAKEN; "me duele mucho el pecho" crea una Alert URGENT; un síntoma común crea una DECISION; las alertas heredan las listas de miembros; un usuario ajeno al círculo es rechazado.
+- Tele, aburrimiento (rotación de sugerencias), voz de la familia con URL firmada, y que ninguna respuesta use tuteo.
+- Reglas de contestar y colgar llamadas.
+
+**Lo que NO validan:** AppSync, Cognito, autorización por campo, IAM, Bedrock ni Polly. El cliente en memoria no aplica reglas de autorización.
+
+### 2. Prueba de humo local: `TARGET=localstack scripts/smoke-sandbox.sh`
+
+Con esta licencia: **0 PASS, 8 SKIP, código de salida 2 ("NO VALIDADO")**. Los SKIP no cuentan como aprobados. El motivo se imprime en cada línea. Cuando haya licencia con Cognito y AppSync, el mismo script correrá los usuarios, el círculo, `check-doses`, `voiceBrain`, la prueba del hueco del `CAREGIVER` y `resolveCaller`. Polly será siempre SKIP en LocalStack y Bedrock lo será si no está licenciado.
+
+Códigos de salida: 0 = todo lo que corrió pasó, 1 = hubo fallos, 2 = no se pudo validar nada.
+
+## Qué no queda validado hasta usar AWS real
+
+- **Autorización por campo de AppSync.** Que un `CAREGIVER` no pueda cambiar `familyMembers`, `scheduledAt` ni el resto de campos protegidos. En LocalStack habría sido una emulación del motor de resolvers, no el AppSync real.
+- **Permiso de las Lambdas por IAM.** Que `voice-brain`, `check-doses` y las demás puedan leer y copiar los campos con regla propia. Es el primer riesgo al desplegar.
+- **Autorizador Lambda del puente telefónico** (`phone-authorizer`) y su lectura de SSM.
+- **Bedrock** (`dailySummary`, `parse-prescription`): acceso a modelos, nombres de perfiles de inferencia y cuotas.
+- **Polly** `Mia` es-MX neural y el formato del MP3.
+- Cognito real: correos, correo verificado, grupos en el token, SES.
+- Cuotas, límites de tamaño de respuesta de AppSync (1 MB) y tiempos reales de Lambda.
+
+## Qué falta para pasar a la región real
+
+1. Que `AdminRole` (o el rol que se use) tenga permisos efectivos. Hoy `AdminRole` se puede asumir, pero no puede leer CloudFormation ni SSM. Para el sandbox hace falta la política administrada `service-role/AmplifyBackendDeployFullAccess` más `ssm:GetParameter` sobre `/cdk-bootstrap/*`, `cloudformation:DescribeStacks` y `sts:AssumeRole` sobre `cdk-hnb659fds-*`; para la prueba de humo, además `cognito-idp:Admin*` y `lambda:ListFunctions` e `InvokeFunction`. Es una estimación sin probar; la opción rápida es `AdministratorAccess` temporal.
+2. Confirmar el bootstrap de CDK en la cuenta y región.
+3. `scripts/synth-check.sh` y `npm run test:logic` en verde (ya lo están).
+4. `npx ampx sandbox --once` en us-east-1, luego `ASSUME_ROLE_ARN=... scripts/smoke-sandbox.sh`.
+5. Acceso a modelos de Bedrock y revisión de cuotas.
+
+Alternativa si se quiere validar Data y Auth localmente: obtener una licencia o prueba de LocalStack que incluya AppSync y Cognito, y repetir `scripts/localstack-up.sh --deploy`.
+
+## Comandos
+
+```bash
+scripts/localstack-up.sh            # arranca, informa servicios y licencia, bootstrap
+scripts/localstack-up.sh --deploy   # además, despliega el sandbox (se niega si faltan servicios; FORCE=1 lo intenta)
+scripts/localstack-up.sh --down     # detiene LocalStack
+TARGET=localstack scripts/smoke-sandbox.sh
+npm run test:logic                  # lógica de las Lambdas, sin AWS
+source scripts/localstack-env.sh    # para usar `aws` contra LocalStack en su terminal
+```

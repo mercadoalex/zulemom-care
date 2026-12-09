@@ -191,3 +191,14 @@ Regla: **se guarda en UTC y se calcula y muestra en `America/Mexico_City`.** El 
 - Las ventanas de dosis de `/zulemom`, `voice-brain` y el saludo de Alexa comparan instantes UTC, así que no dependen de la zona.
 - Lo que Zulemom oye o la familia ve (por ejemplo "le toca a las 7 de la noche") sale de convertir el instante a CDMX.
 - Pendiente: guardar la zona por persona (`Elder`).
+
+## Pruebas y validación
+
+| Qué | Cómo | Qué valida |
+|---|---|---|
+| Lógica de `check-doses` y `voice-brain` | `npm run test:logic` (cliente de Data en memoria) | Conversión de zona horaria, generación de dosis, intenciones, alertas, tratamiento de usted. **No** valida AppSync, IAM ni autorización por campo |
+| Síntesis CDK | `scripts/synth-check.sh` | Que el backend se construye y las 11 Lambdas se empaquetan |
+| LocalStack | `scripts/localstack-up.sh`, ver [LOCALSTACK.md](LOCALSTACK.md) | Con licencia Base no se puede: falta AppSync y Cognito |
+| Sandbox real | `scripts/smoke-sandbox.sh` | Usuarios, autorización por campo, IAM de las Lambdas, Polly, Bedrock |
+
+Las funciones `check-doses` y `voice-brain` tienen la lógica en `logic.ts` (recibe el cliente de Data por parámetro) y el arranque en `handler.ts`, para poder probarlas sin AWS.

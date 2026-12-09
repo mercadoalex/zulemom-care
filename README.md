@@ -51,7 +51,12 @@ Comprobaciones:
 ```bash
 npm run build                  # frontend
 npx tsc -p amplify --noEmit    # backend (requiere haber corrido el sandbox una vez: genera .amplify/generated)
+npm run test:logic             # lógica de las Lambdas con datos en memoria, sin AWS
+scripts/synth-check.sh         # sintetiza el backend (CDK) sin credenciales
+scripts/smoke-sandbox.sh       # prueba de humo contra un sandbox desplegado (ver el script)
 ```
+
+Validación local con LocalStack: ver [docs/LOCALSTACK.md](docs/LOCALSTACK.md). Con una licencia que no incluya AppSync y Cognito no se puede desplegar el backend ahí.
 
 ## Desplegar en Amplify Hosting
 
