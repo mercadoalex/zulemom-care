@@ -4,6 +4,8 @@ import { parsePrescription } from '../functions/parse-prescription/resource';
 import { voiceBrain } from '../functions/voice-brain/resource';
 import { speak } from '../functions/speak/resource';
 import { alexaHandler } from '../functions/alexa-handler/resource';
+import { mediaUrl } from '../functions/media-url/resource';
+import { freeBooks } from '../functions/free-books/resource';
 
 /**
  * Modelo de autorización (detalle en docs/ARCHITECTURE.md):
@@ -155,6 +157,93 @@ const schema = a
         allow.ownersDefinedIn('caregiverMembers').to(['read']),
       ]),
 
+    // ---- Entretenimiento ------------------------------------------------
+
+    /** Mensaje de voz grabado por la familia. El audio vive en S3 (family-voices/). */
+    FamilyVoice: a
+      .model({
+        careCircleId: a.id().required(),
+        elderId: a.id().required(),
+        title: a.string().required(),
+        recordedByName: a.string().required(),
+        relationship: a.string(), // "nieta", "hijo"...
+        durationSec: a.integer(),
+        s3Key: a.string().required(),
+        message: a.string(),
+        playCount: a.integer().default(0),
+        lastPlayedAt: a.datetime(),
+        // createdAt lo genera Amplify.
+        ...members,
+      })
+      .secondaryIndexes((i) => [i('elderId')])
+      .authorization((allow) => [
+        allow.ownersDefinedIn('familyMembers'),
+        // Lectura y actualización (playCount). TODO: limitar el update a playCount/lastPlayedAt con reglas por campo.
+        allow.ownersDefinedIn('caregiverMembers').to(['read', 'update']),
+      ]),
+
+    /** Registro de lo que Zulemom escuchó (voces de la familia y libros). */
+    ListeningSession: a
+      .model({
+        careCircleId: a.id().required(),
+        elderId: a.id().required(),
+        // AUDIBLE_SUGGESTION: reservado. Audible no expone API, así que hoy no se puede observar.
+        sourceType: a.enum(['FAMILY_VOICE', 'BOOK', 'AUDIBLE_SUGGESTION']),
+        itemId: a.string(),
+        title: a.string(),
+        startedAt: a.datetime().required(),
+        durationSec: a.integer().required(),
+        ...members,
+      })
+      .secondaryIndexes((i) => [i('elderId').sortKeys(['startedAt'])])
+      .authorization((allow) => [
+        allow.ownersDefinedIn('familyMembers'),
+        allow.ownersDefinedIn('caregiverMembers').to(['create', 'read']),
+      ]),
+
+    /** Libro sugerido por la familia (Audible no tiene API: solo se sugiere y Alexa lo reproduce). */
+    BookSuggestion: a
+      .model({
+        careCircleId: a.id().required(),
+        elderId: a.id().required(),
+        title: a.string().required(),
+        author: a.string(),
+        suggestedByName: a.string().required(),
+        note: a.string(),
+        source: a.enum(['AUDIBLE', 'FREE']),
+        status: a.enum(['SUGGESTED', 'STARTED', 'LIKED', 'DISLIKED']),
+        suggestedForTime: a.string(), // "HH:mm" opcional
+        alexaPhrase: a.string(), // "Alexa, lee <título>"
+        ...members,
+      })
+      .secondaryIndexes((i) => [i('elderId')])
+      .authorization((allow) => [
+        allow.ownersDefinedIn('familyMembers'),
+        allow.ownersDefinedIn('caregiverMembers').to(['read']),
+      ]),
+
+    /** Progreso de un audiolibro libre (LibriVox): capítulo y posición para retomar. */
+    BookProgress: a
+      .model({
+        careCircleId: a.id().required(),
+        elderId: a.id().required(),
+        source: a.string().required(), // "LIBRIVOX"
+        externalId: a.string(),
+        title: a.string().required(),
+        author: a.string(),
+        chapterTitles: a.string().array(),
+        chapterUrls: a.string().array(), // HTTPS, MP3
+        chapterIndex: a.integer().default(0),
+        offsetMs: a.integer().default(0),
+        completed: a.boolean().default(false),
+        ...members,
+      })
+      .secondaryIndexes((i) => [i('elderId')])
+      .authorization((allow) => [
+        allow.ownersDefinedIn('familyMembers'),
+        allow.ownersDefinedIn('caregiverMembers').to(['read']),
+      ]),
+
     // ---- Operaciones personalizadas -------------------------------------
 
     /** Lee una receta (clave S3) con Bedrock Nova y devuelve los medicamentos sugeridos. */
@@ -182,6 +271,10 @@ const schema = a
       type: a.string().required(),
       id: a.string(),
       detail: a.string(),
+      url: a.string(),
+      title: a.string(),
+      token: a.string(),
+      offsetMs: a.integer(),
     }),
 
     VoiceBrainResult: a.customType({
@@ -189,6 +282,30 @@ const schema = a
       intent: a.string().required(),
       actions: a.ref('VoiceAction').array().required(),
     }),
+
+    /** URL prefirmada (1 h) para escuchar una voz de la familia. Solo miembros del círculo. */
+    voiceUrl: a
+      .query()
+      .arguments({ voiceId: a.id().required() })
+      .returns(a.string())
+      .handler(a.handler.function(mediaUrl))
+      .authorization((allow) => [allow.group('FAMILY'), allow.group('CAREGIVER')]),
+
+    /** Busca audiolibros en español de dominio público en LibriVox. */
+    searchFreeBooks: a
+      .query()
+      .arguments({ query: a.string().required() })
+      .returns(a.json())
+      .handler(a.handler.function(freeBooks))
+      .authorization((allow) => [allow.group('FAMILY')]),
+
+    /** Agrega un audiolibro de LibriVox a la lista de Zulemom (crea BookProgress). */
+    addFreeBook: a
+      .mutation()
+      .arguments({ elderId: a.id().required(), librivoxId: a.string().required() })
+      .returns(a.json())
+      .handler(a.handler.function(freeBooks))
+      .authorization((allow) => [allow.group('FAMILY')]),
 
     /** Texto a voz con Amazon Polly. Devuelve MP3 en base64. */
     speak: a
@@ -224,6 +341,8 @@ const schema = a
     allow.resource(checkDoses),
     allow.resource(voiceBrain),
     allow.resource(alexaHandler),
+    allow.resource(mediaUrl),
+    allow.resource(freeBooks),
   ]); // acceso por IAM a toda la API; voiceBrain verifica pertenencia a mano
 
 export type Schema = ClientSchema<typeof schema>;

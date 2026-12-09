@@ -8,6 +8,8 @@ import { parsePrescription } from './functions/parse-prescription/resource';
 import { voiceBrain } from './functions/voice-brain/resource';
 import { speak } from './functions/speak/resource';
 import { alexaHandler } from './functions/alexa-handler/resource';
+import { mediaUrl } from './functions/media-url/resource';
+import { freeBooks } from './functions/free-books/resource';
 
 const backend = defineBackend({
   auth,
@@ -18,6 +20,8 @@ const backend = defineBackend({
   voiceBrain,
   speak,
   alexaHandler,
+  mediaUrl,
+  freeBooks,
 });
 
 // parsePrescription: leer recetas de S3 e invocar Nova en Bedrock (mínimo privilegio).
@@ -67,4 +71,10 @@ if (alexaSkillId) {
   });
 } else {
   console.warn('ALEXA_SKILL_ID no definido: la skill de Alexa no podrá invocar alexa-handler.');
+}
+
+// Voces de la familia: voice-brain y media-url generan URLs prefirmadas (lectura de family-voices/*).
+for (const fn of [backend.voiceBrain, backend.mediaUrl]) {
+  backend.storage.resources.bucket.grantRead(fn.resources.lambda, 'family-voices/*');
+  fn.addEnvironment('STORAGE_BUCKET_NAME', backend.storage.resources.bucket.bucketName);
 }
