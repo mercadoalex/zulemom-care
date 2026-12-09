@@ -7,6 +7,7 @@ import { getAmplifyDataClientConfig } from '@aws-amplify/backend/function/runtim
 import { env } from '$amplify/env/alexa-handler';
 import type { Schema } from '../../data/resource';
 import type { Intent, VoiceBrainInput, VoiceBrainOutput } from '../voice-brain/types';
+import { alexaPhrase, startingText, upcoming } from '../shared/tv';
 
 const { resourceConfig, libraryOptions } = await getAmplifyDataClientConfig(env);
 Amplify.configure(resourceConfig, libraryOptions);
@@ -40,6 +41,10 @@ function withAudio(h: Alexa.HandlerInput, speech: string, out: VoiceBrainOutput)
       title: play.title ?? 'Mensaje',
       subtitle: play.detail ?? '',
     }).withShouldEndSession(true);
+  } else if (speech.includes('Alexa,')) {
+    // Le pedimos que diga una frase "Alexa, ..." (rutina de tele o "Alexa, lee ..."). Se cierra la
+    // sesión para que esa frase la atienda Alexa (rutinas, Audible) y no nuestra skill.
+    rb.withShouldEndSession(true);
   } else {
     rb.reprompt('¿Algo más?');
   }
@@ -70,6 +75,8 @@ const INTENT_MAP: Record<string, { intent: Intent; utterance: string }> = {
   RateBookLikedIntent: { intent: 'RATE_BOOK', utterance: 'me gustó' },
   RateBookDislikedIntent: { intent: 'RATE_BOOK', utterance: 'no me gustó' },
   ResumeBookIntent: { intent: 'RESUME_BOOK', utterance: 'sigue con mi libro' },
+  BoredIntent: { intent: 'BORED_SUGGEST', utterance: 'estoy aburrida' },
+  AskTvScheduleIntent: { intent: 'ASK_TV_SCHEDULE', utterance: '¿qué hay hoy en la tele?' },
 };
 
 /** Voz de la familia aún no escuchada, la más reciente. */
@@ -81,26 +88,58 @@ async function newestUnheardVoice(elderId: string) {
   return voices.sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
 }
 
+/**
+ * Saludo al abrir la skill. Prioridades:
+ * 1. Es hora de una medicina (dosis PENDING en la ventana actual).
+ * 2. Voz nueva de la familia.
+ * 3. Programa de tele en los próximos 15 minutos.
+ * 4. Libro sugerido.
+ * 5. Saludo normal.
+ */
 const Launch: Alexa.RequestHandler = {
   canHandle: (h) => Alexa.getRequestType(h.requestEnvelope) === 'LaunchRequest',
   async handle(h) {
     const elderId = await linkedElderId(h);
     if (!elderId) return h.responseBuilder.speak(NOT_LINKED).reprompt(NOT_LINKED).getResponse();
 
-    // Prioridad: mensaje nuevo de la familia -> sugerencia de libro -> saludo.
+    // 1. Medicina.
+    const now = Date.now();
+    const { data: doses } = await data.models.DoseEvent.listDoseEventByElderIdAndScheduledAt(
+      { elderId, scheduledAt: { between: [new Date(now - 30 * 60_000).toISOString(), new Date(now + 5 * 60_000).toISOString()] } },
+      { filter: { status: { eq: 'PENDING' } } },
+    );
+    const due = doses.sort((a, b) => a.scheduledAt.localeCompare(b.scheduledAt))[0];
+    if (due) {
+      const med = (await data.models.Medication.get({ id: due.medicationId })).data;
+      const text = `Es hora de tu pastilla${med ? `, ${med.name}` : ''}. Cuando la tomes, dime: ya la tomé.`;
+      return h.responseBuilder.speak(text).reprompt(text).getResponse();
+    }
+
+    // 2. Voz nueva de la familia (espera un sí o un no, la sesión sigue abierta).
     const voice = await newestUnheardVoice(elderId);
     if (voice) {
       h.attributesManager.setSessionAttributes({ pendingVoiceId: voice.id });
-      const who = voice.recordedByName;
-      const text = `${who} te mandó un mensaje. ¿Quieres oírlo?`;
+      const text = `${voice.recordedByName} te mandó un mensaje. ¿Quieres oírlo?`;
       return h.responseBuilder.speak(text).reprompt(text).getResponse();
     }
+
+    // 3. Programa de tele pronto. Se cierra la sesión para que "Alexa, quiero ver..." lo atienda la rutina.
+    const { data: routines } = await data.models.TvRoutine.listTvRoutineByElderId({ elderId });
+    const soon = upcoming(routines.filter((r) => r.active !== false), new Date(), 15, 0)[0];
+    if (soon) {
+      const text = `${startingText(soon.category)}. Puedes decir: ${alexaPhrase(soon.phrase)}`;
+      return h.responseBuilder.speak(text).withShouldEndSession(true).getResponse();
+    }
+
+    // 4. Libro sugerido.
     const brain = await askBrain({ elderId, channel: 'alexa', locale: 'es-MX', utterance: '¿qué libro me recomendaron?', intentHint: 'ASK_BOOK_SUGGESTION' });
-    const hasBook = brain.replyText.includes('te recomendó');
-    const text = hasBook
-      ? brain.replyText
-      : 'Hola, aquí estoy. Puede decirme si ya tomó su pastilla, si comió, o si quiere oír a su familia.';
-    return h.responseBuilder.speak(text).reprompt('¿En qué le ayudo?').getResponse();
+    if (brain.replyText.includes('te recomendó')) {
+      return h.responseBuilder.speak(brain.replyText).withShouldEndSession(true).getResponse();
+    }
+
+    // 5. Saludo.
+    const text = 'Hola, aquí estoy. Puedes decirme si ya tomaste tu pastilla, si comiste, o si quieres oír a tu familia.';
+    return h.responseBuilder.speak(text).reprompt('¿En qué te ayudo?').getResponse();
   },
 };
 

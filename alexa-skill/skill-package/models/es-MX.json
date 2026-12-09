@@ -202,6 +202,30 @@
             "sigue leyendo",
             "dónde me quedé"
           ]
+        },
+        {
+          "name": "BoredIntent",
+          "slots": [],
+          "samples": [
+            "estoy aburrida",
+            "estoy muy aburrida",
+            "me aburro",
+            "qué hago",
+            "no hay nada que hacer",
+            "quiero ver la tele",
+            "qué puedo hacer"
+          ]
+        },
+        {
+          "name": "AskTvScheduleIntent",
+          "slots": [],
+          "samples": [
+            "qué hay hoy en la tele",
+            "a qué hora es mi novela",
+            "a qué hora son las noticias",
+            "qué programa me toca",
+            "qué me toca ver hoy"
+          ]
         }
       ],
       "types": []
