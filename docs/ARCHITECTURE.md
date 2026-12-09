@@ -19,7 +19,7 @@ flowchart LR
   C --> W
   F --> W
 
-  W -->|AppSync, JWT Cognito| D[("Data: DynamoDB<br/>CareCircle, Elder, Medication,<br/>DoseEvent, CareLog, Alert,<br/>DailySummary, AlexaLink,<br/>FamilyVoice, ListeningSession,<br/>BookSuggestion, BookProgress")]
+  W -->|AppSync, JWT Cognito| D[("Data: DynamoDB<br/>CareCircle, Elder, Medication,<br/>DoseEvent, CareLog, Alert,<br/>DailySummary, AlexaLink,<br/>FamilyVoice, ListeningSession,<br/>BookSuggestion, BookProgress,<br/>PhoneContact, CallLog")]
   W -->|mutation voiceBrain| VB["Lambda voice-brain<br/>cerebro compartido"]
   W -->|query speak| SP["Lambda speak"]
   W -->|mutation parsePrescription| PP["Lambda parse-prescription"]
@@ -45,6 +45,11 @@ flowchart LR
   EC -.->|AudioPlayer.PlaybackStopped| AH
   AH -->|BookProgress, ListeningSession| D
   A -.->|"Alexa, lee título"| AUD["Audible<br/>nativo de Alexa,<br/>cuenta Amazon del Echo"]
+
+  W -->|"resolveCaller, logCall"| PB["Lambda phone-bridge"]
+  PB --> D
+  AST["Asterisk en casa<br/>HT813 + Telmex"] -->|"token en SSM<br/>phone-authorizer"| PB
+  W <-->|"WSS, SIP.js<br/>solo red local"| AST
 
   CD["Lambda check-doses<br/>cada 15 min"] --> D
   D -->|Alert DECISION / URGENT| F
@@ -73,6 +78,7 @@ Solución elegida: cada registro lleva dos listas de identidades de Cognito (`su
 | DoseEvent | create, read, update |
 | CareLog | create, read |
 | Alert | create, read |
+| PhoneContact, CallLog | read |
 | FamilyVoice | read, update (hoy sin limitar a playCount) |
 | ListeningSession | create, read |
 | CareCircle, Elder, Medication, DailySummary, AlexaLink, BookSuggestion, BookProgress | read |
@@ -101,6 +107,7 @@ Consecuencias y TODO:
 | `speak` | Query `speak` | Implementada (Polly), sin probar |
 | `alexa-handler` | Alexa Skills Kit (incluye AudioPlayer) | Implementada, sin probar con dispositivo |
 | `media-url` | Query `voiceUrl` | Implementada, sin probar |
+| `phone-bridge`, `phone-authorizer` | Queries `resolveCaller`, `logCall`; autorizador Lambda de AppSync | Implementadas, sin probar. Ver [TELEPHONY.md](TELEPHONY.md) |
 | `free-books` | Queries/mutations `searchFreeBooks`, `addFreeBook` | Implementada, sin probar |
 | `dailySummary` | AI Kit `a.generation()` (Claude) | Declarada; la UI la llamará |
 
@@ -113,7 +120,7 @@ input:  { elderId, utterance, channel: 'web' | 'alexa', locale: 'es-MX', intentH
 output: { replyText, actions[], intent }
 ```
 
-Intenciones: `CONFIRM_DOSE`, `REFUSE_DOSE`, `LOG_MEAL`, `LOG_WATER`, `REPORT_SYMPTOM`, `ASK_STATUS`, `CALL_FAMILY`, `PLAY_FAMILY_VOICE`, `ASK_BOOK_SUGGESTION`, `RATE_BOOK`, `RESUME_BOOK`, `SMALL_TALK`.
+Intenciones: `CONFIRM_DOSE`, `REFUSE_DOSE`, `LOG_MEAL`, `LOG_WATER`, `REPORT_SYMPTOM`, `ASK_STATUS`, `CALL_FAMILY`, `PLAY_FAMILY_VOICE`, `ASK_BOOK_SUGGESTION`, `RATE_BOOK`, `RESUME_BOOK`, `ANSWER_CALL`, `DECLINE_CALL`, `HANG_UP`, `SMALL_TALK`. Las tres últimas de llamada solo se activan con `context` = `incoming_call` o `in_call`.
 
 Las acciones `PLAY_AUDIO` llevan `url` (HTTPS), `token` (`fv:<id>` o `bk:<id>:<capítulo>:<offset>`) y `offsetMs`. La web las reproduce con `<audio>`; Alexa las convierte en `AudioPlayer.Play`. Detalle en [ENTERTAINMENT.md](ENTERTAINMENT.md).
 
@@ -131,5 +138,6 @@ Sin account linking OAuth. La familia genera un código de 6 dígitos en `/famil
 
 - El skill ID es `eventSourceToken` del permiso `lambda:InvokeFunction` para `alexa-appkit.amazon.com`, y `alexa-handler` lo vuelve a comprobar en cada evento (falla cerrado si falta).
 - Pendiente: limitar intentos de código por dispositivo.
+- Telefonía: Asterisk se autentica con un token (SSM) mediante un autorizador Lambda; la tableta usa Cognito y `phone-bridge` comprueba la pertenencia. Las credenciales SIP de la tableta nunca van en variables `VITE_*`.
 - No se versionan secretos ni `amplify_outputs.json`.
 - Datos de salud de una persona real: antes de producción, revisar privacidad, consentimiento y cifrado con clave propia (KMS).
