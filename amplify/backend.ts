@@ -10,6 +10,8 @@ import { speak } from './functions/speak/resource';
 import { alexaHandler } from './functions/alexa-handler/resource';
 import { mediaUrl } from './functions/media-url/resource';
 import { freeBooks } from './functions/free-books/resource';
+import { phoneBridge } from './functions/phone-bridge/resource';
+import { phoneAuthorizer } from './functions/phone-authorizer/resource';
 
 const backend = defineBackend({
   auth,
@@ -22,6 +24,8 @@ const backend = defineBackend({
   alexaHandler,
   mediaUrl,
   freeBooks,
+  phoneBridge,
+  phoneAuthorizer,
 });
 
 // parsePrescription: leer recetas de S3 e invocar Nova en Bedrock (mínimo privilegio).
@@ -78,3 +82,11 @@ for (const fn of [backend.voiceBrain, backend.mediaUrl]) {
   backend.storage.resources.bucket.grantRead(fn.resources.lambda, 'family-voices/*');
   fn.addEnvironment('STORAGE_BUCKET_NAME', backend.storage.resources.bucket.bucketName);
 }
+
+// phoneAuthorizer: lee el token del puente telefónico de SSM (SecureString).
+backend.phoneAuthorizer.resources.lambda.addToRolePolicy(
+  new PolicyStatement({
+    actions: ['ssm:GetParameter'],
+    resources: [`arn:aws:ssm:*:*:parameter/zulemom-care/phone-bridge-token`],
+  }),
+);

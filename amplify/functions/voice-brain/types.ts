@@ -12,6 +12,9 @@ export type Intent =
   | 'ASK_BOOK_SUGGESTION'
   | 'RATE_BOOK'
   | 'RESUME_BOOK'
+  | 'ANSWER_CALL'
+  | 'DECLINE_CALL'
+  | 'HANG_UP'
   | 'SMALL_TALK';
 
 export const INTENTS: readonly Intent[] = [
@@ -26,6 +29,9 @@ export const INTENTS: readonly Intent[] = [
   'ASK_BOOK_SUGGESTION',
   'RATE_BOOK',
   'RESUME_BOOK',
+  'ANSWER_CALL',
+  'DECLINE_CALL',
+  'HANG_UP',
   'SMALL_TALK',
 ];
 
@@ -36,6 +42,8 @@ export type VoiceBrainInput = {
   locale: string; // "es-MX"
   /** Opcional: Alexa ya resuelve la intención; evita clasificar de nuevo. */
   intentHint?: Intent;
+  /** Contexto de telefonía: habilita ANSWER_CALL / DECLINE_CALL (incoming_call) y HANG_UP (in_call). */
+  context?: 'incoming_call' | 'in_call';
   /** Solo invocación directa (Alexa): reproducir un elemento concreto (FamilyVoice.id o BookProgress.id). */
   targetId?: string;
   /** Solo Alexa: continuar desde este punto (pausa/reanudar). */
@@ -47,7 +55,7 @@ export type VoiceBrainInput = {
 };
 
 export type VoiceAction = {
-  type: 'DOSE_RECORDED' | 'CARELOG_CREATED' | 'ALERT_CREATED' | 'PLAY_AUDIO' | 'BOOK_RATED';
+  type: 'DOSE_RECORDED' | 'CARELOG_CREATED' | 'ALERT_CREATED' | 'PLAY_AUDIO' | 'BOOK_RATED' | 'CALL_ANSWER' | 'CALL_DECLINE' | 'CALL_HANGUP';
   id?: string;
   detail?: string;
   /** PLAY_AUDIO: URL HTTPS del MP3. */

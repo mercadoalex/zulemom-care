@@ -4,6 +4,7 @@ import { generateClient } from 'aws-amplify/data';
 import { getAmplifyDataClientConfig } from '@aws-amplify/backend/function/runtime';
 import { env } from '$amplify/env/voice-brain';
 import type { Schema } from '../../data/resource';
+import { classifyCall } from './callIntent';
 import { ALARM, SYMPTOM, classify, extractVoiceFilter, isDislike, normalize } from './classify';
 import { assertMember } from '../shared/auth';
 import { presignGet } from '../shared/s3';
@@ -17,6 +18,7 @@ Amplify.configure(resourceConfig, libraryOptions);
 const client = generateClient<Schema>();
 
 const HOUR = 3_600_000;
+const TZ = 'America/Mexico_City'; // TODO: zona horaria por Elder
 const iso = (ms: number) => new Date(ms).toISOString();
 
 export const handler = async (
@@ -33,8 +35,11 @@ export const handler = async (
   if (!elder) throw new Error('Persona no encontrada');
   if (fromAppSync) assertMember(elder, event.identity);
 
+  const callIntent = input.context ? classifyCall(utterance, input.context) : undefined;
   const intent: Intent =
-    input.intentHint && INTENTS.includes(input.intentHint) ? input.intentHint : classify(utterance);
+    input.intentHint && INTENTS.includes(input.intentHint)
+      ? input.intentHint
+      : (callIntent ?? (input.context ? 'SMALL_TALK' : classify(utterance)));
   const who = `voice:${channel}`;
   const actions: VoiceAction[] = [];
   const first = elder.name.split(' ')[0];
@@ -132,7 +137,7 @@ export const handler = async (
       );
       const ate = logs.length > 0 ? 'Sí, ya comió hoy.' : 'Todavía no anoto que haya comido.';
       const pill = next
-        ? `Le toca ${await medName(next.medicationId)} a las ${new Date(next.scheduledAt).toISOString().slice(11, 16)} UTC.` // TODO: hora local
+        ? `Le toca ${await medName(next.medicationId)} a las ${new Date(next.scheduledAt).toLocaleTimeString('es-MX', { timeZone: TZ, hour: '2-digit', minute: '2-digit' })}.`
         : 'No tiene pastillas pendientes por ahora.';
       replyText = `${ate} ${pill}`;
       break;
@@ -227,7 +232,24 @@ export const handler = async (
       replyText = `Seguimos con ${p.title}. ${chapterTitle}.`;
       break;
     }
+    case 'ANSWER_CALL':
+      actions.push({ type: 'CALL_ANSWER' });
+      replyText = 'Voy a contestar.';
+      break;
+    case 'DECLINE_CALL':
+      actions.push({ type: 'CALL_DECLINE' });
+      replyText = 'Está bien, no contesto.';
+      break;
+    case 'HANG_UP':
+      actions.push({ type: 'CALL_HANGUP' });
+      replyText = 'Cuelgo la llamada.';
+      break;
     default:
+      if (input.context) {
+        // Dentro de una llamada no se conversa: no se entendió una orden de llamada.
+        replyText = input.context === 'incoming_call' ? 'No le entendí. Diga: contesta, o diga: no.' : '';
+        break;
+      }
       // TODO(Bedrock): conversación breve y cálida generada con Nova (sin dar consejo médico).
       replyText = `Aquí estoy, ${first}. Puede decirme si ya tomó su pastilla, si comió, o si necesita ayuda.`;
   }

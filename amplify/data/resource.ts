@@ -6,6 +6,8 @@ import { speak } from '../functions/speak/resource';
 import { alexaHandler } from '../functions/alexa-handler/resource';
 import { mediaUrl } from '../functions/media-url/resource';
 import { freeBooks } from '../functions/free-books/resource';
+import { phoneBridge } from '../functions/phone-bridge/resource';
+import { phoneAuthorizer } from '../functions/phone-authorizer/resource';
 
 /**
  * Modelo de autorización (detalle en docs/ARCHITECTURE.md):
@@ -43,6 +45,8 @@ const schema = a
         name: a.string().required(),
         birthYear: a.integer(),
         notes: a.string(),
+        // true: solo suena la tableta para contactos con allowlisted; el resto se desvía al teléfono normal o buzón.
+        phoneAllowlistOnly: a.boolean().default(false),
         ...members,
       })
       .secondaryIndexes((i) => [i('careCircleId')])
@@ -244,6 +248,44 @@ const schema = a
         allow.ownersDefinedIn('caregiverMembers').to(['read']),
       ]),
 
+    // ---- Telefonía ------------------------------------------------------
+
+    /** Contacto que puede llamar a Zulemom. phoneE164 en formato "+525512345678". */
+    PhoneContact: a
+      .model({
+        careCircleId: a.id().required(),
+        elderId: a.id().required(),
+        name: a.string().required(),
+        relationship: a.string(),
+        phoneE164: a.string().required(),
+        allowlisted: a.boolean().default(true),
+        ...members,
+      })
+      .secondaryIndexes((i) => [i('elderId')])
+      .authorization((allow) => [
+        allow.ownersDefinedIn('familyMembers'),
+        allow.ownersDefinedIn('caregiverMembers').to(['read']),
+      ]),
+
+    /** Historial de llamadas (la hora se muestra en America/Mexico_City). */
+    CallLog: a
+      .model({
+        careCircleId: a.id().required(),
+        elderId: a.id().required(),
+        direction: a.enum(['IN', 'OUT']),
+        fromNumber: a.string(),
+        contactId: a.id(),
+        status: a.enum(['ANSWERED', 'DECLINED', 'MISSED']),
+        startedAt: a.datetime().required(),
+        durationSec: a.integer(),
+        ...members,
+      })
+      .secondaryIndexes((i) => [i('elderId').sortKeys(['startedAt'])])
+      .authorization((allow) => [
+        allow.ownersDefinedIn('familyMembers'),
+        allow.ownersDefinedIn('caregiverMembers').to(['read']),
+      ]),
+
     // ---- Operaciones personalizadas -------------------------------------
 
     /** Lee una receta (clave S3) con Bedrock Nova y devuelve los medicamentos sugeridos. */
@@ -254,6 +296,43 @@ const schema = a
       .handler(a.handler.function(parsePrescription))
       .authorization((allow) => [allow.group('FAMILY')]),
 
+    CallerInfo: a.customType({
+      e164: a.string(),
+      known: a.boolean().required(),
+      contactId: a.id(),
+      name: a.string(),
+      relationship: a.string(),
+      allowlisted: a.boolean(),
+      /** RING_TABLET | RING_TABLET_UNKNOWN | DIVERT */
+      policy: a.string().required(),
+    }),
+
+    /**
+     * Quién llama. La usan la tableta (Cognito FAMILY/CAREGIVER, con comprobación de pertenencia)
+     * y Asterisk (autorizador Lambda con token en SSM; ver docs/TELEPHONY.md).
+     */
+    resolveCaller: a
+      .query()
+      .arguments({ elderId: a.id().required(), phone: a.string() })
+      .returns(a.ref('CallerInfo'))
+      .handler(a.handler.function(phoneBridge))
+      .authorization((allow) => [allow.custom(), allow.group('FAMILY'), allow.group('CAREGIVER')]),
+
+    /** Registra una llamada y avisa a la familia si el número es desconocido. */
+    logCall: a
+      .mutation()
+      .arguments({
+        elderId: a.id().required(),
+        direction: a.string(),
+        fromNumber: a.string(),
+        status: a.string().required(), // ANSWERED | DECLINED | MISSED
+        startedAt: a.datetime(),
+        durationSec: a.integer(),
+      })
+      .returns(a.json())
+      .handler(a.handler.function(phoneBridge))
+      .authorization((allow) => [allow.custom(), allow.group('FAMILY'), allow.group('CAREGIVER')]),
+
     /** Cerebro de voz compartido (Modo Zulemom). Alexa lo invoca directamente. */
     voiceBrain: a
       .mutation()
@@ -262,6 +341,7 @@ const schema = a
         utterance: a.string().required(),
         channel: a.string().required(), // "web" | "alexa"
         locale: a.string().required(), // "es-MX"
+        context: a.string(), // "incoming_call" | "in_call" (opcional)
       })
       .returns(a.ref('VoiceBrainResult'))
       .handler(a.handler.function(voiceBrain))
@@ -343,6 +423,7 @@ const schema = a
     allow.resource(alexaHandler),
     allow.resource(mediaUrl),
     allow.resource(freeBooks),
+    allow.resource(phoneBridge),
   ]); // acceso por IAM a toda la API; voiceBrain verifica pertenencia a mano
 
 export type Schema = ClientSchema<typeof schema>;
@@ -351,5 +432,7 @@ export const data = defineData({
   schema,
   authorizationModes: {
     defaultAuthorizationMode: 'userPool',
+    // Asterisk (puente telefónico) se autentica con un token, no con Cognito.
+    lambdaAuthorizationMode: { function: phoneAuthorizer, timeToLiveInSeconds: 300 },
   },
 });
