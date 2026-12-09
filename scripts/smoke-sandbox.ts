@@ -3,10 +3,15 @@
  * No despliega nada. Crea usuarios de prueba, datos de prueba y los usuarios se borran al terminar
  * (KEEP_USERS=1 para conservarlos). Los datos de prueba quedan en el sandbox y desaparecen con él.
  * Credenciales de AWS: variables de entorno (ver scripts/smoke-sandbox.sh).
+ *
+ * TARGET=aws (por defecto) o TARGET=localstack. Con LocalStack, las secciones cuyo servicio no está
+ * licenciado o no existe en LocalStack se marcan SKIP (no cuentan como aprobadas). Código de salida:
+ * 0 = todo lo que corrió pasó, 1 = hubo fallos, 2 = no se pudo validar nada (todo SKIP).
  */
 import { randomBytes } from 'node:crypto';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { Amplify } from 'aws-amplify';
+import { parseAmplifyConfig } from 'aws-amplify/utils';
 import { fetchAuthSession, signIn, signOut } from 'aws-amplify/auth';
 import { generateClient } from 'aws-amplify/data';
 import { LambdaClient, InvokeCommand, ListFunctionsCommand } from '@aws-sdk/client-lambda';
@@ -15,20 +20,32 @@ import {
   AdminCreateUserCommand,
   AdminDeleteUserCommand,
   AdminSetUserPasswordCommand,
+  ListUserPoolsCommand,
   CognitoIdentityProviderClient,
 } from '@aws-sdk/client-cognito-identity-provider';
 import type { Schema } from '../amplify/data/resource';
 import { hhmmMx, mxLocalToUtc, mxNow } from '../amplify/functions/shared/time';
 
-const outputs = JSON.parse(readFileSync('amplify_outputs.json', 'utf8'));
-Amplify.configure(outputs);
-const region: string = outputs.auth.aws_region;
-const poolId: string = outputs.auth.user_pool_id;
+const TARGET = process.env.TARGET ?? process.env.ZULEMOM_TARGET ?? 'aws';
+const LOCAL = TARGET === 'localstack';
+if (LOCAL && !/localhost|127\.0\.0\.1|localstack/.test(process.env.AWS_ENDPOINT_URL ?? '')) {
+  console.error('TARGET=localstack exige AWS_ENDPOINT_URL apuntando a LocalStack (source scripts/localstack-env.sh).');
+  process.exit(2);
+}
+const outputs = existsSync('amplify_outputs.json') ? JSON.parse(readFileSync('amplify_outputs.json', 'utf8')) : null;
+if (outputs) {
+  const cfg = parseAmplifyConfig(outputs);
+  // Con LocalStack, Amplify arma los endpoints de Cognito a partir de la región (AWS real): hay que redirigirlos.
+  if (LOCAL && cfg.Auth) Object.assign(cfg.Auth.Cognito, { userPoolEndpoint: process.env.AWS_ENDPOINT_URL, identityPoolEndpoint: process.env.AWS_ENDPOINT_URL });
+  Amplify.configure(cfg);
+}
+const region: string = outputs?.auth?.aws_region ?? 'us-east-1';
+const poolId: string = outputs?.auth?.user_pool_id ?? '';
 const client = generateClient<Schema>({ authMode: 'userPool' });
 const cognito = new CognitoIdentityProviderClient({ region });
 const lambda = new LambdaClient({ region });
 
-type Result = { name: string; status: 'PASS' | 'FAIL' | 'WARN'; detail?: string };
+type Result = { name: string; status: 'PASS' | 'FAIL' | 'WARN' | 'SKIP'; detail?: string };
 const results: Result[] = [];
 const record = (name: string, status: Result['status'], detail = '') => {
   results.push({ name, status, detail });
@@ -78,8 +95,29 @@ async function login(email: string): Promise<string> {
   return `${p?.sub}::${p?.['cognito:username']}`;
 }
 
+const LICENSE_OR_UNSUPPORTED = /not included within your LocalStack license|not currently supported by LocalStack|not supported/i;
+
+/** Con LocalStack, decide si el backend se puede probar. Devuelve el motivo si no. */
+async function localBlocker(): Promise<string | null> {
+  try {
+    await cognito.send(new ListUserPoolsCommand({ MaxResults: 1 }));
+  } catch (e) {
+    if (LICENSE_OR_UNSUPPORTED.test(errText(e))) return 'La licencia de LocalStack de este equipo no incluye Cognito (ni AppSync): el backend de Amplify Gen 2 no se puede desplegar. Ver docs/LOCALSTACK.md.';
+    return `LocalStack no responde para Cognito: ${errText(e).slice(0, 160)}`;
+  }
+  if (!outputs) return 'No hay amplify_outputs.json: el backend aún no se desplegó en LocalStack (scripts/localstack-up.sh --deploy).';
+  return null;
+}
+
 async function main() {
-  console.log(`Sandbox: región ${region}, user pool ${poolId}\n`);
+  console.log(`Destino: ${TARGET}. Región ${region}, user pool ${poolId || '(sin desplegar)'}\n`);
+  if (LOCAL) {
+    const why = await localBlocker();
+    if (why) {
+      for (const name of ['Usuarios FAMILY y CAREGIVER', 'CareCircle, Elder y Medication', 'check-doses y conversión CDMX a UTC', 'voiceBrain: pastilla (TAKEN) y pecho (URGENT)', 'El CAREGIVER no puede modificar familyMembers', 'resolveCaller y logCall', 'speak (Polly)', 'Bedrock dailySummary']) record(name, 'SKIP', why);
+      return;
+    }
+  }
 
   // 1. Usuarios
   for (const u of Object.values(users)) await createUser(u);
@@ -181,6 +219,8 @@ async function main() {
 
   // 7. Polly (es-MX)
   await login(users.caregiver.email);
+  if (LOCAL) record('speak (Polly es-MX)', 'SKIP', 'LocalStack no soporta Polly en ninguna edición; solo se valida en AWS real.');
+  else {
   const sp = await run(() => client.queries.speak({ text: 'Buenos días, Zulemom. Ya anoté que tomó su pastilla.' }));
   if (sp.data) {
     const mp3 = Buffer.from(sp.data, 'base64');
@@ -189,16 +229,19 @@ async function main() {
     const looksMp3 = (mp3[0] === 0x49 && mp3[1] === 0x44 && mp3[2] === 0x33) || (mp3[0] === 0xff && (mp3[1] & 0xe0) === 0xe0);
     check('speak devuelve un MP3 de Polly (guardado en smoke-output/speak-es-MX.mp3)', looksMp3 && mp3.length > 1000, `${mp3.length} bytes`);
   } else record('speak (Polly es-MX)', 'FAIL', sp.error);
+  }
 
   // 8. Bedrock (solo se reporta; no se intenta arreglar)
   const gen = await run(() => client.generations.dailySummary({ elderName: 'Zulemom', date: ymd, events: '[]' }));
   if (gen.data?.summary) record('Bedrock dailySummary responde', 'PASS', gen.data.summary.slice(0, 80));
+  else if (LOCAL && LICENSE_OR_UNSUPPORTED.test(gen.error)) record('Bedrock dailySummary', 'SKIP', 'Bedrock no está incluido en la licencia de LocalStack de este equipo.');
   else if (/access ?denied|not authorized to invoke|model access|don't have access/i.test(gen.error)) record('Bedrock dailySummary', 'WARN', `ACCESS DENIED (se reporta, no se arregla): ${gen.error.slice(0, 200)}`);
   else record('Bedrock dailySummary', 'FAIL', gen.error);
 }
 
 async function cleanup() {
   await signOut().catch(() => undefined);
+  if (!users.family.id) return; // no se crearon usuarios
   if (process.env.KEEP_USERS === '1') return console.log('\nKEEP_USERS=1: usuarios de prueba conservados.');
   for (const u of Object.values(users)) await cognito.send(new AdminDeleteUserCommand({ UserPoolId: poolId, Username: u.email })).catch(() => undefined);
   console.log('\nUsuarios de prueba borrados.');
@@ -208,8 +251,8 @@ main()
   .catch((e) => record('Error inesperado', 'FAIL', errText(e)))
   .finally(async () => {
     await cleanup();
-    const fail = results.filter((r) => r.status === 'FAIL').length;
-    const warn = results.filter((r) => r.status === 'WARN').length;
-    console.log(`\n${results.length - fail - warn} PASS, ${warn} WARN, ${fail} FAIL`);
-    process.exit(fail ? 1 : 0);
+    const count = (st: Result['status']) => results.filter((r) => r.status === st).length;
+    console.log(`\n${count('PASS')} PASS, ${count('WARN')} WARN, ${count('SKIP')} SKIP, ${count('FAIL')} FAIL`);
+    if (count('PASS') === 0 && count('FAIL') === 0) console.log('NO VALIDADO: ninguna prueba pudo correr. Los SKIP no cuentan como aprobados.');
+    process.exit(count('FAIL') ? 1 : count('PASS') === 0 ? 2 : 0);
   });

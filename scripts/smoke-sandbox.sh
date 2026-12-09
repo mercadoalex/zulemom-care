@@ -8,10 +8,22 @@
 #   a) ya tiene variables AWS_* exportadas, o
 #   b) ASSUME_ROLE_ARN=arn:aws:iam::<cuenta>:role/<rol> scripts/smoke-sandbox.sh
 #      (asume el rol con credenciales temporales solo para este proceso)
+#   c) TARGET=localstack scripts/smoke-sandbox.sh
+#      (apunta a LocalStack con credenciales ficticias; lo que el servicio no soporte sale como SKIP,
+#       nunca como aprobado. Código de salida 2 = nada se pudo validar. Ver docs/LOCALSTACK.md)
 #
 # Uso: scripts/smoke-sandbox.sh        (KEEP_USERS=1 para conservar los usuarios de prueba)
 set -euo pipefail
 cd "$(dirname "$0")/.."
+TARGET="${TARGET:-${ZULEMOM_TARGET:-aws}}"
+if [ "$TARGET" = localstack ]; then
+  # shellcheck source=/dev/null
+  source scripts/localstack-env.sh   # credenciales test/test, ~/.aws anulado, endpoints a LocalStack
+  curl -s -m 3 http://localhost:4566/_localstack/health >/dev/null || { echo "LocalStack no responde: corre scripts/localstack-up.sh"; exit 2; }
+  export TARGET
+  aws sts get-caller-identity --query Arn --output text
+  exec npx tsx scripts/smoke-sandbox.ts
+fi
 [ -f amplify_outputs.json ] || { echo "Falta amplify_outputs.json: corre antes 'npx ampx sandbox --once'."; exit 2; }
 export AWS_REGION="${AWS_REGION:-us-east-1}" AWS_DEFAULT_REGION="${AWS_REGION:-us-east-1}"
 
