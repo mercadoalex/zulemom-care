@@ -15,6 +15,11 @@ const WATER = /(tome|bebi|me tome) (un |otro )?(vaso de )?agua|ya tome agua|ya b
 const CONFIRM = /(ya (me )?(la )?tome|tome mi (pastilla|medicina)|ya (me )?tome (la|mi)|ya me la tome)/;
 const MEAL = /(ya )?(comi|desayune|almorce|cene|merende)\b|acabo de comer/;
 const ASK = /^¿|\?$|que (pastilla|medicina) me toca|cuando me toca|me toca|como voy|que me falta/;
+const DISLIKE = /no me (gusto|gusta|gustaron|encanto|agrado)|me aburrio|no quiero (ese|este) libro|ya no quiero (ese|este) libro/;
+const LIKE = /me (gusto|encanto|fascino|gusta|gustaron)|estuvo (muy )?bonito|muy bonito|muy bueno/;
+const RESUME_BOOK = /(sigue|seguir|sigamos|continua|continuar|retoma) (con|leyendo) (mi|el) (libro|cuento|audiolibro)|donde me quede|sigue leyendo/;
+const ASK_BOOK = /(que|cual) (libro|audiolibro|cuento) (me )?(recomendaron|sugirieron|mandaron|dejaron)|libro (nuevo|recomendado)|que me recomendaron/;
+const PLAY_VOICE = /(quiero|quisiera|me gustaria) (oir|escuchar) (a |un |el |los |las )?(mi|mis|mensaje|audio|voz|[a-z]+)|\bpon(me|er)? a [a-z]+|que me mandaron|mensajes? de (mi|mis)|(oir|escuchar) (a )?(mi|mis) (nieta|nieto|hij|familia)|(audio|mensaje|voz)(es)? de (mi|mis)/;
 export const SYMPTOM = /(me duele|dolor|mareo|mareada|nausea|vomit|fiebre|tos |me siento mal|me siento rara|me siento muy|no puedo respirar|me falta el aire|me cai|sangre|desmay)/;
 /** Síntomas de alarma: generan Alert URGENT. */
 export const ALARM = /(dolor de pecho|me duele el pecho|no puedo respirar|me falta el aire|me cai|desmay|sangre|no me puedo (mover|levantar)|mareo fuerte|muy mal)/;
@@ -32,10 +37,33 @@ export function classify(utterance: string): Intent {
   if (HELP.test(t)) return 'CALL_FAMILY';
   if (ALARM.test(t)) return 'REPORT_SYMPTOM';
   if (REFUSE.test(t)) return 'REFUSE_DOSE';
+  if (DISLIKE.test(t)) return 'RATE_BOOK';
+  if (LIKE.test(t) && !/gusta (el|la|los|las) /.test(t)) return 'RATE_BOOK';
+  if (RESUME_BOOK.test(t)) return 'RESUME_BOOK';
+  if (ASK_BOOK.test(t)) return 'ASK_BOOK_SUGGESTION';
+  if (PLAY_VOICE.test(t) && !WATER.test(t)) return 'PLAY_FAMILY_VOICE';
   if (ASK.test(raw) || ASK.test(t)) return 'ASK_STATUS';
   if (WATER.test(t)) return 'LOG_WATER';
   if (CONFIRM.test(t) && !MEAL.test(t)) return 'CONFIRM_DOSE';
   if (MEAL.test(t)) return 'LOG_MEAL';
   if (SYMPTOM.test(t)) return 'REPORT_SYMPTOM';
   return 'SMALL_TALK';
+}
+
+export const isDislike = (utterance: string) => DISLIKE.test(normalize(utterance));
+
+const STOP = new Set(['mi', 'mis', 'la', 'el', 'los', 'las', 'un', 'una', 'familia', 'mensaje', 'mensajes', 'audio', 'audios', 'voz', 'voces', 'algo', 'alguien']);
+
+/**
+ * Filtro opcional de "pon a Sofi" / "quiero oír a mis nietas": devuelve el nombre o parentesco
+ * en singular y sin acentos, o undefined si no hay filtro ("mi familia").
+ */
+export function extractVoiceFilter(utterance: string): string | undefined {
+  const t = normalize(utterance);
+  const m =
+    t.match(/(?:pon(?:me|er)?|oir|escuchar|mensajes? de|audios? de|voces? de) a? ?(?:(?:mi|mis|la|el|los|las) )?([a-z]+)/) ??
+    t.match(/mandaron (?:mi|mis) ([a-z]+)/);
+  const word = m?.[1];
+  if (!word || STOP.has(word)) return undefined;
+  return word.length > 3 && word.endsWith('s') ? word.slice(0, -1) : word;
 }

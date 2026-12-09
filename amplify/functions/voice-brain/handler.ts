@@ -1,10 +1,12 @@
-import type { AppSyncIdentityCognito, AppSyncResolverEvent } from 'aws-lambda';
+import type { AppSyncResolverEvent } from 'aws-lambda';
 import { Amplify } from 'aws-amplify';
 import { generateClient } from 'aws-amplify/data';
 import { getAmplifyDataClientConfig } from '@aws-amplify/backend/function/runtime';
 import { env } from '$amplify/env/voice-brain';
 import type { Schema } from '../../data/resource';
-import { ALARM, SYMPTOM, classify, normalize } from './classify';
+import { ALARM, SYMPTOM, classify, extractVoiceFilter, isDislike, normalize } from './classify';
+import { assertMember } from '../shared/auth';
+import { presignGet } from '../shared/s3';
 import { INTENTS } from './types';
 import type { Intent, VoiceAction, VoiceBrainInput, VoiceBrainOutput } from './types';
 
@@ -13,8 +15,6 @@ Amplify.configure(resourceConfig, libraryOptions);
 // Acceso por IAM (allow.resource(voiceBrain) en el schema): por eso la autorización
 // de miembros se comprueba a mano en assertMember().
 const client = generateClient<Schema>();
-
-type Elder = NonNullable<Awaited<ReturnType<typeof client.models.Elder.get>>['data']>;
 
 const HOUR = 3_600_000;
 const iso = (ms: number) => new Date(ms).toISOString();
@@ -31,7 +31,7 @@ export const handler = async (
 
   const { data: elder } = await client.models.Elder.get({ id: input.elderId });
   if (!elder) throw new Error('Persona no encontrada');
-  if (fromAppSync) assertMember(elder, event.identity as AppSyncIdentityCognito | null);
+  if (fromAppSync) assertMember(elder, event.identity);
 
   const intent: Intent =
     input.intentHint && INTENTS.includes(input.intentHint) ? input.intentHint : classify(utterance);
@@ -137,6 +137,96 @@ export const handler = async (
       replyText = `${ate} ${pill}`;
       break;
     }
+    case 'PLAY_FAMILY_VOICE': {
+      const { data: all } = await client.models.FamilyVoice.listFamilyVoiceByElderId({ elderId: elder.id });
+      let voice = input.targetId ? all.find((v) => v.id === input.targetId) : undefined;
+      if (!voice) {
+        const filter = extractVoiceFilter(utterance);
+        const pool = all
+          .filter((v) => v.id !== input.excludeId)
+          .filter((v) => !filter || normalize(`${v.recordedByName} ${v.relationship ?? ''}`).includes(filter));
+        const unheard = pool.filter((v) => !v.playCount).sort((x, y) => y.createdAt.localeCompare(x.createdAt));
+        voice = unheard[0] ?? pool[Math.floor(Math.random() * pool.length)];
+        if (!voice) {
+          replyText = filter
+            ? `No encuentro mensajes de ${filter}. Puede pedirme otro, o decir: quiero oír a mi familia.`
+            : 'Todavía no hay mensajes de su familia. Les voy a avisar para que le manden uno.';
+          break;
+        }
+      }
+      const bucket = process.env.STORAGE_BUCKET_NAME;
+      if (!bucket) throw new Error('STORAGE_BUCKET_NAME no configurada');
+      const url = await presignGet(bucket, voice.s3Key);
+      const who = `${voice.recordedByName}${voice.relationship ? `, tu ${voice.relationship}` : ''}`;
+      const resuming = (input.offsetMs ?? 0) > 0;
+      if (!resuming) {
+        await client.models.FamilyVoice.update({ id: voice.id, playCount: (voice.playCount ?? 0) + 1, lastPlayedAt: iso(Date.now()) });
+        // La duración es la del mensaje completo (aproximación; no se mide cuánto escuchó realmente).
+        await client.models.ListeningSession.create({
+          careCircleId: elder.careCircleId,
+          elderId: elder.id,
+          sourceType: 'FAMILY_VOICE',
+          itemId: voice.id,
+          title: voice.title,
+          startedAt: iso(Date.now()),
+          durationSec: voice.durationSec ?? 0,
+          familyMembers: elder.familyMembers,
+          caregiverMembers: elder.caregiverMembers,
+        });
+      }
+      actions.push({ type: 'PLAY_AUDIO', id: voice.id, url, title: voice.title, detail: who, token: `fv:${voice.id}`, offsetMs: input.offsetMs ?? 0 });
+      replyText = resuming ? '' : `Te habla ${who}.`;
+      break;
+    }
+    case 'ASK_BOOK_SUGGESTION': {
+      const { data: all } = await client.models.BookSuggestion.listBookSuggestionByElderId({ elderId: elder.id });
+      const s = all.filter((b) => b.status === 'SUGGESTED').sort((x, y) => y.createdAt.localeCompare(x.createdAt))[0];
+      replyText = s
+        ? `${s.suggestedByName} te recomendó ${s.title}.${s.note && s.note.length <= 120 ? ` Dice: ${s.note}.` : ''} Para escucharlo di: Alexa, lee ${s.title}.`
+        : 'Por ahora no tienes libros recomendados.';
+      break;
+    }
+    case 'RATE_BOOK': {
+      const { data: all } = await client.models.BookSuggestion.listBookSuggestionByElderId({ elderId: elder.id });
+      const s = all
+        .filter((b) => b.status === 'SUGGESTED' || b.status === 'STARTED')
+        .sort((x, y) => y.updatedAt.localeCompare(x.updatedAt))[0];
+      if (!s) {
+        replyText = 'No tengo ningún libro por calificar.';
+        break;
+      }
+      const liked = !isDislike(utterance);
+      await client.models.BookSuggestion.update({ id: s.id, status: liked ? 'LIKED' : 'DISLIKED' });
+      actions.push({ type: 'BOOK_RATED', id: s.id, detail: liked ? 'LIKED' : 'DISLIKED' });
+      await alert('INFO', `A ${elder.name} ${liked ? 'le gustó' : 'no le gustó'} "${s.title}"${liked ? '' : '. Quizá quieran sugerirle otro.'}`);
+      replyText = liked ? `Me alegra mucho, ${first}. Le aviso a su familia.` : 'Gracias por decirme. Le aviso a su familia para que le busquen otro.';
+      break;
+    }
+    case 'RESUME_BOOK': {
+      const { data: all } = await client.models.BookProgress.listBookProgressByElderId({ elderId: elder.id });
+      const p = input.targetId
+        ? all.find((b) => b.id === input.targetId)
+        : all.filter((b) => !b.completed).sort((x, y) => y.updatedAt.localeCompare(x.updatedAt))[0];
+      const urls = (p?.chapterUrls ?? []).filter((u): u is string => !!u);
+      if (!p || urls.length === 0) {
+        replyText = 'No tengo un libro empezado. Su familia puede agregarle uno.';
+        break;
+      }
+      const delta = input.chapterDelta ?? 0;
+      const idx = Math.max(0, (p.chapterIndex ?? 0) + delta);
+      if (idx >= urls.length) {
+        await client.models.BookProgress.update({ id: p.id, completed: true });
+        replyText = `Terminó ${p.title}. ¡Qué bien! Le aviso a su familia.`;
+        await alert('INFO', `${elder.name} terminó el libro "${p.title}".`);
+        break;
+      }
+      const offset = delta !== 0 ? 0 : (input.offsetMs ?? p.offsetMs ?? 0);
+      if (delta !== 0) await client.models.BookProgress.update({ id: p.id, chapterIndex: idx, offsetMs: 0 });
+      const chapterTitle = p.chapterTitles?.[idx] ?? `capítulo ${idx + 1}`;
+      actions.push({ type: 'PLAY_AUDIO', id: p.id, url: urls[idx], title: `${p.title}: ${chapterTitle}`, token: `bk:${p.id}:${idx}:${offset}`, offsetMs: offset });
+      replyText = `Seguimos con ${p.title}. ${chapterTitle}.`;
+      break;
+    }
     default:
       // TODO(Bedrock): conversación breve y cálida generada con Nova (sin dar consejo médico).
       replyText = `Aquí estoy, ${first}. Puede decirme si ya tomó su pastilla, si comió, o si necesita ayuda.`;
@@ -144,10 +234,3 @@ export const handler = async (
 
   return { replyText, actions, intent };
 };
-
-/** La Lambda usa IAM (acceso total a Data): hay que verificar que quien llama sea miembro del círculo. */
-function assertMember(elder: Elder, identity: AppSyncIdentityCognito | null) {
-  const id = identity ? `${identity.sub}::${identity.username}` : '';
-  const members = [...(elder.familyMembers ?? []), ...(elder.caregiverMembers ?? [])];
-  if (!id || !members.includes(id)) throw new Error('No autorizado');
-}

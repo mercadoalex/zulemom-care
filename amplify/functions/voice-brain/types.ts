@@ -8,6 +8,10 @@ export type Intent =
   | 'REPORT_SYMPTOM'
   | 'ASK_STATUS'
   | 'CALL_FAMILY'
+  | 'PLAY_FAMILY_VOICE'
+  | 'ASK_BOOK_SUGGESTION'
+  | 'RATE_BOOK'
+  | 'RESUME_BOOK'
   | 'SMALL_TALK';
 
 export const INTENTS: readonly Intent[] = [
@@ -18,6 +22,10 @@ export const INTENTS: readonly Intent[] = [
   'REPORT_SYMPTOM',
   'ASK_STATUS',
   'CALL_FAMILY',
+  'PLAY_FAMILY_VOICE',
+  'ASK_BOOK_SUGGESTION',
+  'RATE_BOOK',
+  'RESUME_BOOK',
   'SMALL_TALK',
 ];
 
@@ -28,12 +36,26 @@ export type VoiceBrainInput = {
   locale: string; // "es-MX"
   /** Opcional: Alexa ya resuelve la intención; evita clasificar de nuevo. */
   intentHint?: Intent;
+  /** Solo invocación directa (Alexa): reproducir un elemento concreto (FamilyVoice.id o BookProgress.id). */
+  targetId?: string;
+  /** Solo Alexa: continuar desde este punto (pausa/reanudar). */
+  offsetMs?: number;
+  /** Solo Alexa: "siguiente" entre voces; no repetir esta. */
+  excludeId?: string;
+  /** Solo Alexa: +1 siguiente capítulo, -1 anterior. */
+  chapterDelta?: number;
 };
 
 export type VoiceAction = {
-  type: 'DOSE_RECORDED' | 'CARELOG_CREATED' | 'ALERT_CREATED';
+  type: 'DOSE_RECORDED' | 'CARELOG_CREATED' | 'ALERT_CREATED' | 'PLAY_AUDIO' | 'BOOK_RATED';
   id?: string;
   detail?: string;
+  /** PLAY_AUDIO: URL HTTPS del MP3. */
+  url?: string;
+  title?: string;
+  /** PLAY_AUDIO: token opaco para AudioPlayer: "fv:<voiceId>" o "bk:<progressId>:<capitulo>:<offsetInicial>". */
+  token?: string;
+  offsetMs?: number;
 };
 
 export type VoiceBrainOutput = {
