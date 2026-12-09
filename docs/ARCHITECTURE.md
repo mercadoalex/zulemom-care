@@ -19,7 +19,7 @@ flowchart LR
   C --> W
   F --> W
 
-  W -->|AppSync, JWT Cognito| D[("Data: DynamoDB<br/>CareCircle, Elder, Medication,<br/>DoseEvent, CareLog, Alert,<br/>DailySummary, AlexaLink")]
+  W -->|AppSync, JWT Cognito| D[("Data: DynamoDB<br/>CareCircle, Elder, Medication,<br/>DoseEvent, CareLog, Alert,<br/>DailySummary, AlexaLink,<br/>FamilyVoice, ListeningSession,<br/>BookSuggestion, BookProgress")]
   W -->|mutation voiceBrain| VB["Lambda voice-brain<br/>cerebro compartido"]
   W -->|query speak| SP["Lambda speak"]
   W -->|mutation parsePrescription| PP["Lambda parse-prescription"]
@@ -35,6 +35,16 @@ flowchart LR
   SP --> PO["Amazon Polly<br/>es-MX neural"]
   PP --> BR
   PP --> S3
+
+  W -->|query voiceUrl| MU["Lambda media-url"]
+  W -->|searchFreeBooks, addFreeBook| FB["Lambda free-books"]
+  FB -->|catálogo y MP3 HTTPS| LV["LibriVox<br/>dominio público"]
+  MU -->|URL prefirmada| S3V[("S3<br/>family-voices/{entity_id}/*")]
+  VB -->|URL prefirmada 1 h| S3V
+  AH -->|AudioPlayer.Play| EC["Echo"]
+  EC -.->|AudioPlayer.PlaybackStopped| AH
+  AH -->|BookProgress, ListeningSession| D
+  A -.->|"Alexa, lee título"| AUD["Audible<br/>nativo de Alexa,<br/>cuenta Amazon del Echo"]
 
   CD["Lambda check-doses<br/>cada 15 min"] --> D
   D -->|Alert DECISION / URGENT| F
@@ -63,7 +73,9 @@ Solución elegida: cada registro lleva dos listas de identidades de Cognito (`su
 | DoseEvent | create, read, update |
 | CareLog | create, read |
 | Alert | create, read |
-| CareCircle, Elder, Medication, DailySummary, AlexaLink | read |
+| FamilyVoice | read, update (hoy sin limitar a playCount) |
+| ListeningSession | create, read |
+| CareCircle, Elder, Medication, DailySummary, AlexaLink, BookSuggestion, BookProgress | read |
 
 Las listas se copian del `CareCircle` a cada registro hijo al crearlo (desnormalización). Todo registro lleva además `careCircleId`.
 
@@ -75,7 +87,9 @@ Consecuencias y TODO:
 
 ## Almacenamiento
 
-`prescriptions/{entity_id}/*`: cada identidad de Cognito lee y escribe solo su carpeta. `parse-prescription` lee con permiso propio acotado a `prescriptions/*` y valida el prefijo de la clave.
+- `prescriptions/{entity_id}/*` y `family-voices/{entity_id}/*`: cada identidad de Cognito lee y escribe solo su carpeta.
+- `parse-prescription` lee `prescriptions/*` con permiso propio y valida el prefijo de la clave.
+- `voice-brain` y `media-url` leen `family-voices/*` con permiso propio y emiten URLs prefirmadas tras comprobar la pertenencia al círculo.
 
 ## Funciones
 
@@ -85,7 +99,9 @@ Consecuencias y TODO:
 | `parse-prescription` | Mutation `parsePrescription` | Implementación base (Nova, Converse), sin probar |
 | `voice-brain` | Mutation `voiceBrain` e invocación directa desde `alexa-handler` | Reglas funcionales, Bedrock en TODO |
 | `speak` | Query `speak` | Implementada (Polly), sin probar |
-| `alexa-handler` | Alexa Skills Kit | Implementada, sin probar con dispositivo |
+| `alexa-handler` | Alexa Skills Kit (incluye AudioPlayer) | Implementada, sin probar con dispositivo |
+| `media-url` | Query `voiceUrl` | Implementada, sin probar |
+| `free-books` | Queries/mutations `searchFreeBooks`, `addFreeBook` | Implementada, sin probar |
 | `dailySummary` | AI Kit `a.generation()` (Claude) | Declarada; la UI la llamará |
 
 ## Cerebro de voz compartido
@@ -97,7 +113,11 @@ input:  { elderId, utterance, channel: 'web' | 'alexa', locale: 'es-MX', intentH
 output: { replyText, actions[], intent }
 ```
 
-Intenciones: `CONFIRM_DOSE`, `REFUSE_DOSE`, `LOG_MEAL`, `LOG_WATER`, `REPORT_SYMPTOM`, `ASK_STATUS`, `CALL_FAMILY`, `SMALL_TALK`.
+Intenciones: `CONFIRM_DOSE`, `REFUSE_DOSE`, `LOG_MEAL`, `LOG_WATER`, `REPORT_SYMPTOM`, `ASK_STATUS`, `CALL_FAMILY`, `PLAY_FAMILY_VOICE`, `ASK_BOOK_SUGGESTION`, `RATE_BOOK`, `RESUME_BOOK`, `SMALL_TALK`.
+
+Las acciones `PLAY_AUDIO` llevan `url` (HTTPS), `token` (`fv:<id>` o `bk:<id>:<capítulo>:<offset>`) y `offsetMs`. La web las reproduce con `<audio>`; Alexa las convierte en `AudioPlayer.Play`. Detalle en [ENTERTAINMENT.md](ENTERTAINMENT.md).
+
+Campos opcionales solo para invocación directa (Alexa): `targetId`, `offsetMs`, `excludeId`, `chapterDelta`.
 
 - Un síntoma de alarma (dolor de pecho, caída, falta de aire, sangre) o un pedido de ayuda crea una `Alert` `URGENT`. Otros síntomas y los rechazos de dosis crean una `Alert` `DECISION`.
 - Alexa ya resuelve la intención con su modelo de interacción y la envía como `intentHint`. La frase libre (`CatchAllIntent`) pasa por el clasificador.

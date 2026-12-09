@@ -2,7 +2,7 @@
 
 Web app para familias que cuidan a distancia a una persona mayor. Proyecto para el hackathon AWS "Amplify Your Ideas" (7 dic 2026 – 15 ene 2027), categoría #social-good.
 
-La usuaria real es Zulemom, 86 años, con baja visión, casi siempre en cama. Los cuidadores registran medicina, comida, agua y ánimo en segundos. La familia solo recibe alertas cuando hay que decidir algo, y un resumen diario con IA. Zulemom también puede hablar: desde una tableta (`/zulemom`) o desde un Echo con Alexa.
+La usuaria real es Zulemom, 86 años, con baja visión, casi siempre en cama. Los cuidadores registran medicina, comida, agua y ánimo en segundos. La familia solo recibe alertas cuando hay que decidir algo, y un resumen diario con IA. Zulemom también puede hablar: desde una tableta (`/zulemom`) o desde un Echo con Alexa. Y se entretiene: oye mensajes de voz de sus nietas, recibe sugerencias de audiolibros y retoma libros de dominio público ([docs/ENTERTAINMENT.md](docs/ENTERTAINMENT.md)).
 
 > Estado: scaffold. Las pantallas están casi vacías y varias funciones son stubs (ver "Estado").
 
@@ -12,21 +12,21 @@ AWS Amplify Gen 2 (us-east-1):
 
 - **Frontend**: React + Vite + TypeScript, Amplify UI (`Authenticator`), Amplify Hosting.
 - **Auth**: Cognito con email, grupos `FAMILY` y `CAREGIVER`.
-- **Data**: AppSync + DynamoDB. Modelos: CareCircle, Elder, Medication, DoseEvent, CareLog, Alert, DailySummary, AlexaLink.
-- **Storage**: S3, `prescriptions/{entity_id}/*`.
-- **Funciones**: `check-doses` (cada 15 min), `parse-prescription` (Bedrock Nova), `voice-brain` (cerebro de voz), `speak` (Polly), `alexa-handler`.
+- **Data**: AppSync + DynamoDB. Modelos: CareCircle, Elder, Medication, DoseEvent, CareLog, Alert, DailySummary, AlexaLink, FamilyVoice, ListeningSession, BookSuggestion, BookProgress.
+- **Storage**: S3, `prescriptions/{entity_id}/*` y `family-voices/{entity_id}/*` (MP3).
+- **Funciones**: `check-doses` (cada 15 min), `parse-prescription` (Bedrock Nova), `voice-brain` (cerebro de voz), `speak` (Polly), `alexa-handler` (con AudioPlayer), `media-url`, `free-books` (LibriVox).
 - **IA**: AI Kit `dailySummary` (Bedrock Claude) y Nova.
 
-Diagrama y modelo de autorización: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Skill de Alexa: [docs/ALEXA.md](docs/ALEXA.md). Prueba del Amplify skill: [docs/AGENT_TOOLKIT_PROOF.md](docs/AGENT_TOOLKIT_PROOF.md).
+Diagrama y modelo de autorización: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Skill de Alexa: [docs/ALEXA.md](docs/ALEXA.md). Entretenimiento: [docs/ENTERTAINMENT.md](docs/ENTERTAINMENT.md). Prueba del Amplify skill: [docs/AGENT_TOOLKIT_PROOF.md](docs/AGENT_TOOLKIT_PROOF.md).
 
 ## Rutas
 
 | Ruta | Para quién | Qué es |
 |---|---|---|
 | `/hoy` | Cuidador | Botones grandes, alto contraste |
-| `/familia` | Familia | Dashboard, vinculación de Alexa |
+| `/familia` | Familia | Voces de la familia, estante de libros, libros libres, minutos escuchados, vinculación de Alexa |
 | `/medicinas` | Familia | Medicinas y recetas |
-| `/zulemom` | Zulemom (tableta) | Botón gigante "Hablar" |
+| `/zulemom` | Zulemom (tableta) | Botones gigantes "Hablar" y "Escuchar a mi familia" |
 
 ## Requisitos
 
@@ -70,6 +70,7 @@ npx tsc -p amplify --noEmit    # backend (requiere haber corrido el sandbox una 
 | Cognito | < 50 usuarios | $0 |
 | AppSync + DynamoDB | miles de operaciones | ~$0 a unos centavos |
 | Lambda | `check-doses` ~2 900 ejecuciones/mes | $0 |
+| S3 (voces, recetas) | unos MB | $0 |
 | Bedrock (Nova + Claude) | cientos de llamadas cortas | ~$1 |
 | Polly neural | ~100 frases cortas/día | ~$1 a $3 (5 M de caracteres gratis el primer año) |
 
@@ -85,6 +86,10 @@ Bedrock y Polly no tienen free tier equivalente a los demás servicios: ponles u
 | `speak`, `alexa-handler`, `parse-prescription` | Implementadas, sin probar |
 | `check-doses` | Stub |
 | `/hoy`, `/medicinas`, alertas y resumen en `/familia` | Vacías (TODO) |
+| Voces de la familia (grabar, MP3, reproducir en web y Alexa) | Implementado, sin probar contra AWS ni en un Echo |
+| Estante de Zulemom (sugerencias, anuncio, calificar) | Implementado, sin probar |
+| Libros libres LibriVox (buscar, agregar, retomar) | Implementado; encolado de capítulos y redirecciones de archive.org pendientes |
+| Resumen diario con minutos escuchados | Pendiente (el resumen no está cableado) |
 | Recordatorios con Alexa Reminders | Fase 2, documentado |
 
 ## Pasos manuales
@@ -97,6 +102,10 @@ Bedrock y Polly no tienen free tier equivalente a los demás servicios: ponles u
 6. Alexa: crear la skill en developer.amazon.com, copiar su Skill ID a `ALEXA_SKILL_ID`, redeploy ([docs/ALEXA.md](docs/ALEXA.md)).
 7. Crear usuarios y asignarlos a los grupos `FAMILY` / `CAREGIVER` (Cognito), y crear el primer CareCircle y Elder.
 8. Presupuesto en AWS Budgets.
+9. Voces de la familia: dar permiso de micrófono al navegador en la tableta y en los teléfonos que graben (HTTPS requerido).
+10. Audible: comprar los libros en la cuenta de Amazon del Echo de Zulemom. La app no puede hacerlo ni comprobarlo.
+11. Alexa: después de actualizar `skill.json` (interfaz `AUDIO_PLAYER`) y el modelo, volver a guardar y construir la skill, y probar en un Echo real la reproducción de libros de archive.org.
+12. Revisar la licencia de cada libro libre antes de usarlo fuera de EE. UU.
 
 ## Licencia
 

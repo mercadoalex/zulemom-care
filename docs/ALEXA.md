@@ -15,10 +15,27 @@ Archivos: `alexa-skill/skill-package/skill.json`, `alexa-skill/skill-package/mod
 | "me siento mal" | ReportSymptomIntent | `REPORT_SYMPTOM` |
 | "qué me toca" / "cómo voy hoy" | AskStatusIntent | `ASK_STATUS` |
 | "necesito ayuda" | CallFamilyIntent | `CALL_FAMILY` (alerta URGENT) |
+| "quiero oír a mi familia" / "pon a Sofi" / "qué me mandaron" | PlayFamilyVoiceIntent (slot `who`, `AMAZON.SearchQuery`) | `PLAY_FAMILY_VOICE`, reproduce el audio |
+| "qué libro me recomendaron" | AskBookSuggestionIntent | `ASK_BOOK_SUGGESTION` |
+| "me gustó" / "no me gustó" | RateBookLikedIntent / RateBookDislikedIntent | `RATE_BOOK` (alerta INFO) |
+| "sigue con mi libro" | ResumeBookIntent | `RESUME_BOOK` |
+| pausa, sigue, siguiente | AMAZON.PauseIntent / ResumeIntent / NextIntent | controles de AudioPlayer |
+| "sí" / "no" | AMAZON.YesIntent / NoIntent | responde a "¿quieres oírlo?" |
 | "dile {frase}" | CatchAllIntent (`AMAZON.SearchQuery`) | clasificador del cerebro |
 | "mi código es 123456" | LinkIntent | vincula el dispositivo |
 
 Invocación: "Alexa, abre mi cuidadora". Si prefieres otra, cambia `invocationName` en `es-MX.json` (por ejemplo "zulemom"; debe cumplir las reglas de nombres de invocación).
+
+## Audio (AudioPlayer)
+
+`skill.json` declara la interfaz `AUDIO_PLAYER`; sin ella Alexa rechaza las directivas de audio. Si cambia el manifiesto en una skill ya creada, hay que volver a guardar el modelo y reconstruirlo.
+
+- Al abrir la skill: si hay una voz de la familia sin escuchar, dice "Sofi te mandó un mensaje. ¿Quieres oírlo?" y espera un "sí". Si no, anuncia la sugerencia de libro más reciente.
+- Reproducir: la respuesta lleva voz ("Te habla Sofi, tu nieta.") y una directiva `AudioPlayer.Play` con la URL prefirmada de S3 (HTTPS, 1 hora, generada en el momento). Con `Play` la sesión termina.
+- Pausa y reanudar: Alexa devuelve `token` y `offsetInMilliseconds` en `context.AudioPlayer`; la skill pide una URL nueva con ese offset.
+- Eventos `AudioPlayer.*`: no admiten voz. `PlaybackStopped` y `PlaybackFinished` guardan el progreso de libros (`BookProgress`) y registran la escucha. `PlaybackFailed` se registra en CloudWatch.
+- Audible: no se reproduce desde la skill. "Alexa, lee <título>" lo atiende Alexa de forma nativa con la biblioteca de la cuenta Amazon del Echo.
+- Pendiente: encolar el siguiente capítulo en `PlaybackNearlyFinished`; verificar que Alexa siga la redirección de `archive.org` (ver [ENTERTAINMENT.md](ENTERTAINMENT.md)).
 
 ## Paso 1: desplegar el backend y obtener el ARN
 
