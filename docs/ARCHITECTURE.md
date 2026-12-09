@@ -19,7 +19,7 @@ flowchart LR
   C --> W
   F --> W
 
-  W -->|AppSync, JWT Cognito| D[("Data: DynamoDB<br/>CareCircle, Elder, Medication,<br/>DoseEvent, CareLog, Alert,<br/>DailySummary, AlexaLink,<br/>FamilyVoice, ListeningSession,<br/>BookSuggestion, BookProgress,<br/>PhoneContact, CallLog")]
+  W -->|AppSync, JWT Cognito| D[("Data: DynamoDB<br/>CareCircle, Elder, Medication,<br/>DoseEvent, CareLog, Alert,<br/>DailySummary, AlexaLink,<br/>FamilyVoice, ListeningSession,<br/>BookSuggestion, BookProgress,<br/>TvRoutine,<br/>PhoneContact, CallLog")]
   W -->|mutation voiceBrain| VB["Lambda voice-brain<br/>cerebro compartido"]
   W -->|query speak| SP["Lambda speak"]
   W -->|mutation parsePrescription| PP["Lambda parse-prescription"]
@@ -51,6 +51,13 @@ flowchart LR
   AST["Asterisk en casa<br/>HT813 + Telmex"] -->|"token en SSM<br/>phone-authorizer"| PB
   W <-->|"WSS, SIP.js<br/>solo red local"| AST
 
+  F2["Familia<br/>/familia Tele"] -->|"TvRoutine: frase y hora"| D
+  D -->|"programa del día"| W
+  VB -->|"BORED_SUGGEST: UNA sugerencia<br/>ASK_TV_SCHEDULE"| D
+  EC -->|"Alexa, quiero ver las noticias"| RT["Rutina de Alexa<br/>(la creó la familia)"]
+  RT -->|"HDMI-CEC"| FTV["Fire TV + tele"]
+  AH -.->|"sugiere la frase,<br/>no controla el Fire TV"| EC
+
   CD["Lambda check-doses<br/>cada 15 min"] --> D
   D -->|Alert DECISION / URGENT| F
 ```
@@ -78,7 +85,7 @@ Solución elegida: cada registro lleva dos listas de identidades de Cognito (`su
 | DoseEvent | create, read, update |
 | CareLog | create, read |
 | Alert | create, read |
-| PhoneContact, CallLog | read |
+| PhoneContact, CallLog, TvRoutine | read |
 | FamilyVoice | read, update (hoy sin limitar a playCount) |
 | ListeningSession | create, read |
 | CareCircle, Elder, Medication, DailySummary, AlexaLink, BookSuggestion, BookProgress | read |
@@ -120,7 +127,7 @@ input:  { elderId, utterance, channel: 'web' | 'alexa', locale: 'es-MX', intentH
 output: { replyText, actions[], intent }
 ```
 
-Intenciones: `CONFIRM_DOSE`, `REFUSE_DOSE`, `LOG_MEAL`, `LOG_WATER`, `REPORT_SYMPTOM`, `ASK_STATUS`, `CALL_FAMILY`, `PLAY_FAMILY_VOICE`, `ASK_BOOK_SUGGESTION`, `RATE_BOOK`, `RESUME_BOOK`, `ANSWER_CALL`, `DECLINE_CALL`, `HANG_UP`, `SMALL_TALK`. Las tres últimas de llamada solo se activan con `context` = `incoming_call` o `in_call`.
+Intenciones: `CONFIRM_DOSE`, `REFUSE_DOSE`, `LOG_MEAL`, `LOG_WATER`, `REPORT_SYMPTOM`, `ASK_STATUS`, `CALL_FAMILY`, `PLAY_FAMILY_VOICE`, `ASK_BOOK_SUGGESTION`, `RATE_BOOK`, `RESUME_BOOK`, `BORED_SUGGEST`, `ASK_TV_SCHEDULE`, `ANSWER_CALL`, `DECLINE_CALL`, `HANG_UP`, `SMALL_TALK`. Las tres últimas de llamada solo se activan con `context` = `incoming_call` o `in_call`.
 
 Las acciones `PLAY_AUDIO` llevan `url` (HTTPS), `token` (`fv:<id>` o `bk:<id>:<capítulo>:<offset>`) y `offsetMs`. La web las reproduce con `<audio>`; Alexa las convierte en `AudioPlayer.Play`. Detalle en [ENTERTAINMENT.md](ENTERTAINMENT.md).
 
@@ -129,6 +136,12 @@ Campos opcionales solo para invocación directa (Alexa): `targetId`, `offsetMs`,
 - Un síntoma de alarma (dolor de pecho, caída, falta de aire, sangre) o un pedido de ayuda crea una `Alert` `URGENT`. Otros síntomas y los rechazos de dosis crean una `Alert` `DECISION`.
 - Alexa ya resuelve la intención con su modelo de interacción y la envía como `intentHint`. La frase libre (`CatchAllIntent`) pasa por el clasificador.
 - Hoy el clasificador son reglas con regex. El paso a Bedrock Nova está marcado con TODO y el permiso IAM ya existe.
+
+## Tele
+
+Una skill personalizada no puede controlar el Fire TV. La familia crea Rutinas de Alexa en la app de Alexa; nuestra app registra la frase (`TvRoutine`) y se la sugiere a Zulemom: en `/zulemom` a la hora del programa, al abrir la skill de Alexa y cuando dice que está aburrida. Detalle en [TV.md](TV.md).
+
+Horas de programas: siempre en `America/Mexico_City` (`amplify/functions/shared/tv.ts`, compartido por backend y web).
 
 ## Vinculación de Alexa
 

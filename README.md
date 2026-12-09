@@ -2,7 +2,7 @@
 
 Web app para familias que cuidan a distancia a una persona mayor. Proyecto para el hackathon AWS "Amplify Your Ideas" (7 dic 2026 – 15 ene 2027), categoría #social-good.
 
-La usuaria real es Zulemom, 86 años, con baja visión, casi siempre en cama. Los cuidadores registran medicina, comida, agua y ánimo en segundos. La familia solo recibe alertas cuando hay que decidir algo, y un resumen diario con IA. Zulemom también puede hablar: desde una tableta (`/zulemom`) o desde un Echo con Alexa. Y se entretiene: oye mensajes de voz de sus nietas, recibe sugerencias de audiolibros y retoma libros de dominio público ([docs/ENTERTAINMENT.md](docs/ENTERTAINMENT.md)). Prototipo de teléfono: la tableta contesta llamadas del teléfono fijo solo cuando ella dice "contesta" ([docs/TELEPHONY.md](docs/TELEPHONY.md)).
+La usuaria real es Zulemom, 86 años, con baja visión, casi siempre en cama. Los cuidadores registran medicina, comida, agua y ánimo en segundos. La familia solo recibe alertas cuando hay que decidir algo, y un resumen diario con IA. Zulemom también puede hablar: desde una tableta (`/zulemom`) o desde un Echo con Alexa. Y se entretiene: oye mensajes de voz de sus nietas, recibe sugerencias de audiolibros y retoma libros de dominio público ([docs/ENTERTAINMENT.md](docs/ENTERTAINMENT.md)). Tele: la familia crea Rutinas de Alexa para el Fire TV y la app se las sugiere ([docs/TV.md](docs/TV.md)). Prototipo de teléfono: la tableta contesta llamadas del teléfono fijo solo cuando ella dice "contesta" ([docs/TELEPHONY.md](docs/TELEPHONY.md)).
 
 > Estado: scaffold. Las pantallas están casi vacías y varias funciones son stubs (ver "Estado").
 
@@ -12,12 +12,12 @@ AWS Amplify Gen 2 (us-east-1):
 
 - **Frontend**: React + Vite + TypeScript, Amplify UI (`Authenticator`), Amplify Hosting.
 - **Auth**: Cognito con email, grupos `FAMILY` y `CAREGIVER`.
-- **Data**: AppSync + DynamoDB. Modelos: CareCircle, Elder, Medication, DoseEvent, CareLog, Alert, DailySummary, AlexaLink, FamilyVoice, ListeningSession, BookSuggestion, BookProgress, PhoneContact, CallLog.
+- **Data**: AppSync + DynamoDB. Modelos: CareCircle, Elder, Medication, DoseEvent, CareLog, Alert, DailySummary, AlexaLink, FamilyVoice, ListeningSession, BookSuggestion, BookProgress, TvRoutine, PhoneContact, CallLog.
 - **Storage**: S3, `prescriptions/{entity_id}/*` y `family-voices/{entity_id}/*` (MP3).
 - **Funciones**: `check-doses` (cada 15 min), `parse-prescription` (Bedrock Nova), `voice-brain` (cerebro de voz), `speak` (Polly), `alexa-handler` (con AudioPlayer), `media-url`, `free-books` (LibriVox), `phone-bridge` y `phone-authorizer` (telefonía).
 - **IA**: AI Kit `dailySummary` (Bedrock Claude) y Nova.
 
-Diagrama y modelo de autorización: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Skill de Alexa: [docs/ALEXA.md](docs/ALEXA.md). Entretenimiento: [docs/ENTERTAINMENT.md](docs/ENTERTAINMENT.md). Telefonía: [docs/TELEPHONY.md](docs/TELEPHONY.md). Prueba del Amplify skill: [docs/AGENT_TOOLKIT_PROOF.md](docs/AGENT_TOOLKIT_PROOF.md).
+Diagrama y modelo de autorización: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Skill de Alexa: [docs/ALEXA.md](docs/ALEXA.md). Entretenimiento: [docs/ENTERTAINMENT.md](docs/ENTERTAINMENT.md). Telefonía: [docs/TELEPHONY.md](docs/TELEPHONY.md). Tele: [docs/TV.md](docs/TV.md). Prueba del Amplify skill: [docs/AGENT_TOOLKIT_PROOF.md](docs/AGENT_TOOLKIT_PROOF.md).
 
 ## Rutas
 
@@ -90,6 +90,7 @@ Bedrock y Polly no tienen free tier equivalente a los demás servicios: ponles u
 | Estante de Zulemom (sugerencias, anuncio, calificar) | Implementado, sin probar |
 | Libros libres LibriVox (buscar, agregar, retomar) | Implementado; encolado de capítulos y redirecciones de archive.org pendientes |
 | Resumen diario con minutos escuchados | Pendiente (el resumen no está cableado) |
+| Tele (rutinas de Alexa registradas, programa del día, "estoy aburrida") | Implementado, sin probar contra AWS ni con un Fire TV. La skill NO controla el Fire TV |
 | Telefonía (contestar con la voz, contactos, llamadas) | Prototipo detrás de `VITE_ENABLE_PHONE`; sin probar con Asterisk ni HT813 |
 | Recordatorios con Alexa Reminders | Fase 2, documentado |
 
@@ -108,6 +109,7 @@ Bedrock y Polly no tienen free tier equivalente a los demás servicios: ponles u
 11. Alexa: después de actualizar `skill.json` (interfaz `AUDIO_PLAYER`) y el modelo, volver a guardar y construir la skill, y probar en un Echo real la reproducción de libros de archive.org.
 12. Revisar la licencia de cada libro libre antes de usarlo fuera de EE. UU.
 13. Telefonía (opcional): comprar el HT813, preparar la Pi con `telephony/`, crear el token en SSM y activar `VITE_ENABLE_PHONE=true`. Ver `docs/TELEPHONY.md` (incluye la lista de compras y el plan de pruebas).
+14. Tele: activar HDMI-CEC en la tele y en el Fire TV, crear las Rutinas en la app de Alexa y registrarlas en `/familia > Tele` con la misma frase (guía en `docs/TV.md`). Si la tele usa cable o Izzi con caja propia, probablemente no se pueda controlar.
 
 ## Licencia
 

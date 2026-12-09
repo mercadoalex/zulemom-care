@@ -21,6 +21,8 @@ Archivos: `alexa-skill/skill-package/skill.json`, `alexa-skill/skill-package/mod
 | "sigue con mi libro" | ResumeBookIntent | `RESUME_BOOK` |
 | pausa, sigue, siguiente | AMAZON.PauseIntent / ResumeIntent / NextIntent | controles de AudioPlayer |
 | "sí" / "no" | AMAZON.YesIntent / NoIntent | responde a "¿quieres oírlo?" |
+| "estoy aburrida" / "qué hago" / "quiero ver la tele" | BoredIntent | `BORED_SUGGEST` (una sugerencia) |
+| "qué hay hoy en la tele" / "a qué hora es mi novela" | AskTvScheduleIntent | `ASK_TV_SCHEDULE` |
 | "dile {frase}" | CatchAllIntent (`AMAZON.SearchQuery`) | clasificador del cerebro |
 | "mi código es 123456" | LinkIntent | vincula el dispositivo |
 
@@ -30,7 +32,9 @@ Invocación: "Alexa, abre mi cuidadora". Si prefieres otra, cambia `invocationNa
 
 `skill.json` declara la interfaz `AUDIO_PLAYER`; sin ella Alexa rechaza las directivas de audio. Si cambia el manifiesto en una skill ya creada, hay que volver a guardar el modelo y reconstruirlo.
 
-- Al abrir la skill: si hay una voz de la familia sin escuchar, dice "Sofi te mandó un mensaje. ¿Quieres oírlo?" y espera un "sí". Si no, anuncia la sugerencia de libro más reciente.
+- Al abrir la skill, prioridades: (1) es hora de una medicina, (2) voz nueva de la familia ("Sofi te mandó un mensaje. ¿Quieres oírlo?", espera un "sí"), (3) un programa de tele en los próximos 15 minutos, (4) libro sugerido, (5) saludo normal.
+- Cuando la respuesta pide decir una frase "Alexa, ..." (rutina de tele o "Alexa, lee ..."), la skill cierra la sesión para que esa frase la atienda Alexa. Ver [TV.md](TV.md).
+- La skill no controla el Fire TV; solo sugiere la frase de la Rutina que creó la familia.
 - Reproducir: la respuesta lleva voz ("Te habla Sofi, tu nieta.") y una directiva `AudioPlayer.Play` con la URL prefirmada de S3 (HTTPS, 1 hora, generada en el momento). Con `Play` la sesión termina.
 - Pausa y reanudar: Alexa devuelve `token` y `offsetInMilliseconds` en `context.AudioPlayer`; la skill pide una URL nueva con ese offset.
 - Eventos `AudioPlayer.*`: no admiten voz. `PlaybackStopped` y `PlaybackFinished` guardan el progreso de libros (`BookProgress`) y registran la escucha. `PlaybackFailed` se registra en CloudWatch.
