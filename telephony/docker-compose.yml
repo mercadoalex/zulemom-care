@@ -1,0 +1,21 @@
+# Opcional. Requiere network_mode: host (RTP usa muchos puertos UDP; con NAT de Docker el audio falla).
+# Antes: copia asterisk/*.conf a ./conf, crea ./conf/bridge.env y los certificados en ./keys.
+services:
+  asterisk:
+    build: .
+    network_mode: host
+    restart: unless-stopped
+    volumes:
+      - ./conf/pjsip.conf:/etc/asterisk/pjsip.conf:ro
+      - ./conf/extensions.conf:/etc/asterisk/extensions.conf:ro
+      - ./conf/http.conf:/etc/asterisk/http.conf:ro
+      - ./conf/rtp.conf:/etc/asterisk/rtp.conf:ro
+      - ./conf/voicemail.conf:/etc/asterisk/voicemail.conf:ro
+      - ./conf/logger.conf:/etc/asterisk/logger.conf:ro
+      - ./conf/bridge.env:/etc/asterisk/bridge.env:ro
+      - ./keys:/etc/asterisk/keys:ro
+      - voicemail:/var/spool/asterisk/voicemail
+      - logs:/var/log/asterisk
+volumes:
+  voicemail:
+  logs:

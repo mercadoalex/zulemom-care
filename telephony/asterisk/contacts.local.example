@@ -1,0 +1,3 @@
+# Respaldo local si no hay internet: E164|Nombre|Parentesco|lista_blanca(1/0)
+# Cópialo a /etc/asterisk/contacts.local. TODO: sincronizarlo automáticamente desde la app.
++525512345678|Alejandro|hijo|1
