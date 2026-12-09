@@ -1,0 +1,115 @@
+# Arquitectura
+
+## Diagrama
+
+```mermaid
+flowchart LR
+  subgraph Usuarios
+    Z["Zulemom<br/>Tableta /zulemom"]
+    C["Cuidador<br/>/hoy"]
+    F["Familia<br/>/familia, /medicinas"]
+    A["Echo + Alexa<br/>skill es-MX"]
+  end
+
+  subgraph Amplify Hosting
+    W["React + Vite SPA<br/>Amplify UI Authenticator"]
+  end
+
+  Z --> W
+  C --> W
+  F --> W
+
+  W -->|AppSync, JWT Cognito| D[("Data: DynamoDB<br/>CareCircle, Elder, Medication,<br/>DoseEvent, CareLog, Alert,<br/>DailySummary, AlexaLink")]
+  W -->|mutation voiceBrain| VB["Lambda voice-brain<br/>cerebro compartido"]
+  W -->|query speak| SP["Lambda speak"]
+  W -->|mutation parsePrescription| PP["Lambda parse-prescription"]
+  W -->|generation dailySummary| AI["AI Kit<br/>Bedrock Claude"]
+  W -->|subida de fotos| S3[("S3<br/>prescriptions/{entity_id}/*")]
+
+  A -->|Alexa Skills Kit| AH["Lambda alexa-handler<br/>valida skill ID"]
+  AH -->|Invoke, channel alexa| VB
+  AH -->|AlexaLink: deviceId a elderId| D
+
+  VB -->|clasifica intención| BR["Bedrock<br/>Nova"]
+  VB -->|DoseEvent, CareLog, Alert| D
+  SP --> PO["Amazon Polly<br/>es-MX neural"]
+  PP --> BR
+  PP --> S3
+
+  CD["Lambda check-doses<br/>cada 15 min"] --> D
+  D -->|Alert DECISION / URGENT| F
+```
+
+Las alertas llegan a la familia por el dashboard `/familia` (lectura de `Alert`).
+Notificaciones push, SMS o email quedan como trabajo futuro.
+
+## Autenticación
+
+Cognito con email. Dos grupos globales: `FAMILY` y `CAREGIVER`. Sirven para enrutar la UI y proteger las operaciones sin registro (`parsePrescription`, `voiceBrain`, `speak`).
+
+## Autorización de datos: multi-owner con listas de miembros
+
+Problema: un grupo de Cognito es global. Una regla `allow.group('FAMILY')` en un modelo daría a todas las familias acceso a los datos de todas las demás.
+
+Solución elegida: cada registro lleva dos listas de identidades de Cognito (`sub::username`):
+
+| Campo | Regla | Permisos |
+|---|---|---|
+| `familyMembers` | `allow.ownersDefinedIn('familyMembers')` | CRUD completo |
+| `caregiverMembers` | `allow.ownersDefinedIn('caregiverMembers').to([...])` | Limitado (tabla siguiente) |
+
+| Modelo | CAREGIVER puede |
+|---|---|
+| DoseEvent | create, read, update |
+| CareLog | create, read |
+| Alert | create, read |
+| CareCircle, Elder, Medication, DailySummary, AlexaLink | read |
+
+Las listas se copian del `CareCircle` a cada registro hijo al crearlo (desnormalización). Todo registro lleva además `careCircleId`.
+
+Consecuencias y TODO:
+- Alta o baja de un miembro exige actualizar las listas de todos los registros del círculo. Pendiente: función de invitación que lo haga por lote.
+- Pendiente: asignar el grupo Cognito (`FAMILY` o `CAREGIVER`) al registrarse (trigger post-confirmación o alta manual en la consola).
+- Las funciones Lambda acceden por IAM (`allow.resource(...)` a nivel de schema), que se salta las reglas por registro. `voice-brain` compensa verificando a mano que quien llama sea miembro del círculo del `Elder`.
+- Alternativa descartada: un grupo Cognito por círculo (`groupsDefinedIn`). Limita el número de grupos y obliga a administrar Cognito en cada alta.
+
+## Almacenamiento
+
+`prescriptions/{entity_id}/*`: cada identidad de Cognito lee y escribe solo su carpeta. `parse-prescription` lee con permiso propio acotado a `prescriptions/*` y valida el prefijo de la clave.
+
+## Funciones
+
+| Función | Disparador | Estado |
+|---|---|---|
+| `check-doses` | EventBridge cada 15 min | Stub con TODO |
+| `parse-prescription` | Mutation `parsePrescription` | Implementación base (Nova, Converse), sin probar |
+| `voice-brain` | Mutation `voiceBrain` e invocación directa desde `alexa-handler` | Reglas funcionales, Bedrock en TODO |
+| `speak` | Query `speak` | Implementada (Polly), sin probar |
+| `alexa-handler` | Alexa Skills Kit | Implementada, sin probar con dispositivo |
+| `dailySummary` | AI Kit `a.generation()` (Claude) | Declarada; la UI la llamará |
+
+## Cerebro de voz compartido
+
+Contrato (ver `amplify/functions/voice-brain/types.ts`):
+
+```ts
+input:  { elderId, utterance, channel: 'web' | 'alexa', locale: 'es-MX', intentHint? }
+output: { replyText, actions[], intent }
+```
+
+Intenciones: `CONFIRM_DOSE`, `REFUSE_DOSE`, `LOG_MEAL`, `LOG_WATER`, `REPORT_SYMPTOM`, `ASK_STATUS`, `CALL_FAMILY`, `SMALL_TALK`.
+
+- Un síntoma de alarma (dolor de pecho, caída, falta de aire, sangre) o un pedido de ayuda crea una `Alert` `URGENT`. Otros síntomas y los rechazos de dosis crean una `Alert` `DECISION`.
+- Alexa ya resuelve la intención con su modelo de interacción y la envía como `intentHint`. La frase libre (`CatchAllIntent`) pasa por el clasificador.
+- Hoy el clasificador son reglas con regex. El paso a Bedrock Nova está marcado con TODO y el permiso IAM ya existe.
+
+## Vinculación de Alexa
+
+Sin account linking OAuth. La familia genera un código de 6 dígitos en `/familia` (registro `AlexaLink` en estado `PENDING`, vence en 15 min). El cuidador lo dicta una vez a Alexa. `alexa-handler` guarda `deviceId` y `alexaUserId`, y el estado pasa a `LINKED`. Detalle en `docs/ALEXA.md`.
+
+## Seguridad
+
+- El skill ID es `eventSourceToken` del permiso `lambda:InvokeFunction` para `alexa-appkit.amazon.com`, y `alexa-handler` lo vuelve a comprobar en cada evento (falla cerrado si falta).
+- Pendiente: limitar intentos de código por dispositivo.
+- No se versionan secretos ni `amplify_outputs.json`.
+- Datos de salud de una persona real: antes de producción, revisar privacidad, consentimiento y cifrado con clave propia (KMS).

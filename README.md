@@ -1,0 +1,103 @@
+# zulemom-care
+
+Web app para familias que cuidan a distancia a una persona mayor. Proyecto para el hackathon AWS "Amplify Your Ideas" (7 dic 2026 – 15 ene 2027), categoría #social-good.
+
+La usuaria real es Zulemom, 86 años, con baja visión, casi siempre en cama. Los cuidadores registran medicina, comida, agua y ánimo en segundos. La familia solo recibe alertas cuando hay que decidir algo, y un resumen diario con IA. Zulemom también puede hablar: desde una tableta (`/zulemom`) o desde un Echo con Alexa.
+
+> Estado: scaffold. Las pantallas están casi vacías y varias funciones son stubs (ver "Estado").
+
+## Arquitectura
+
+AWS Amplify Gen 2 (us-east-1):
+
+- **Frontend**: React + Vite + TypeScript, Amplify UI (`Authenticator`), Amplify Hosting.
+- **Auth**: Cognito con email, grupos `FAMILY` y `CAREGIVER`.
+- **Data**: AppSync + DynamoDB. Modelos: CareCircle, Elder, Medication, DoseEvent, CareLog, Alert, DailySummary, AlexaLink.
+- **Storage**: S3, `prescriptions/{entity_id}/*`.
+- **Funciones**: `check-doses` (cada 15 min), `parse-prescription` (Bedrock Nova), `voice-brain` (cerebro de voz), `speak` (Polly), `alexa-handler`.
+- **IA**: AI Kit `dailySummary` (Bedrock Claude) y Nova.
+
+Diagrama y modelo de autorización: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Skill de Alexa: [docs/ALEXA.md](docs/ALEXA.md). Prueba del Amplify skill: [docs/AGENT_TOOLKIT_PROOF.md](docs/AGENT_TOOLKIT_PROOF.md).
+
+## Rutas
+
+| Ruta | Para quién | Qué es |
+|---|---|---|
+| `/hoy` | Cuidador | Botones grandes, alto contraste |
+| `/familia` | Familia | Dashboard, vinculación de Alexa |
+| `/medicinas` | Familia | Medicinas y recetas |
+| `/zulemom` | Zulemom (tableta) | Botón gigante "Hablar" |
+
+## Requisitos
+
+- Node.js 22 y npm.
+- Cuenta AWS con credenciales configuradas (`aws sts get-caller-identity`) y región `us-east-1`.
+- Región con acceso a Bedrock (Nova y Claude) y Polly.
+
+## Correr en local
+
+```bash
+npm ci
+export AWS_REGION=us-east-1
+npx ampx sandbox          # despliega un backend personal y genera amplify_outputs.json
+# en otra terminal:
+npm run dev
+```
+
+Sin `amplify_outputs.json` la app compila y muestra un aviso de configuración. Con la skill de Alexa, arranca el sandbox con `ALEXA_SKILL_ID=... npx ampx sandbox` (ver [docs/ALEXA.md](docs/ALEXA.md)).
+
+Comprobaciones:
+
+```bash
+npm run build                  # frontend
+npx tsc -p amplify --noEmit    # backend (requiere haber corrido el sandbox una vez: genera .amplify/generated)
+```
+
+## Desplegar en Amplify Hosting
+
+1. Sube el repo a GitHub.
+2. Amplify console > **Create new app** > GitHub > elige repo y rama `main`. Amplify detecta `amplify.yml`.
+3. Si la consola pide un rol de servicio, créalo con la política `AmplifyBackendDeployFullAccess`.
+4. En **Environment variables** añade `ALEXA_SKILL_ID` (cuando tengas la skill).
+5. En **Rewrites and redirects** añade una regla SPA: origen `</^[^.]+$|\.(?!(css|gif|ico|jpg|js|png|txt|svg|woff|woff2|ttf|map|json|webp|mp3)$)([^.]+$)/>`, destino `/index.html`, tipo `200 (Rewrite)`.
+6. Guarda y despliega.
+
+## Estimación de costos (placeholder, a validar con la calculadora de AWS)
+
+| Servicio | Supuesto | Costo mensual aprox. |
+|---|---|---|
+| Amplify Hosting | build y tráfico bajos | dentro del free tier |
+| Cognito | < 50 usuarios | $0 |
+| AppSync + DynamoDB | miles de operaciones | ~$0 a unos centavos |
+| Lambda | `check-doses` ~2 900 ejecuciones/mes | $0 |
+| Bedrock (Nova + Claude) | cientos de llamadas cortas | ~$1 |
+| Polly neural | ~100 frases cortas/día | ~$1 a $3 (5 M de caracteres gratis el primer año) |
+
+Bedrock y Polly no tienen free tier equivalente a los demás servicios: ponles un presupuesto en AWS Budgets.
+
+## Estado
+
+| Pieza | Estado |
+|---|---|
+| Auth, Data, Storage, rutas | Listas |
+| Modo Zulemom (voz, Polly, recordatorio) | Implementado, sin probar contra backend |
+| `voice-brain` | Reglas funcionales; Bedrock en TODO |
+| `speak`, `alexa-handler`, `parse-prescription` | Implementadas, sin probar |
+| `check-doses` | Stub |
+| `/hoy`, `/medicinas`, alertas y resumen en `/familia` | Vacías (TODO) |
+| Recordatorios con Alexa Reminders | Fase 2, documentado |
+
+## Pasos manuales
+
+1. Instalar el Amplify skill en el AWS Agent Toolkit y capturar la prueba (ver `docs/AGENT_TOOLKIT_PROOF.md`).
+2. Credenciales AWS y región `us-east-1`; en una cuenta nueva, bootstrap de CDK desde la consola de Amplify.
+3. Bedrock > **Model access / Model catalog**: probar Nova Lite y Claude 3.5 Haiku (o el modelo que elijas) una vez en el playground. Algunos Claude piden un formulario de uso.
+4. Polly: comprobar que la voz neural es-MX (`Mia`) está disponible en la región.
+5. Conectar el repo de GitHub en Amplify Hosting (sección anterior).
+6. Alexa: crear la skill en developer.amazon.com, copiar su Skill ID a `ALEXA_SKILL_ID`, redeploy ([docs/ALEXA.md](docs/ALEXA.md)).
+7. Crear usuarios y asignarlos a los grupos `FAMILY` / `CAREGIVER` (Cognito), y crear el primer CareCircle y Elder.
+8. Presupuesto en AWS Budgets.
+
+## Licencia
+
+Código original creado para el hackathon. El directorio `.kiro/skills/aws-amplify` es una copia del skill oficial de AWS (repo `aws/agent-toolkit-for-aws`) y conserva su licencia.
