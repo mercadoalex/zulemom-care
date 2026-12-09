@@ -24,7 +24,7 @@ const BORED = /(estoy|ando|me siento|me tiene) (muy |tan )?aburrid[ao]|\bme abur
 const ASK_TV = /(que|cual) (hay|dan|pasan|ponen|programa)[a-z ]*(tele|television|hoy)|que hay hoy en la tele|a que hora (es|son|empieza|empiezan|sale|salen|me toca|dan|pasan) (mi |el |la |las |los )?(novela|noticias|noticiero|programa|pelicula|musica|tele)|programa de hoy|que me toca ver|mi programa de hoy/;
 export const SYMPTOM = /(me duele|dolor|mareo|mareada|nausea|vomit|fiebre|tos |me siento mal|me siento rara|me siento muy|no puedo respirar|me falta el aire|me cai|sangre|desmay)/;
 /** Síntomas de alarma: generan Alert URGENT. */
-export const ALARM = /(dolor de pecho|me duele el pecho|no puedo respirar|me falta el aire|me cai|desmay|sangre|no me puedo (mover|levantar)|mareo fuerte|muy mal)/;
+export const ALARM = /((dolor|duele|duelen|duele mucho|opresion|presion)[a-z ]{0,25}(pecho|corazon)|(pecho|corazon)[a-z ]{0,15}(dolor|duele)|no puedo respirar|me falta el aire|me cai|desmay|sangre|no me puedo (mover|levantar)|mareo fuerte|muy mal)/;
 
 /**
  * Clasificador por reglas (stub).
