@@ -108,7 +108,7 @@ Consecuencias y TODO:
 
 | Función | Disparador | Estado |
 |---|---|---|
-| `check-doses` | EventBridge cada 15 min | Stub con TODO |
+| `check-doses` | EventBridge cada 15 min | Genera los DoseEvent del día a partir de `Medication.schedule` (hora de CDMX, guardados en UTC), marca MISSED a los 30 min y crea una Alert DECISION. Sin probar |
 | `parse-prescription` | Mutation `parsePrescription` | Implementación base (Nova, Converse), sin probar |
 | `voice-brain` | Mutation `voiceBrain` e invocación directa desde `alexa-handler` | Reglas funcionales, Bedrock en TODO |
 | `speak` | Query `speak` | Implementada (Polly), sin probar |
@@ -154,3 +154,12 @@ Sin account linking OAuth. La familia genera un código de 6 dígitos en `/famil
 - Telefonía: Asterisk se autentica con un token (SSM) mediante un autorizador Lambda; la tableta usa Cognito y `phone-bridge` comprueba la pertenencia. Las credenciales SIP de la tableta nunca van en variables `VITE_*`.
 - No se versionan secretos ni `amplify_outputs.json`.
 - Datos de salud de una persona real: antes de producción, revisar privacidad, consentimiento y cifrado con clave propia (KMS).
+
+## Hora y zona horaria
+
+Regla: **se guarda en UTC y se calcula y muestra en `America/Mexico_City`.** El módulo compartido `amplify/functions/shared/time.ts` (usado por las Lambdas y la web) convierte "HH:mm" locales a instantes UTC, calcula el día local y formatea la hora.
+
+- `Medication.schedule` ("HH:mm") se interpreta en CDMX. `check-doses` crea el `DoseEvent` con `scheduledAt` en UTC (19:00 CDMX = 01:00 UTC del día siguiente).
+- Las ventanas de dosis de `/zulemom`, `voice-brain` y el saludo de Alexa comparan instantes UTC, así que no dependen de la zona.
+- Lo que Zulemom oye o la familia ve (por ejemplo "le toca a las 7 de la noche") sale de convertir el instante a CDMX.
+- Pendiente: guardar la zona por persona (`Elder`).

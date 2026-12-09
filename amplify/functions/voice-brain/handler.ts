@@ -7,6 +7,7 @@ import type { Schema } from '../../data/resource';
 import { classifyCall } from './callIntent';
 import { ALARM, SYMPTOM, classify, extractVoiceFilter, isDislike, normalize } from './classify';
 import { assertMember } from '../shared/auth';
+import { hhmmMx } from '../shared/time';
 import { alexaPhrase, programLabel, spokenTime, todaysProgram, upcoming } from '../shared/tv';
 import { presignGet } from '../shared/s3';
 import { INTENTS } from './types';
@@ -19,7 +20,6 @@ Amplify.configure(resourceConfig, libraryOptions);
 const client = generateClient<Schema>();
 
 const HOUR = 3_600_000;
-const TZ = 'America/Mexico_City'; // TODO: zona horaria por Elder (ver shared/tv.ts)
 const iso = (ms: number) => new Date(ms).toISOString();
 
 export const handler = async (
@@ -138,7 +138,7 @@ export const handler = async (
       );
       const ate = logs.length > 0 ? 'Sí, ya comió hoy.' : 'Todavía no anoto que haya comido.';
       const pill = next
-        ? `Le toca ${await medName(next.medicationId)} a las ${new Date(next.scheduledAt).toLocaleTimeString('es-MX', { timeZone: TZ, hour: '2-digit', minute: '2-digit' })}.`
+        ? `Le toca ${await medName(next.medicationId)} a ${spokenTime(hhmmMx(new Date(next.scheduledAt)))}.`
         : 'No tiene pastillas pendientes por ahora.';
       replyText = `${ate} ${pill}`;
       break;

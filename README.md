@@ -84,7 +84,7 @@ Bedrock y Polly no tienen free tier equivalente a los demás servicios: ponles u
 | Modo Zulemom (voz, Polly, recordatorio) | Implementado, sin probar contra backend |
 | `voice-brain` | Reglas funcionales; Bedrock en TODO |
 | `speak`, `alexa-handler`, `parse-prescription` | Implementadas, sin probar |
-| `check-doses` | Stub |
+| `check-doses` | Implementada (genera dosis del día, MISSED a los 30 min y alerta); sin probar con datos reales |
 | `/hoy`, `/medicinas`, alertas y resumen en `/familia` | Vacías (TODO) |
 | Voces de la familia (grabar, MP3, reproducir en web y Alexa) | Implementado, sin probar contra AWS ni en un Echo |
 | Estante de Zulemom (sugerencias, anuncio, calificar) | Implementado, sin probar |

@@ -2,7 +2,8 @@
  * Programa de tele de Zulemom (rutinas de Alexa). TypeScript puro: lo usan voice-brain, alexa-handler
  * y la web. Todas las horas se interpretan en America/Mexico_City.
  */
-export const TZ = 'America/Mexico_City'; // TODO: zona horaria por Elder
+import { TZ, minutesOf, mxNow } from './time';
+export { TZ, minutesOf, mxNow };
 
 export type TvCategory = 'NEWS' | 'NOVELA' | 'MUSIC' | 'MOVIE' | 'OTHER';
 
@@ -14,28 +15,6 @@ export type RoutineLike = {
   scheduledTime?: string | null; // "HH:mm"
   daysOfWeek?: (number | null)[] | null; // 0 = domingo ... 6 = sábado. Vacío = todos los días
   active?: boolean | null;
-};
-
-/** Minutos desde medianoche, día de la semana y fecha (YYYY-MM-DD) en la zona de la casa. */
-export function mxNow(d: Date = new Date()): { minutes: number; weekday: number; ymd: string } {
-  const parts = new Intl.DateTimeFormat('en-GB', {
-    timeZone: TZ,
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-  }).format(d);
-  const [h, m] = parts.split(':').map(Number);
-  const w = new Intl.DateTimeFormat('en-US', { timeZone: TZ, weekday: 'short' }).format(d);
-  return {
-    minutes: h * 60 + m,
-    weekday: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(w),
-    ymd: new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(d),
-  };
-}
-
-export const minutesOf = (hhmm: string): number => {
-  const m = /^(\d{2}):(\d{2})$/.exec(hhmm);
-  return m ? Number(m[1]) * 60 + Number(m[2]) : NaN;
 };
 
 export const appliesOn = (r: RoutineLike, weekday: number): boolean => {
