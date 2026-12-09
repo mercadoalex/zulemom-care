@@ -1,0 +1,88 @@
+{
+  "interactionModel": {
+    "languageModel": {
+      "invocationName": "mi cuidadora",
+      "intents": [
+        { "name": "AMAZON.HelpIntent", "samples": [] },
+        { "name": "AMAZON.StopIntent", "samples": [] },
+        { "name": "AMAZON.CancelIntent", "samples": [] },
+        { "name": "AMAZON.FallbackIntent", "samples": [] },
+        {
+          "name": "LinkIntent",
+          "slots": [{ "name": "code", "type": "AMAZON.NUMBER" }],
+          "samples": [
+            "mi código es {code}",
+            "el código es {code}",
+            "vincular con el código {code}",
+            "{code}"
+          ]
+        },
+        {
+          "name": "ConfirmDoseIntent",
+          "slots": [],
+          "samples": [
+            "ya tomé mi pastilla",
+            "ya me tomé la pastilla",
+            "ya tomé mi medicina",
+            "ya me la tomé",
+            "tomé mi pastilla"
+          ]
+        },
+        {
+          "name": "RefuseDoseIntent",
+          "slots": [],
+          "samples": [
+            "no quiero tomar la pastilla",
+            "no quiero mi pastilla",
+            "no quiero la medicina",
+            "no me la voy a tomar"
+          ]
+        },
+        {
+          "name": "LogMealIntent",
+          "slots": [],
+          "samples": ["ya comí", "ya desayuné", "ya almorcé", "ya cené", "acabo de comer"]
+        },
+        {
+          "name": "LogWaterIntent",
+          "slots": [],
+          "samples": ["ya tomé agua", "me tomé un vaso de agua", "ya bebí agua"]
+        },
+        {
+          "name": "ReportSymptomIntent",
+          "slots": [],
+          "samples": ["me siento mal", "me duele algo", "no me siento bien", "estoy mareada"]
+        },
+        {
+          "name": "AskStatusIntent",
+          "slots": [],
+          "samples": [
+            "qué me toca",
+            "qué pastilla me toca",
+            "cómo voy hoy",
+            "cuándo me toca la pastilla",
+            "qué me falta hoy"
+          ]
+        },
+        {
+          "name": "CallFamilyIntent",
+          "slots": [],
+          "samples": [
+            "necesito ayuda",
+            "ayuda",
+            "auxilio",
+            "llama a mi familia",
+            "avisa a mi familia",
+            "quiero hablar con mi familia"
+          ]
+        },
+        {
+          "name": "CatchAllIntent",
+          "slots": [{ "name": "phrase", "type": "AMAZON.SearchQuery" }],
+          "samples": ["dile {phrase}", "avísale {phrase}", "quiero decir {phrase}", "dile a mi cuidadora que {phrase}"]
+        }
+      ],
+      "types": []
+    }
+  }
+}

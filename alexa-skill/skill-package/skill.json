@@ -1,0 +1,47 @@
+{
+  "manifest": {
+    "manifestVersion": "1.0",
+    "publishingInformation": {
+      "locales": {
+        "es-MX": {
+          "name": "Mi cuidadora",
+          "summary": "Ayuda por voz para registrar medicinas, comidas y pedir ayuda a la familia.",
+          "description": "Mi cuidadora ayuda a una persona mayor a avisar que tomó su pastilla, que comió o que necesita ayuda. La familia recibe las alertas importantes.",
+          "examplePhrases": [
+            "Alexa, abre mi cuidadora",
+            "Alexa, pregúntale a mi cuidadora qué me toca",
+            "Alexa, dile a mi cuidadora que ya tomé mi pastilla"
+          ],
+          "keywords": ["cuidado", "medicinas", "familia"]
+        }
+      },
+      "isAvailableWorldwide": false,
+      "distributionCountries": ["MX"],
+      "testingInstructions": "Skill en modo desarrollo para uso privado. Vincular con el codigo de 6 digitos generado en la app (ver docs/ALEXA.md).",
+      "category": "HEALTH_AND_FITNESS",
+      "distributionMode": "PRIVATE"
+    },
+    "apis": {
+      "custom": {
+        "endpoint": {
+          "uri": "REPLACE_WITH_ALEXA_HANDLER_LAMBDA_ARN"
+        },
+        "interfaces": []
+      }
+    },
+    "manifestVersion": "1.0",
+    "privacyAndCompliance": {
+      "allowsPurchases": false,
+      "usesPersonalInfo": true,
+      "isChildDirected": false,
+      "isExportCompliant": true,
+      "containsAds": false,
+      "locales": {
+        "es-MX": {
+          "privacyPolicyUrl": "https://example.com/privacy",
+          "termsOfUseUrl": "https://example.com/terms"
+        }
+      }
+    }
+  }
+}
