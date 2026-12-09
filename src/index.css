@@ -1,0 +1,63 @@
+/* Accesibilidad (WCAG 2.2 AA): base de 20 px, contraste >= 7:1 en texto, foco visible, objetivos >= 48 px. */
+:root {
+  --fg: #14212b;
+  --bg: #ffffff;
+  --muted: #3d4b57; /* 8.6:1 sobre blanco */
+  --primary: #0b4f6c; /* 9.2:1 sobre blanco */
+  --surface: #eef3f6;
+  --focus: #ffbf47;
+  font-size: 125%; /* 20 px */
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  line-height: 1.6;
+  color: var(--fg);
+  background: var(--bg);
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; }
+
+:focus-visible { outline: 4px solid var(--focus); outline-offset: 3px; box-shadow: 0 0 0 2px #000; }
+
+.skip-link { position: absolute; left: -999px; top: 0; background: #000; color: #fff; padding: 0.75rem 1rem; z-index: 10; }
+.skip-link:focus { left: 0; }
+
+.app-header { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.5rem; padding: 0.75rem 1rem; background: var(--primary); color: #fff; }
+.brand { margin: 0; font-weight: 700; font-size: 1.2rem; }
+.app-header nav { flex: 1 1 auto; }
+.app-header ul { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
+.app-header a { display: inline-flex; align-items: center; min-height: 48px; padding: 0 1rem; color: #fff; text-decoration: none; border-radius: 8px; border: 2px solid transparent; font-weight: 600; }
+.app-header a:hover { border-color: #fff; }
+.app-header a.active { background: #fff; color: var(--primary); }
+.session { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; font-size: 0.85rem; }
+.role { background: #fff; color: var(--primary); padding: 0.1rem 0.6rem; border-radius: 999px; font-weight: 700; }
+
+main { max-width: 60rem; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
+main:focus { outline: none; }
+h1 { font-size: 2rem; line-height: 1.2; margin: 0 0 0.5rem; }
+.empty { padding: 1rem 1.25rem; background: var(--surface); border-radius: 12px; color: var(--muted); }
+
+.btn { min-height: 48px; padding: 0 1.25rem; font: inherit; font-weight: 700; border-radius: 10px; border: 2px solid currentColor; cursor: pointer; background: #fff; color: var(--primary); }
+.btn-secondary { background: transparent; color: #fff; }
+
+/* Modo cuidador: contraste máximo y botones grandes. */
+main:has(.hoy) { max-width: none; background: #000; color: #ffe14d; min-height: calc(100vh - 80px); font-size: 1.15rem; }
+.hoy .empty { background: #1a1a1a; color: #fff; border: 2px solid #ffe14d; }
+.hoy .big-btn { display: block; width: 100%; min-height: 96px; margin: 1rem 0; font-size: 1.6rem; font-weight: 800; border-radius: 16px; border: 4px solid #ffe14d; background: #000; color: #ffe14d; }
+
+.setup { max-width: 40rem; }
+code { background: var(--surface); padding: 0.1rem 0.4rem; border-radius: 4px; }
+
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+/* Modo Zulemom: tableta junto a la cama. Amarillo sobre negro (~19:1). */
+.zulemom { max-width: none; min-height: 100vh; margin: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2rem; padding: 2rem; background: #000; color: #ffe14d; text-align: center; }
+.z-message { font-size: clamp(2rem, 6vw, 4rem); font-weight: 700; line-height: 1.3; margin: 0; max-width: 40ch; }
+.z-talk { width: min(80vw, 60vh); height: min(80vw, 60vh); max-height: 520px; border-radius: 50%; border: 10px solid #ffe14d; background: #ffe14d; color: #000; font: inherit; font-size: clamp(3rem, 10vw, 6rem); font-weight: 900; cursor: pointer; }
+.z-talk:disabled { background: #000; color: #ffe14d; }
+.z-form { display: flex; flex-direction: column; gap: 1rem; width: min(90vw, 40rem); font-size: 2rem; }
+.z-form input { font: inherit; font-size: 2.5rem; padding: 0.5rem 1rem; border: 6px solid #ffe14d; background: #000; color: #ffe14d; border-radius: 12px; }
+.z-form .z-talk { width: 100%; height: 8rem; border-radius: 20px; }
+.z-select, .z-small, .z-exit { font-size: 1.1rem; color: #ffe14d; }
+.z-select select { font: inherit; margin-left: 0.5rem; }
+.z-exit { position: fixed; bottom: 1rem; right: 1rem; padding: 0.75rem 1rem; }
+.code { font-size: 2rem; letter-spacing: 0.2em; }
