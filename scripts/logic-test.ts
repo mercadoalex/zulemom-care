@@ -1,0 +1,132 @@
+/**
+ * Pruebas de LÓGICA de las Lambdas con un cliente de Data en memoria. No usa AWS ni LocalStack.
+ * Ejecuta el código real de check-doses y voice-brain. NO valida AppSync, Cognito, autorización por
+ * campo, IAM ni Bedrock/Polly: eso solo se prueba con scripts/smoke-sandbox.sh.
+ * Uso: npx tsx scripts/logic-test.ts
+ */
+import { runCheckDoses } from '../amplify/functions/check-doses/logic';
+import { respond } from '../amplify/functions/voice-brain/logic';
+import { classifyCall } from '../amplify/functions/voice-brain/callIntent';
+import { hhmmMx, mxDayBounds, mxLocalToUtc, mxNow } from '../amplify/functions/shared/time';
+import { createFakeClient } from './fake-data-client';
+
+// Firmar una URL de S3 es un cálculo local: se usan credenciales ficticias para no tocar ninguna cuenta real.
+process.env.AWS_ACCESS_KEY_ID = 'test';
+process.env.AWS_SECRET_ACCESS_KEY = 'test';
+process.env.AWS_REGION = 'us-east-1';
+process.env.STORAGE_BUCKET_NAME = 'bucket-de-prueba';
+
+let pass = 0;
+let fail = 0;
+const check = (name: string, ok: boolean, detail = '') => {
+  ok ? pass++ : fail++;
+  console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${!ok && detail ? `: ${detail}` : ''}`);
+};
+
+const F = 'fam-sub::fam-user';
+const C = 'care-sub::care-user';
+const members = { familyMembers: [F], caregiverMembers: [C] };
+const asCaregiver = { sub: 'care-sub', username: 'care-user' };
+
+function world() {
+  const db = createFakeClient();
+  const circle = db.seed('CareCircle', { name: 'Casa', ...members });
+  const elder = db.seed('Elder', { careCircleId: circle.id, name: 'Zulemom', ...members });
+  return { db, circle, elder, base: { careCircleId: circle.id as string, ...members } };
+}
+const say = async (db: ReturnType<typeof createFakeClient>, elderId: string, utterance: string, identity: unknown = asCaregiver) =>
+  respond(db.client, { arguments: { elderId, utterance, channel: 'web', locale: 'es-MX' }, identity, info: { fieldName: 'voiceBrain' } } as never);
+
+async function main() {
+  // 1. Zona horaria: se guarda en UTC, se calcula y se muestra en America/Mexico_City
+  check('19:00 CDMX = 01:00 UTC del día siguiente', mxLocalToUtc('2026-12-08', '19:00').toISOString() === '2026-12-09T01:00:00.000Z');
+  check('08:30 CDMX en julio = 14:30 UTC (sin horario de verano)', mxLocalToUtc('2026-07-01', '08:30').toISOString() === '2026-07-01T14:30:00.000Z');
+  check('El día local de CDMX empieza a las 06:00 UTC', mxDayBounds('2026-12-08').start.toISOString() === '2026-12-08T06:00:00.000Z');
+  check('05:59 UTC todavía es el día anterior en CDMX', mxNow(new Date('2026-12-09T05:59:00Z')).ymd === '2026-12-08');
+  check('hhmmMx(01:00 UTC) = 19:00', hhmmMx(new Date('2026-12-09T01:00:00Z')) === '19:00');
+
+  // 2. check-doses
+  {
+    const { db, elder, base } = world();
+    const med = db.seed('Medication', { ...base, elderId: elder.id, name: 'Losartán', schedule: ['08:00', '20:00'], active: true, createdAt: '2026-12-08T13:00:00.000Z' });
+    const now = new Date('2026-12-08T15:30:00Z'); // 09:30 en CDMX
+    const r1 = await runCheckDoses(db.client, now);
+    const doses = db.rows('DoseEvent').filter((d) => d.medicationId === med.id).sort((a, b) => String(a.scheduledAt).localeCompare(String(b.scheduledAt)));
+    check('check-doses crea 2 dosis a partir de 08:00 y 20:00 de CDMX', r1.created === 2 && doses.length === 2, JSON.stringify(r1));
+    check('Las dosis quedan guardadas en UTC (14:00Z y 02:00Z del día siguiente)', doses[0]?.scheduledAt === '2026-12-08T14:00:00.000Z' && doses[1]?.scheduledAt === '2026-12-09T02:00:00.000Z', JSON.stringify(doses.map((d) => d.scheduledAt)));
+    check('La dosis de las 08:00 (hace 90 min) pasa a MISSED y la de las 20:00 sigue PENDING', doses[0]?.status === 'MISSED' && doses[1]?.status === 'PENDING', JSON.stringify(doses.map((d) => d.status)));
+    const alert = db.rows('Alert')[0];
+    check('Se crea una Alert DECISION con la hora hablada en CDMX', alert?.severity === 'DECISION' && /las 8 de la mañana/.test(String(alert?.reason)), String(alert?.reason));
+    check('La Alert hereda las listas de miembros', JSON.stringify(alert?.familyMembers) === JSON.stringify([F]) && JSON.stringify(alert?.caregiverMembers) === JSON.stringify([C]));
+    const r2 = await runCheckDoses(db.client, now);
+    check('Es idempotente: una segunda ejecución no duplica dosis ni alertas', r2.created === 0 && r2.missed === 0 && db.rows('Alert').length === 1, JSON.stringify(r2));
+    db.seed('Medication', { ...base, elderId: elder.id, name: 'Nueva', schedule: ['08:00'], active: true, createdAt: '2026-12-08T15:00:00.000Z' });
+    const r3 = await runCheckDoses(db.client, now);
+    check('No inventa dosis anteriores a la creación de la medicina', r3.created === 0, JSON.stringify(r3));
+  }
+
+  // 3. voiceBrain: dosis y alarmas
+  {
+    const { db, elder, base } = world();
+    const med = db.seed('Medication', { ...base, elderId: elder.id, name: 'Losartán', schedule: [], active: true });
+    const dose = db.seed('DoseEvent', { ...base, elderId: elder.id, medicationId: med.id, scheduledAt: new Date(Date.now() + 10 * 60_000).toISOString(), status: 'PENDING' });
+    const take = await say(db, elder.id as string, 'ya me tomé la pastilla');
+    check('"ya me tomé la pastilla" => CONFIRM_DOSE y el DoseEvent queda TAKEN', take.intent === 'CONFIRM_DOSE' && db.rows('DoseEvent').find((d) => d.id === dose.id)?.status === 'TAKEN', take.replyText);
+    const pain = await say(db, elder.id as string, 'me duele mucho el pecho');
+    const urgent = db.rows('Alert').find((a) => a.severity === 'URGENT');
+    check('"me duele mucho el pecho" => REPORT_SYMPTOM con Alert URGENT', pain.intent === 'REPORT_SYMPTOM' && !!urgent, pain.replyText);
+    check('La Alert URGENT hereda las listas de miembros del Elder', JSON.stringify(urgent?.familyMembers) === JSON.stringify([F]));
+    await say(db, elder.id as string, 'me duele la cabeza');
+    check('Un síntoma común crea Alert DECISION (no URGENT)', db.rows('Alert').some((a) => a.severity === 'DECISION'));
+    await say(db, elder.id as string, 'necesito ayuda');
+    check('"necesito ayuda" crea otra Alert URGENT', db.rows('Alert').filter((a) => a.severity === 'URGENT').length === 2);
+    await say(db, elder.id as string, 'no quiero tomar la pastilla');
+    check('Rechazar la dosis crea Alert DECISION', db.rows('Alert').filter((a) => a.severity === 'DECISION').length === 2);
+    let denied = false;
+    try { await say(db, elder.id as string, 'ya comí', { sub: 'otro', username: 'intruso' }); } catch (e) { denied = /No autorizado/.test(String(e)); }
+    check('Un usuario que no es miembro del círculo no puede usar voiceBrain', denied);
+  }
+
+  // 4. voiceBrain: hora hablada, tele, aburrimiento y tratamiento de usted
+  {
+    const { db, elder, base } = world();
+    const med = db.seed('Medication', { ...base, elderId: elder.id, name: 'Losartán', schedule: [], active: true });
+    db.seed('DoseEvent', { ...base, elderId: elder.id, medicationId: med.id, scheduledAt: '2999-01-01T01:00:00.000Z', status: 'PENDING' });
+    const when = new Date(Date.now() + 5 * 3_600_000);
+    db.rows('DoseEvent')[0]!.scheduledAt = when.toISOString();
+    const st = await say(db, elder.id as string, '¿qué pastilla me toca?');
+    check('ASK_STATUS dice la hora en lenguaje hablado de CDMX', /Le toca Losartán a la[s]? \d/.test(st.replyText), st.replyText);
+
+    const soon = hhmmMx(new Date(Date.now() + 20 * 60_000));
+    db.seed('FamilyVoice', { ...base, elderId: elder.id, title: 'x', recordedByName: 'Sofi', relationship: 'nieta', s3Key: 'family-voices/x.mp3', playCount: 0 });
+    db.seed('TvRoutine', { ...base, elderId: elder.id, phrase: 'Alexa, quiero ver las noticias', category: 'NEWS', scheduledTime: soon, daysOfWeek: [], active: true });
+    const b1 = await say(db, elder.id as string, 'estoy aburrida');
+    check('BORED_SUGGEST 1: primero la voz de la familia sin escuchar', /Sofi le mandó un mensaje/.test(b1.replyText), b1.replyText);
+    check('BORED_SUGGEST registra un CareLog MOOD "aburrida"', db.rows('CareLog').some((l) => l.type === 'MOOD' && l.value === 'aburrida'));
+    const b2 = await say(db, elder.id as string, '¿qué hago?');
+    check('BORED_SUGGEST 2: rota al programa de tele y termina con la frase exacta', /Puede decir: Alexa, quiero ver las noticias/.test(b2.replyText), b2.replyText);
+    const tv = await say(db, elder.id as string, '¿qué hay hoy en la tele?');
+    check('ASK_TV_SCHEDULE responde con el programa de hoy', /Hoy tiene:/.test(tv.replyText), tv.replyText);
+
+    const pv = await say(db, elder.id as string, 'quiero oír a Sofi');
+    const play = pv.actions.find((a) => a.type === 'PLAY_AUDIO');
+    check('PLAY_FAMILY_VOICE devuelve PLAY_AUDIO con URL HTTPS firmada, token fv: y suma playCount', !!play?.url?.startsWith('https://') && /^fv:/.test(play?.token ?? '') && db.rows('FamilyVoice')[0]?.playCount === 1, JSON.stringify(play));
+    check('PLAY_FAMILY_VOICE registra un ListeningSession FAMILY_VOICE', db.rows('ListeningSession').some((l) => l.sourceType === 'FAMILY_VOICE'));
+    const battery = ['ya me tomé la pastilla', '¿qué pastilla me toca?', 'estoy aburrida', 'no hay nada que hacer', '¿qué hay hoy en la tele?', 'ya comí', 'necesito ayuda', 'me duele la cabeza', 'hola', 'quiero oír a mis nietas', '¿qué libro me recomendaron?', 'me gustó'];
+    const texts: string[] = [];
+    for (const u of battery) texts.push((await say(db, elder.id as string, u)).replyText);
+    const tuteo = texts.filter((t) => /\b(tu|tus|te|puedes|quieres|tienes|di)\b/i.test(t.replace(/Alexa, /g, '')));
+    check('Ninguna respuesta de la batería usa tuteo (todo va de "usted")', tuteo.length === 0, JSON.stringify(tuteo));
+  }
+
+  // 5. Llamadas
+  check('"contesta" contesta', classifyCall('contesta', 'incoming_call') === 'ANSWER_CALL');
+  check('"no quiero contestar" rechaza (el "no" gana)', classifyCall('no quiero contestar', 'incoming_call') === 'DECLINE_CALL');
+  check('Una frase larga y ambigua no contesta', classifyCall('qué bonito día hace hoy en la mañana', 'incoming_call') === undefined);
+  check('"cuelga" solo cuelga en una frase corta o con "la llamada"', classifyCall('cuelga', 'in_call') === 'HANG_UP' && classifyCall('dile que cuelgue el teléfono cuando termine', 'in_call') === undefined);
+
+  console.log(`\n${pass} PASS, ${fail} FAIL`);
+  console.log('Alcance: lógica de las Lambdas con datos en memoria. NO valida AppSync, Cognito, autorización por campo, IAM, Bedrock ni Polly.');
+  process.exit(fail ? 1 : 0);
+}
+main().catch((e) => { console.error(e); process.exit(1); });
