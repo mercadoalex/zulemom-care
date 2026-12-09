@@ -3,13 +3,30 @@
     "languageModel": {
       "invocationName": "mi cuidadora",
       "intents": [
-        { "name": "AMAZON.HelpIntent", "samples": [] },
-        { "name": "AMAZON.StopIntent", "samples": [] },
-        { "name": "AMAZON.CancelIntent", "samples": [] },
-        { "name": "AMAZON.FallbackIntent", "samples": [] },
+        {
+          "name": "AMAZON.HelpIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.StopIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.CancelIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.FallbackIntent",
+          "samples": []
+        },
         {
           "name": "LinkIntent",
-          "slots": [{ "name": "code", "type": "AMAZON.NUMBER" }],
+          "slots": [
+            {
+              "name": "code",
+              "type": "AMAZON.NUMBER"
+            }
+          ],
           "samples": [
             "mi código es {code}",
             "el código es {code}",
@@ -41,17 +58,32 @@
         {
           "name": "LogMealIntent",
           "slots": [],
-          "samples": ["ya comí", "ya desayuné", "ya almorcé", "ya cené", "acabo de comer"]
+          "samples": [
+            "ya comí",
+            "ya desayuné",
+            "ya almorcé",
+            "ya cené",
+            "acabo de comer"
+          ]
         },
         {
           "name": "LogWaterIntent",
           "slots": [],
-          "samples": ["ya tomé agua", "me tomé un vaso de agua", "ya bebí agua"]
+          "samples": [
+            "ya tomé agua",
+            "me tomé un vaso de agua",
+            "ya bebí agua"
+          ]
         },
         {
           "name": "ReportSymptomIntent",
           "slots": [],
-          "samples": ["me siento mal", "me duele algo", "no me siento bien", "estoy mareada"]
+          "samples": [
+            "me siento mal",
+            "me duele algo",
+            "no me siento bien",
+            "estoy mareada"
+          ]
         },
         {
           "name": "AskStatusIntent",
@@ -78,8 +110,98 @@
         },
         {
           "name": "CatchAllIntent",
-          "slots": [{ "name": "phrase", "type": "AMAZON.SearchQuery" }],
-          "samples": ["dile {phrase}", "avísale {phrase}", "quiero decir {phrase}", "dile a mi cuidadora que {phrase}"]
+          "slots": [
+            {
+              "name": "phrase",
+              "type": "AMAZON.SearchQuery"
+            }
+          ],
+          "samples": [
+            "dile {phrase}",
+            "avísale {phrase}",
+            "quiero decir {phrase}",
+            "dile a mi cuidadora que {phrase}"
+          ]
+        },
+        {
+          "name": "AMAZON.PauseIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.ResumeIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.NextIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.YesIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.NoIntent",
+          "samples": []
+        },
+        {
+          "name": "PlayFamilyVoiceIntent",
+          "slots": [
+            {
+              "name": "who",
+              "type": "AMAZON.SearchQuery"
+            }
+          ],
+          "samples": [
+            "quiero oír a mi familia",
+            "quiero oír a mis nietas",
+            "quiero oír a mis hijos",
+            "qué me mandaron",
+            "qué me mandaron mis hijos",
+            "pon un mensaje de mi familia",
+            "pon a {who}",
+            "quiero oír a {who}",
+            "pon el mensaje de {who}"
+          ]
+        },
+        {
+          "name": "AskBookSuggestionIntent",
+          "slots": [],
+          "samples": [
+            "qué libro me recomendaron",
+            "qué libro me mandaron",
+            "cuál es mi libro nuevo",
+            "qué me recomendaron"
+          ]
+        },
+        {
+          "name": "RateBookLikedIntent",
+          "slots": [],
+          "samples": [
+            "me gustó el libro",
+            "me encantó el libro",
+            "estuvo muy bonito",
+            "me gustó mucho"
+          ]
+        },
+        {
+          "name": "RateBookDislikedIntent",
+          "slots": [],
+          "samples": [
+            "no me gustó el libro",
+            "no me gustó",
+            "el libro me aburrió",
+            "no quiero ese libro"
+          ]
+        },
+        {
+          "name": "ResumeBookIntent",
+          "slots": [],
+          "samples": [
+            "sigue con mi libro",
+            "continúa con mi libro",
+            "sigue leyendo",
+            "dónde me quedé"
+          ]
         }
       ],
       "types": []

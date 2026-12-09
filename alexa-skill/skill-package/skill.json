@@ -9,14 +9,20 @@
           "description": "Mi cuidadora ayuda a una persona mayor a avisar que tomó su pastilla, que comió o que necesita ayuda. La familia recibe las alertas importantes.",
           "examplePhrases": [
             "Alexa, abre mi cuidadora",
-            "Alexa, pregúntale a mi cuidadora qué me toca",
-            "Alexa, dile a mi cuidadora que ya tomé mi pastilla"
+            "Alexa, dile a mi cuidadora que quiero oír a mis nietas",
+            "Alexa, pregúntale a mi cuidadora qué libro me recomendaron"
           ],
-          "keywords": ["cuidado", "medicinas", "familia"]
+          "keywords": [
+            "cuidado",
+            "medicinas",
+            "familia"
+          ]
         }
       },
       "isAvailableWorldwide": false,
-      "distributionCountries": ["MX"],
+      "distributionCountries": [
+        "MX"
+      ],
       "testingInstructions": "Skill en modo desarrollo para uso privado. Vincular con el codigo de 6 digitos generado en la app (ver docs/ALEXA.md).",
       "category": "HEALTH_AND_FITNESS",
       "distributionMode": "PRIVATE"
@@ -26,10 +32,13 @@
         "endpoint": {
           "uri": "REPLACE_WITH_ALEXA_HANDLER_LAMBDA_ARN"
         },
-        "interfaces": []
+        "interfaces": [
+          {
+            "type": "AUDIO_PLAYER"
+          }
+        ]
       }
     },
-    "manifestVersion": "1.0",
     "privacyAndCompliance": {
       "allowsPurchases": false,
       "usesPersonalInfo": true,
