@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { getClient } from '../lib/client';
+import IncomingCall from '../components/IncomingCall';
+import { phoneEnabled } from '../lib/phone';
+import { hhmm } from '../lib/time';
 import { createRecognition, playUrl, speakText, stopAudio } from '../lib/voice';
 
 type Elder = { id: string; name: string };
@@ -113,10 +116,7 @@ export default function Zulemom() {
       }
 
       const { data: books } = await client.models.BookSuggestion.listBookSuggestionByElderId({ elderId }, { filter: { status: { eq: 'SUGGESTED' } } });
-      const d = new Date();
-      const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
-      const nowMin = d.getHours() * 60 + d.getMinutes();
-      const window = new Set([0, 1, 2, 3, 4].map((k) => hhmm(nowMin - k)));
+      const window = new Set([0, 1, 2, 3, 4].map((k) => hhmm(new Date(Date.now() - k * 60_000)))); // America/Mexico_City
       const book = (books as Suggestion[]).find((b) => b.suggestedForTime && window.has(b.suggestedForTime) && !announced.current.has(b.id));
       if (book) {
         announced.current.add(book.id);
@@ -179,6 +179,7 @@ export default function Zulemom() {
         </label>
       )}
       {elders.length === 0 && <p className="z-small">Aún no hay una persona registrada. Pida ayuda a su familia.</p>}
+      {phoneEnabled && elderId && <IncomingCall elderId={elderId} />}
       <Link className="z-exit" to="/familia">Salir</Link>
     </main>
   );

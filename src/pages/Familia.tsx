@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import BookShelf from '../components/BookShelf';
 import FreeBooks from '../components/FreeBooks';
+import CallsToday from '../components/CallsToday';
 import ListeningToday from '../components/ListeningToday';
+import PhoneContacts from '../components/PhoneContacts';
 import VoiceRecorder from '../components/VoiceRecorder';
 import { getClient } from '../lib/client';
 import { membersOf, type ElderLite } from '../lib/types';
@@ -76,6 +78,12 @@ export default function Familia() {
 
           <h2>Libros libres</h2>
           <FreeBooks elder={elder} />
+
+          <h2>Contactos del teléfono</h2>
+          <PhoneContacts elder={elder} />
+
+          <h2>Llamadas de hoy</h2>
+          <CallsToday elder={elder} />
 
           <h2>Vincular Alexa</h2>
           <p>

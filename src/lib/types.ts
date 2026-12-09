@@ -5,6 +5,7 @@ export type ElderLite = {
   careCircleId: string;
   familyMembers?: string[] | null;
   caregiverMembers?: string[] | null;
+  phoneAllowlistOnly?: boolean | null;
 };
 
 /** Miembros que se copian a cada registro hijo (ver docs/ARCHITECTURE.md). */

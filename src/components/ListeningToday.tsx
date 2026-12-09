@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { getClient } from '../lib/client';
+import { startOfTodayIso } from '../lib/time';
 import type { ElderLite } from '../lib/types';
 
 const LABEL: Record<string, string> = { FAMILY_VOICE: 'voces de la familia', BOOK: 'libros', AUDIBLE_SUGGESTION: 'Audible' };
@@ -9,12 +10,10 @@ export default function ListeningToday({ elder }: { elder: ElderLite }) {
   const [totals, setTotals] = useState<Record<string, number>>({});
 
   useEffect(() => {
-    const start = new Date();
-    start.setHours(0, 0, 0, 0); // día local del navegador de la familia
     getClient()
       .models.ListeningSession.listListeningSessionByElderIdAndStartedAt({
         elderId: elder.id,
-        startedAt: { ge: start.toISOString() },
+        startedAt: { ge: startOfTodayIso() }, // día en America/Mexico_City
       })
       .then(({ data }) => {
         const t: Record<string, number> = {};

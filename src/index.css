@@ -69,3 +69,13 @@ code { background: var(--surface); padding: 0.1rem 0.4rem; border-radius: 4px; }
 main label input, main label select { font: inherit; font-size: 1rem; padding: 0.25rem 0.5rem; }
 .file-btn { display: inline-block; padding: 0.6rem 1.25rem; line-height: 1.6; }
 h2 { margin-top: 2rem; }
+
+/* Llamada entrante: pantalla completa, alto contraste. */
+.call-screen { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2rem; padding: 2rem; background: #000; color: #ffe14d; text-align: center; }
+.call-text { font-size: clamp(2.5rem, 8vw, 5.5rem); font-weight: 800; line-height: 1.2; margin: 0; }
+.call-timer { font-size: 4rem; margin: 0; }
+.call-buttons { display: flex; flex-wrap: wrap; gap: 2rem; justify-content: center; width: 100%; }
+.call-yes, .call-no { min-width: min(80vw, 24rem); min-height: 10rem; border-radius: 28px; font: inherit; font-size: clamp(2.5rem, 7vw, 4rem); font-weight: 900; cursor: pointer; }
+.call-yes { background: #ffe14d; color: #000; border: 8px solid #ffe14d; }
+.call-no { background: #000; color: #ffe14d; border: 8px solid #ffe14d; }
+.call-activate { margin-top: 1rem; }
