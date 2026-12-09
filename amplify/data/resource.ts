@@ -22,9 +22,36 @@ import { phoneAuthorizer } from '../functions/phone-authorizer/resource';
  * y en las operaciones sin registro (p. ej. parsePrescription). No se usan como regla
  * por modelo porque darían acceso a TODOS los círculos.
  */
+/**
+ * Autorización por CAMPO (field-level). Una regla de campo REEMPLAZA a la del modelo para ese campo.
+ * Se usa para que un CAREGIVER, que a nivel de modelo puede crear o actualizar ciertos registros,
+ * NUNCA pueda cambiar las listas de miembros ni los campos estructurales (a quién pertenece el registro,
+ * qué elder, qué medicina, a qué hora). Sin esto, quien tiene `update` podría reasignar
+ * familyMembers y darse acceso de familia. Ver docs/ARCHITECTURE.md.
+ *
+ *  - careRead:   familia CRUD; cuidador solo lee.
+ *  - careCreate: familia CRUD; cuidador lee y puede fijarlo al CREAR el registro (necesita copiar
+ *                las listas de miembros), pero no cambiarlo después.
+ */
+type FieldAllow = Parameters<Parameters<ReturnType<typeof a.string>['authorization']>[0]>[0];
+const careRead = (allow: FieldAllow) => [
+  allow.ownersDefinedIn('familyMembers'),
+  allow.ownersDefinedIn('caregiverMembers').to(['read']),
+];
+const careCreate = (allow: FieldAllow) => [
+  allow.ownersDefinedIn('familyMembers'),
+  allow.ownersDefinedIn('caregiverMembers').to(['read', 'create']),
+];
+
+/** Modelos donde el cuidador solo lee. */
 const members = {
-  familyMembers: a.string().array(),
-  caregiverMembers: a.string().array(),
+  familyMembers: a.string().array().authorization(careRead),
+  caregiverMembers: a.string().array().authorization(careRead),
+};
+/** Modelos donde el cuidador puede crear registros (debe poder fijar las listas al crear). */
+const membersCreate = {
+  familyMembers: a.string().array().authorization(careCreate),
+  caregiverMembers: a.string().array().authorization(careCreate),
 };
 
 const schema = a
@@ -35,7 +62,9 @@ const schema = a
         ...members,
       })
       .authorization((allow) => [
-        allow.ownersDefinedIn('familyMembers'),
+        // Crear un círculo: solo el grupo FAMILY. Después, la familia del círculo lo administra.
+        allow.group('FAMILY').to(['create']),
+        allow.ownersDefinedIn('familyMembers').to(['read', 'update', 'delete']),
         allow.ownersDefinedIn('caregiverMembers').to(['read']),
       ]),
 
@@ -75,14 +104,14 @@ const schema = a
 
     DoseEvent: a
       .model({
-        careCircleId: a.id().required(),
-        medicationId: a.id().required(),
-        elderId: a.id().required(),
-        scheduledAt: a.datetime().required(),
+        careCircleId: a.id().required().authorization(careCreate),
+        medicationId: a.id().required().authorization(careCreate),
+        elderId: a.id().required().authorization(careCreate),
+        scheduledAt: a.datetime().required().authorization(careCreate),
         status: a.enum(['TAKEN', 'REFUSED', 'MISSED', 'PENDING']),
         recordedBy: a.string(),
         note: a.string(),
-        ...members,
+        ...membersCreate,
       })
       .secondaryIndexes((i) => [
         i('elderId').sortKeys(['scheduledAt']),
@@ -102,7 +131,7 @@ const schema = a
         note: a.string(),
         recordedBy: a.string(),
         // createdAt lo genera Amplify automáticamente en todos los modelos.
-        ...members,
+        ...membersCreate,
       })
       .secondaryIndexes((i) => [i('elderId')])
       .authorization((allow) => [
@@ -118,7 +147,7 @@ const schema = a
         reason: a.string().required(),
         resolved: a.boolean().default(false),
         resolvedBy: a.string(),
-        ...members,
+        ...membersCreate,
       })
       .secondaryIndexes((i) => [i('elderId')])
       .authorization((allow) => [
@@ -166,14 +195,14 @@ const schema = a
     /** Mensaje de voz grabado por la familia. El audio vive en S3 (family-voices/). */
     FamilyVoice: a
       .model({
-        careCircleId: a.id().required(),
-        elderId: a.id().required(),
-        title: a.string().required(),
-        recordedByName: a.string().required(),
-        relationship: a.string(), // "nieta", "hijo"...
-        durationSec: a.integer(),
-        s3Key: a.string().required(),
-        message: a.string(),
+        careCircleId: a.id().required().authorization(careRead),
+        elderId: a.id().required().authorization(careRead),
+        title: a.string().required().authorization(careRead),
+        recordedByName: a.string().required().authorization(careRead),
+        relationship: a.string().authorization(careRead), // "nieta", "hijo"...
+        durationSec: a.integer().authorization(careRead),
+        s3Key: a.string().required().authorization(careRead),
+        message: a.string().authorization(careRead),
         playCount: a.integer().default(0),
         lastPlayedAt: a.datetime(),
         // createdAt lo genera Amplify.
@@ -197,7 +226,7 @@ const schema = a
         title: a.string(),
         startedAt: a.datetime().required(),
         durationSec: a.integer().required(),
-        ...members,
+        ...membersCreate,
       })
       .secondaryIndexes((i) => [i('elderId').sortKeys(['startedAt'])])
       .authorization((allow) => [
@@ -437,7 +466,7 @@ const schema = a
         events: a.string().required(), // JSON con tomas y registros del día
       })
       .returns(a.customType({ summary: a.string().required() }))
-      .authorization((allow) => [allow.authenticated()]),
+      .authorization((allow) => [allow.group('FAMILY'), allow.group('CAREGIVER')]),
   })
   .authorization((allow) => [
     allow.resource(checkDoses),

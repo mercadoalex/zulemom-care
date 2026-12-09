@@ -90,6 +90,34 @@ Solución elegida: cada registro lleva dos listas de identidades de Cognito (`su
 | ListeningSession | create, read |
 | CareCircle, Elder, Medication, DailySummary, AlexaLink, BookSuggestion, BookProgress | read |
 
+### Qué puede modificar cada rol (autorización por campo)
+
+Problema encontrado en la revisión: a nivel de modelo, un cuidador con `update` (por ejemplo en `DoseEvent` o `FamilyVoice`) podía enviar también `familyMembers` y darse, o dar a otra persona, acceso de familia. La síntesis lo avisaba: "owners may reassign ownership".
+
+Decisión: **autorización a nivel de campo (field-level)** de Amplify Data, no una mutation personalizada. Una regla de campo reemplaza a la del modelo para ese campo, y Amplify la hace cumplir en AppSync, sin Lambda adicional ni viaje extra. Se descartó mover la membresía a una mutation con validación en Lambda porque obliga a reescribir todas las altas del cliente y duplica reglas que AppSync ya sabe aplicar.
+
+| Campo | Familia | Cuidador |
+|---|---|---|
+| `familyMembers`, `caregiverMembers` (todos los modelos) | leer, crear, actualizar | leer. Crear solo en los modelos donde el cuidador crea registros (necesita copiarlas al crear). **Nunca actualizar** |
+| Campos estructurales de `DoseEvent`: `careCircleId`, `elderId`, `medicationId`, `scheduledAt` | todo | leer y crear. No actualizar |
+| Campos operativos de `DoseEvent`: `status`, `recordedBy`, `note` | todo | leer, crear y actualizar |
+| `FamilyVoice`: `playCount`, `lastPlayedAt` | todo | leer y actualizar |
+| `FamilyVoice`: resto (`title`, `s3Key`, `recordedByName`, `message`, ids...) | todo | solo leer |
+| `CareLog`, `Alert`, `ListeningSession` | todo | crear y leer (nunca actualizar ni borrar) |
+| Resto de modelos | todo | solo leer |
+
+Otras correcciones de la misma revisión:
+- `CareCircle`: solo el grupo `FAMILY` puede crear un círculo. Antes bastaba con estar autenticado y ponerse como dueño.
+- `dailySummary` (Bedrock, cuesta dinero): solo los grupos `FAMILY` y `CAREGIVER`. Antes cualquier usuario autenticado.
+- Una persona sin grupo asignado no puede crear nada ni llamar a las operaciones personalizadas.
+
+Qué no cubre:
+- Un cuidador puede crear registros nuevos (por ejemplo un `CareLog`) con listas de miembros arbitrarias. Solo expone ese registro suyo; no puede tocar los existentes.
+- Un miembro de la familia puede agregar o quitar a otros miembros de la familia. Es intencional.
+- Las Lambdas usan IAM y se saltan estas reglas; cada una comprueba la pertenencia a mano (`shared/auth.ts`).
+
+Se verifica con `scripts/smoke-sandbox.sh` (un `CAREGIVER` intenta modificar `familyMembers` y debe fallar).
+
 Las listas se copian del `CareCircle` a cada registro hijo al crearlo (desnormalización). Todo registro lleva además `careCircleId`.
 
 Consecuencias y TODO:
