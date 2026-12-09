@@ -111,7 +111,7 @@ const Launch: Alexa.RequestHandler = {
     const due = doses.sort((a, b) => a.scheduledAt.localeCompare(b.scheduledAt))[0];
     if (due) {
       const med = (await data.models.Medication.get({ id: due.medicationId })).data;
-      const text = `Es hora de tu pastilla${med ? `, ${med.name}` : ''}. Cuando la tomes, dime: ya la tomé.`;
+      const text = `Es hora de su pastilla${med ? `, ${med.name}` : ''}. Cuando la tome, dígame: ya la tomé.`;
       return h.responseBuilder.speak(text).reprompt(text).getResponse();
     }
 
@@ -119,7 +119,7 @@ const Launch: Alexa.RequestHandler = {
     const voice = await newestUnheardVoice(elderId);
     if (voice) {
       h.attributesManager.setSessionAttributes({ pendingVoiceId: voice.id });
-      const text = `${voice.recordedByName} te mandó un mensaje. ¿Quieres oírlo?`;
+      const text = `${voice.recordedByName} le mandó un mensaje. ¿Quiere oírlo?`;
       return h.responseBuilder.speak(text).reprompt(text).getResponse();
     }
 
@@ -127,23 +127,23 @@ const Launch: Alexa.RequestHandler = {
     const { data: routines } = await data.models.TvRoutine.listTvRoutineByElderId({ elderId });
     const soon = upcoming(routines.filter((r) => r.active !== false), new Date(), 15, 0)[0];
     if (soon) {
-      const text = `${startingText(soon.category)}. Puedes decir: ${alexaPhrase(soon.phrase)}`;
+      const text = `${startingText(soon.category)}. Puede decir: ${alexaPhrase(soon.phrase)}`;
       return h.responseBuilder.speak(text).withShouldEndSession(true).getResponse();
     }
 
     // 4. Libro sugerido.
     const brain = await askBrain({ elderId, channel: 'alexa', locale: 'es-MX', utterance: '¿qué libro me recomendaron?', intentHint: 'ASK_BOOK_SUGGESTION' });
-    if (brain.replyText.includes('te recomendó')) {
+    if (brain.replyText.includes('le recomendó')) {
       return h.responseBuilder.speak(brain.replyText).withShouldEndSession(true).getResponse();
     }
 
     // 5. Saludo.
-    const text = 'Hola, aquí estoy. Puedes decirme si ya tomaste tu pastilla, si comiste, o si quieres oír a tu familia.';
-    return h.responseBuilder.speak(text).reprompt('¿En qué te ayudo?').getResponse();
+    const text = 'Hola, aquí estoy. Puede decirme si ya tomó su pastilla, si comió, o si quiere oír a su familia.';
+    return h.responseBuilder.speak(text).reprompt('¿En qué le ayudo?').getResponse();
   },
 };
 
-/** "Sí" a "¿quieres oírlo?" reproduce la voz pendiente. */
+/** "Sí" a "¿quiere oírlo?" reproduce la voz pendiente. */
 const Yes: Alexa.RequestHandler = {
   canHandle: (h) => Alexa.getRequestType(h.requestEnvelope) === 'IntentRequest' && Alexa.getIntentName(h.requestEnvelope) === 'AMAZON.YesIntent',
   async handle(h) {

@@ -48,7 +48,7 @@ Cada `TvRoutine` puede tener hora (`HH:mm`, en America/Mexico_City) y días de l
 
 | Dónde | Qué pasa |
 |---|---|
-| `/zulemom` | A la hora del programa, texto enorme y voz: "Ya va a empezar tu novela. Di: Alexa, quiero ver mi novela". La voz respeta la regla del primer toque (el navegador no deja sonar audio antes) |
+| `/zulemom` | A la hora del programa, texto enorme y voz: "Ya va a empezar su novela. Diga: Alexa, quiero ver mi novela". La voz respeta la regla del primer toque (el navegador no deja sonar audio antes) |
 | Alexa, al abrir la skill | Si un programa empieza en los próximos 15 minutos, lo dice |
 | `voiceBrain` `BORED_SUGGEST` | "estoy aburrida", "¿qué hago?", "no hay nada que hacer", "quiero ver la tele" |
 | `voiceBrain` `ASK_TV_SCHEDULE` | "¿qué hay hoy en la tele?", "¿a qué hora es mi novela?" |
@@ -64,7 +64,7 @@ Responde con **una** sugerencia. Arma una lista por prioridad y elige una:
 
 Rotación: si lo repite en 3 horas, pasa a la siguiente de la lista. Así no le repite siempre lo mismo.
 
-Si es tele, la respuesta termina con la frase exacta: "Puedes decir: Alexa, quiero ver las noticias".
+Si es tele, la respuesta termina con la frase exacta: "Puede decir: Alexa, quiero ver las noticias".
 
 Si no hay nada que sugerir, avisa a la familia con una Alert INFO.
 
@@ -73,7 +73,7 @@ Cada vez registra un `CareLog` de tipo `MOOD` con valor `aburrida`, para que la 
 ### Prioridades del saludo de Alexa
 
 1. Es hora de una medicina (dosis pendiente en la ventana actual).
-2. Voz nueva de la familia ("Sofi te mandó un mensaje. ¿Quieres oírlo?").
+2. Voz nueva de la familia ("Sofi le mandó un mensaje. ¿Quiere oírlo?").
 3. Programa de tele en los próximos 15 minutos.
 4. Libro sugerido.
 5. Saludo normal.
@@ -84,10 +84,13 @@ Cuando la respuesta pide decir una frase que empieza con "Alexa," (rutina de tel
 
 - Funcional (compila, sin desplegar ni probar contra AWS): modelo, formulario, programa del día, anuncios en `/zulemom`, intenciones de voz, saludo de Alexa.
 - Stub o pendiente: el resumen diario aún no incluye los registros de ánimo; la zona horaria es fija (America/Mexico_City); el clasificador es por reglas (ver `docs/ARCHITECTURE.md`).
-- Se mezcla "tú" (rutinas, tele) y "usted" (mensajes anteriores). Conviene decidir una forma de tratamiento con la familia.
 
 ## Fases futuras (no implementadas)
 
 - **Alexa Video Skill API:** permitiría que Alexa trate nuestra app como un proveedor de video ("Alexa, pon <programa> en zulemom-care"). Es una integración distinta, requiere un catálogo de video y revisión de Amazon. No tiene sentido para un hackathon de este tamaño.
 - **Control del Fire TV por ADB con Home Assistant (integración `androidtv`):** permitiría abrir apps o cambiar de contenido sin una rutina de Alexa. **No es oficial y es frágil**: requiere activar la depuración ADB en el Fire TV, depende de la red local y de versiones del sistema, y Amazon puede cambiarlo sin aviso. Si se hace, que sea un extra opcional, nunca el único camino.
 - Sincronizar el programa del día con una Rutina de Alexa por hora (la API de Rutinas no es pública).
+
+## Tratamiento
+
+Todo lo que la app o Alexa le dicen a Zulemom va de **usted** ("Le habla Sofi, su nieta", "¿Quiere contestar?", "Ya va a empezar su novela. Diga: Alexa, quiero ver mi novela"). Los textos para la familia en `/familia` van de tú. Si se agrega un mensaje nuevo para ella, escríbalo de usted, con frases cortas.

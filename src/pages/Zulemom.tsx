@@ -38,7 +38,7 @@ export default function Zulemom() {
     if (!elderId) return;
     client.models.FamilyVoice.listFamilyVoiceByElderId({ elderId }, { filter: { playCount: { eq: 0 } } }).then(({ data }) => {
       const v = data.sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
-      if (v) setMessage(`${v.recordedByName} te mandó un mensaje. Toca “Escuchar a mi familia”.`);
+      if (v) setMessage(`${v.recordedByName} le mandó un mensaje. Toque “Escuchar a mi familia”.`);
     });
   }, [client, elderId]);
 
@@ -132,14 +132,14 @@ export default function Zulemom() {
       );
       if (show) {
         announced.current.add(`${show.id}@${today.ymd}`);
-        await say(`${startingText(show.category)}. Di: ${alexaPhrase(show.phrase)}`);
+        await say(`${startingText(show.category)}. Diga: ${alexaPhrase(show.phrase)}`);
         return;
       }
 
       const book = (books as Suggestion[]).find((b) => b.suggestedForTime && nowWindow.has(b.suggestedForTime) && !announced.current.has(b.id));
       if (book) {
         announced.current.add(book.id);
-        await say(`${book.suggestedByName} te recomendó ${book.title}. Para escucharlo di: Alexa, lee ${book.title}.`);
+        await say(`${book.suggestedByName} le recomendó ${book.title}. Para escucharlo, diga: Alexa, lee ${book.title}.`);
       }
     };
     void check();

@@ -76,7 +76,7 @@ export default function IncomingCall({ elderId }: { elderId: string }) {
       startedAt.current = Date.now();
       who.current = { name: '', known: false, number };
       setStage('asking');
-      setText('Te llaman');
+      setText('Le llaman');
 
       let policy = 'RING_TABLET_UNKNOWN';
       try {
@@ -92,8 +92,8 @@ export default function IncomingCall({ elderId }: { elderId: string }) {
 
       const w = who.current;
       const phrase = w.known
-        ? `Te llama ${w.name}${w.relationship ? `, tu ${w.relationship}` : ''}. ¿Quieres contestar?`
-        : 'Te llama un número desconocido. ¿Quieres contestar?';
+        ? `Le llama ${w.name}${w.relationship ? `, su ${w.relationship}` : ''}. ¿Quiere contestar?`
+        : 'Le llama un número desconocido. ¿Quiere contestar?';
       setText(phrase);
       await speakText(phrase); // resuelve al terminar: así el micrófono no oye al propio altavoz
       const deadline = Date.now() + LISTEN_MS;

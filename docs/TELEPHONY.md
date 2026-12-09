@@ -28,9 +28,9 @@ flowchart LR
   TAB -->|"resolveCaller, logCall<br/>JWT Cognito"| API
   API --> DB[("PhoneContact<br/>CallLog, Alert")]
   DB -->|"Alert INFO: número desconocido"| FAM["/familia"]
-  TAB -->|"Polly o speechSynthesis"| ANN["Anuncio: Te llama Alejandro,<br/>tu hijo. ¿Quieres contestar?"]
+  TAB -->|"Polly o speechSynthesis"| ANN["Anuncio: Le llama Alejandro,<br/>su hijo. ¿Quiere contestar?"]
   ANN -->|"Web Speech: contesta"| TAB
-  AST -.->|"webhook, no oficial"| HA["Home Assistant"] -.-> ECHO["Echo: Te llama Alejandro,<br/>contesta en la tableta"]
+  AST -.->|"webhook, no oficial"| HA["Home Assistant"] -.-> ECHO["Echo: Le llama Alejandro,<br/>conteste en la tableta"]
   PSTN -. "sin energía: relé" .-> FXS
 ```
 
@@ -40,7 +40,7 @@ flowchart LR
 2. Asterisk contesta ese tramo, da tono de llamada al llamante y ejecuta `bridge.sh resolve`, que consulta `resolveCaller` y devuelve nombre, parentesco y política.
 3. Política `DIVERT` (lista blanca activa y número no permitido): no suena la tableta. Va directo al desvío.
 4. Si no, Asterisk hace sonar la tableta (`Dial(PJSIP/tablet,30)`).
-5. La tableta resuelve el nombre con `resolveCaller`, anuncia "Te llama Alejandro, tu hijo. ¿Quieres contestar?" y escucha hasta 20 s.
+5. La tableta resuelve el nombre con `resolveCaller`, anuncia "Le llama Alejandro, su hijo. ¿Quiere contestar?" y escucha hasta 20 s.
 6. "Contesta" o "sí" contesta con altavoz. "No" rechaza. Silencio de ~20 s rechaza. Ante la duda se rechaza.
 7. Si se rechaza o no hay respuesta, Asterisk desvía al teléfono analógico (FXS) y luego al buzón.
 8. Durante la llamada hay un botón gigante "Colgar". Al terminar, la tableta registra la llamada con `logCall`.
@@ -166,7 +166,7 @@ La tableta no usa el token: usa su sesión de Cognito. El backend comprueba que 
 
 ## Anti-fraude
 
-- Número desconocido (o con número oculto): la tableta anuncia "Te llama un número desconocido", y al terminar `logCall` crea una **Alert INFO** para la familia.
+- Número desconocido (o con número oculto): la tableta anuncia "Le llama un número desconocido", y al terminar `logCall` crea una **Alert INFO** para la familia.
 - **Lista blanca:** en `/familia > Contactos del teléfono`, marca "Solo dejar sonar la tableta para contactos de la lista blanca". Los demás reciben política `DIVERT`: no suena la tableta, va al teléfono normal o al buzón, y se registra.
 - Sin respuesta o duda, se rechaza.
 
@@ -186,7 +186,7 @@ automation:
     action:
       - service: notify.alexa_media_echo_de_zulemom   # el nombre depende de tu dispositivo
         data:
-          message: "Te llama {{ trigger.json.name }}. Contesta en la tableta."
+          message: "Le llama {{ trigger.json.name }}. Conteste en la tableta."
           data:
             type: announce
 ```

@@ -163,7 +163,7 @@ export const handler = async (
       const bucket = process.env.STORAGE_BUCKET_NAME;
       if (!bucket) throw new Error('STORAGE_BUCKET_NAME no configurada');
       const url = await presignGet(bucket, voice.s3Key);
-      const who = `${voice.recordedByName}${voice.relationship ? `, tu ${voice.relationship}` : ''}`;
+      const who = `${voice.recordedByName}${voice.relationship ? `, su ${voice.relationship}` : ''}`;
       const resuming = (input.offsetMs ?? 0) > 0;
       if (!resuming) {
         await client.models.FamilyVoice.update({ id: voice.id, playCount: (voice.playCount ?? 0) + 1, lastPlayedAt: iso(Date.now()) });
@@ -181,15 +181,15 @@ export const handler = async (
         });
       }
       actions.push({ type: 'PLAY_AUDIO', id: voice.id, url, title: voice.title, detail: who, token: `fv:${voice.id}`, offsetMs: input.offsetMs ?? 0 });
-      replyText = resuming ? '' : `Te habla ${who}.`;
+      replyText = resuming ? '' : `Le habla ${who}.`;
       break;
     }
     case 'ASK_BOOK_SUGGESTION': {
       const { data: all } = await client.models.BookSuggestion.listBookSuggestionByElderId({ elderId: elder.id });
       const s = all.filter((b) => b.status === 'SUGGESTED').sort((x, y) => y.createdAt.localeCompare(x.createdAt))[0];
       replyText = s
-        ? `${s.suggestedByName} te recomendó ${s.title}.${s.note && s.note.length <= 120 ? ` Dice: ${s.note}.` : ''} Para escucharlo di: Alexa, lee ${s.title}.`
-        : 'Por ahora no tienes libros recomendados.';
+        ? `${s.suggestedByName} le recomendó ${s.title}.${s.note && s.note.length <= 120 ? ` Dice: ${s.note}.` : ''} Para escucharlo, diga: Alexa, lee ${s.title}.`
+        : 'Por ahora no tiene libros recomendados.';
       break;
     }
     case 'RATE_BOOK': {
@@ -252,28 +252,28 @@ export const handler = async (
 
       // 1. Voz de la familia sin escuchar.
       const unheard = voices.filter((v) => !v.playCount).sort((x, y) => y.createdAt.localeCompare(x.createdAt))[0];
-      if (unheard) candidates.push(`${unheard.recordedByName} te mandó un mensaje. Para oírlo di: quiero oír a ${unheard.recordedByName}.`);
+      if (unheard) candidates.push(`${unheard.recordedByName} le mandó un mensaje. Para oírlo, diga: quiero oír a ${unheard.recordedByName}.`);
 
       // 2. Programa de tele que toca pronto (en la próxima hora, o empezó hace menos de 15 minutos).
       const soon = upcoming(active, new Date(), 60, 15)[0];
       if (soon) {
-        const when = `${soon.category === 'NEWS' ? 'Las' : 'Tu'} ${programLabel(soon.category).replace(/^(tu|las) /, '')}`;
-        candidates.push(`${when} empieza a ${spokenTime(soon.scheduledTime!)}. Puedes decir: ${alexaPhrase(soon.phrase)}`);
+        const when = `${soon.category === 'NEWS' ? 'Las' : 'Su'} ${programLabel(soon.category).replace(/^(su|las) /, '')}`;
+        candidates.push(`${when} empieza a ${spokenTime(soon.scheduledTime!)}. Puede decir: ${alexaPhrase(soon.phrase)}`);
       }
 
       // 3. Libro sugerido, o libro libre en progreso.
       const book = suggestions.filter((b) => b.status === 'SUGGESTED').sort((x, y) => y.createdAt.localeCompare(x.createdAt))[0];
-      if (book) candidates.push(`${book.suggestedByName} te recomendó ${book.title}. Para escucharlo di: Alexa, lee ${book.title}.`);
+      if (book) candidates.push(`${book.suggestedByName} le recomendó ${book.title}. Para escucharlo, diga: Alexa, lee ${book.title}.`);
       const reading = progress.filter((p) => !p.completed)[0];
-      if (reading) candidates.push(`Puedes seguir con tu libro ${reading.title}. Di: sigue con mi libro.`);
+      if (reading) candidates.push(`Puede seguir con su libro ${reading.title}. Diga: sigue con mi libro.`);
 
       // 4. Cualquier rutina de tele registrada, aunque no sea para ahora.
       const any = active[0];
-      if (any) candidates.push(`Puedes decir: ${alexaPhrase(any.phrase)}`);
+      if (any) candidates.push(`Puede decir: ${alexaPhrase(any.phrase)}`);
 
       if (candidates.length === 0) {
         await alert('INFO', `${elder.name} dice que está aburrida y no hay nada que sugerirle. Quizá quieran mandarle un mensaje de voz o agregar una rutina de tele.`);
-        replyText = `Aquí estoy contigo, ${first}. Le voy a avisar a tu familia para que te manden algo.`;
+        replyText = `Aquí estoy con usted, ${first}. Le voy a avisar a su familia para que le manden algo.`;
       } else {
         replyText = candidates[prior.length % candidates.length];
       }
@@ -291,13 +291,13 @@ export const handler = async (
           (/pelicula/.test(asked) && r.category === 'MOVIE'),
       );
       if (today.length === 0) {
-        replyText = 'Hoy no tienes programas anotados. Si quieres ver la tele, puedes pedirle ayuda a tu familia.';
+        replyText = 'Hoy no tiene programas anotados. Si quiere ver la tele, puede pedirle ayuda a su familia.';
       } else if (wanted.length > 0) {
         const r = wanted[0];
-        replyText = `${r.category === 'NEWS' ? 'Las noticias son' : `${programLabel(r.category).replace(/^tu/, 'Tu')} es`} a ${spokenTime(r.scheduledTime!)}. Para verlo di: ${alexaPhrase(r.phrase)}`;
+        replyText = `${r.category === 'NEWS' ? 'Las noticias son' : `${programLabel(r.category).replace(/^su/, 'Su')} es`} a ${spokenTime(r.scheduledTime!)}. Para verlo, diga: ${alexaPhrase(r.phrase)}`;
       } else {
         const list = today.slice(0, 3).map((r) => `a ${spokenTime(r.scheduledTime!)}, ${programLabel(r.category)}`).join('; ');
-        replyText = `Hoy tienes: ${list}.`;
+        replyText = `Hoy tiene: ${list}.`;
       }
       break;
     }

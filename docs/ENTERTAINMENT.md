@@ -15,7 +15,7 @@ Flujo:
 2. Zulemom lo oye de tres formas:
    - `/zulemom`, botón "Escuchar a mi familia".
    - Web, por voz: "quiero oír a mis nietas", "pon a Sofi", "¿qué me mandaron mis hijos?".
-   - Alexa, igual, o al abrir la skill: "Sofi te mandó un mensaje. ¿Quieres oírlo?".
+   - Alexa, igual, o al abrir la skill: "Sofi le mandó un mensaje. ¿Quiere oírlo?".
 3. `voice-brain` (intención `PLAY_FAMILY_VOICE`) elige el mensaje, genera una URL prefirmada, suma `playCount` y registra un `ListeningSession`.
 
 Selección: filtra por nombre o parentesco si lo dijo ("Sofi", "nietas"). Prefiere el mensaje más reciente no escuchado; si ya los escuchó todos, elige uno al azar.
@@ -51,7 +51,7 @@ Si algún día hacen falta URLs de larga duración: CloudFront con URLs firmadas
 Audible no tiene API pública. La app **no reproduce Audible**. La familia compra el audiolibro en la cuenta de Amazon ligada al Echo de Zulemom y ella dice "Alexa, lee <título>" (fuera de nuestra skill, lo reproduce Alexa de forma nativa). La app solo sugiere.
 
 - `/familia`: formulario con título, autor, "de parte de", nota, hora sugerida y origen (Audible o libre). Guarda un `BookSuggestion` con `alexaPhrase` = "Alexa, lee <título>".
-- `/zulemom`: a la hora sugerida (`suggestedForTime`, hora local de la tableta, con la pantalla abierta y tras el primer toque) anuncia: "Alejandro te recomendó <título>. Para escucharlo di: Alexa, lee <título>.".
+- `/zulemom`: a la hora sugerida (`suggestedForTime`, hora local de la tableta, con la pantalla abierta y tras el primer toque) anuncia: "Alejandro le recomendó <título>. Para escucharlo, diga: Alexa, lee <título>.".
 - Alexa: al abrir la skill, si no hay voces nuevas, dice la sugerencia más reciente. Intención `ASK_BOOK_SUGGESTION` ("¿qué libro me recomendaron?").
 - Intención `RATE_BOOK` ("me gustó", "no me gustó"): cambia el `status` a `LIKED` o `DISLIKED` y crea una `Alert` `INFO` para la familia.
 

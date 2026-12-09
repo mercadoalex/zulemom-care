@@ -70,14 +70,14 @@ export const alexaPhrase = (phrase: string): string => {
 
 const LABEL: Record<TvCategory, string> = {
   NEWS: 'las noticias',
-  NOVELA: 'tu novela',
-  MUSIC: 'tu música',
-  MOVIE: 'tu película',
-  OTHER: 'tu programa',
+  NOVELA: 'su novela',
+  MUSIC: 'su música',
+  MOVIE: 'su película',
+  OTHER: 'su programa',
 };
 export const programLabel = (c?: TvCategory | null): string => LABEL[c ?? 'OTHER'];
 
-/** "Ya va a empezar tu novela" / "Ya van a empezar las noticias". */
+/** "Ya va a empezar su novela" / "Ya van a empezar las noticias". */
 export const startingText = (c?: TvCategory | null): string =>
   c === 'NEWS' ? 'Ya van a empezar las noticias' : `Ya va a empezar ${programLabel(c)}`;
 
