@@ -25,23 +25,44 @@ export function createRecognition(): SpeechRecognitionLike | null {
 
 let current: HTMLAudioElement | null = null;
 
-/** Reproduce con Polly (función speak); si falla, usa speechSynthesis del navegador. */
+/** Reproduce una URL de audio y resuelve cuando termina (o falla). */
+export function playUrl(url: string): Promise<void> {
+  stopAudio();
+  const audio = new Audio(url);
+  current = audio;
+  return new Promise((resolve, reject) => {
+    audio.onended = () => resolve();
+    audio.onerror = () => reject(new Error('No se pudo reproducir el audio'));
+    audio.play().catch(reject);
+  });
+}
+
+export function stopAudio() {
+  current?.pause();
+  current = null;
+  if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+}
+
+/** Habla con Polly (función speak); si falla, usa speechSynthesis del navegador. Resuelve al terminar. */
 export async function speakText(text: string): Promise<void> {
+  if (!text) return;
   try {
     const { data, errors } = await getClient().queries.speak({ text });
     if (errors?.length || !data) throw new Error('speak falló');
-    current?.pause();
-    current = new Audio(`data:audio/mpeg;base64,${data}`);
-    await current.play();
+    await playUrl(`data:audio/mpeg;base64,${data}`);
     return;
   } catch {
     // continúa con el respaldo del navegador
   }
   if ('speechSynthesis' in window) {
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = 'es-MX';
-    u.rate = 0.85;
-    window.speechSynthesis.cancel();
-    window.speechSynthesis.speak(u);
+    await new Promise<void>((resolve) => {
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = 'es-MX';
+      u.rate = 0.85;
+      u.onend = () => resolve();
+      u.onerror = () => resolve();
+      window.speechSynthesis.cancel();
+      window.speechSynthesis.speak(u);
+    });
   }
 }

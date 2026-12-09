@@ -1,0 +1,179 @@
+import { useEffect, useRef, useState } from 'react';
+import { uploadData } from 'aws-amplify/storage';
+import { getClient } from '../lib/client';
+import { MAX_SECONDS, toMp3 } from '../lib/audio';
+import { membersOf, type ElderLite } from '../lib/types';
+import { playUrl } from '../lib/voice';
+
+type Voice = { id: string; title: string; recordedByName: string; relationship?: string | null; durationSec?: number | null; playCount?: number | null };
+type Stage = 'idle' | 'recording' | 'ready' | 'saving';
+
+/** Graba (MediaRecorder) o sube un audio, lo convierte a MP3 y lo guarda como FamilyVoice. */
+export default function VoiceRecorder({ elder }: { elder: ElderLite }) {
+  const client = getClient();
+  const [stage, setStage] = useState<Stage>('idle');
+  const [seconds, setSeconds] = useState(0);
+  const [blob, setBlob] = useState<Blob | null>(null);
+  const [previewUrl, setPreviewUrl] = useState('');
+  const [name, setName] = useState('');
+  const [relationship, setRelationship] = useState('');
+  const [message, setMessage] = useState('');
+  const [status, setStatus] = useState('');
+  const [voices, setVoices] = useState<Voice[]>([]);
+  const recorder = useRef<MediaRecorder | null>(null);
+  const timer = useRef<number>(0);
+
+  const load = () => client.models.FamilyVoice.listFamilyVoiceByElderId({ elderId: elder.id }).then(({ data }) => setVoices(data));
+  useEffect(() => {
+    void load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [elder.id]);
+  useEffect(() => {
+    return () => {
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+    };
+  }, [previewUrl]);
+
+  const setAudio = (b: Blob) => {
+    setBlob(b);
+    setPreviewUrl(URL.createObjectURL(b));
+    setStage('ready');
+  };
+
+  async function start() {
+    setStatus('');
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const rec = new MediaRecorder(stream);
+      const chunks: Blob[] = [];
+      rec.ondataavailable = (e) => chunks.push(e.data);
+      rec.onstop = () => {
+        stream.getTracks().forEach((t) => t.stop());
+        setAudio(new Blob(chunks, { type: rec.mimeType }));
+      };
+      rec.start();
+      recorder.current = rec;
+      setSeconds(0);
+      setStage('recording');
+      timer.current = window.setInterval(() => {
+        setSeconds((s) => {
+          if (s + 1 >= MAX_SECONDS) stop();
+          return s + 1;
+        });
+      }, 1000);
+    } catch {
+      setStatus('No se pudo usar el micrófono. Revise el permiso del navegador o suba un archivo.');
+    }
+  }
+
+  function stop() {
+    window.clearInterval(timer.current);
+    if (recorder.current?.state === 'recording') recorder.current.stop();
+  }
+
+  async function save() {
+    if (!blob || !name.trim()) {
+      setStatus('Escriba su nombre y grabe un mensaje.');
+      return;
+    }
+    setStage('saving');
+    setStatus('Convirtiendo y guardando…');
+    try {
+      const mp3 = await toMp3(blob);
+      const file = `${crypto.randomUUID()}.mp3`;
+      const { path } = await uploadData({
+        path: ({ identityId }) => `family-voices/${identityId}/${file}`,
+        data: mp3.blob,
+        options: { contentType: 'audio/mpeg' },
+      }).result;
+      const { errors } = await client.models.FamilyVoice.create({
+        ...membersOf(elder),
+        title: `Mensaje de ${name.trim()}`,
+        recordedByName: name.trim(),
+        relationship: relationship.trim() || undefined,
+        durationSec: mp3.durationSec,
+        s3Key: path,
+        message: message.trim() || undefined,
+        playCount: 0,
+      });
+      if (errors?.length) throw new Error(errors[0].message);
+      setStatus('Guardado. Zulemom ya puede escucharlo.');
+      setBlob(null);
+      setPreviewUrl('');
+      setMessage('');
+      setStage('idle');
+      void load();
+    } catch (e) {
+      setStatus(e instanceof Error ? e.message : 'No se pudo guardar');
+      setStage('ready');
+    }
+  }
+
+  async function listen(v: Voice) {
+    const { data, errors } = await client.queries.voiceUrl({ voiceId: v.id });
+    if (errors?.length || !data) return setStatus('No se pudo obtener el audio');
+    await playUrl(data).catch(() => setStatus('No se pudo reproducir'));
+  }
+
+  return (
+    <div>
+      <p>Graba un mensaje corto (hasta {MAX_SECONDS} segundos). Se guarda como MP3.</p>
+      <p>
+        <label>
+          Su nombre <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Sofi" />
+        </label>{' '}
+        <label>
+          Parentesco <input value={relationship} onChange={(e) => setRelationship(e.target.value)} placeholder="nieta" />
+        </label>
+      </p>
+      <p>
+        <label>
+          Nota (opcional) <input value={message} onChange={(e) => setMessage(e.target.value)} />
+        </label>
+      </p>
+      <p>
+        {stage !== 'recording' ? (
+          <button type="button" className="btn" onClick={() => void start()} disabled={stage === 'saving'}>
+            Grabar
+          </button>
+        ) : (
+          <button type="button" className="btn" onClick={stop}>
+            Parar ({seconds} s)
+          </button>
+        )}{' '}
+        <label className="btn file-btn">
+          Subir audio
+          <input
+            type="file"
+            accept="audio/*"
+            hidden
+            onChange={(e) => e.target.files?.[0] && setAudio(e.target.files[0])}
+          />
+        </label>
+      </p>
+      {previewUrl && (
+        <p>
+          <audio controls src={previewUrl} />{' '}
+          <button type="button" className="btn" onClick={() => void save()} disabled={stage === 'saving'}>
+            Guardar
+          </button>
+        </p>
+      )}
+      <p role="status">{status}</p>
+
+      <h3>Mensajes guardados</h3>
+      {voices.length === 0 && <p className="empty">Todavía no hay mensajes.</p>}
+      <ul>
+        {voices.map((v) => (
+          <li key={v.id}>
+            {v.title}
+            {v.relationship ? ` (${v.relationship})` : ''}, {v.durationSec ?? '?'} s, escuchado {v.playCount ?? 0} veces{' '}
+            <button type="button" className="btn" onClick={() => void listen(v)}>
+              Escuchar
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
