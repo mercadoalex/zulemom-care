@@ -8,6 +8,8 @@ import type { Role } from './roles';
 export type Session = {
   /** Shown in the header and saved as `recordedBy`. */
   displayName?: string;
+  /** Cognito sub; links the user to their CareMember (CareMember.cognitoSub). */
+  sub?: string;
   signOut?: () => void;
   /** Demo mode only: a fixed role instead of reading Cognito groups. */
   role?: Role;

@@ -142,7 +142,9 @@ const schema = a
         elderId: a.id().required().authorization(careCreate),
         scheduledAt: a.datetime().required().authorization(careCreate),
         status: a.enum(['TAKEN', 'REFUSED', 'MISSED', 'PENDING']),
+        // CareMember.id de quien la registró, o "voz" (voiceBrain/Alexa). Ver src/lib/attribution.ts.
         recordedBy: a.string(),
+        recordedAt: a.datetime(),
         note: a.string(),
         ...membersCreate,
       })

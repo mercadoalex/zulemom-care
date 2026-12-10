@@ -10,6 +10,7 @@ import { phoneBridge } from '../amplify/functions/phone-bridge/logic';
 import { classifyCall } from '../amplify/functions/voice-brain/callIntent';
 import { hhmmMx, longDateMx, mxDayBounds, mxLocalToUtc, mxNow } from '../amplify/functions/shared/time';
 import { doseToItem, itemStatus, minutesFromIso, nowIndex, nowLabel, sortTimeline, tvToItem, type TimelineItem } from '../src/lib/timeline';
+import { attributionLabel, canUndo } from '../src/lib/attribution';
 import { createFakeClient } from './fake-data-client';
 import { presignGet } from '../amplify/functions/shared/s3';
 
@@ -245,6 +246,21 @@ async function main() {
     check('estado: MISSED y REFUSED = rojo aunque sea temprano', st(dose9, 'MISSED', '08:50').key === 'red' && st(dose9, 'REFUSED', '08:00').key === 'red');
     check('estado: TV pasada de hora = verde; antes = gris o amarillo', st(tv9, undefined, '09:00').key === 'green' && st(tv9, undefined, '12:00').key === 'green' && st(tv9, undefined, '08:45').key === 'yellow' && st(tv9, undefined, '07:00').key === 'gray');
     check('estado: cada estado trae ícono y texto', ['PENDING', 'TAKEN', 'MISSED'].every((r) => { const s = st(dose9, r, '09:00'); return s.icon.length > 0 && s.label.length > 0; }));
+  }
+
+  {
+    // Atribución y ventana de deshacer (10 min).
+    const team = new Map([['m-gaby', 'Gaby'], ['m-rosa', 'Rosa']]);
+    const at = '2026-12-09T15:15:00.000Z'; // 09:15 en CDMX (UTC-6)
+    check('atribución: miembro + hora CDMX', attributionLabel('m-gaby', at, team, 'Doña Lupe') === 'Registrado por Gaby, 9:15', attributionLabel('m-gaby', at, team, 'Doña Lupe'));
+    check('atribución: voz = "{persona} (por voz)"', attributionLabel('voz', at, team, 'Doña Lupe') === 'Registrado por Doña Lupe (por voz), 9:15');
+    check('atribución: nombre viejo sin id se muestra tal cual; sin hora, solo nombre', attributionLabel('Rosa', at, team, 'X') === 'Registrado por Rosa, 9:15' && attributionLabel('m-rosa', null, team, 'X') === 'Registrado por Rosa');
+    const rec = (min: number, by = 'm-gaby', status = 'TAKEN') => ({ status, recordedBy: by, recordedAt: new Date(Date.parse(at) - min * 60_000).toISOString() });
+    const now = new Date(at);
+    check('deshacer: a los 9 min, quien lo registró', canUndo(rec(9), 'm-gaby', now));
+    check('deshacer: justo a los 10 min sí; a los 11 no', canUndo(rec(10), 'm-gaby', now) && !canUndo(rec(11), 'm-gaby', now));
+    check('deshacer: otra persona, voz o sin sesión no pueden', !canUndo(rec(1), 'm-rosa', now) && !canUndo(rec(1, 'voz'), 'm-gaby', now) && !canUndo(rec(1), undefined, now));
+    check('deshacer: solo TAKEN/REFUSED', !canUndo(rec(1, 'm-gaby', 'PENDING'), 'm-gaby', now) && canUndo(rec(1, 'm-gaby', 'REFUSED'), 'm-gaby', now));
   }
 
   console.log(`\n${pass} PASS, ${fail} FAIL`);

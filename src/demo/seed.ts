@@ -65,8 +65,9 @@ export async function seedDemo(store: Store, client: DataClient, now = new Date(
   const e = { ...base, elderId: elder.id };
 
   // Equipo de cuidado: los cuatro usuarios del modo demo (con su identidad de Cognito simulada).
+  const memberIds: Record<string, string> = {};
   for (const u of Object.values(DEMO_USERS)) {
-    put('CareMember', { ...base, displayName: u.displayName, role: u.role, relationship: u.relationship, email: u.email, phoneE164: u.phoneE164, active: true, cognitoSub: u.sub });
+    memberIds[u.displayName] = put('CareMember', { ...base, displayName: u.displayName, role: u.role, relationship: u.relationship, email: u.email, phoneE164: u.phoneE164, active: true, cognitoSub: u.sub }).id;
   }
 
   // Medications: one TAKEN this morning, one PENDING right now, one later today.
@@ -76,12 +77,15 @@ export async function seedDemo(store: Store, client: DataClient, now = new Date(
   const losartan = put('Medication', { ...e, name: 'Losartán', dose: '50 mg', instructions: 'Con un vaso de agua, después del desayuno.', schedule: [morning], active: true, createdAt: yesterday });
   put('Medication', { ...e, name: 'Metformina', dose: '850 mg', instructions: 'Con la comida.', schedule: [rightNow], active: true, createdAt: yesterday });
   put('Medication', { ...e, name: 'Atorvastatina', dose: '20 mg', instructions: 'Antes de dormir.', schedule: [later], active: true, createdAt: yesterday });
-  put('DoseEvent', { ...e, medicationId: losartan.id, scheduledAt: mxLocalToUtc(ymd, morning).toISOString(), status: 'TAKEN', recordedBy: DEMO_USERS.ROSA.displayName, note: 'Se la tomó con jugo.' });
+  put('DoseEvent', { ...e, medicationId: losartan.id, scheduledAt: mxLocalToUtc(ymd, morning).toISOString(), status: 'TAKEN', recordedBy: memberIds[DEMO_USERS.ROSA.displayName], recordedAt: ago(120), note: 'Se la tomó con jugo.' });
+  // A second dose recorded by Gaby (family), so the attribution shows both roles.
+  const vitD = put('Medication', { ...e, name: 'Vitamina D', dose: '1 cápsula', instructions: 'Con el desayuno.', schedule: [hh(minutes - 40)], active: true, createdAt: yesterday });
+  put('DoseEvent', { ...e, medicationId: vitD.id, scheduledAt: mxLocalToUtc(ymd, hh(minutes - 40)).toISOString(), status: 'TAKEN', recordedBy: memberIds[DEMO_USERS.GABY.displayName], recordedAt: ago(35) });
 
   // Today's care logs.
-  put('CareLog', { ...e, type: 'MEAL', value: 'yes', note: 'Comió avena con plátano.', recordedBy: DEMO_USERS.ROSA.displayName, createdAt: ago(180) });
-  put('CareLog', { ...e, type: 'WATER', value: 'yes', note: 'Un vaso de agua.', recordedBy: DEMO_USERS.ROSA.displayName, createdAt: ago(90) });
-  put('CareLog', { ...e, type: 'MOOD', value: 'contenta', note: 'Platicó con Rosa y se rió.', recordedBy: DEMO_USERS.GABY.displayName, createdAt: ago(60) });
+  put('CareLog', { ...e, type: 'MEAL', value: 'yes', note: 'Comió avena con plátano.', recordedBy: memberIds[DEMO_USERS.ROSA.displayName], createdAt: ago(180) });
+  put('CareLog', { ...e, type: 'WATER', value: 'yes', note: 'Un vaso de agua.', recordedBy: memberIds[DEMO_USERS.ROSA.displayName], createdAt: ago(90) });
+  put('CareLog', { ...e, type: 'MOOD', value: 'contenta', note: 'Platicó con Rosa y se rió.', recordedBy: memberIds[DEMO_USERS.GABY.displayName], createdAt: ago(60) });
 
   put('Alert', { ...e, severity: 'DECISION', reason: `${nm} no quiso tomar su vitamina ayer en la noche. ¿Le preguntamos al médico si se puede cambiar de horario?`, resolved: false, createdAt: ago(240) });
   put('Alert', { ...e, severity: 'INFO', reason: `A ${nm} le gustó "Como agua para chocolate". Quizá quieran sugerirle otro libro de Laura Esquivel.`, resolved: false, createdAt: ago(30) });

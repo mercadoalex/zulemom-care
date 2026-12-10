@@ -36,7 +36,6 @@ export const respond = async (
   const input = fromAppSync ? event.arguments : event;
 
   const utterance = String(input.utterance ?? '').slice(0, 500);
-  const channel = input.channel === 'alexa' ? 'alexa' : 'web';
   if (!input.elderId) throw new Error('elderId requerido');
 
   const { data: elder } = must(await client.models.Elder.get({ id: input.elderId }), 'Elder.get');
@@ -48,7 +47,7 @@ export const respond = async (
     input.intentHint && INTENTS.includes(input.intentHint)
       ? input.intentHint
       : (callIntent ?? (input.context ? 'SMALL_TALK' : classify(utterance)));
-  const who = `voice:${channel}`;
+  const who = 'voz'; // atribución: se muestra como "{persona} (por voz)"
   const actions: VoiceAction[] = [];
   // Cómo se dirige a ella: displayName configurado en /familia (p. ej. "Doña Lupe"), no un nombre fijo.
   const first = elderDisplayName(elder);
@@ -100,7 +99,7 @@ export const respond = async (
         replyText = `No encuentro ninguna pastilla pendiente ahora, ${first}. Si quiere, le aviso a su familia.`;
         break;
       }
-      await client.models.DoseEvent.update({ id: dose.id, status: 'TAKEN', recordedBy: who, note: utterance });
+      await client.models.DoseEvent.update({ id: dose.id, status: 'TAKEN', recordedBy: who, recordedAt: new Date().toISOString(), note: utterance });
       actions.push({ type: 'DOSE_RECORDED', id: dose.id, detail: 'TAKEN' });
       replyText = `Muy bien, ${first}. Ya anoté que tomó ${await medName(dose.medicationId)}.`;
       break;
@@ -109,7 +108,7 @@ export const respond = async (
       const [dose] = await pendingDoses(-3 * HOUR, 1 * HOUR);
       const name = dose ? await medName(dose.medicationId) : 'una medicina';
       if (dose) {
-        await client.models.DoseEvent.update({ id: dose.id, status: 'REFUSED', recordedBy: who, note: utterance });
+        await client.models.DoseEvent.update({ id: dose.id, status: 'REFUSED', recordedBy: who, recordedAt: new Date().toISOString(), note: utterance });
         actions.push({ type: 'DOSE_RECORDED', id: dose.id, detail: 'REFUSED' });
       }
       if (SYMPTOM.test(normalize(utterance))) await logCare('SYMPTOM', utterance);

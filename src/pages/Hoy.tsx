@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { mxDayBounds, mxNow } from '../../amplify/functions/shared/time';
+import { attributionLabel, canUndo } from '../lib/attribution';
 import { getClient } from '../lib/client';
 import { useSession } from '../lib/session';
 import { formatTime, hhmm, longDate, TZ } from '../lib/time';
@@ -7,7 +8,7 @@ import { doseToItem, itemStatus, nowIndex, nowLabel, sortTimeline, tvToItem, typ
 import { elderAge, elderName, membersOf } from '../lib/types';
 import { useElder } from '../lib/useElder';
 
-type Dose = { id: string; medicationId: string; scheduledAt: string; status?: string | null; recordedBy?: string | null };
+type Dose = { id: string; medicationId: string; scheduledAt: string; status?: string | null; recordedBy?: string | null; recordedAt?: string | null };
 type Med = { id: string; name: string; dose?: string | null };
 type Tv = { id: string; phrase: string; description?: string | null; scheduledTime?: string | null; daysOfWeek?: (number | null)[] | null; active?: boolean | null };
 type Log = { id: string; type?: string | null; value?: string | null; note?: string | null; recordedBy?: string | null; createdAt: string };
@@ -19,11 +20,12 @@ const MOODS = ['Contenta', 'Tranquila', 'Triste', 'Inquieta'];
 /** Caregiver mode: today's doses with big buttons, quick logs and today's log list. Light theme. */
 export default function Hoy() {
   const client = getClient();
-  const { displayName } = useSession();
+  const { displayName, sub } = useSession();
   const { elders, elder, setElderId, loaded } = useElder();
   const [doses, setDoses] = useState<Dose[]>([]);
   const [meds, setMeds] = useState<Map<string, Med>>(new Map());
   const [tvs, setTvs] = useState<Tv[]>([]);
+  const [team, setTeam] = useState<Map<string, { name: string; sub?: string | null }>>(new Map());
   const [logs, setLogs] = useState<Log[]>([]);
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState(false);
@@ -31,20 +33,27 @@ export default function Hoy() {
   const nowRef = useRef<HTMLLIElement | null>(null);
   const scrolledRef = useRef(false);
   const who = displayName ?? 'Cuidador/a';
+  // Quien está conectado, como CareMember (por su sub de Cognito). Sin miembro ligado se guarda el nombre.
+  const myId = sub ? [...team].find(([, m]) => m.sub === sub)?.[0] : undefined;
+  const recorder = myId ?? who;
+  const names = useMemo(() => new Map([...team].map(([id, m]) => [id, m.name])), [team]);
+  const eName = elder ? elderName(elder) : 'la persona';
 
   const load = useCallback(async () => {
     if (!elder) return;
     // "Today" is the day in America/Mexico_City; the data is stored in UTC.
     const { start, end } = mxDayBounds(mxNow().ymd);
-    const [d, m, t, l] = await Promise.all([
+    const [d, m, t, l, cm] = await Promise.all([
       client.models.DoseEvent.listDoseEventByElderIdAndScheduledAt({ elderId: elder.id, scheduledAt: { between: [start.toISOString(), end.toISOString()] } }),
       client.models.Medication.listMedicationByElderId({ elderId: elder.id }),
       client.models.TvRoutine.listTvRoutineByElderId({ elderId: elder.id }),
       client.models.CareLog.listCareLogByElderId({ elderId: elder.id }, { filter: { createdAt: { ge: start.toISOString() } } }),
+      client.models.CareMember.listCareMemberByCareCircleId({ careCircleId: elder.careCircleId }),
     ]);
     setDoses([...d.data].sort((a, b) => a.scheduledAt.localeCompare(b.scheduledAt)));
     setMeds(new Map(m.data.map((x) => [x.id, x])));
     setTvs([...t.data]);
+    setTeam(new Map(cm.data.map((x) => [x.id, { name: x.displayName, sub: x.cognitoSub }])));
     setLogs([...l.data].sort((a, b) => b.createdAt.localeCompare(a.createdAt)));
   }, [client, elder]);
 
@@ -91,7 +100,7 @@ export default function Hoy() {
   const markDose = (dose: Dose, value: 'TAKEN' | 'REFUSED') => {
     const name = meds.get(dose.medicationId)?.name ?? 'la medicina';
     return run(async () => {
-      const res = await client.models.DoseEvent.update({ id: dose.id, status: value, recordedBy: who });
+      const res = await client.models.DoseEvent.update({ id: dose.id, status: value, recordedBy: recorder, recordedAt: new Date().toISOString() });
       // Same rule as the voice assistant: a refused dose needs a family decision.
       if (value === 'REFUSED' && !res.errors?.length && elder) {
         await client.models.Alert.create({ ...membersOf(elder), severity: 'DECISION', reason: `${elderName(elder)} no quiso tomar ${name} (registró ${who}).`, resolved: false });
@@ -100,8 +109,11 @@ export default function Hoy() {
     }, value === 'TAKEN' ? `Anotado: tomó ${name}.` : `Anotado: no quiso tomar ${name}. Se avisó a la familia.`);
   };
 
+  const undoDose = (dose: Dose) =>
+    run(() => client.models.DoseEvent.update({ id: dose.id, status: 'PENDING', recordedBy: null, recordedAt: null }), 'Registro deshecho: la toma vuelve a pendiente.');
+
   const addLog = (type: 'MEAL' | 'WATER' | 'MOOD', value: string, note: string, done: string) =>
-    run(() => client.models.CareLog.create({ ...membersOf(elder!), type, value, note, recordedBy: who }), done);
+    run(() => client.models.CareLog.create({ ...membersOf(elder!), type, value, note, recordedBy: recorder }), done);
 
   if (loaded && !elder) {
     return (
@@ -130,10 +142,15 @@ export default function Hoy() {
               <p className="dose-head">
                 {item.title} {item.detail ?? ''}
               </p>
-              <p className="dose-state">
-                {DOSE_STATUS[dose.status ?? 'PENDING']}
-                {dose.recordedBy && dose.status !== 'PENDING' ? `, por ${dose.recordedBy}` : ''}
-              </p>
+              <p className="dose-state">{DOSE_STATUS[dose.status ?? 'PENDING']}</p>
+              {dose.recordedBy && dose.status !== 'PENDING' && (
+                <p className="dose-by">{attributionLabel(dose.recordedBy, dose.recordedAt, names, eName)}</p>
+              )}
+              {canUndo(dose, myId, now) && (
+                <button type="button" className="btn" disabled={busy} onClick={() => void undoDose(dose)}>
+                  Deshacer
+                </button>
+              )}
               {dose.status === 'PENDING' && (
                 <div className="dose-actions">
                   <button type="button" className="big-btn" disabled={busy} onClick={() => void markDose(dose, 'TAKEN')}>
@@ -216,7 +233,7 @@ export default function Hoy() {
         {logs.map((l) => (
           <li key={l.id}>
             <strong>{formatTime(l.createdAt)}</strong> {LOG_LABEL[l.type ?? 'NOTE']}: {l.note ?? l.value}
-            {l.recordedBy ? ` (${l.recordedBy})` : ''}
+            {l.recordedBy ? ` · ${attributionLabel(l.recordedBy, l.createdAt, names, eName)}` : ''}
           </li>
         ))}
       </ul>
