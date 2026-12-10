@@ -84,12 +84,32 @@ Sin esta variable `alexa-handler` falla cerrado.
 
 Elegimos un código y no account linking OAuth porque para una persona de 86 años con baja visión es mucho más simple: se dicta una sola vez y lo hace un familiar o cuidador. Riesgo: un código de 6 dígitos se puede adivinar. Mitigación actual: vence en 15 minutos y se consume al usarse. Pendiente: limitar intentos por dispositivo.
 
-## Fase 2: recordatorios de pastillas con Alexa Reminders API (stub)
+## Confirmar la pastilla por voz
 
-No implementado. Plan:
-1. Añadir en `skill.json` el permiso `alexa::alerts:reminders:skill:readwrite` y pedirlo con una tarjeta de permisos (`AskForPermissionsConsent`) cuando la persona vincula el dispositivo.
-2. Crear los recordatorios durante una sesión de la skill con `ReminderManagementServiceClient` (usa el `apiEndpoint` y el `apiAccessToken` del evento).
-3. Por cada `Medication.schedule` ("HH:mm"), crear un recordatorio recurrente con la zona horaria del Elder (hoy pendiente en el modelo).
-4. Mantenerlos sincronizados cuando cambie el horario.
+Al abrir la skill ("Alexa, abre mi cuidadora"), si hay una pastilla pendiente (de 5 minutos antes a 60 minutos después de su hora, hora de CDMX), **es lo primero que pregunta**, antes de mensajes de la familia, tele o libros:
 
-Mientras tanto, el recordatorio proactivo vive en el Modo Zulemom (web) mientras la tableta esté abierta.
+> "{nombre}, ¿ya se tomó su pastilla de la presión (Losartán)?" (varias a la misma hora: "¿ya tomó sus pastillas de las 9: Losartán y Metformina?")
+
+La respuesta llega por `AMAZON.YesIntent` / `AMAZON.NoIntent` o por el `CatchAllIntent`, y voiceBrain la interpreta (`shared/dose-confirm.ts`, la misma lógica de la tableta):
+
+| Dice | Resultado |
+| --- | --- |
+| sí, ya, ya me la tomé | TAKEN, `recordedBy: "voz"` ("Registrado por {nombre} (por voz)" en /hoy) |
+| no, todavía no, al rato | "Está bien, le recuerdo en 15 minutos". Máximo 2 veces; después ya no se le vuelve a preguntar |
+| no quiero, no me la voy a tomar | REFUSED y una alerta DECISION a la familia |
+| no se entiende, o "no, pero ya me la tomé" | Pregunta una vez más y luego se detiene. No registra nada |
+
+Sin confirmar a los 30 minutos: una alerta DECISION a la familia ("{nombre} no ha confirmado su pastilla de las 9"). A los 60 minutos: MISSED, sin repetir la alerta (lo ejecuta `check-doses`, cada 15 minutos).
+
+## Recordatorios de pastillas (Alexa Reminders API)
+
+**Una skill personalizada no puede empezar una conversación sola.** Alexa solo habla cuando la persona invoca la skill, así que la skill no puede decir "es hora de su pastilla" por iniciativa propia. Por eso se usan recordatorios: Alexa los dice en voz alta a la hora de cada toma y la persona responde abriendo la skill.
+
+1. La familia activa **Recordatorios de pastillas en Alexa** en `/familia` (campo `AlexaLink.remindersEnabled`).
+2. Al abrir la skill, si falta el permiso `alexa::alerts:reminders:skill:readwrite`, la respuesta lleva una **tarjeta de permisos** (`AskForPermissionsConsent`). Se acepta en la app de Alexa. El permiso está declarado en `skill.json`.
+3. Con el permiso, la skill crea un recordatorio **diario** por cada hora distinta de `Medication.schedule` (medicinas activas), en `America/Mexico_City`, con el texto: "{nombre}, es hora de su pastilla. Diga: Alexa, abre mi cuidadora" (nombre = `displayName`). Los tokens (`alertToken`) se guardan por hora en `AlexaLink.reminderTokens`.
+4. **Sincronización** (`shared/reminders.ts`, `planReminderSync`): crea los que faltan, borra los que ya no hacen falta (medicina borrada, suspendida o con otra hora) y recrea los que llevan otro nombre. Corre al abrir la skill y con los eventos `SKILL_PERMISSION_ACCEPTED` / `SKILL_PERMISSION_CHANGED` (suscritos en `skill.json`).
+
+Limitación: la Reminders API necesita el token de una solicitud de Alexa, que solo existe cuando la persona usa la skill. Un cambio en las medicinas llega a Alexa la próxima vez que se abre la skill (o al aceptar permisos), no en el instante de guardar. Entre tanto, un recordatorio viejo puede sonar a una hora anterior; la tableta (/zulemom) sigue preguntando a la hora correcta.
+
+Estado: la lógica está probada con datos en memoria (`npm run test:logic`). Las llamadas reales a la Reminders API y la tarjeta de permisos solo se pueden probar con un Echo y la skill desplegada (no hay simulación local).

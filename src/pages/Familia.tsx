@@ -33,6 +33,23 @@ export default function Familia() {
   }, [client]);
 
   const elder = elders.find((e) => e.id === elderId);
+  const [reminders, setReminders] = useState<{ id: string; enabled: boolean }[]>([]);
+
+  useEffect(() => {
+    if (!elderId) return;
+    client.models.AlexaLink.listAlexaLinkByElderId({ elderId }, { filter: { status: { eq: 'LINKED' } } }).then(({ data }) =>
+      setReminders(data.map((l) => ({ id: l.id, enabled: l.remindersEnabled === true }))),
+    );
+  }, [client, elderId]);
+
+  async function toggleReminders(enabled: boolean) {
+    setError('');
+    for (const l of reminders) {
+      const { errors } = await client.models.AlexaLink.update({ id: l.id, remindersEnabled: enabled });
+      if (errors?.length) return setError(errors[0].message);
+    }
+    setReminders(reminders.map((l) => ({ ...l, enabled })));
+  }
 
   // Código de 6 dígitos que Zulemom/cuidador dicta una sola vez a Alexa (sin account linking OAuth).
   async function generateCode(e: ElderLite) {
@@ -117,6 +134,16 @@ export default function Familia() {
             </button>{' '}
             {code && <strong aria-live="polite" className="code">{code}</strong>}
           </p>
+          {canEdit && reminders.length > 0 && (
+            <p>
+              <label>
+                <input type="checkbox" checked={reminders.every((r) => r.enabled)} onChange={(e) => void toggleReminders(e.target.checked)} />{' '}
+                Recordatorios de pastillas en Alexa (a cada hora de toma, Alexa le dice: “{elderName(elder)}, es hora de su pastilla”)
+              </label>
+              <br />
+              <small>Después de activarlos, {elderName(elder)} o usted deben aceptar el permiso en la app de Alexa (aparece una tarjeta al abrir la skill).</small>
+            </p>
+          )}
           {error && <p role="alert">{error}</p>}
         </>
       )}

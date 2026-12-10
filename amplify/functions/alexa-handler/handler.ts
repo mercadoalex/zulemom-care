@@ -8,6 +8,9 @@ import { env } from '$amplify/env/alexa-handler';
 import type { Schema } from '../../data/resource';
 import type { Intent, VoiceBrainInput, VoiceBrainOutput } from '../voice-brain/types';
 import { alexaPhrase, startingText, upcoming } from '../shared/tv';
+import { findDoseToAsk } from '../shared/dose-ask';
+import { elderDisplayName } from '../shared/elder';
+import { REMINDERS_SCOPE, buildReminderRequest, desiredTimes, parseStored, planReminderSync, type StoredReminders } from '../shared/reminders';
 
 const { resourceConfig, libraryOptions } = await getAmplifyDataClientConfig(env);
 Amplify.configure(resourceConfig, libraryOptions);
@@ -29,6 +32,91 @@ async function linkedElderId(h: Alexa.HandlerInput): Promise<string | undefined>
   );
   return links[0]?.elderId;
 }
+
+type SessionDose = { pendingDoseIds?: string[]; unclearCount?: number };
+
+async function linkOf(h: Alexa.HandlerInput) {
+  const deviceId = deviceIdOf(h);
+  if (!deviceId) return undefined;
+  const { data: links } = await data.models.AlexaLink.listAlexaLinkByDeviceId({ deviceId }, { filter: { status: { eq: 'LINKED' } } });
+  return links[0];
+}
+
+const remindersGranted = (h: Alexa.HandlerInput): boolean =>
+  h.requestEnvelope.context.System.user.permissions?.scopes?.[REMINDERS_SCOPE]?.status === 'GRANTED';
+
+type LinkRow = NonNullable<Awaited<ReturnType<typeof linkOf>>>;
+
+/**
+ * Deja los recordatorios diarios de Alexa iguales a los horarios de las medicinas activas: crea los que faltan,
+ * borra los que ya no hacen falta y recrea los que llevan otro nombre. Solo llama a la API si hay diferencias.
+ * La Reminders API exige el token de una solicitud de Alexa, por eso se corre al abrir la skill y cuando
+ * se aceptan los permisos, no en el momento exacto en que la familia edita una medicina.
+ */
+async function syncReminders(h: Alexa.HandlerInput, link: LinkRow): Promise<void> {
+  const { data: elder } = await data.models.Elder.get({ id: link.elderId });
+  if (!elder) return;
+  const name = elderDisplayName(elder);
+  const { data: meds } = await data.models.Medication.listMedicationByElderId({ elderId: link.elderId });
+  const stored = parseStored(link.reminderTokens);
+  const plan = planReminderSync(desiredTimes(meds), stored, name);
+  if (plan.create.length === 0 && plan.remove.length === 0) return;
+
+  const api = h.serviceClientFactory!.getReminderManagementServiceClient();
+  const next: StoredReminders = { ...stored };
+  for (const r of plan.remove) {
+    try {
+      await api.deleteReminder(r.token);
+    } catch (e) {
+      console.error('deleteReminder', r.hhmm, e instanceof Error ? e.message : e); // si ya no existe en Alexa, igual se olvida el token
+    }
+    delete next[r.hhmm];
+  }
+  for (const hhmm of plan.create) {
+    try {
+      const res = await api.createReminder(buildReminderRequest(hhmm, name));
+      next[hhmm] = { token: res.alertToken!, name };
+    } catch (e) {
+      console.error('createReminder', hhmm, e instanceof Error ? e.message : e);
+    }
+  }
+  await data.models.AlexaLink.update({ id: link.id, reminderTokens: JSON.stringify(next) });
+}
+
+/**
+ * Recordatorios de pastillas: si la familia los activó y Alexa aún no tiene el permiso, la respuesta lleva una
+ * tarjeta de permisos (se acepta en la app de Alexa, sin molestar con voz). Con el permiso, se sincronizan.
+ */
+async function remindersHousekeeping(h: Alexa.HandlerInput, link: LinkRow | undefined): Promise<void> {
+  if (!link?.remindersEnabled) return;
+  if (!remindersGranted(h)) {
+    h.responseBuilder.withAskForPermissionsConsentCard([REMINDERS_SCOPE]);
+    return;
+  }
+  try {
+    await syncReminders(h, link);
+  } catch (e) {
+    console.error('syncReminders', e instanceof Error ? e.message : e);
+  }
+}
+
+/** Respuesta a "¿ya se tomó su pastilla?" (sí, no, o lo que diga): la interpreta y registra voiceBrain. */
+async function doseReply(h: Alexa.HandlerInput, utterance: string) {
+  const elderId = await linkedElderId(h);
+  const attrs = h.attributesManager.getSessionAttributes() as SessionDose;
+  if (!elderId || !attrs.pendingDoseIds?.length) return h.responseBuilder.speak('¿En qué le ayudo?').reprompt('¿En qué le ayudo?').getResponse();
+  const out = await askBrain({ elderId, channel: 'alexa', locale: 'es-MX', utterance, doseIds: attrs.pendingDoseIds, unclearCount: attrs.unclearCount ?? 0 });
+  if (out.actions.some((a) => a.type === 'DOSE_REASK')) {
+    h.attributesManager.setSessionAttributes({ ...attrs, unclearCount: (attrs.unclearCount ?? 0) + 1 });
+    return h.responseBuilder.speak(out.replyText).reprompt(out.replyText).getResponse();
+  }
+  h.attributesManager.setSessionAttributes({});
+  // Sin "¿algo más?": la confirmación termina con calidez, sin insistir.
+  if (out.intent === 'DOSE_REPLY') return h.responseBuilder.speak(out.replyText).withShouldEndSession(true).getResponse();
+  return withAudio(h, out.replyText, out);
+}
+
+const hasPendingDose = (h: Alexa.HandlerInput) => ((h.attributesManager.getSessionAttributes() as SessionDose).pendingDoseIds?.length ?? 0) > 0;
 
 /** Convierte una acción PLAY_AUDIO de voiceBrain en una directiva AudioPlayer.Play. */
 function withAudio(h: Alexa.HandlerInput, speech: string, out: VoiceBrainOutput) {
@@ -90,7 +178,7 @@ async function newestUnheardVoice(elderId: string) {
 
 /**
  * Saludo al abrir la skill. Prioridades:
- * 1. Es hora de una medicina (dosis PENDING en la ventana actual).
+ * 1. Es hora de una medicina (dosis PENDING de 5 min antes a 60 min después): se pregunta si ya se la tomó.
  * 2. Voz nueva de la familia.
  * 3. Programa de tele en los próximos 15 minutos.
  * 4. Libro sugerido.
@@ -99,20 +187,17 @@ async function newestUnheardVoice(elderId: string) {
 const Launch: Alexa.RequestHandler = {
   canHandle: (h) => Alexa.getRequestType(h.requestEnvelope) === 'LaunchRequest',
   async handle(h) {
-    const elderId = await linkedElderId(h);
+    const link = await linkOf(h);
+    const elderId = link?.elderId;
     if (!elderId) return h.responseBuilder.speak(NOT_LINKED).reprompt(NOT_LINKED).getResponse();
+    await remindersHousekeeping(h, link);
 
-    // 1. Medicina.
-    const now = Date.now();
-    const { data: doses } = await data.models.DoseEvent.listDoseEventByElderIdAndScheduledAt(
-      { elderId, scheduledAt: { between: [new Date(now - 30 * 60_000).toISOString(), new Date(now + 5 * 60_000).toISOString()] } },
-      { filter: { status: { eq: 'PENDING' } } },
-    );
-    const due = doses.sort((a, b) => a.scheduledAt.localeCompare(b.scheduledAt))[0];
-    if (due) {
-      const med = (await data.models.Medication.get({ id: due.medicationId })).data;
-      const text = `Es hora de su pastilla${med ? `, ${med.name}` : ''}. Cuando la tome, dígame: ya la tomé.`;
-      return h.responseBuilder.speak(text).reprompt(text).getResponse();
+    // 1. Medicina, SIEMPRE primero (antes de voces de la familia, tele, etc.): de 5 min antes a 60 min después de la hora.
+    const { data: elder } = await data.models.Elder.get({ id: elderId });
+    const ask = elder ? await findDoseToAsk(data, elder) : null;
+    if (ask) {
+      h.attributesManager.setSessionAttributes({ pendingDoseIds: ask.doseIds, unclearCount: 0 } satisfies SessionDose);
+      return h.responseBuilder.speak(ask.question).reprompt(ask.question).getResponse();
     }
 
     // 2. Voz nueva de la familia (espera un sí o un no, la sesión sigue abierta).
@@ -147,6 +232,7 @@ const Launch: Alexa.RequestHandler = {
 const Yes: Alexa.RequestHandler = {
   canHandle: (h) => Alexa.getRequestType(h.requestEnvelope) === 'IntentRequest' && Alexa.getIntentName(h.requestEnvelope) === 'AMAZON.YesIntent',
   async handle(h) {
+    if (hasPendingDose(h)) return doseReply(h, 'sí');
     const { pendingVoiceId } = h.attributesManager.getSessionAttributes() as { pendingVoiceId?: string };
     const elderId = await linkedElderId(h);
     if (!pendingVoiceId || !elderId) return h.responseBuilder.speak('¿En qué le ayudo?').reprompt('¿En qué le ayudo?').getResponse();
@@ -157,7 +243,7 @@ const Yes: Alexa.RequestHandler = {
 
 const No: Alexa.RequestHandler = {
   canHandle: (h) => Alexa.getRequestType(h.requestEnvelope) === 'IntentRequest' && Alexa.getIntentName(h.requestEnvelope) === 'AMAZON.NoIntent',
-  handle: (h) => h.responseBuilder.speak('Está bien. Cuando quiera oírlo, dígame: quiero oír a mi familia.').reprompt('¿En qué le ayudo?').getResponse(),
+  handle: (h) => hasPendingDose(h) ? doseReply(h, 'todavía no') : h.responseBuilder.speak('Está bien. Cuando quiera oírlo, dígame: quiero oír a mi familia.').reprompt('¿En qué le ayudo?').getResponse(),
 };
 
 const LinkIntent: Alexa.RequestHandler = {
@@ -196,6 +282,10 @@ const VoiceIntents: Alexa.RequestHandler = {
     const name = Alexa.getIntentName(h.requestEnvelope);
     const mapped = INTENT_MAP[name];
     const phrase = Alexa.getSlotValue(h.requestEnvelope, 'phrase');
+    // Con la pregunta de la pastilla abierta, estas frases son la respuesta (voiceBrain las interpreta).
+    if (hasPendingDose(h) && ['CatchAllIntent', 'ConfirmDoseIntent', 'RefuseDoseIntent'].includes(name)) {
+      return doseReply(h, name === 'CatchAllIntent' ? (phrase ?? '') : (mapped?.utterance ?? ''));
+    }
     const who = Alexa.getSlotValue(h.requestEnvelope, 'who');
     const isVoice = name === 'PlayFamilyVoiceIntent';
     const out = await askBrain({
@@ -300,6 +390,18 @@ const AudioEvents: Alexa.RequestHandler = {
   },
 };
 
+/** La familia (o ella) aceptó o cambió el permiso de recordatorios: se crean o se borran de una vez. */
+const PermissionEvents: Alexa.RequestHandler = {
+  canHandle: (h) => ['AlexaSkillEvent.SkillPermissionAccepted', 'AlexaSkillEvent.SkillPermissionChanged'].includes(Alexa.getRequestType(h.requestEnvelope)),
+  async handle(h) {
+    const userId = userIdOf(h);
+    // TODO(escala): índice por alexaUserId; hoy se filtra la tabla de vínculos (pocos registros).
+    const { data: links } = await data.models.AlexaLink.list({ filter: { alexaUserId: { eq: userId }, status: { eq: 'LINKED' } } });
+    for (const link of links) if (link.remindersEnabled) await syncReminders(h, link);
+    return h.responseBuilder.getResponse();
+  },
+};
+
 const Help: Alexa.RequestHandler = {
   canHandle: (h) => Alexa.getRequestType(h.requestEnvelope) === 'IntentRequest' && Alexa.getIntentName(h.requestEnvelope) === 'AMAZON.HelpIntent',
   handle: (h) =>
@@ -334,15 +436,16 @@ const ErrorHandler: Alexa.ErrorHandler = {
   canHandle: () => true,
   handle(h, error) {
     console.error('alexa-handler error', error.message);
-    // Los eventos AudioPlayer.* no admiten voz.
-    if (Alexa.getRequestType(h.requestEnvelope).startsWith('AudioPlayer.')) return h.responseBuilder.getResponse();
+    // Los eventos AudioPlayer.* y AlexaSkillEvent.* no admiten voz.
+    if (/^(AudioPlayer|AlexaSkillEvent)\./.test(Alexa.getRequestType(h.requestEnvelope))) return h.responseBuilder.getResponse();
     return h.responseBuilder.speak('Perdón, tuve un problema. Inténtelo de nuevo en un momento.').getResponse();
   },
 };
 
 const skill = Alexa.SkillBuilders.custom()
-  .addRequestHandlers(Launch, Yes, No, LinkIntent, VoiceIntents, Pause, Resume, Next, AudioEvents, Help, Stop, Fallback, SessionEnded)
+  .addRequestHandlers(Launch, Yes, No, LinkIntent, VoiceIntents, Pause, Resume, Next, AudioEvents, PermissionEvents, Help, Stop, Fallback, SessionEnded)
   .addErrorHandlers(ErrorHandler)
+  .withApiClient(new Alexa.DefaultApiClient()) // Reminders API
   .create();
 
 // Alexa invoca la Lambda directamente (event source "alexa-appkit.amazon.com" con el skill ID

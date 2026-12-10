@@ -27,6 +27,24 @@
       "category": "HEALTH_AND_FITNESS",
       "distributionMode": "PRIVATE"
     },
+    "permissions": [
+      {
+        "name": "alexa::alerts:reminders:skill:readwrite"
+      }
+    ],
+    "events": {
+      "endpoint": {
+        "uri": "REPLACE_WITH_ALEXA_HANDLER_LAMBDA_ARN"
+      },
+      "subscriptions": [
+        {
+          "eventName": "SKILL_PERMISSION_ACCEPTED"
+        },
+        {
+          "eventName": "SKILL_PERMISSION_CHANGED"
+        }
+      ]
+    },
     "apis": {
       "custom": {
         "endpoint": {
