@@ -34,6 +34,10 @@ Diagrama y modelo de autorización: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 - Cuenta AWS con credenciales configuradas (`aws sts get-caller-identity`) y región `us-east-1`.
 - Región con acceso a Bedrock (Nova y Claude) y Polly.
 
+## Probar sin backend (modo demo)
+
+`npm run dev:demo`: todas las pantallas con datos de ejemplo, sin AWS ni LocalStack. Ver [docs/DEMO.md](docs/DEMO.md).
+
 ## Correr en local
 
 ```bash
@@ -52,6 +56,7 @@ Comprobaciones:
 npm run build                  # frontend
 npx tsc -p amplify --noEmit    # backend (requiere haber corrido el sandbox una vez: genera .amplify/generated)
 npm run test:logic             # lógica de las Lambdas con datos en memoria, sin AWS
+npm run test:demo              # modo demo: seed + lógica real de voz contra el cliente en memoria
 scripts/synth-check.sh         # sintetiza el backend (CDK) sin credenciales
 scripts/smoke-sandbox.sh       # prueba de humo contra un sandbox desplegado (ver el script)
 ```
