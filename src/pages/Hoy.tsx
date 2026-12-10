@@ -5,12 +5,13 @@ import { getClient } from '../lib/client';
 import { useSession } from '../lib/session';
 import { formatTime, hhmm, longDate, TZ } from '../lib/time';
 import { doseToItem, itemStatus, nowIndex, nowLabel, sortTimeline, tvToItem, type TimelineItem } from '../lib/timeline';
+import { snoozeLabel } from '../../amplify/functions/shared/dose-confirm';
 import { elderAge, elderName, membersOf } from '../lib/types';
 import { useElder } from '../lib/useElder';
 import QuickLog from '../components/QuickLog';
 import { PAIN_INTENSITIES, PAIN_LOCATIONS, logLabel, painSeverity, type QuickLogFields } from '../../amplify/functions/shared/quicklog';
 
-type Dose = { id: string; medicationId: string; scheduledAt: string; status?: string | null; recordedBy?: string | null; recordedAt?: string | null };
+type Dose = { id: string; medicationId: string; scheduledAt: string; status?: string | null; recordedBy?: string | null; recordedAt?: string | null; snoozeCount?: number | null };
 type Med = { id: string; name: string; dose?: string | null };
 type Tv = { id: string; phrase: string; description?: string | null; scheduledTime?: string | null; daysOfWeek?: (number | null)[] | null; active?: boolean | null };
 type Log = Omit<QuickLogFields, 'type'> & { id: string; type?: string | null; recordedBy?: string | null; recordedAt?: string | null; createdAt: string };
@@ -157,6 +158,7 @@ export default function Hoy() {
                 {item.title} {item.detail ?? ''}
               </p>
               <p className="dose-state">{DOSE_STATUS[dose.status ?? 'PENDING']}</p>
+              {snoozeLabel(dose) && <p className="dose-snooze">{snoozeLabel(dose)}</p>}
               {dose.recordedBy && dose.status !== 'PENDING' && (
                 <p className="dose-by">{attributionLabel(dose.recordedBy, dose.recordedAt, names, eName)}</p>
               )}
