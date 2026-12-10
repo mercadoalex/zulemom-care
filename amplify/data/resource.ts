@@ -9,6 +9,9 @@ import { freeBooks } from '../functions/free-books/resource';
 import { phoneBridge } from '../functions/phone-bridge/resource';
 import { phoneAuthorizer } from '../functions/phone-authorizer/resource';
 import { inviteMember } from '../functions/invite-member/resource';
+import { dailyReport } from '../functions/daily-report/resource';
+import { notificationPrefs } from '../functions/notification-prefs/resource';
+import { DAILY_SUMMARY_MAX_TOKENS, DAILY_SUMMARY_PROMPT } from '../functions/shared/summary-prompt';
 
 /**
  * Modelo de autorización (detalle en docs/ARCHITECTURE.md):
@@ -119,12 +122,10 @@ const schema = a
 
     /**
      * Preferencias de aviso de UN miembro del equipo (correo diario, SMS de alertas, horas de silencio).
-     * Separado de CareMember porque CareMember solo lo edita la familia, y cada quien debe poder editar las
-     * suyas (también la cuidadora). `owner` (identidad "sub::username", la fija Amplify al crear) da acceso
-     * al dueño; la familia del círculo edita las de todos.
-     * Las Lambdas solo confían en un registro si lo escribió el propio miembro (owner = su sub) o alguien de la
-     * familia (ver shared/notify.ts: trustedPref), así una cuidadora no puede activar avisos a otro miembro.
-     * Horas "HH:mm" en America/Mexico_City.
+     * Separado de CareMember porque CareMember solo lo edita la familia y cada quien debe poder cambiar las suyas
+     * (también la cuidadora). Como una cuidadora no puede escribir aquí, TODO cambio pasa por la mutación
+     * saveNotificationPrefs, que comprueba en el servidor que quien llama sea de la familia o el propio miembro
+     * (CareMember.cognitoSub = su sub). Así nadie puede activar avisos a otra persona. Horas "HH:mm" en America/Mexico_City.
      */
     NotificationPreference: a
       .model({
@@ -134,14 +135,40 @@ const schema = a
         smsAlerts: a.boolean().default(false),
         quietStart: a.string(), // "22:00"; sin horas de silencio si falta alguna de las dos
         quietEnd: a.string(), // "07:00"
-        owner: a.string(),
-        familyMembers: a.string().array(),
+        ...members,
       })
       .secondaryIndexes((i) => [i('careCircleId'), i('memberId')])
       .authorization((allow) => [
         allow.ownersDefinedIn('familyMembers'),
-        allow.ownerDefinedIn('owner').to(['create', 'read', 'update']),
+        allow.ownersDefinedIn('caregiverMembers').to(['read']),
       ]),
+
+    /**
+     * Registro de avisos enviados a la familia (correo diario y SMS de alertas), también los que no se enviaron
+     * (límite de frecuencia, horas de silencio, error). Lo escriben las Lambdas daily-report y alert-notifier;
+     * la familia lo lee en /familia ("Notificaciones enviadas"). `to` va enmascarado. También sirve de memoria
+     * del límite de 1 SMS por tipo de alerta y persona mayor cada 10 min.
+     */
+    NotificationLog: a
+      .model({
+        careCircleId: a.id().required(),
+        elderId: a.id().required(),
+        memberId: a.id(),
+        memberName: a.string().required(),
+        channel: a.enum(['EMAIL', 'SMS']),
+        // SENT: enviado. SIMULATED: modo demo. SKIPPED: no se envió a propósito (ver detail). FAILED: error del proveedor.
+        status: a.enum(['SENT', 'SIMULATED', 'SKIPPED', 'FAILED']),
+        kind: a.string().required(), // "DAILY_REPORT" o la clave de límite de un SMS: "<severidad>:<tipo>"
+        severity: a.string(),
+        alertId: a.id(),
+        text: a.string().required(),
+        to: a.string(), // destino enmascarado
+        detail: a.string(),
+        sentAt: a.datetime().required(),
+        familyMembers: a.string().array(),
+      })
+      .secondaryIndexes((i) => [i('elderId').sortKeys(['sentAt'])])
+      .authorization((allow) => [allow.ownersDefinedIn('familyMembers').to(['read'])]),
 
     Medication: a
       .model({
@@ -452,6 +479,23 @@ const schema = a
       .handler(a.handler.function(inviteMember))
       .authorization((allow) => [allow.group('FAMILY')]),
 
+    /**
+     * Guarda las preferencias de aviso de un miembro. Solo la familia del círculo (de cualquiera) o el propio
+     * miembro (su sub = CareMember.cognitoSub) pueden llamarla; se comprueba en la Lambda.
+     */
+    saveNotificationPrefs: a
+      .mutation()
+      .arguments({
+        memberId: a.id().required(),
+        dailyEmail: a.boolean().required(),
+        smsAlerts: a.boolean().required(),
+        quietStart: a.string(),
+        quietEnd: a.string(),
+      })
+      .returns(a.json())
+      .handler(a.handler.function(notificationPrefs))
+      .authorization((allow) => [allow.group('FAMILY'), allow.group('CAREGIVER')]),
+
     CallerInfo: a.customType({
       e164: a.string(),
       known: a.boolean().required(),
@@ -561,11 +605,10 @@ const schema = a
     dailySummary: a
       .generation({
         aiModel: a.ai.model('Claude 3.5 Haiku'),
-        systemPrompt:
-          'Eres un asistente que ayuda a una familia que cuida a distancia a una persona mayor. ' +
-          'Resume el día en español, en 4 a 6 frases claras y cálidas. Empieza por lo que requiere ' +
-          'una decisión de la familia, si lo hay. No inventes datos ni des diagnósticos médicos.',
-        inferenceConfiguration: { maxTokens: 500, temperature: 0.3 },
+        // Mismo prompt que usa daily-report al llamar a Bedrock directamente (una Lambda no puede invocar
+        // una a.generation: las operaciones personalizadas no admiten allow.resource).
+        systemPrompt: DAILY_SUMMARY_PROMPT,
+        inferenceConfiguration: { maxTokens: DAILY_SUMMARY_MAX_TOKENS, temperature: 0.3 },
       })
       .arguments({
         elderName: a.string().required(),
@@ -582,6 +625,8 @@ const schema = a
     allow.resource(mediaUrl),
     allow.resource(freeBooks),
     allow.resource(phoneBridge),
+    allow.resource(dailyReport),
+    allow.resource(notificationPrefs),
   ]); // acceso por IAM a toda la API; voiceBrain verifica pertenencia a mano
 
 export type Schema = ClientSchema<typeof schema>;

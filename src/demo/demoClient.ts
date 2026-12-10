@@ -4,6 +4,7 @@
  *   - voiceBrain      -> amplify/functions/voice-brain/logic.ts (respond)
  *   - resolveCaller,
  *     logCall         -> amplify/functions/phone-bridge/logic.ts (phoneBridge)
+ *   - saveNotificationPrefs -> amplify/functions/notification-prefs/logic.ts
  * and are mocked where they need an AWS service:
  *   - speak           -> error, so the UI falls back to the browser's speechSynthesis (es-MX)
  *   - voiceUrl        -> bundled placeholder clips or recordings kept in the browser
@@ -13,6 +14,7 @@
  * It does NOT enforce AppSync authorization (field-level rules); the UI hides what a role cannot do.
  */
 import { phoneBridge } from '../../amplify/functions/phone-bridge/logic';
+import { saveNotificationPrefs } from '../../amplify/functions/notification-prefs/logic';
 import { respond } from '../../amplify/functions/voice-brain/logic';
 import type { DataClient } from '../lib/client';
 import { LIBRIVOX_DEMO } from './librivox';
@@ -57,6 +59,7 @@ export function createDemoClient(store: Store, deps: { identity: () => Identity;
   const mutations = {
     voiceBrain: (args: Args<M['voiceBrain']>) =>
       wrap(() => respond(self, event('voiceBrain', args), { signAudioUrl: deps.audioUrl })),
+    saveNotificationPrefs: (args: Args<M['saveNotificationPrefs']>) => wrap(() => saveNotificationPrefs(self, event('saveNotificationPrefs', args))),
     logCall: (args: Args<M['logCall']>) => wrap(() => phoneBridge(self, event('logCall', args))),
     addFreeBook: (args: Args<M['addFreeBook']>) =>
       wrap(async () => {
@@ -98,19 +101,6 @@ export function createDemoClient(store: Store, deps: { identity: () => Identity;
     dailySummary: async () => fail('El resumen con IA requiere AWS (Bedrock); no está disponible en modo demo.'),
   };
 
-  // Like AppSync's ownerDefinedIn('owner'): the creator's identity is saved as the owner of a preference.
-  const models = new Proxy(store.models as DataClient['models'], {
-    get(target, name: string) {
-      const model = (target as never as Record<string, Record<string, unknown>>)[name];
-      if (name !== 'NotificationPreference') return model;
-      return new Proxy(model, {
-        get: (m, method: string) =>
-          method === 'create'
-            ? (input: Record<string, unknown>) => (m.create as (i: unknown) => unknown)({ owner: `${deps.identity().sub}::${deps.identity().username}`, ...input })
-            : m[method],
-      });
-    },
-  });
-  Object.assign(self, { models, queries, mutations, generations });
+  Object.assign(self, { models: store.models, queries, mutations, generations });
   return self;
 }

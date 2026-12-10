@@ -3,7 +3,12 @@
  * (filtro por severidad, límite de frecuencia, horas de silencio con excepción URGENT, texto con displayName).
  * Se llama desde logic-test.ts.
  */
-import { inQuietHours, isE164, prefsFor, trustedPref, validatePrefs, type MemberLike, type PrefRow } from '../amplify/functions/shared/notify';
+import { saveNotificationPrefs } from '../amplify/functions/notification-prefs/logic';
+import { inQuietHours, isE164, prefsFor, validatePrefs, type MemberLike, type PrefRow } from '../amplify/functions/shared/notify';
+import { runDailyReport } from '../amplify/functions/daily-report/logic';
+import { buildReport, fallbackSummary, type ReportInput } from '../amplify/functions/shared/report';
+import { renderEmail } from '../amplify/functions/shared/report-email';
+import { createFakeClient } from './fake-data-client';
 import { mxLocalToUtc } from '../amplify/functions/shared/time';
 
 type Check = (name: string, ok: boolean, detail?: string) => void;
@@ -12,15 +17,28 @@ export const cdmx = (hhmm: string, ymd = '2026-12-08') => mxLocalToUtc(ymd, hhmm
 
 export async function notificationTests(check: Check) {
   // --- Preferencias ---
-  const gaby: MemberLike = { id: 'm-gaby', displayName: 'Gaby', cognitoSub: 'sub-gaby' };
-  const rosa: MemberLike = { id: 'm-rosa', displayName: 'Rosa', cognitoSub: 'sub-rosa' };
-  const fam = ['sub-alejandro::alejandro', 'sub-gaby::gaby'];
-  const own: PrefRow = { memberId: 'm-gaby', owner: 'sub-gaby::gaby', dailyEmail: true, smsAlerts: true, quietStart: '22:00', quietEnd: '07:00', updatedAt: '2026-12-01T00:00:00Z' };
-  check('prefs: el propio miembro escribe las suyas', trustedPref(gaby, own, fam) && prefsFor(gaby, [own], fam).dailyEmail);
-  check('prefs: la familia escribe las de otro (Rosa)', prefsFor(rosa, [{ memberId: 'm-rosa', owner: 'sub-alejandro::alejandro', smsAlerts: true, updatedAt: 'x' }], fam).smsAlerts);
-  check('prefs: la cuidadora no puede activar avisos a otro miembro', !prefsFor(gaby, [{ memberId: 'm-gaby', owner: 'sub-rosa::rosa', smsAlerts: true, dailyEmail: true }], fam).smsAlerts);
-  check('prefs: sin registro todo apagado; gana el más reciente', !prefsFor(gaby, [], fam).dailyEmail && prefsFor(gaby, [own, { ...own, dailyEmail: false, updatedAt: '2026-12-05T00:00:00Z' }], fam).dailyEmail === false);
-  check('prefs: horas de silencio incompletas se ignoran; validación', prefsFor(gaby, [{ ...own, quietEnd: null }], fam).quietStart === null && !!validatePrefs({ quietStart: '22:00' }) && validatePrefs({ quietStart: '22:00', quietEnd: '07:00' }) === null && !!validatePrefs({ quietStart: '25:00', quietEnd: '07:00' }));
+  const gaby: MemberLike = { id: 'm-gaby', displayName: 'Gaby' };
+  const own: PrefRow = { memberId: 'm-gaby', dailyEmail: true, smsAlerts: true, quietStart: '22:00', quietEnd: '07:00', updatedAt: '2026-12-01T00:00:00Z' };
+  check('prefs: se leen las del miembro; sin registro todo apagado', prefsFor(gaby, [own]).dailyEmail && !prefsFor(gaby, []).dailyEmail && !prefsFor(gaby, [{ ...own, memberId: 'otro' }]).smsAlerts);
+  check('prefs: gana el registro más reciente', prefsFor(gaby, [own, { ...own, dailyEmail: false, updatedAt: '2026-12-05T00:00:00Z' }]).dailyEmail === false);
+  check('prefs: horas de silencio incompletas se ignoran; validación', prefsFor(gaby, [{ ...own, quietEnd: null }]).quietStart === null && !!validatePrefs({ quietStart: '22:00' }) && validatePrefs({ quietStart: '22:00', quietEnd: '07:00' }) === null && !!validatePrefs({ quietStart: '25:00', quietEnd: '07:00' }));
+
+  // saveNotificationPrefs: quién puede guardar (la familia a cualquiera; cada quien las suyas; nadie más)
+  const db = createFakeClient();
+  const F = ['fam-sub::fam'], C = ['care-sub::care'];
+  const circle = db.seed('CareCircle', { name: 'Casa', familyMembers: F, caregiverMembers: C });
+  const base = { careCircleId: circle.id, familyMembers: F, caregiverMembers: C };
+  const rosaM = db.seed('CareMember', { ...base, displayName: 'Rosa', role: 'CAREGIVER', email: 'rosa@x.mx', phoneE164: '+525599887766', cognitoSub: 'care-sub', active: true });
+  const gabyM = db.seed('CareMember', { ...base, displayName: 'Gaby', role: 'FAMILY', email: 'gaby@x.mx', phoneE164: '+525544332211', cognitoSub: 'fam-sub', active: true });
+  const sinTel = db.seed('CareMember', { ...base, displayName: 'Paco', role: 'FAMILY', email: 'paco@x.mx', cognitoSub: 'paco-sub', active: true });
+  const save = (memberId: string, identity: unknown, over: Record<string, unknown> = {}) =>
+    saveNotificationPrefs(db.client, { arguments: { memberId, dailyEmail: true, smsAlerts: true, quietStart: null, quietEnd: null, ...over }, identity, info: { fieldName: 'saveNotificationPrefs' } } as never).then(() => 'ok', (e: Error) => e.message);
+  const asCare = { sub: 'care-sub', username: 'care' }, asFam = { sub: 'fam-sub', username: 'fam' };
+  check('saveNotificationPrefs: la cuidadora guarda las suyas', (await save(rosaM.id as string, asCare)) === 'ok' && db.rows('NotificationPreference').length === 1);
+  check('saveNotificationPrefs: la cuidadora NO puede cambiar las de otro miembro', (await save(gabyM.id as string, asCare)) === 'No autorizado' && db.rows('NotificationPreference').length === 1);
+  check('saveNotificationPrefs: la familia cambia las de la cuidadora (actualiza, no duplica)', (await save(rosaM.id as string, asFam, { smsAlerts: false })) === 'ok' && db.rows('NotificationPreference').length === 1 && db.rows('NotificationPreference')[0].smsAlerts === false);
+  check('saveNotificationPrefs: un extraño no puede', (await save(gabyM.id as string, { sub: 'x', username: 'x' })) === 'No autorizado');
+  check('saveNotificationPrefs: SMS exige teléfono E.164; horas de silencio completas', /teléfono/.test(await save(sinTel.id as string, asFam)) && /silencio/.test(await save(gabyM.id as string, asFam, { quietStart: '22:00' })));
   check('teléfono E.164', isE164('+525512345678') && !isE164('5512345678') && !isE164('+52 55 1234 5678') && !isE164(null));
 
   // --- Horas de silencio (CDMX), cruzando medianoche ---
@@ -30,4 +48,130 @@ export async function notificationTests(check: Check) {
   check('silencio en el mismo día (13:00-15:00) y sin horas', inQuietHours({ quietStart: '13:00', quietEnd: '15:00' }, cdmx('14:00')) && !inQuietHours({ quietStart: '13:00', quietEnd: '15:00' }, cdmx('15:00')) && !inQuietHours({ quietStart: null, quietEnd: null }, cdmx('03:00')) && !inQuietHours({ quietStart: '08:00', quietEnd: '08:00' }, cdmx('08:00')));
   // 03:00 UTC del 9 de diciembre = 21:00 del 8 en CDMX: usa la hora de CDMX, no la UTC.
   check('silencio usa la hora de CDMX, no UTC', !inQuietHours(q, new Date('2026-12-09T03:00:00Z')) && inQuietHours(q, new Date('2026-12-09T04:30:00Z')));
+
+  await reportTests(check);
+}
+
+const YMD = '2026-12-08';
+const at = (hhmm: string) => cdmx(hhmm, YMD).toISOString();
+const NAME = 'Mamá Lupe'; // displayName de prueba: ningún texto debe traer "Zulemom" a mano
+
+function sampleInput(over: Partial<ReportInput> = {}): ReportInput {
+  return {
+    elder: { name: 'Guadalupe', displayName: NAME },
+    ymd: YMD,
+    members: new Map([['m-rosa', 'Rosa'], ['m-gaby', 'Gaby']]),
+    medications: [{ id: 'med-1', name: 'Losartán' }, { id: 'med-2', name: 'Metformina' }, { id: 'med-3', name: 'Vitamina D' }, { id: 'med-4', name: 'Atorvastatina' }],
+    contacts: [{ id: 'c-1', name: 'Alejandro' }],
+    doses: [
+      { medicationId: 'med-1', scheduledAt: at('08:00'), status: 'TAKEN', recordedBy: 'm-rosa' },
+      { medicationId: 'med-2', scheduledAt: at('14:00'), status: 'TAKEN', recordedBy: 'voz', snoozeCount: 1 },
+      { medicationId: 'med-3', scheduledAt: at('09:00'), status: 'REFUSED', recordedBy: 'm-gaby' },
+      { medicationId: 'med-4', scheduledAt: at('13:00'), status: 'MISSED' },
+      { medicationId: 'med-4', scheduledAt: at('21:00'), status: 'PENDING', snoozeCount: 2 },
+      { medicationId: 'med-1', scheduledAt: cdmx('08:00', '2026-12-07').toISOString(), status: 'TAKEN' }, // otro día: no cuenta
+    ],
+    logs: [
+      { type: 'MEAL', rating: 'BIEN', mealMoment: 'DESAYUNO', text: 'avena con plátano', recordedBy: 'm-rosa', recordedAt: at('08:30'), createdAt: at('08:30') },
+      { type: 'LIQUID', liquidType: 'AGUA', amount: 'VASO', recordedBy: 'm-rosa', recordedAt: at('10:00'), createdAt: at('10:00') },
+      { type: 'LIQUID', liquidType: 'GLUCERNA', amount: 'LATA', recordedBy: 'm-rosa', recordedAt: at('11:00'), createdAt: at('11:00') },
+      { type: 'LIQUID', liquidType: 'GLUCERNA', recordedBy: 'voz', recordedAt: at('16:00'), createdAt: at('16:00') },
+      { type: 'WATER', note: 'Un vaso de agua.', createdAt: at('12:00') },
+      { type: 'MOOD', moodValue: 'CONTENTA', text: 'Se rió con Rosa', recordedBy: 'm-gaby', recordedAt: at('12:30'), createdAt: at('12:30') },
+      { type: 'MOOD', moodValue: 'DOLOR', painLocation: 'PECHO', painIntensity: 'MUCHO', recordedBy: 'm-rosa', recordedAt: at('14:32'), createdAt: at('14:32') },
+      { type: 'MEAL', rating: 'MAL', mealMoment: 'COMIDA', createdAt: cdmx('13:00', '2026-12-07').toISOString() }, // ayer: no cuenta
+    ],
+    alerts: [
+      { severity: 'URGENT', reason: `${NAME} tiene dolor en pecho (mucho).`, resolved: true, resolvedBy: 'm-gaby', createdAt: at('14:33') },
+      { severity: 'DECISION', reason: `${NAME} no quiso tomar Vitamina D.`, resolved: false, createdAt: at('09:10') },
+      { severity: 'INFO', reason: 'Llamada de un número desconocido.', resolved: true, createdAt: cdmx('10:00', '2026-12-05').toISOString() }, // vieja y resuelta: no sale
+      { severity: 'DECISION', reason: 'Pendiente de antes', resolved: false, createdAt: cdmx('10:00', '2026-12-06').toISOString() }, // vieja sin resolver: sale
+    ],
+    listening: [
+      { sourceType: 'FAMILY_VOICE', title: 'Mensaje de Sofi', startedAt: at('10:30'), durationSec: 40 },
+      { sourceType: 'BOOK', title: 'Platero y yo', startedAt: at('17:00'), durationSec: 25 * 60 },
+    ],
+    calls: [
+      { direction: 'IN', status: 'ANSWERED', contactId: 'c-1', startedAt: at('11:30'), durationSec: 360 },
+      { direction: 'IN', status: 'MISSED', fromNumber: '+525599998888', startedAt: at('15:00'), durationSec: 0 },
+    ],
+    tvRoutines: [
+      { phrase: 'Alexa, quiero ver las noticias', description: 'Prende la tele y pone el noticiero', scheduledTime: '07:30', daysOfWeek: [], active: true },
+      { phrase: 'Alexa, la novela', scheduledTime: '19:00', daysOfWeek: [0], active: true }, // solo domingos: hoy es martes
+    ],
+    ...over,
+  };
+}
+
+async function reportTests(check: Check) {
+  const r = buildReport(sampleInput());
+  check('reporte: medicinas tomadas/rechazadas/sin registro/pendientes con quién las registró', r.doses.taken.length === 2 && r.doses.taken[0].by === 'Rosa' && r.doses.taken[1].by === `${NAME} (por voz)` && r.doses.refused[0].by === 'Gaby' && r.doses.missed.length === 1 && r.doses.pending.length === 1 && r.doses.total === 5, JSON.stringify(r.doses));
+  check('reporte: pospuestas ("todavía no") aparte', r.doses.snoozed.length === 2 && r.doses.snoozed.some((d) => d.med === 'Metformina' && d.snoozes === 1));
+  check('reporte: comida con calificación y texto; los registros de ayer no cuentan', r.meals.length === 1 && r.meals[0].moment === 'Desayuno' && r.meals[0].rating === 'Bien' && r.meals[0].text === 'avena con plátano' && r.meals[0].by === 'Rosa');
+  check('reporte: líquidos con la Glucerna aparte (2 Glucerna, 2 otros; el registro viejo WATER cuenta)', r.liquids.total === 4 && r.liquids.glucerna === 2 && r.liquids.other === 2, JSON.stringify(r.liquids));
+  check('reporte: ánimo y dolor por separado (dolor de pecho, mucho)', r.moods.length === 1 && r.moods[0].label === 'Contenta' && r.pains.length === 1 && r.pains[0].where === 'pecho' && r.pains[0].intensity === 'mucho' && r.pains[0].time === '14:32');
+  check('reporte: alertas del día con resuelta/sin resolver y las viejas sin resolver', r.alerts.length === 3 && r.alerts.find((a) => a.severity === 'URGENT')?.resolved === true && r.alerts.find((a) => a.severity === 'URGENT')?.resolvedBy === 'Gaby' && r.alerts.filter((a) => !a.resolved).length === 2 && r.alerts.filter((a) => a.earlier).length === 1);
+  check('reporte: escucha (voces 1 min, libros 25 min, total 26)', r.listening.familyVoiceMin === 1 && r.listening.bookMin === 25 && r.listening.totalMin === 26);
+  check('reporte: llamadas (contestada de Alejandro, perdida de número desconocido)', r.calls.total === 2 && r.calls.answered === 1 && r.calls.missed === 1 && r.calls.unknown === 1 && r.calls.lines[0].who === 'Alejandro' && /desconocido/.test(r.calls.lines[1].who));
+  check('reporte: tele programada solo de hoy (martes)', r.tv.length === 1 && r.tv[0].time === '7:30');
+  check('reporte: horas en CDMX (14:32 CDMX = 20:32 UTC)', at('14:32') === '2026-12-08T20:32:00.000Z' && r.pains[0].time === '14:32');
+
+  const empty = buildReport(sampleInput({ doses: [], logs: [], alerts: [], listening: [], calls: [], tvRoutines: [] }));
+  const emptyText = fallbackSummary(empty);
+  check('reporte vacío: plantilla sin romperse', /no había medicinas/i.test(emptyText) && /ninguna comida/.test(emptyText) && /No se registraron líquidos/.test(emptyText));
+
+  const text = fallbackSummary(r);
+  check('resumen plantilla: empieza por lo que no está resuelto y usa el displayName', text.startsWith('Lo primero: hay 2 alertas') && text.includes(NAME) && !text.includes('Zulemom'), text.slice(0, 120));
+  check('resumen plantilla: Glucerna y dolor', /2 de ellas Glucerna/.test(text) && /dolor: pecho \(mucho\)/.test(text), text);
+  const mail = renderEmail(r, { summary: text, recipientName: 'Gaby', appUrl: 'https://app.example.mx' });
+  check('correo: asunto con displayName y fecha larga en español', mail.subject === `Resumen del día de ${NAME}: martes, 8 de diciembre de 2026`, mail.subject);
+  check('correo: HTML accesible (lang es, h1/h2, listas, enlace con texto, sin imágenes) y texto plano equivalente', /<html lang="es">/.test(mail.html) && /<h1[ >]/.test(mail.html) && /<h2[ >]/.test(mail.html) && /<ul/.test(mail.html) && /<a href="https:\/\/app.example.mx"[^>]*>Abrir la app/.test(mail.html) && !/<img/.test(mail.html) && /Hola Gaby,/.test(mail.text) && mail.text.includes('Glucerna: 2') && mail.text.includes('SIN RESOLVER'));
+  const xss = renderEmail(buildReport(sampleInput({ alerts: [{ severity: 'INFO', reason: '<script>alert(1)</script>', createdAt: at('10:00') }] })), { summary: 'x', recipientName: 'A&B' });
+  check('correo: escapa HTML', !xss.html.includes('<script>') && xss.html.includes('&lt;script&gt;') && xss.html.includes('A&amp;B'));
+
+  // --- runDailyReport de punta a punta (cliente en memoria)
+  const world = () => {
+    const db = createFakeClient();
+    const F = ['fam-sub::fam'], C = ['care-sub::care'];
+    const circle = db.seed('CareCircle', { name: 'Casa', familyMembers: F, caregiverMembers: C });
+    const base = { careCircleId: circle.id as string, familyMembers: F, caregiverMembers: C };
+    const elder = db.seed('Elder', { ...base, name: 'Guadalupe', displayName: NAME });
+    const mk = (displayName: string, email: string | null) => db.seed('CareMember', { ...base, displayName, role: 'FAMILY', email, phoneE164: '+525512345678', active: true });
+    const alejandro = mk('Alejandro', 'alejandro@x.mx'), gaby = mk('Gaby', 'gaby@x.mx'), paco = mk('Paco', 'paco@x.mx'), sinCorreo = mk('Tía', null);
+    const pref = (m: { id: unknown }, dailyEmail: boolean) => db.seed('NotificationPreference', { ...base, memberId: m.id as string, dailyEmail, smsAlerts: false });
+    pref(alejandro, true); pref(gaby, true); pref(paco, false); pref(sinCorreo, true);
+    db.seed('CareLog', { ...base, elderId: elder.id as string, type: 'LIQUID', liquidType: 'GLUCERNA', recordedAt: new Date().toISOString(), createdAt: new Date().toISOString() });
+    return { db, elder, base, gaby };
+  };
+  const now = new Date();
+  {
+    const { db, elder } = world();
+    const sent: { to: string; subject: string; text: string }[] = [];
+    const res = await runDailyReport(db.client, { now, sendEmail: async (m) => void sent.push(m), summarize: async () => 'Resumen con IA: un buen día.' });
+    const saved = db.rows('DailySummary');
+    check('daily-report: envía solo a quien tiene dailyEmail y correo (Alejandro y Gaby; no Paco ni la tía sin correo)', sent.map((m) => m.to).sort().join() === 'alejandro@x.mx,gaby@x.mx' && res.emailsSent === 2, JSON.stringify(sent.map((m) => m.to)));
+    check('daily-report: usa el texto de IA cuando está disponible', res.aiUsed === 1 && sent[0].text.includes('Resumen con IA: un buen día.') && sent[0].text.startsWith('Hola Alejandro,'));
+    check('daily-report: guarda el texto en DailySummary (una fila por día, sin duplicar al repetir)', saved.length === 1 && saved[0].elderId === elder.id && String(saved[0].text).includes('Resumen con IA'));
+    await runDailyReport(db.client, { now, sendEmail: async () => undefined, summarize: async () => 'Otro texto' });
+    check('daily-report: repetir el día actualiza DailySummary', db.rows('DailySummary').length === 1 && String(db.rows('DailySummary')[0].text).includes('Otro texto'));
+    const logs = db.rows('NotificationLog');
+    check('daily-report: registra cada correo (canal EMAIL, destino enmascarado)', logs.length === 4 && logs.every((l) => l.channel === 'EMAIL' && l.status === 'SENT' && String(l.to).includes('•••') && !String(l.to).includes('alejandro@')), JSON.stringify(logs.map((l) => l.to)));
+  }
+  {
+    const { db } = world();
+    const sent: string[] = [];
+    const res = await runDailyReport(db.client, { now, sendEmail: async (m) => void sent.push(m.text), summarize: async () => { throw new Error('modelo no disponible'); } });
+    check('daily-report: si la IA falla usa la plantilla y el correo SIEMPRE llega', res.templateUsed === 1 && res.emailsSent === 2 && sent.every((t) => t.includes(NAME) && /Glucerna/.test(t) && !t.includes('Zulemom')));
+    const res2 = await runDailyReport(db.client, { now, sendEmail: async () => undefined, summarize: async () => '   ' });
+    check('daily-report: un texto de IA vacío también cae a la plantilla', res2.templateUsed === 1 && res2.aiUsed === 0);
+  }
+  {
+    const { db } = world();
+    let n = 0;
+    const res = await runDailyReport(db.client, { now, sendEmail: async () => { if (n++ === 0) throw new Error('SES: dirección no verificada'); } });
+    const bad = db.rows('NotificationLog').filter((l) => l.status === 'FAILED');
+    check('daily-report: un fallo de SES no detiene a los demás, no lanza y queda en el registro', res.emailsFailed === 1 && res.emailsSent === 1 && bad.length === 1 && /no verificada/.test(String(bad[0].detail)));
+    const modeRes = await runDailyReport(db.client, { now, mode: 'SIMULATED', sendEmail: async () => undefined });
+    check('daily-report: modo demo registra SIMULATED', modeRes.emailsSent === 2 && db.rows('NotificationLog').filter((l) => l.status === 'SIMULATED').length === 2);
+  }
 }

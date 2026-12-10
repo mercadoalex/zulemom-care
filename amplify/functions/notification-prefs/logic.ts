@@ -1,0 +1,37 @@
+import type { AppSyncResolverEvent } from 'aws-lambda';
+import type { DataClient } from '../shared/notify-log';
+import { must } from '../shared/data';
+import { isE164, validatePrefs } from '../shared/notify';
+
+export type SavePrefsArgs = { memberId: string; dailyEmail: boolean; smsAlerts: boolean; quietStart?: string | null; quietEnd?: string | null };
+
+/**
+ * Guarda las preferencias de aviso de `memberId`. Quién puede:
+ *  - cualquier miembro de la FAMILIA del círculo, para cualquier miembro;
+ *  - el propio miembro (identity.sub = CareMember.cognitoSub), sea familia o cuidador/a.
+ * Nadie más: una cuidadora no puede activar avisos a otra persona. La Lambda accede a Data por IAM, así que esta
+ * comprobación es la única barrera.
+ */
+export async function saveNotificationPrefs(client: DataClient, event: AppSyncResolverEvent<SavePrefsArgs>) {
+  const a = event.arguments;
+  const who = event.identity as { sub?: string; username?: string } | null;
+  const identity = who?.sub ? `${who.sub}::${who.username}` : '';
+  const { data: member } = must(await client.models.CareMember.get({ id: a.memberId }), 'CareMember.get');
+  if (!member) throw new Error('Miembro no encontrado');
+  const isFamily = !!identity && (member.familyMembers ?? []).includes(identity);
+  const isSelf = !!who?.sub && member.cognitoSub === who.sub && [...(member.familyMembers ?? []), ...(member.caregiverMembers ?? [])].includes(identity);
+  if (!isFamily && !isSelf) throw new Error('No autorizado');
+
+  const problem = validatePrefs(a);
+  if (problem) throw new Error(problem);
+  if (a.dailyEmail && !member.email) throw new Error(`${member.displayName} no tiene correo.`);
+  if (a.smsAlerts && !isE164(member.phoneE164)) throw new Error(`${member.displayName} necesita un teléfono con código de país (+525512345678).`);
+
+  const fields = { dailyEmail: a.dailyEmail, smsAlerts: a.smsAlerts, quietStart: a.quietStart || null, quietEnd: a.quietEnd || null };
+  const existing = must(await client.models.NotificationPreference.listNotificationPreferenceByMemberId({ memberId: member.id }), 'NotificationPreference').data[0];
+  const res = existing
+    ? await client.models.NotificationPreference.update({ id: existing.id, ...fields })
+    : await client.models.NotificationPreference.create({ careCircleId: member.careCircleId, memberId: member.id, familyMembers: member.familyMembers, caregiverMembers: member.caregiverMembers, ...fields });
+  if (res.errors?.length) throw new Error(res.errors[0].message);
+  return { id: res.data?.id, memberId: member.id, ...fields };
+}

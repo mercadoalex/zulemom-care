@@ -10,7 +10,6 @@ export const NO_PREFS: Prefs = { dailyEmail: false, smsAlerts: false, quietStart
 export type PrefRow = {
   id?: string;
   memberId: string;
-  owner?: string | null;
   dailyEmail?: boolean | null;
   smsAlerts?: boolean | null;
   quietStart?: string | null;
@@ -20,29 +19,17 @@ export type PrefRow = {
 export type MemberLike = {
   id: string;
   displayName: string;
-  cognitoSub?: string | null;
   active?: boolean | null;
   email?: string | null;
   phoneE164?: string | null;
 };
 
 /**
- * ¿Se puede confiar en este registro como preferencia de `member`? Sí si lo escribió el propio miembro
- * (owner empieza con su sub de Cognito) o alguien de la familia del círculo. Un registro de una cuidadora
- * que apunta a OTRO miembro se ignora.
+ * Preferencias efectivas de un miembro: el registro más reciente, o todo apagado. Los registros solo los escribe
+ * la Lambda notification-prefs (que verifica quién llama) o la familia, así que todos son confiables.
  */
-export function trustedPref(member: MemberLike, pref: PrefRow, familyIdentities: readonly (string | null)[]): boolean {
-  const owner = pref.owner ?? '';
-  if (!owner) return false;
-  if (familyIdentities.includes(owner)) return true;
-  return !!member.cognitoSub && owner.startsWith(`${member.cognitoSub}::`);
-}
-
-/** Preferencias efectivas de un miembro: el registro confiable más reciente, o todo apagado. */
-export function prefsFor(member: MemberLike, rows: readonly PrefRow[], familyIdentities: readonly (string | null)[]): Prefs {
-  const mine = rows
-    .filter((r) => r.memberId === member.id && trustedPref(member, r, familyIdentities))
-    .sort((a, b) => String(b.updatedAt ?? '').localeCompare(String(a.updatedAt ?? '')))[0];
+export function prefsFor(member: Pick<MemberLike, 'id'>, rows: readonly PrefRow[]): Prefs {
+  const mine = rows.filter((r) => r.memberId === member.id).sort((a, b) => String(b.updatedAt ?? '').localeCompare(String(a.updatedAt ?? '')))[0];
   if (!mine) return NO_PREFS;
   const valid = (h?: string | null) => (h && !Number.isNaN(minutesOf(h)) ? h : null);
   const start = valid(mine.quietStart);

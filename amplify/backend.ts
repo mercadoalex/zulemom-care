@@ -1,5 +1,7 @@
 import { defineBackend } from '@aws-amplify/backend';
-import { PolicyStatement, ServicePrincipal } from 'aws-cdk-lib/aws-iam';
+import { Duration } from 'aws-cdk-lib';
+import { PolicyStatement, Role, ServicePrincipal } from 'aws-cdk-lib/aws-iam';
+import { CfnSchedule } from 'aws-cdk-lib/aws-scheduler';
 import { auth } from './auth/resource';
 import { data } from './data/resource';
 import { storage } from './storage/resource';
@@ -13,6 +15,7 @@ import { freeBooks } from './functions/free-books/resource';
 import { phoneBridge } from './functions/phone-bridge/resource';
 import { phoneAuthorizer } from './functions/phone-authorizer/resource';
 import { inviteMember } from './functions/invite-member/resource';
+import { dailyReport } from './functions/daily-report/resource';
 
 const backend = defineBackend({
   auth,
@@ -28,6 +31,7 @@ const backend = defineBackend({
   phoneBridge,
   phoneAuthorizer,
   inviteMember,
+  dailyReport,
 });
 
 // parsePrescription: leer recetas de S3 e invocar Nova en Bedrock (mínimo privilegio).
@@ -92,3 +96,44 @@ backend.phoneAuthorizer.resources.lambda.addToRolePolicy(
     resources: [`arn:aws:ssm:*:*:parameter/zulemom-care/phone-bridge-token`],
   }),
 );
+
+// ---- Reporte diario por correo (docs/NOTIFICATIONS.md) -------------------------------------------------
+
+// Remitente (identidad verificada en SES) y URL de la app: variables de entorno de build (consola de Amplify
+// Hosting o shell del sandbox), igual que ALEXA_SKILL_ID. No son secretos.
+const dailyReportFn = backend.dailyReport.resources.lambda;
+for (const [key, value] of [['SES_SENDER_EMAIL', process.env.SES_SENDER_EMAIL], ['APP_URL', process.env.APP_URL]] as const) {
+  if (value) backend.dailyReport.addEnvironment(key, value);
+  else console.warn(`${key} no definido: daily-report ${key === 'SES_SENDER_EMAIL' ? 'no enviará correos' : 'enviará correos sin enlace a la app'}.`);
+}
+// SES: SendEmail solo desde identidades verificadas de esta cuenta y región.
+dailyReportFn.addToRolePolicy(
+  new PolicyStatement({ actions: ['ses:SendEmail', 'ses:SendRawEmail'], resources: [`arn:aws:ses:${dailyReportFn.stack.region}:${dailyReportFn.stack.account}:identity/*`] }),
+);
+// Texto con IA: Bedrock Converse con Claude 3.5 Haiku (el modelo de dailySummary). Si no está disponible, plantilla.
+dailyReportFn.addToRolePolicy(
+  new PolicyStatement({
+    actions: ['bedrock:InvokeModel'],
+    resources: [
+      'arn:aws:bedrock:*::foundation-model/anthropic.claude-3-5-haiku-20241022-v1:0',
+      'arn:aws:bedrock:*:*:inference-profile/us.anthropic.claude-3-5-haiku-20241022-v1:0',
+    ],
+  }),
+);
+
+// 20:00 todos los días en America/Mexico_City. EventBridge Scheduler (no una regla de EventBridge) admite zona horaria:
+// la hora local no se mueve si México cambia de horario. Un reintento como máximo: un fallo no debe repetir correos.
+const schedulerRole = new Role(dailyReportFn.stack, 'DailyReportSchedulerRole', { assumedBy: new ServicePrincipal('scheduler.amazonaws.com') });
+dailyReportFn.grantInvoke(schedulerRole);
+new CfnSchedule(dailyReportFn.stack, 'DailyReportSchedule', {
+  description: 'zulemom-care: reporte diario por correo a las 20:00 America/Mexico_City',
+  scheduleExpression: 'cron(0 20 * * ? *)',
+  scheduleExpressionTimezone: 'America/Mexico_City',
+  flexibleTimeWindow: { mode: 'OFF' },
+  target: {
+    arn: dailyReportFn.functionArn,
+    roleArn: schedulerRole.roleArn,
+    input: '{}',
+    retryPolicy: { maximumRetryAttempts: 1, maximumEventAgeInSeconds: Duration.hours(1).toSeconds() },
+  },
+});

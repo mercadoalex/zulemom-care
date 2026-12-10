@@ -5,7 +5,7 @@ import { useSession } from '../lib/session';
 import type { ElderLite } from '../lib/types';
 
 type Member = { id: string; displayName: string; email?: string | null; phoneE164?: string | null; active?: boolean | null; cognitoSub?: string | null };
-type Pref = { id: string; memberId: string; owner?: string | null; dailyEmail?: boolean | null; smsAlerts?: boolean | null; quietStart?: string | null; quietEnd?: string | null; updatedAt: string };
+type Pref = { id: string; memberId: string; dailyEmail?: boolean | null; smsAlerts?: boolean | null; quietStart?: string | null; quietEnd?: string | null; updatedAt: string };
 type Draft = { dailyEmail: boolean; smsAlerts: boolean; quietStart: string; quietEnd: string };
 
 /**
@@ -17,7 +17,6 @@ export default function NotificationPrefs({ elder, canEdit }: { elder: ElderLite
   const client = getClient();
   const { sub } = useSession();
   const [members, setMembers] = useState<Member[]>([]);
-  const [prefs, setPrefs] = useState<Map<string, Pref>>(new Map());
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
   const [status, setStatus] = useState('');
 
@@ -32,7 +31,6 @@ export default function NotificationPrefs({ elder, canEdit }: { elder: ElderLite
     // El más reciente por miembro (si hubiera duplicados).
     const byMember = new Map<string, Pref>();
     for (const row of [...p.data].sort((a, b) => a.updatedAt.localeCompare(b.updatedAt))) byMember.set(row.memberId, row as Pref);
-    setPrefs(byMember);
     setDrafts(
       Object.fromEntries(
         list.map((x) => {
@@ -53,12 +51,9 @@ export default function NotificationPrefs({ elder, canEdit }: { elder: ElderLite
     if (problem) return setStatus(problem);
     if (d.dailyEmail && !m.email) return setStatus(`${m.displayName} no tiene correo: agréguelo en el equipo de cuidado.`);
     if (d.smsAlerts && !isE164(m.phoneE164)) return setStatus(`${m.displayName} necesita un teléfono con código de país (+525512345678) para recibir SMS.`);
-    const fields = { dailyEmail: d.dailyEmail, smsAlerts: d.smsAlerts, quietStart: d.quietStart || null, quietEnd: d.quietEnd || null };
-    const existing = prefs.get(m.id);
-    const res = existing
-      ? await client.models.NotificationPreference.update({ id: existing.id, ...fields })
-      : await client.models.NotificationPreference.create({ careCircleId: elder.careCircleId, memberId: m.id, familyMembers: elder.familyMembers, ...fields });
-    if (res.errors?.length) return setStatus(`No se pudo guardar: ${res.errors[0].message}`);
+    // La Lambda comprueba en el servidor que usted sea de la familia o el propio miembro.
+    const { errors } = await client.mutations.saveNotificationPrefs({ memberId: m.id, dailyEmail: d.dailyEmail, smsAlerts: d.smsAlerts, quietStart: d.quietStart || null, quietEnd: d.quietEnd || null });
+    if (errors?.length) return setStatus(`No se pudo guardar: ${errors[0].message}`);
     setStatus(`Avisos de ${m.displayName} guardados.`);
     void load();
   }

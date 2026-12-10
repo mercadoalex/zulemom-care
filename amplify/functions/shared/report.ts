@@ -1,0 +1,247 @@
+/**
+ * Reporte del día de una persona mayor. TypeScript puro y determinista: lo usan la Lambda daily-report y la
+ * vista previa de /familia (modo demo). Todas las horas se muestran en America/Mexico_City.
+ *
+ * buildReport arma los datos del día; fallbackSummary escribe un resumen cálido SIN IA (se usa cuando la
+ * generación con Bedrock falla, así el reporte siempre llega); aiEvents arma el JSON que recibe dailySummary.
+ */
+import { elderDisplayName, type ElderNameLike } from './elder';
+import { LIQUID_AMOUNTS, LIQUID_TYPES, MEAL_MOMENTS, MEAL_RATINGS, MOODS, PAIN_INTENSITIES, PAIN_LOCATIONS } from './quicklog';
+import { appliesOn, type RoutineLike } from './tv';
+import { hhmmMx, minutesOf, mxDayBounds, mxNow } from './time';
+
+export type DoseIn = { medicationId: string; scheduledAt: string; status?: string | null; recordedBy?: string | null; snoozeCount?: number | null };
+export type LogIn = {
+  type?: string | null;
+  value?: string | null;
+  note?: string | null;
+  rating?: string | null;
+  mealMoment?: string | null;
+  liquidType?: string | null;
+  amount?: string | null;
+  moodValue?: string | null;
+  painLocation?: string | null;
+  painIntensity?: string | null;
+  text?: string | null;
+  recordedBy?: string | null;
+  recordedAt?: string | null;
+  createdAt: string;
+};
+export type AlertIn = { severity?: string | null; reason: string; resolved?: boolean | null; resolvedBy?: string | null; createdAt: string };
+export type ListeningIn = { sourceType?: string | null; title?: string | null; startedAt: string; durationSec: number };
+export type CallIn = { direction?: string | null; status?: string | null; contactId?: string | null; fromNumber?: string | null; startedAt: string; durationSec?: number | null };
+
+export type ReportInput = {
+  elder: ElderNameLike;
+  /** Día local YYYY-MM-DD (America/Mexico_City). */
+  ymd: string;
+  /** CareMember.id -> nombre. */
+  members: ReadonlyMap<string, string>;
+  medications: { id: string; name: string }[];
+  contacts: { id: string; name: string }[];
+  doses: DoseIn[];
+  logs: LogIn[];
+  /** Alertas del elder: las del día, y las anteriores que sigan sin resolver. */
+  alerts: AlertIn[];
+  listening: ListeningIn[];
+  calls: CallIn[];
+  tvRoutines: (RoutineLike & { id?: string })[];
+};
+
+export type DoseLine = { time: string; med: string; by?: string; snoozes: number };
+export type ReportAlert = { time: string; severity: 'URGENT' | 'DECISION' | 'INFO'; reason: string; resolved: boolean; resolvedBy?: string; earlier: boolean };
+export type DayReport = {
+  ymd: string;
+  name: string;
+  doses: { taken: DoseLine[]; refused: DoseLine[]; missed: DoseLine[]; pending: DoseLine[]; snoozed: DoseLine[]; total: number };
+  meals: { time: string; moment: string; rating: string; text?: string; by?: string }[];
+  liquids: { total: number; glucerna: number; other: number; lines: { time: string; label: string; by?: string }[] };
+  moods: { time: string; label: string; text?: string; by?: string }[];
+  pains: { time: string; where: string; intensity?: string; text?: string; by?: string }[];
+  alerts: ReportAlert[];
+  listening: { totalMin: number; familyVoiceMin: number; bookMin: number; otherMin: number; items: { title: string; min: number; kind: string }[] };
+  calls: { total: number; answered: number; missed: number; declined: number; unknown: number; lines: { time: string; who: string; status: string; min: number }[] };
+  tv: { time: string; description: string }[];
+};
+
+const label = <T extends string>(table: [T, string][], key?: string | null): string | undefined => table.find(([k]) => k === key)?.[1];
+/** "9:05" (24 h, sin cero inicial en la hora) en America/Mexico_City. */
+export const clock = (iso: string): string => {
+  const [h, m] = hhmmMx(new Date(iso)).split(':');
+  return `${Number(h)}:${m}`;
+};
+const minutes = (sec: number): number => (sec > 0 ? Math.max(1, Math.round(sec / 60)) : 0);
+
+export function buildReport(input: ReportInput): DayReport {
+  const name = elderDisplayName(input.elder);
+  const { start, end } = mxDayBounds(input.ymd);
+  const inDay = (iso: string) => new Date(iso) >= start && new Date(iso) < end;
+  const who = (id?: string | null): string | undefined => (!id ? undefined : id === 'voz' ? `${name} (por voz)` : (input.members.get(id) ?? id));
+  const medName = new Map(input.medications.map((m) => [m.id, m.name]));
+
+  // --- Medicinas
+  const doseLines = input.doses
+    .filter((d) => inDay(d.scheduledAt))
+    .sort((a, b) => a.scheduledAt.localeCompare(b.scheduledAt))
+    .map((d) => ({ d, line: { time: clock(d.scheduledAt), med: medName.get(d.medicationId) ?? 'una medicina', by: d.status === 'TAKEN' || d.status === 'REFUSED' ? who(d.recordedBy) : undefined, snoozes: d.snoozeCount ?? 0 } as DoseLine }));
+  const pick = (s: string) => doseLines.filter(({ d }) => d.status === s).map((x) => x.line);
+  const doses = {
+    taken: pick('TAKEN'),
+    refused: pick('REFUSED'),
+    missed: pick('MISSED'),
+    pending: doseLines.filter(({ d }) => !d.status || d.status === 'PENDING').map((x) => x.line),
+    // "Todavía no": se cuenta aparte aunque después la haya tomado.
+    snoozed: doseLines.filter(({ line }) => line.snoozes > 0).map((x) => x.line),
+    total: doseLines.length,
+  };
+
+  // --- Registros del día (por la hora en que ocurrieron)
+  const logs = input.logs
+    .map((l) => ({ l, at: l.recordedAt ?? l.createdAt }))
+    .filter(({ at }) => inDay(at))
+    .sort((a, b) => a.at.localeCompare(b.at));
+
+  const meals = logs
+    .filter(({ l }) => l.type === 'MEAL')
+    .map(({ l, at }) => ({
+      time: clock(at),
+      moment: label(MEAL_MOMENTS, l.mealMoment) ?? 'Comida',
+      rating: label(MEAL_RATINGS, l.rating) ?? (l.note ?? l.value ?? 'registrada'),
+      text: l.text || undefined,
+      by: who(l.recordedBy),
+    }));
+
+  const liquidLogs = logs.filter(({ l }) => l.type === 'LIQUID' || l.type === 'WATER');
+  const liquids = {
+    total: liquidLogs.length,
+    glucerna: liquidLogs.filter(({ l }) => l.liquidType === 'GLUCERNA').length,
+    other: liquidLogs.filter(({ l }) => l.liquidType !== 'GLUCERNA').length,
+    lines: liquidLogs.map(({ l, at }) => ({
+      time: clock(at),
+      label: l.type === 'WATER' && !l.liquidType ? 'Agua' : (label(LIQUID_TYPES, l.liquidType) ?? 'Líquido') + (label(LIQUID_AMOUNTS, l.amount) ? `, ${label(LIQUID_AMOUNTS, l.amount)}` : ''),
+      by: who(l.recordedBy),
+    })),
+  };
+
+  const isPain = (l: LogIn) => l.type === 'MOOD' && l.moodValue === 'DOLOR';
+  const moods = logs
+    .filter(({ l }) => l.type === 'MOOD' && !isPain(l))
+    .map(({ l, at }) => ({ time: clock(at), label: (label(MOODS, l.moodValue) ?? l.moodValue ?? l.value ?? 'registrado').replace(' (explica)', ''), text: l.text || undefined, by: who(l.recordedBy) }));
+  const pains = logs
+    .filter(({ l }) => isPain(l) || l.type === 'SYMPTOM')
+    .map(({ l, at }) => ({
+      time: clock(at),
+      where: isPain(l) ? (label(PAIN_LOCATIONS, l.painLocation) ?? 'sin precisar').toLowerCase() : (l.text || l.note || l.value || 'síntoma').toString(),
+      intensity: label(PAIN_INTENSITIES, l.painIntensity)?.toLowerCase(),
+      text: isPain(l) ? l.text || undefined : undefined,
+      by: who(l.recordedBy),
+    }));
+
+  // --- Alertas: las del día y las anteriores sin resolver
+  const alerts: ReportAlert[] = input.alerts
+    .filter((a) => inDay(a.createdAt) || (new Date(a.createdAt) < start && a.resolved !== true))
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+    .map((a) => ({
+      time: clock(a.createdAt),
+      severity: a.severity === 'URGENT' || a.severity === 'DECISION' ? a.severity : 'INFO',
+      reason: a.reason,
+      resolved: a.resolved === true,
+      resolvedBy: a.resolved ? who(a.resolvedBy) : undefined,
+      earlier: !inDay(a.createdAt),
+    }));
+
+  // --- Escucha
+  const sessions = input.listening.filter((s) => inDay(s.startedAt));
+  const sumMin = (kind: string | null) => minutes(sessions.filter((s) => (kind === null ? s.sourceType !== 'FAMILY_VOICE' && s.sourceType !== 'BOOK' : s.sourceType === kind)).reduce((n, s) => n + s.durationSec, 0));
+  const listening = {
+    totalMin: minutes(sessions.reduce((n, s) => n + s.durationSec, 0)),
+    familyVoiceMin: sumMin('FAMILY_VOICE'),
+    bookMin: sumMin('BOOK'),
+    otherMin: sumMin(null),
+    items: sessions.sort((a, b) => a.startedAt.localeCompare(b.startedAt)).map((s) => ({ title: s.title ?? 'sin título', min: minutes(s.durationSec), kind: s.sourceType === 'FAMILY_VOICE' ? 'voz de la familia' : s.sourceType === 'BOOK' ? 'libro' : 'otro' })),
+  };
+
+  // --- Llamadas
+  const contactName = new Map(input.contacts.map((c) => [c.id, c.name]));
+  const dayCalls = input.calls.filter((c) => inDay(c.startedAt)).sort((a, b) => a.startedAt.localeCompare(b.startedAt));
+  const calls = {
+    total: dayCalls.length,
+    answered: dayCalls.filter((c) => c.status === 'ANSWERED').length,
+    missed: dayCalls.filter((c) => c.status === 'MISSED').length,
+    declined: dayCalls.filter((c) => c.status === 'DECLINED').length,
+    unknown: dayCalls.filter((c) => !c.contactId).length,
+    lines: dayCalls.map((c) => ({
+      time: clock(c.startedAt),
+      who: (c.contactId && contactName.get(c.contactId)) || (c.fromNumber ? `número desconocido (${c.fromNumber})` : 'número oculto'),
+      status: c.status === 'ANSWERED' ? 'contestada' : c.status === 'DECLINED' ? 'rechazada' : 'perdida',
+      min: minutes(c.durationSec ?? 0),
+    })),
+  };
+
+  // --- Tele: la app no sabe qué vio; se informan los programas que tenía programados hoy.
+  const weekday = mxNow(start).weekday;
+  const tv = input.tvRoutines
+    .filter((r) => r.active !== false && !Number.isNaN(minutesOf(r.scheduledTime ?? '')) && appliesOn(r, weekday))
+    .sort((a, b) => minutesOf(a.scheduledTime!) - minutesOf(b.scheduledTime!))
+    .map((r) => ({ time: (r.scheduledTime ?? '').replace(/^0/, ''), description: r.description || r.phrase }));
+
+  return { ymd: input.ymd, name, doses, meals, liquids, moods, pains, alerts, listening, calls, tv };
+}
+
+// ---- Texto -------------------------------------------------------------------------------------------
+
+const list = (items: string[]): string => (items.length <= 1 ? (items[0] ?? '') : `${items.slice(0, -1).join(', ')} y ${items[items.length - 1]}`);
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+const uniq = (xs: string[]) => [...new Set(xs)];
+
+/** Resumen determinista y cálido, sin IA. Siempre menciona a la persona por su displayName. */
+export function fallbackSummary(r: DayReport): string {
+  const parts: string[] = [];
+  const open = r.alerts.filter((a) => !a.resolved && a.severity !== 'INFO');
+  if (open.length > 0) {
+    parts.push(`Lo primero: ${open.length === 1 ? 'hay una alerta' : `hay ${open.length} alertas`} de ${r.name} que ${open.length === 1 ? 'sigue' : 'siguen'} sin resolver y ${open.length === 1 ? 'necesita' : 'necesitan'} la atención de la familia.`);
+  } else if (r.alerts.some((a) => a.severity !== 'INFO')) {
+    parts.push(`Hubo alertas hoy, y todas quedaron resueltas.`);
+  }
+
+  const d = r.doses;
+  if (d.total === 0) parts.push(`Hoy no había medicinas programadas para ${r.name}.`);
+  else {
+    const s = `${r.name} tomó ${d.taken.length} de ${plural(d.total, 'medicina programada', 'medicinas programadas')}`;
+    const issues: string[] = [];
+    if (d.refused.length) issues.push(`no quiso tomar ${list(uniq(d.refused.map((x) => x.med)))}`);
+    if (d.missed.length) issues.push(`no se registró la toma de ${list(uniq(d.missed.map((x) => x.med)))}`);
+    if (d.pending.length) issues.push(`quedan pendientes ${list(uniq(d.pending.map((x) => x.med)))}`);
+    parts.push(`${s}${issues.length ? `; ${issues.join('; ')}` : ''}.`);
+  }
+
+  if (r.meals.length === 0) parts.push('No se registró ninguna comida.');
+  else parts.push(`Comidas registradas: ${list(r.meals.map((m) => `${m.moment.toLowerCase()} (${m.rating.toLowerCase()})`))}.`);
+
+  if (r.liquids.total === 0) parts.push('No se registraron líquidos.');
+  else parts.push(`Líquidos registrados: ${r.liquids.total}${r.liquids.glucerna ? `, ${r.liquids.glucerna === 1 ? 'una' : r.liquids.glucerna} de ellas Glucerna` : ''}.`);
+
+  if (r.pains.length) parts.push(`Se registró dolor: ${list(uniq(r.pains.map((p) => `${p.where}${p.intensity ? ` (${p.intensity})` : ''}`)))}.`);
+  if (r.moods.length) parts.push(`Ánimo registrado: ${list(uniq(r.moods.map((m) => m.label.toLowerCase())))}.`);
+
+  if (r.listening.totalMin > 0) parts.push(`Escuchó ${r.listening.totalMin} min (${[r.listening.familyVoiceMin && `${r.listening.familyVoiceMin} de voces de la familia`, r.listening.bookMin && `${r.listening.bookMin} de libros`, r.listening.otherMin && `${r.listening.otherMin} de otros`].filter(Boolean).join(', ')}).`);
+  if (r.calls.total > 0) parts.push(`Tuvo ${plural(r.calls.total, 'llamada', 'llamadas')}${r.calls.missed ? `, ${r.calls.missed} perdida${r.calls.missed === 1 ? '' : 's'}` : ''}.`);
+  parts.push(`Gracias por cuidar de ${r.name}. Si algo no cuadra, abra la app para ver el detalle.`);
+  return parts.join(' ');
+}
+
+/** JSON compacto para la generación dailySummary (Bedrock). Solo datos del día, nada inventado. */
+export function aiEvents(r: DayReport): string {
+  const t = <T extends { time: string }>(xs: T[]) => xs.slice(0, 30);
+  return JSON.stringify({
+    medicinas: { tomadas: r.doses.taken.map((x) => `${x.time} ${x.med}${x.by ? ` (${x.by})` : ''}`), rechazadas: r.doses.refused.map((x) => `${x.time} ${x.med}`), sin_registro: r.doses.missed.map((x) => `${x.time} ${x.med}`), pendientes: r.doses.pending.map((x) => `${x.time} ${x.med}`), pospuestas: r.doses.snoozed.length },
+    comidas: t(r.meals).map((m) => ({ momento: m.moment, como: m.rating, detalle: m.text })),
+    liquidos: { total: r.liquids.total, glucerna: r.liquids.glucerna },
+    animo: r.moods.map((m) => m.label),
+    dolor: r.pains.map((p) => `${p.where}${p.intensity ? ` ${p.intensity}` : ''}`),
+    alertas: r.alerts.map((a) => ({ gravedad: a.severity, texto: a.reason, resuelta: a.resolved })),
+    escucha_min: { total: r.listening.totalMin, voces: r.listening.familyVoiceMin, libros: r.listening.bookMin },
+    llamadas: { total: r.calls.total, perdidas: r.calls.missed, desconocidas: r.calls.unknown },
+    tele_programada: r.tv.map((x) => `${x.time} ${x.description}`),
+  });
+}
