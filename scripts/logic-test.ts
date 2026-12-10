@@ -6,15 +6,19 @@
  */
 import { runCheckDoses } from '../amplify/functions/check-doses/logic';
 import { respond } from '../amplify/functions/voice-brain/logic';
+import { phoneBridge } from '../amplify/functions/phone-bridge/logic';
 import { classifyCall } from '../amplify/functions/voice-brain/callIntent';
 import { hhmmMx, mxDayBounds, mxLocalToUtc, mxNow } from '../amplify/functions/shared/time';
 import { createFakeClient } from './fake-data-client';
+import { presignGet } from '../amplify/functions/shared/s3';
+
+// Firmar es un cálculo local con credenciales ficticias: sirve para comprobar la forma de la URL.
+const deps = { signAudioUrl: (key: string) => presignGet('bucket-de-prueba', key) };
 
 // Firmar una URL de S3 es un cálculo local: se usan credenciales ficticias para no tocar ninguna cuenta real.
 process.env.AWS_ACCESS_KEY_ID = 'test';
 process.env.AWS_SECRET_ACCESS_KEY = 'test';
 process.env.AWS_REGION = 'us-east-1';
-process.env.STORAGE_BUCKET_NAME = 'bucket-de-prueba';
 
 let pass = 0;
 let fail = 0;
@@ -35,7 +39,7 @@ function world() {
   return { db, circle, elder, base: { careCircleId: circle.id as string, ...members } };
 }
 const say = async (db: ReturnType<typeof createFakeClient>, elderId: string, utterance: string, identity: unknown = asCaregiver) =>
-  respond(db.client, { arguments: { elderId, utterance, channel: 'web', locale: 'es-MX' }, identity, info: { fieldName: 'voiceBrain' } } as never);
+  respond(db.client, { arguments: { elderId, utterance, channel: 'web', locale: 'es-MX' }, identity, info: { fieldName: 'voiceBrain' } } as never, deps);
 
 async function main() {
   // 1. Zona horaria: se guarda en UTC, se calcula y se muestra en America/Mexico_City
@@ -126,8 +130,30 @@ async function main() {
     try { await runCheckDoses(failing, new Date('2026-12-08T15:30:00Z')); } catch (e) { msg = String(e); }
     check('check-doses throws on a Data error instead of reporting 0 doses', /Data error \(Medication.list\): Not Authorized/.test(msg), msg);
     msg = '';
-    try { await respond(failing, { elderId: 'x', utterance: 'ya comí', channel: 'alexa', locale: 'es-MX' }); } catch (e) { msg = String(e); }
+    try { await respond(failing, { elderId: 'x', utterance: 'ya comí', channel: 'alexa', locale: 'es-MX' }, deps); } catch (e) { msg = String(e); }
     check('voiceBrain throws on a Data error instead of "Persona no encontrada"', /Data error \(Elder.get\): Not Authorized/.test(msg), msg);
+  }
+
+  // 4c. Telephony bridge (resolveCaller / logCall)
+  {
+    const { db, elder, base } = world();
+    db.seed('PhoneContact', { ...base, elderId: elder.id, name: 'Alejandro', relationship: 'hijo', phoneE164: '+525512345678', allowlisted: true });
+    const call = (fieldName: string, args: object, identity: unknown = asCaregiver) =>
+      phoneBridge(db.client, { arguments: { elderId: elder.id, ...args }, identity, info: { fieldName } } as never);
+    const known = (await call('resolveCaller', { phone: '044 55 1234 5678' })) as { known: boolean; name: string; policy: string };
+    check('resolveCaller recognizes Alejandro from a 044 mobile prefix', known.known && known.name === 'Alejandro' && known.policy === 'RING_TABLET');
+    const unknown = (await call('resolveCaller', { phone: '5599999999' })) as { policy: string };
+    check('resolveCaller marks an unknown number RING_TABLET_UNKNOWN', unknown.policy === 'RING_TABLET_UNKNOWN');
+    db.rows('Elder')[0]!.phoneAllowlistOnly = true;
+    const divert = (await call('resolveCaller', { phone: '5599999999' })) as { policy: string };
+    check('With the allowlist on, an unknown number is DIVERTed', divert.policy === 'DIVERT');
+    await call('logCall', { direction: 'IN', fromNumber: '5599999999', status: 'MISSED', durationSec: 0 });
+    check('logCall from an unknown number creates a CallLog and an INFO alert', db.rows('CallLog').length === 1 && db.rows('Alert').some((a) => a.severity === 'INFO'));
+    const bridge = (await call('resolveCaller', { phone: '5512345678' }, { resolverContext: { bridge: 'true' } })) as { known: boolean };
+    check('The Asterisk bridge (Lambda authorizer context) is allowed', bridge.known);
+    let denied = false;
+    try { await call('resolveCaller', { phone: '5512345678' }, { sub: 'x', username: 'intruder' }); } catch (e) { denied = /No autorizado/.test(String(e)); }
+    check('A Cognito user outside the circle is rejected', denied);
   }
 
   // 5. Llamadas
