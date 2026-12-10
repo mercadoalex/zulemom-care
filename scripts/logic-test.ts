@@ -15,6 +15,7 @@ import { logLabel, mealMomentFor, painSeverity, parseQuickLog } from '../amplify
 import { createFakeClient } from './fake-data-client';
 import { presignGet } from '../amplify/functions/shared/s3';
 import { doseConfirmTests } from './dose-confirm-tests';
+import { notificationTests } from './notification-tests';
 
 // Firmar es un cálculo local con credenciales ficticias: sirve para comprobar la forma de la URL.
 const deps = { signAudioUrl: (key: string) => presignGet('bucket-de-prueba', key) };
@@ -293,6 +294,9 @@ async function main() {
 
   // 8. Confirmación de medicinas por voz
   await doseConfirmTests(check, deps);
+
+  // 9. Avisos a la familia: preferencias, reporte diario y SMS
+  await notificationTests(check);
 
   console.log(`\n${pass} PASS, ${fail} FAIL`);
   console.log('Alcance: lógica de las Lambdas con datos en memoria. NO valida AppSync, Cognito, autorización por campo, IAM, Bedrock ni Polly.');

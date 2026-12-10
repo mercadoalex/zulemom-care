@@ -117,6 +117,32 @@ const schema = a
         allow.ownersDefinedIn('caregiverMembers').to(['read']),
       ]),
 
+    /**
+     * Preferencias de aviso de UN miembro del equipo (correo diario, SMS de alertas, horas de silencio).
+     * Separado de CareMember porque CareMember solo lo edita la familia, y cada quien debe poder editar las
+     * suyas (también la cuidadora). `owner` (identidad "sub::username", la fija Amplify al crear) da acceso
+     * al dueño; la familia del círculo edita las de todos.
+     * Las Lambdas solo confían en un registro si lo escribió el propio miembro (owner = su sub) o alguien de la
+     * familia (ver shared/notify.ts: trustedPref), así una cuidadora no puede activar avisos a otro miembro.
+     * Horas "HH:mm" en America/Mexico_City.
+     */
+    NotificationPreference: a
+      .model({
+        careCircleId: a.id().required(),
+        memberId: a.id().required(), // CareMember.id
+        dailyEmail: a.boolean().default(false),
+        smsAlerts: a.boolean().default(false),
+        quietStart: a.string(), // "22:00"; sin horas de silencio si falta alguna de las dos
+        quietEnd: a.string(), // "07:00"
+        owner: a.string(),
+        familyMembers: a.string().array(),
+      })
+      .secondaryIndexes((i) => [i('careCircleId'), i('memberId')])
+      .authorization((allow) => [
+        allow.ownersDefinedIn('familyMembers'),
+        allow.ownerDefinedIn('owner').to(['create', 'read', 'update']),
+      ]),
+
     Medication: a
       .model({
         careCircleId: a.id().required(),

@@ -98,6 +98,19 @@ export function createDemoClient(store: Store, deps: { identity: () => Identity;
     dailySummary: async () => fail('El resumen con IA requiere AWS (Bedrock); no está disponible en modo demo.'),
   };
 
-  Object.assign(self, { models: store.models, queries, mutations, generations });
+  // Like AppSync's ownerDefinedIn('owner'): the creator's identity is saved as the owner of a preference.
+  const models = new Proxy(store.models as DataClient['models'], {
+    get(target, name: string) {
+      const model = (target as never as Record<string, Record<string, unknown>>)[name];
+      if (name !== 'NotificationPreference') return model;
+      return new Proxy(model, {
+        get: (m, method: string) =>
+          method === 'create'
+            ? (input: Record<string, unknown>) => (m.create as (i: unknown) => unknown)({ owner: `${deps.identity().sub}::${deps.identity().username}`, ...input })
+            : m[method],
+      });
+    },
+  });
+  Object.assign(self, { models, queries, mutations, generations });
   return self;
 }

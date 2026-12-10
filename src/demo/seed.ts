@@ -70,6 +70,11 @@ export async function seedDemo(store: Store, client: DataClient, now = new Date(
     memberIds[u.displayName] = put('CareMember', { ...base, displayName: u.displayName, role: u.role, relationship: u.relationship, email: u.email, phoneE164: u.phoneE164, active: true, cognitoSub: u.sub }).id;
   }
 
+  // Preferencias de aviso: cada quien las suyas (owner = su identidad). Paco y Rosa no han activado nada.
+  const idOf = (u: DemoUser) => `${u.sub}::${u.username}`;
+  put('NotificationPreference', { careCircleId: circle.id, memberId: memberIds.Alejandro, owner: idOf(DEMO_USERS.ALEJANDRO), dailyEmail: true, smsAlerts: true, familyMembers: F });
+  put('NotificationPreference', { careCircleId: circle.id, memberId: memberIds.Gaby, owner: idOf(DEMO_USERS.GABY), dailyEmail: true, smsAlerts: true, quietStart: '22:00', quietEnd: '07:00', familyMembers: F });
+
   // Medications: one TAKEN this morning, one PENDING right now (/zulemom asks about it as soon as it opens:
   // 5 minutes late is inside the ask window), one later today.
   const morning = hh(minutes >= 9 * 60 ? 8 * 60 : minutes - 90);
