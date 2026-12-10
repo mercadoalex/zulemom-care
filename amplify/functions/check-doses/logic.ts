@@ -2,6 +2,7 @@ import type { generateClient } from 'aws-amplify/data';
 import type { Schema } from '../../data/resource';
 import { hhmmMx, minutesOf, mxDayBounds, mxLocalToUtc, mxNow } from '../shared/time';
 import { spokenTime } from '../shared/tv';
+import { must } from '../shared/data';
 
 export type DataClient = ReturnType<typeof generateClient<Schema>>;
 
@@ -29,16 +30,19 @@ async function generateTodaysDoses(client: DataClient, ymd: string): Promise<num
   let nextToken: string | null | undefined;
   do {
     // TODO(escala): un índice por `active`; hoy se pagina toda la tabla filtrando.
-    const page = await client.models.Medication.list({ filter: { active: { eq: true } }, nextToken });
+    const page = must(await client.models.Medication.list({ filter: { active: { eq: true } }, nextToken }), 'Medication.list');
     nextToken = page.nextToken;
     for (const med of page.data) {
       const hours = (med.schedule ?? []).filter((h): h is string => !!h && !Number.isNaN(minutesOf(h)));
       if (hours.length === 0) continue;
 
-      const { data: existing } = await client.models.DoseEvent.listDoseEventByElderIdAndScheduledAt({
-        elderId: med.elderId,
-        scheduledAt: { between: [start.toISOString(), end.toISOString()] },
-      });
+      const { data: existing } = must(
+        await client.models.DoseEvent.listDoseEventByElderIdAndScheduledAt({
+          elderId: med.elderId,
+          scheduledAt: { between: [start.toISOString(), end.toISOString()] },
+        }),
+        'DoseEvent by elder',
+      );
       const have = new Set(existing.filter((d) => d.medicationId === med.id).map((d) => new Date(d.scheduledAt).getTime()));
 
       for (const h of hours) {
@@ -67,9 +71,9 @@ async function markMissed(client: DataClient, now: Date): Promise<number> {
   let missed = 0;
   let nextToken: string | null | undefined;
   do {
-    const page = await client.models.DoseEvent.doseEventsByStatus(
-      { status: 'PENDING', scheduledAt: { lt: cutoff } },
-      { nextToken },
+    const page = must(
+      await client.models.DoseEvent.doseEventsByStatus({ status: 'PENDING', scheduledAt: { lt: cutoff } }, { nextToken }),
+      'DoseEvent by status',
     );
     nextToken = page.nextToken;
     for (const dose of page.data) {

@@ -6,6 +6,7 @@ import { env } from '$amplify/env/phone-bridge';
 import type { Schema } from '../../data/resource';
 import { assertMember } from '../shared/auth';
 import { toE164Mx } from '../shared/phone';
+import { must } from '../shared/data';
 
 const { resourceConfig, libraryOptions } = await getAmplifyDataClientConfig(env);
 Amplify.configure(resourceConfig, libraryOptions);
@@ -34,7 +35,7 @@ function authorize(elder: Parameters<typeof assertMember>[0], identity: unknown)
 
 export const handler = async (event: AppSyncResolverEvent<Args>) => {
   const { elderId } = event.arguments;
-  const { data: elder } = await client.models.Elder.get({ id: elderId });
+  const { data: elder } = must(await client.models.Elder.get({ id: elderId }), 'Elder.get');
   if (!elder) throw new Error('Persona no encontrada');
   authorize(elder, event.identity);
 

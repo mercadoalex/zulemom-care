@@ -119,6 +119,17 @@ async function main() {
     check('Ninguna respuesta de la batería usa tuteo (todo va de "usted")', tuteo.length === 0, JSON.stringify(tuteo));
   }
 
+  // 4b. A Data error (for example, an authorization failure) must surface, not look like "nothing found"
+  {
+    const failing = { models: new Proxy({}, { get: () => new Proxy({}, { get: () => async () => ({ data: null, errors: [{ message: 'Not Authorized' }] }) }) }) } as never;
+    let msg = '';
+    try { await runCheckDoses(failing, new Date('2026-12-08T15:30:00Z')); } catch (e) { msg = String(e); }
+    check('check-doses throws on a Data error instead of reporting 0 doses', /Data error \(Medication.list\): Not Authorized/.test(msg), msg);
+    msg = '';
+    try { await respond(failing, { elderId: 'x', utterance: 'ya comí', channel: 'alexa', locale: 'es-MX' }); } catch (e) { msg = String(e); }
+    check('voiceBrain throws on a Data error instead of "Persona no encontrada"', /Data error \(Elder.get\): Not Authorized/.test(msg), msg);
+  }
+
   // 5. Llamadas
   check('"contesta" contesta', classifyCall('contesta', 'incoming_call') === 'ANSWER_CALL');
   check('"no quiero contestar" rechaza (el "no" gana)', classifyCall('no quiero contestar', 'incoming_call') === 'DECLINE_CALL');

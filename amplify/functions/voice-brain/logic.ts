@@ -7,6 +7,7 @@ import { assertMember } from '../shared/auth';
 import { hhmmMx } from '../shared/time';
 import { alexaPhrase, programLabel, spokenTime, todaysProgram, upcoming } from '../shared/tv';
 import { presignGet } from '../shared/s3';
+import { must } from '../shared/data';
 import { INTENTS } from './types';
 import type { Intent, VoiceAction, VoiceBrainInput, VoiceBrainOutput } from './types';
 
@@ -30,7 +31,7 @@ export const respond = async (
   const channel = input.channel === 'alexa' ? 'alexa' : 'web';
   if (!input.elderId) throw new Error('elderId requerido');
 
-  const { data: elder } = await client.models.Elder.get({ id: input.elderId });
+  const { data: elder } = must(await client.models.Elder.get({ id: input.elderId }), 'Elder.get');
   if (!elder) throw new Error('Persona no encontrada');
   if (fromAppSync) assertMember(elder, event.identity);
 
@@ -70,10 +71,10 @@ export const respond = async (
   };
   const pendingDoses = async (fromMs: number, toMs: number) => {
     const now = Date.now();
-    const { data } = await client.models.DoseEvent.listDoseEventByElderIdAndScheduledAt(
+    const { data } = must(await client.models.DoseEvent.listDoseEventByElderIdAndScheduledAt(
       { elderId: elder.id, scheduledAt: { between: [iso(now + fromMs), iso(now + toMs)] } },
       { filter: { status: { eq: 'PENDING' } } },
-    );
+    ), 'DoseEvent by elder');
     return data.sort((x, y) => x.scheduledAt.localeCompare(y.scheduledAt));
   };
   const medName = async (medicationId: string) =>
