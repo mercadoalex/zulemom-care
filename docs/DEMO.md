@@ -23,6 +23,8 @@ npm run build:demo        # optional: static build in dist-demo/ (any static hos
 | `/familia` | **Configuración** (elder profile: displayName, age, conditions, allergies, doctor, emergency contacts; family edits), **Equipo de cuidado** (care team), alerts with *Resolver*, minutes listened today, family voices (record, upload, listen), the elder's bookshelf, LibriVox books, TV routines and today's program, phone contacts, today's calls, Alexa link code |
 | `/zulemom` | Big "Escuchar a mi familia" and "Hablar" buttons. "Escribir una frase" (demo only) lets you type phrases. Dose and TV announcements. "Activar llamadas" plus the banner button simulate an incoming call |
 
+**Pill confirmation:** one dose (Metformina, "el azúcar") is always due a few minutes ago, so `/zulemom` asks right away: "Zulemom, ¿ya se tomó su pastilla del azúcar (Metformina)?" with huge "Sí, ya me la tomé" / "Todavía no" buttons (the browser also listens, and speaks after the first tap). "Sí" shows "Registrado por Zulemom (por voz)" in `/hoy`; "Todavía no" shows "Pospuesta 15 min (1/2)" and asks again 15 minutes later (max 2 times). Alexa reminders are not simulated in demo mode.
+
 Phrases to try in `/zulemom`: "ya me tomé la pastilla", "me duele mucho el pecho", "quiero oír a mis nietas", "estoy aburrida", "¿qué hay hoy en la tele?". Their effects appear in `/hoy` and `/familia`.
 
 ## Sample data
