@@ -1,6 +1,8 @@
 import { defineBackend } from '@aws-amplify/backend';
 import { Duration } from 'aws-cdk-lib';
 import { PolicyStatement, Role, ServicePrincipal } from 'aws-cdk-lib/aws-iam';
+import { StartingPosition, FilterCriteria, FilterRule } from 'aws-cdk-lib/aws-lambda';
+import { DynamoEventSource } from 'aws-cdk-lib/aws-lambda-event-sources';
 import { CfnSchedule } from 'aws-cdk-lib/aws-scheduler';
 import { auth } from './auth/resource';
 import { data } from './data/resource';
@@ -16,6 +18,8 @@ import { phoneBridge } from './functions/phone-bridge/resource';
 import { phoneAuthorizer } from './functions/phone-authorizer/resource';
 import { inviteMember } from './functions/invite-member/resource';
 import { dailyReport } from './functions/daily-report/resource';
+import { notificationPrefs } from './functions/notification-prefs/resource';
+import { alertNotifier } from './functions/alert-notifier/resource';
 
 const backend = defineBackend({
   auth,
@@ -32,6 +36,8 @@ const backend = defineBackend({
   phoneAuthorizer,
   inviteMember,
   dailyReport,
+  notificationPrefs,
+  alertNotifier,
 });
 
 // parsePrescription: leer recetas de S3 e invocar Nova en Bedrock (mínimo privilegio).
@@ -137,3 +143,24 @@ new CfnSchedule(dailyReportFn.stack, 'DailyReportSchedule', {
     retryPolicy: { maximumRetryAttempts: 1, maximumEventAgeInSeconds: Duration.hours(1).toSeconds() },
   },
 });
+
+// ---- SMS de alertas (docs/NOTIFICATIONS.md) -----------------------------------------------------------------
+
+// Disparador único: el DynamoDB Stream de la tabla Alert. Cubre las alertas que crean las 3 Lambdas Y las que crea la
+// web directamente (Hoy.tsx), y cualquier lugar futuro, sin tocar a cada creador. Amplify habilita el stream de sus tablas.
+const alertFn = backend.alertNotifier.resources.lambda;
+alertFn.addEventSource(
+  new DynamoEventSource(backend.data.resources.tables['Alert'], {
+    startingPosition: StartingPosition.LATEST,
+    batchSize: 5,
+    retryAttempts: 2, // un SMS repetido es peor que uno perdido; el handler además nunca lanza por fallos de envío
+    reportBatchItemFailures: true,
+    filters: [FilterCriteria.filter({ eventName: FilterRule.isEqual('INSERT') })],
+  }),
+);
+for (const [key, value] of [['SMS_ORIGINATION_IDENTITY', process.env.SMS_ORIGINATION_IDENTITY], ['SMS_CONFIGURATION_SET', process.env.SMS_CONFIGURATION_SET], ['APP_URL', process.env.APP_URL]] as const) {
+  if (value) backend.alertNotifier.addEnvironment(key, value);
+  else if (key === 'SMS_ORIGINATION_IDENTITY') console.warn('SMS_ORIGINATION_IDENTITY no definido: alert-notifier enviará SMS sin identidad de origen (puede fallar en México).');
+}
+// SendTextMessage no admite restricción por el destino. Solo las identidades de origen de la cuenta, o todas si no se fijó una.
+alertFn.addToRolePolicy(new PolicyStatement({ actions: ['sms-voice:SendTextMessage'], resources: ['*'] }));

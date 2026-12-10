@@ -5,6 +5,8 @@
  */
 import { saveNotificationPrefs } from '../amplify/functions/notification-prefs/logic';
 import { inQuietHours, isE164, prefsFor, validatePrefs, type MemberLike, type PrefRow } from '../amplify/functions/shared/notify';
+import { notifyAlert } from '../amplify/functions/alert-notifier/logic';
+import { alertKind, gsmSafe, isRateLimited, rateKey, shouldSms, smsDecision, smsPhrase, smsText } from '../amplify/functions/shared/sms-alert';
 import { runDailyReport } from '../amplify/functions/daily-report/logic';
 import { buildReport, fallbackSummary, type ReportInput } from '../amplify/functions/shared/report';
 import { renderEmail } from '../amplify/functions/shared/report-email';
@@ -50,6 +52,7 @@ export async function notificationTests(check: Check) {
   check('silencio usa la hora de CDMX, no UTC', !inQuietHours(q, new Date('2026-12-09T03:00:00Z')) && inQuietHours(q, new Date('2026-12-09T04:30:00Z')));
 
   await reportTests(check);
+  await smsTests(check);
 }
 
 const YMD = '2026-12-08';
@@ -173,5 +176,115 @@ async function reportTests(check: Check) {
     check('daily-report: un fallo de SES no detiene a los demás, no lanza y queda en el registro', res.emailsFailed === 1 && res.emailsSent === 1 && bad.length === 1 && /no verificada/.test(String(bad[0].detail)));
     const modeRes = await runDailyReport(db.client, { now, mode: 'SIMULATED', sendEmail: async () => undefined });
     check('daily-report: modo demo registra SIMULATED', modeRes.emailsSent === 2 && db.rows('NotificationLog').filter((l) => l.status === 'SIMULATED').length === 2);
+  }
+}
+
+const APP = 'https://app.example.mx';
+const GSM = /^[\x20-\x7e¿¡ñÑéÉ]*$/;
+
+async function smsTests(check: Check) {
+  // --- Severidad ---
+  check('SMS: URGENT y DECISION sí; INFO nunca', shouldSms('URGENT') && shouldSms('DECISION') && !shouldSms('INFO') && !shouldSms(null) && !shouldSms(undefined));
+  check('SMS: decisión por destinatario (INFO no; apagado no)', !smsDecision('INFO', { smsAlerts: true, quietStart: null, quietEnd: null }, cdmx('12:00')).send && !smsDecision('URGENT', { smsAlerts: false, quietStart: null, quietEnd: null }, cdmx('12:00')).send);
+  const quiet = { smsAlerts: true, quietStart: '22:00', quietEnd: '07:00' };
+  const dq = smsDecision('DECISION', quiet, cdmx('23:30'));
+  check('SMS: DECISION en horas de silencio se salta; fuera de ellas sale', !dq.send && dq.reason === 'QUIET_HOURS' && smsDecision('DECISION', quiet, cdmx('14:00')).send);
+  check('SMS: URGENT ignora las horas de silencio (23:30 y 03:00)', smsDecision('URGENT', quiet, cdmx('23:30')).send && smsDecision('URGENT', quiet, cdmx('03:00')).send);
+
+  // --- Límite de frecuencia (función pura) ---
+  const t0 = cdmx('14:32');
+  const plus = (m: number) => new Date(t0.getTime() + m * 60_000);
+  check('límite: 9 min sí limita, 10 min ya no, sin envíos previos no limita', isRateLimited([t0.toISOString()], plus(9)) && !isRateLimited([t0.toISOString()], plus(10)) && !isRateLimited([], plus(1)));
+  check('tipos de alerta y clave de límite', alertKind('Mamá dice: "me duele mucho el pecho"') === 'DOLOR' && alertKind('Mamá pidió ayuda: "auxilio"') === 'AYUDA' && alertKind('Mamá no quiso tomar Metformina.') === 'DOSIS' && alertKind('Mamá no ha confirmado su pastilla de las 9') === 'DOSIS' && alertKind('Llamada de un número desconocido') === 'LLAMADA' && alertKind('Mamá dice: "me caí"') === 'CAIDA' && rateKey('URGENT', 'DOLOR') === 'URGENT:DOLOR');
+
+  // --- Texto del mensaje ---
+  const reason = `${NAME} tiene dolor en pecho (mucho) (registró Rosa).`;
+  const text = smsText({ elder: { name: 'Guadalupe', displayName: NAME }, reason, createdAt: at('14:32'), appUrl: APP });
+  check('texto SMS: "{name}: dolor de pecho reportado 14:32. Abra la app: URL" (hora CDMX, displayName, sin acentos GSM)', text === `Mama Lupe: dolor de pecho reportado 14:32. Abra la app: ${APP}`, text);
+  check('texto SMS: nunca "Zulemom" a mano; usa name si no hay displayName', !text.includes('Zulemom') && smsText({ elder: { name: 'Doña Chela' }, reason, createdAt: at('09:05'), appUrl: APP }).startsWith('Doña Chela: dolor de pecho reportado 9:05.'));
+  check('texto SMS: cabe en 160 caracteres y en GSM-7 aun con nombre larguísimo', smsText({ elder: { name: 'x', displayName: 'María de la Luz Esperanza Guadalupe de los Ángeles Mercado' }, reason, createdAt: at('14:32'), appUrl: APP }).length <= 160 && GSM.test(text) && GSM.test(gsmSafe('Atención: ¿qué pasó? “hola” — mamá…')));
+  check('texto SMS: frases por tipo', smsPhrase('x dice: "me duele la cabeza"') === 'dolor de cabeza reportado' && /ayuda/.test(smsPhrase('x pidió ayuda')) && smsPhrase('x no quiso tomar Losartán.') === 'no quiso tomar una medicina' && smsPhrase('algo raro') === 'necesita su atención' && !text.includes('Rosa'));
+  check('texto SMS: sin APP_URL no deja un enlace roto', smsText({ elder: { name: 'Lupe' }, reason, createdAt: at('14:32') }) === 'Lupe: dolor de pecho reportado 14:32. Abra la app.');
+
+  // --- notifyAlert de punta a punta ---
+  const world = () => {
+    const db = createFakeClient();
+    const F = ['fam-sub::fam'], C = ['care-sub::care'];
+    const circle = db.seed('CareCircle', { name: 'Casa', familyMembers: F, caregiverMembers: C });
+    const base = { careCircleId: circle.id as string, familyMembers: F, caregiverMembers: C };
+    const elder = db.seed('Elder', { ...base, name: 'Guadalupe', displayName: NAME });
+    const other = db.seed('Elder', { ...base, name: 'Otra', displayName: 'Doña Otra' });
+    const mk = (displayName: string, phoneE164: string | null, sms: boolean, quiet = false, active = true) => {
+      const m = db.seed('CareMember', { ...base, displayName, role: 'FAMILY', email: `${displayName}@x.mx`, phoneE164, active });
+      db.seed('NotificationPreference', { ...base, memberId: m.id as string, dailyEmail: false, smsAlerts: sms, quietStart: quiet ? '22:00' : null, quietEnd: quiet ? '07:00' : null });
+      return m;
+    };
+    mk('Alejandro', '+525512345678', true);
+    mk('Gaby', '+525544332211', true, true);
+    mk('Paco', '+525566778899', false); // SMS apagado
+    mk('Tía', '+525500000000', true, false, false); // inactiva
+    mk('Sin teléfono', null, true);
+    mk('Mal teléfono', '5512345678', true); // no es E.164
+    const alert = (e: { id: unknown }, severity: string, reason: string, over: Record<string, unknown> = {}) =>
+      db.seed('Alert', { ...base, elderId: e.id as string, severity, reason, resolved: false, createdAt: (over.createdAt as string) ?? new Date().toISOString(), ...over });
+    const sms: { to: string; body: string }[] = [];
+    const notify = (a: { id: unknown }, now: Date, sendSms = async (m: { to: string; body: string }) => void sms.push(m)) => notifyAlert(db.client, a.id as string, { sendSms, appUrl: APP, now });
+    return { db, elder, other, alert, sms, notify };
+  };
+  const chest = (n: string) => `${n} tiene dolor en pecho (mucho).`;
+
+  {
+    const { db, elder, alert, sms, notify } = world();
+    const info = alert(elder, 'INFO', `A ${NAME} le gustó un libro.`, { createdAt: t0.toISOString() });
+    const r0 = await notify(info, t0);
+    check('notifyAlert: INFO nunca va por SMS (ni se registra)', r0.outcome === 'IGNORED' && sms.length === 0 && db.rows('NotificationLog').length === 0);
+    const urgent = alert(elder, 'URGENT', chest(NAME), { createdAt: t0.toISOString() });
+    const r1 = await notify(urgent, t0);
+    check('notifyAlert: URGENT va a quien tiene SMS activo y teléfono E.164 (Alejandro y Gaby; no Paco, la inactiva ni los sin teléfono válido)', r1.outcome === 'DONE' && sms.map((s) => s.to).sort().join() === '+525512345678,+525544332211', JSON.stringify(sms.map((s) => s.to)));
+    check('notifyAlert: el SMS lleva el displayName y la hora CDMX', sms[0].body === `Mama Lupe: dolor de pecho reportado 14:32. Abra la app: ${APP}`, sms[0].body);
+    check('notifyAlert: queda en el registro (canal SMS, destino enmascarado)', db.rows('NotificationLog').length === 2 && db.rows('NotificationLog').every((l) => l.channel === 'SMS' && l.status === 'SENT' && String(l.to).includes('•••') && l.alertId === urgent.id));
+
+    // Límite: 1 SMS por tipo y persona mayor cada 10 min
+    const again = alert(elder, 'URGENT', chest(NAME), { createdAt: plus(5).toISOString() });
+    const r2 = await notify(again, plus(5));
+    check('límite: el mismo tipo a los 5 min NO se envía (se registra como saltado)', r2.outcome === 'RATE_LIMITED' && sms.length === 2 && db.rows('NotificationLog').filter((l) => l.status === 'SKIPPED' && /minutos/.test(String(l.detail))).length === 2);
+    const help = alert(elder, 'URGENT', `${NAME} pidió ayuda: "auxilio"`, { createdAt: plus(6).toISOString() });
+    await notify(help, plus(6));
+    check('límite: otro tipo de alerta (ayuda) sí se envía a los 6 min', sms.length === 4);
+    const decision = alert(elder, 'DECISION', `${NAME} tiene dolor en cabeza.`, { createdAt: plus(7).toISOString() });
+    await notify(decision, plus(7));
+    check('límite: una DECISION de dolor no frena ni es frenada por la URGENT de dolor (la clave incluye la severidad)', sms.length === 6);
+    const later = alert(elder, 'URGENT', chest(NAME), { createdAt: plus(11).toISOString() });
+    const r3 = await notify(later, plus(11));
+    check('límite: a los 11 min el mismo tipo vuelve a enviarse', r3.outcome === 'DONE' && sms.length === 8);
+  }
+  {
+    const { elder, other, alert, sms, notify } = world();
+    await notify(alert(elder, 'URGENT', chest(NAME), { createdAt: t0.toISOString() }), t0);
+    await notify(alert(other, 'URGENT', chest('Doña Otra'), { createdAt: plus(1).toISOString() }), plus(1));
+    check('límite: es por persona mayor (otra persona mayor no queda limitada)', sms.length === 4 && sms.some((s) => s.body.startsWith('Doña Otra:')));
+  }
+  {
+    // Horas de silencio: 23:30 CDMX. Gaby (22:00-07:00) no recibe DECISION; Alejandro sí. URGENT llega a las dos.
+    const night = cdmx('23:30');
+    const { db, elder, alert, sms, notify } = world();
+    const d = alert(elder, 'DECISION', `${NAME} no quiso tomar Metformina.`, { createdAt: night.toISOString() });
+    const r = await notify(d, night);
+    check('silencio: DECISION a las 23:30 solo llega a quien no tiene silencio; a Gaby se le registra como saltada', r.outcome === 'DONE' && sms.map((s) => s.to).join() === '+525512345678' && db.rows('NotificationLog').some((l) => l.memberName === 'Gaby' && l.status === 'SKIPPED' && /silencio/i.test(String(l.detail))));
+    const u = alert(elder, 'URGENT', `${NAME} pidió ayuda: "auxilio"`, { createdAt: night.toISOString() });
+    await notify(u, night);
+    check('silencio: URGENT a las 23:30 SIEMPRE sale, también a Gaby', sms.filter((s) => s.to === '+525544332211').length === 1 && sms.length === 3);
+  }
+  {
+    const { db, elder, alert, notify } = world();
+    let n = 0;
+    const r = await notify(alert(elder, 'URGENT', chest(NAME), { createdAt: t0.toISOString() }), t0, async () => { if (n++ === 0) throw new Error('Destino no verificado (sandbox)'); });
+    check('fallo del proveedor: no lanza, los demás sí reciben y queda FAILED en el registro', r.outcome === 'DONE' && r.failed === 1 && r.sent === 1 && db.rows('NotificationLog').some((l) => l.status === 'FAILED' && /sandbox/.test(String(l.detail))));
+    // Si TODOS fallan, no hubo ningún envío exitoso y el límite no se activa: el siguiente intento sí sale.
+    const rAll = await notify(alert(elder, 'URGENT', `${NAME} pidió ayuda: "auxilio"`, { createdAt: plus(1).toISOString() }), plus(1), async () => { throw new Error('sin cobertura'); });
+    const r2 = await notify(alert(elder, 'URGENT', `${NAME} pidió ayuda: "auxilio"`, { createdAt: plus(2).toISOString() }), plus(2));
+    check('límite: los envíos fallidos no cuentan (solo los exitosos)', rAll.failed === 2 && r2.outcome === 'DONE' && r2.sent === 2);
+    const resolved = alert(elder, 'URGENT', `${NAME} pidió ayuda: "auxilio"`, { resolved: true, createdAt: plus(3).toISOString() });
+    check('alerta ya resuelta al llegar: se ignora', (await notify(resolved, plus(3))).outcome === 'IGNORED');
   }
 }

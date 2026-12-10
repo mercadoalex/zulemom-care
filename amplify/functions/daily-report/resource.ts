@@ -3,9 +3,9 @@ import { defineFunction } from '@aws-amplify/backend';
 /**
  * Reporte diario por correo. Se ejecuta todos los días a las 20:00 America/Mexico_City.
  *
- * NO usa la opción `schedule` de defineFunction: esa crea una regla de EventBridge en UTC, y 20:00 de CDMX
- * cambiaría de hora UTC si México volviera al horario de verano. La programación es un EventBridge Scheduler
- * con zona horaria, declarado en amplify/backend.ts (CfnSchedule con scheduleExpressionTimezone).
+ * NO usa la opción `schedule` de defineFunction: crea un schedule de EventBridge Scheduler con la zona fija en UTC
+ * (no acepta otra), y 20:00 de CDMX cambiaría de hora UTC si México volviera al horario de verano. Aquí el schedule se
+ * declara en amplify/backend.ts (CfnSchedule) con scheduleExpressionTimezone: 'America/Mexico_City'.
  * Ver docs/NOTIFICATIONS.md.
  */
 export const dailyReport = defineFunction({

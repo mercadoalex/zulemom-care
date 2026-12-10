@@ -27,9 +27,10 @@ CDMX). Sin fila, todo está apagado (no se envía nada sin que alguien lo active
 
 ### Horario: EventBridge Scheduler con zona horaria
 
-`defineFunction({ schedule })` crea una regla de EventBridge **en UTC**; 20:00 de CDMX sería "02:00 UTC" y se movería de hora
-local si México volviera al horario de verano. Por eso la programación está en `amplify/backend.ts` como
-`CfnSchedule` de **EventBridge Scheduler**, que admite `scheduleExpressionTimezone`:
+`defineFunction({ schedule })` (como el de check-doses) crea un schedule de EventBridge Scheduler con la zona **fija en UTC** y
+no deja elegir otra; 20:00 de CDMX (UTC-6) sería `cron(0 2 * * ? *)` y se movería de hora local si México volviera al
+horario de verano. Por eso el schedule está declarado en `amplify/backend.ts` como `CfnSchedule`, que sí admite
+`scheduleExpressionTimezone`:
 
 ```ts
 scheduleExpression: 'cron(0 20 * * ? *)',
@@ -94,6 +95,105 @@ El permiso IAM de la Lambda es `ses:SendEmail` sobre `identity/*` de la cuenta y
 
 Costo: SES cobra 0.10 USD por 1 000 correos. Con 3 destinatarios al día son ~90 correos al mes: menos de 1 centavo.
 Bedrock (Claude 3.5 Haiku, ~1 000 tokens por reporte): centavos al mes.
+
+## SMS de alertas (Lambda `alert-notifier`)
+
+### Qué se envía
+
+Al crearse una `Alert` con severidad **URGENT** o **DECISION**, un SMS a cada miembro activo con `smsAlerts = true` y un
+teléfono E.164 (`+525512345678`). **INFO nunca va por SMS.** Ejemplo (una sola parte, 160 caracteres como máximo):
+
+```
+Zulemom: dolor de pecho reportado 14:32. Abra la app: https://app.ejemplo.mx
+```
+
+(El nombre es el `displayName` de la persona mayor; la hora es de CDMX.) El texto no lleva datos médicos más allá del tipo de
+alerta. Los acentos á é í ó ú se quitan (`gsmSafe`): un solo carácter fuera del alfabeto GSM-7 pasa el mensaje a UCS-2 (70
+caracteres por parte) y lo encarece; ñ, ¿ y ¡ se conservan.
+
+### Disparador: DynamoDB Stream de la tabla Alert (no un helper compartido)
+
+Las alertas se crean en cuatro sitios: `check-doses`, `voice-brain`, `phone-bridge` y la propia web (`Hoy.tsx`, con la sesión
+del usuario). Un helper compartido solo cubriría a las Lambdas: la web escribe directo en AppSync y no puede ni debe enviar
+SMS (necesitaría credenciales de envío en el navegador). Un helper además exige acordarse de llamarlo en cada lugar nuevo.
+El stream es un único punto, corre en el servidor y cubre también lo que se agregue mañana. Costo: algo de latencia (segundos)
+y un retraso en conseguir la alerta, que aquí no importa. Solo se procesan eventos `INSERT` (filtro en el event source),
+`retryAttempts: 2` y el handler nunca lanza por un fallo de envío: un SMS repetido es peor que uno perdido.
+
+### Límite de frecuencia y horas de silencio
+
+- **Máximo 1 SMS por tipo de alerta y persona mayor cada 10 minutos.** `Alert` no tiene un campo de tipo, así que se deduce del
+  texto (`alertKind`: dolor, ayuda, caída, respirar, dosis, llamada, otro). La clave es `<severidad>:<tipo>`, así que una
+  DECISION de dolor nunca frena a una URGENT de dolor. La memoria del límite son los envíos exitosos en `NotificationLog`; los
+  fallidos y saltados no cuentan. Es una comprobación "leer y luego escribir": dos alertas del mismo tipo que lleguen en el
+  mismo instante por fragmentos distintos del stream podrían enviarse las dos (raro; el costo es un SMS de más).
+- **Horas de silencio** (por miembro, hora de CDMX, pueden cruzar la medianoche): se saltan los SMS de DECISION. **URGENT
+  siempre sale**, y también está sujeto al límite de 10 minutos.
+- Los saltados se registran en `NotificationLog` con el motivo y se ven en /familia.
+
+### Servicio elegido: AWS End User Messaging SMS (`pinpoint-sms-voice-v2`), no SNS
+
+Ambos pueden llegar a México (+52); se eligió End User Messaging SMS porque es el servicio de SMS actual de AWS (el SMS de SNS
+corre sobre él), `SendTextMessage` permite fijar el origen (Sender ID o pool), `MaxPrice` por mensaje, un *configuration set*
+con eventos de entrega y listas de baja, y tiene su propio límite de gasto. Según la tabla oficial de países
+(<https://docs.aws.amazon.com/sms-voice/latest/userguide/phone-numbers-sms-by-country.html>) México admite **Sender ID sin
+registro** y *short codes* dedicados, **no admite long codes** para enviar SMS, y admite SMS bidireccional.
+
+### Identidad de origen para México
+
+- Lo más simple: un **Sender ID alfanumérico** (p. ej. `ZulemomCare`, 3–11 caracteres) solicitado en la consola de End User
+  Messaging SMS (Sender IDs → Request). En México no exige registro previo. Pon su nombre (o su ARN) en
+  `SMS_ORIGINATION_IDENTITY`. Confirma la entrega en un teléfono real: los Sender ID unidireccionales pueden mostrarse como un
+  número genérico según el operador.
+- Alternativa más cara y con más control: un **short code dedicado** (solicitud, aprobación del operador, tarifa mensual) o un
+  pool con ese short code.
+- Sin identidad configurada el handler envía sin origen y AWS elige una ruta compartida; en México puede fallar o no
+  entregarse. Para uso real, configura una.
+
+### Sandbox, destinatarios verificados y paso a producción
+
+Las cuentas nuevas están en el **SMS sandbox** (documentación: <https://docs.aws.amazon.com/sms-voice/latest/userguide/sandbox.html>):
+
+- Gasto mensual máximo de **USD 1.00**.
+- Solo se puede enviar a **números de destino verificados** (hasta 10). En la consola: *Protect/Sandbox → Add verified
+  destination number*; AWS manda un código por SMS al teléfono (el primero es gratis) y se confirma en la consola. Verifica el
+  teléfono de cada miembro que activará `smsAlerts`.
+- Para enviar a cualquier número: caso de soporte → *Account and Billing → Service Quotas → AWS End User Messaging SMS
+  (Pinpoint) → General Limits → SMS Production Access = 1*, indicando tipo **Transaccional**, países (México), cómo se dan de
+  alta los destinatarios (se activan ellos mismos en la app) y la plantilla del mensaje. Hay que pedirlo por cada región.
+
+### Límite de gasto
+
+- Límite mensual de la cuenta: en la consola de End User Messaging SMS (*Account settings → SMS spend limit*) o con Service
+  Quotas. En el sandbox es de 1 USD; en producción súbelo solo a lo que necesites (con 3 destinatarios, 10 USD al mes
+  sobran) para que un error o abuso no se convierta en una factura. Configura además una alarma de AWS Budgets.
+- Cada mensaje lleva `MaxPrice: 0.25` (USD): AWS rechaza el envío si el precio por parte supera ese tope.
+- El límite de 10 minutos por tipo y persona mayor acota el volumen aun si una Lambda crea muchas alertas.
+
+### Variables y permisos
+
+| Variable | Qué es |
+|---|---|
+| `SMS_ORIGINATION_IDENTITY` | Sender ID, número, pool, o su ARN/ID (ver arriba). |
+| `SMS_CONFIGURATION_SET` | Opcional. Configuration set para eventos de entrega. |
+| `APP_URL` | URL de la app, para el texto del SMS. |
+
+La Lambda solo tiene `sms-voice:SendTextMessage` (esta acción no admite restringir por destino) y lectura del stream de `Alert`.
+
+### Costos estimados
+
+México: unos **USD 0.10 por SMS** (<https://aws.amazon.com/end-user-messaging/pricing/>; la tarifa depende del operador del
+destino) más la renta mensual del origen si es un short code. Con 3 destinatarios y de 0 a 3 alertas al día, de 0 a 9 SMS al
+día: hasta unos 27 USD al mes en el peor caso, normalmente menos de 5. Un Sender ID no tiene renta mensual (confírmalo al
+solicitarlo en la consola).
+
+## Modo demo
+
+En `npm run dev:demo` no se llama a SES ni a SMS. **/familia → Notificaciones enviadas** muestra el mismo registro
+(`NotificationLog`) con los envíos **simulados**: quién, canal, texto, hora y, si no se envió, el motivo. Las alertas que se
+crean en la demo (voz, "no quiso tomarla", dolor) pasan por la misma lógica de `alert-notifier` (el stream se simula en el
+cliente). El botón **Generar reporte de hoy** abre la vista previa del correo con los datos de hoy y lo "envía" a quienes
+tienen el correo diario activado.
 
 ## Pruebas
 

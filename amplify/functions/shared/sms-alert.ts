@@ -1,0 +1,106 @@
+/**
+ * SMS de alertas a la familia: qué alertas se envían, límite de frecuencia, horas de silencio y texto del mensaje.
+ * TypeScript puro (lo usan la Lambda alert-notifier, el modo demo y las pruebas). Hora de CDMX en todo.
+ */
+import { elderDisplayName, type ElderNameLike } from './elder';
+import { inQuietHours, type Prefs } from './notify';
+import { hhmmMx } from './time';
+
+export type Severity = 'INFO' | 'DECISION' | 'URGENT';
+
+/** Solo URGENT y DECISION van por SMS; INFO nunca (llega en el correo diario y en la app). */
+export const shouldSms = (severity?: string | null): severity is 'URGENT' | 'DECISION' => severity === 'URGENT' || severity === 'DECISION';
+
+/** Como máximo 1 SMS por tipo de alerta y persona mayor cada 10 minutos. */
+export const RATE_LIMIT_MIN = 10;
+
+export type AlertKind = 'DOLOR' | 'AYUDA' | 'CAIDA' | 'RESPIRAR' | 'DOSIS' | 'LLAMADA' | 'OTRO';
+
+const plain = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
+/**
+ * Tipo de alerta, deducido del texto (Alert no tiene un campo de tipo y las crean 3 Lambdas y la web).
+ * Sirve para el límite de frecuencia y para la frase del SMS.
+ */
+export function alertKind(reason: string): AlertKind {
+  const t = plain(reason);
+  if (/no puedo respirar|me falta el aire|respirar/.test(t)) return 'RESPIRAR';
+  if (/\bayuda\b|auxilio|socorro/.test(t)) return 'AYUDA';
+  if (/me cai\b|se cayo|caida|\bcayo\b/.test(t)) return 'CAIDA';
+  if (/dolor|duele|duelen|opresion/.test(t)) return 'DOLOR';
+  if (/pastilla|medicin|medicament|tomar|la toma de|vitamina/.test(t)) return 'DOSIS';
+  if (/llamada/.test(t)) return 'LLAMADA';
+  return 'OTRO';
+}
+
+/** Clave del límite: la severidad va incluida para que un SMS de decisión nunca frene uno URGENT del mismo tipo. */
+export const rateKey = (severity: string, kind: AlertKind) => `${severity}:${kind}`;
+
+/** ¿Ya se envió un SMS con esta clave dentro de la ventana? `sentAt` de los envíos exitosos de esa persona mayor. */
+export function isRateLimited(sentAt: readonly string[], now: Date, windowMin = RATE_LIMIT_MIN): boolean {
+  return sentAt.some((s) => {
+    const age = now.getTime() - new Date(s).getTime();
+    return age >= 0 && age < windowMin * 60_000;
+  });
+}
+
+export type SmsDecision = { send: true } | { send: false; reason: 'INFO' | 'SMS_OFF' | 'QUIET_HOURS' };
+
+/** Decisión por destinatario (sin el límite de frecuencia, que es por alerta). Las URGENT ignoran las horas de silencio. */
+export function smsDecision(severity: string | null | undefined, prefs: Pick<Prefs, 'smsAlerts' | 'quietStart' | 'quietEnd'>, now: Date): SmsDecision {
+  if (!shouldSms(severity)) return { send: false, reason: 'INFO' };
+  if (!prefs.smsAlerts) return { send: false, reason: 'SMS_OFF' };
+  if (severity !== 'URGENT' && inQuietHours(prefs, now)) return { send: false, reason: 'QUIET_HOURS' };
+  return { send: true };
+}
+
+const PLACES: [RegExp, string][] = [
+  [/pecho|corazon/, 'pecho'],
+  [/cabeza/, 'cabeza'],
+  [/estomago|panza|vientre/, 'estómago'],
+  [/espalda/, 'espalda'],
+  [/pierna/, 'piernas'],
+];
+
+/** Frase corta del SMS, p. ej. "dolor de pecho reportado". */
+export function smsPhrase(reason: string): string {
+  const kind = alertKind(reason);
+  const t = plain(reason);
+  switch (kind) {
+    case 'DOLOR': {
+      const place = PLACES.find(([re]) => re.test(t))?.[1];
+      return place ? `dolor de ${place} reportado` : 'dolor reportado';
+    }
+    case 'RESPIRAR': return 'dificultad para respirar reportada';
+    case 'AYUDA': return 'pidió ayuda';
+    case 'CAIDA': return 'posible caída reportada';
+    case 'DOSIS': return /no quiso/.test(t) ? 'no quiso tomar una medicina' : 'no ha confirmado una medicina';
+    case 'LLAMADA': return 'llamada de un número desconocido';
+    default: return 'necesita su atención';
+  }
+}
+
+/**
+ * Quita los acentos que no están en el alfabeto GSM-7 (á í ó ú). Un solo carácter fuera de GSM-7 pasa el SMS a
+ * UCS-2 (70 caracteres por segmento en lugar de 160) y encarece el mensaje. ñ, é, ¿ y ¡ sí son GSM-7.
+ */
+export const gsmSafe = (s: string): string =>
+  s
+    .replace(/[áàâä]/g, 'a').replace(/[íìîï]/g, 'i').replace(/[óòôö]/g, 'o').replace(/[úûü]/g, 'u')
+    .replace(/[ÁÀÂÄ]/g, 'A').replace(/[ÍÌÎÏ]/g, 'I').replace(/[ÓÒÔÖ]/g, 'O').replace(/[ÚÛÜ]/g, 'U')
+    .replace(/[“”«»]/g, '"').replace(/[‘’]/g, "'").replace(/[–—]/g, '-').replace(/…/g, '...')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+/** "Zulemom: dolor de pecho reportado 14:32. Abra la app: https://..." (hora de CDMX, una sola parte de SMS). */
+export function smsText(args: { elder?: ElderNameLike | null; reason: string; createdAt: string | Date; appUrl?: string }): string {
+  const name = elderDisplayName(args.elder);
+  const time = hhmmMx(new Date(args.createdAt)).replace(/^0/, '');
+  const tail = args.appUrl ? `Abra la app: ${args.appUrl}` : 'Abra la app.';
+  const phrase = smsPhrase(args.reason);
+  const build = (n: string) => gsmSafe(`${n}: ${phrase} ${time}. ${tail}`);
+  let text = build(name);
+  // Un nombre larguísimo no debe empujar el enlace fuera de los 160 caracteres de un solo segmento.
+  if (text.length > 160) text = build(`${name.slice(0, Math.max(3, name.length - (text.length - 160)))}`);
+  return text;
+}

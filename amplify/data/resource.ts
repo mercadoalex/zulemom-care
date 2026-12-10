@@ -10,6 +10,7 @@ import { phoneBridge } from '../functions/phone-bridge/resource';
 import { phoneAuthorizer } from '../functions/phone-authorizer/resource';
 import { inviteMember } from '../functions/invite-member/resource';
 import { dailyReport } from '../functions/daily-report/resource';
+import { alertNotifier } from '../functions/alert-notifier/resource';
 import { notificationPrefs } from '../functions/notification-prefs/resource';
 import { DAILY_SUMMARY_MAX_TOKENS, DAILY_SUMMARY_PROMPT } from '../functions/shared/summary-prompt';
 
@@ -627,6 +628,7 @@ const schema = a
     allow.resource(phoneBridge),
     allow.resource(dailyReport),
     allow.resource(notificationPrefs),
+    allow.resource(alertNotifier),
   ]); // acceso por IAM a toda la API; voiceBrain verifica pertenencia a mano
 
 export type Schema = ClientSchema<typeof schema>;
