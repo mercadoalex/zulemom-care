@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import AlertsList from '../components/AlertsList';
 import BookShelf from '../components/BookShelf';
 import FreeBooks from '../components/FreeBooks';
 import CallsToday from '../components/CallsToday';
@@ -62,8 +63,7 @@ export default function Familia() {
       {!elder && <p className="empty">Primero registre a la persona mayor.</p>}
 
       <h2>Alertas</h2>
-      {/* TODO: lista de Alert sin resolver (DECISION / URGENT / INFO) con acción "Resolver". */}
-      <p className="empty">Sin alertas pendientes.</p>
+      {elder ? <AlertsList elder={elder} /> : <p className="empty">Sin alertas pendientes.</p>}
 
       {elder && (
         <>

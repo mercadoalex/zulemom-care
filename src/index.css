@@ -79,3 +79,38 @@ h2 { margin-top: 2rem; }
 .call-yes { background: #ffe14d; color: #000; border: 8px solid #ffe14d; }
 .call-no { background: #000; color: #ffe14d; border: 8px solid #ffe14d; }
 .call-activate { margin-top: 1rem; }
+
+/* Caregiver screen (/hoy): yellow on black, big targets. */
+.hoy h2 { color: #fff; }
+.hoy-status { min-height: 1.6em; font-weight: 700; color: #fff; }
+.dose-list, .log-list, .med-list, .alert-list { list-style: none; padding: 0; margin: 0; }
+.dose { border: 3px solid #ffe14d; border-radius: 16px; padding: 0.75rem 1rem; margin: 0 0 1rem; }
+.dose-taken, .dose-refused, .dose-missed { border-style: dashed; opacity: 0.9; }
+.dose-head { font-size: 1.6rem; font-weight: 800; margin: 0; }
+.dose-time { display: inline-block; min-width: 6.5ch; }
+.dose-state { margin: 0.25rem 0 0; color: #fff; }
+.dose-actions, .quick-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: 1rem; }
+.dose-actions .big-btn, .quick-grid .big-btn { margin: 0.5rem 0 0; }
+.hoy .big-btn-alt { background: #ffe14d; color: #000; }
+.hoy .big-btn:disabled { opacity: 0.6; }
+.hoy fieldset { border: 2px solid #ffe14d; border-radius: 12px; margin: 1rem 0; }
+.hoy legend { font-size: 1.3rem; font-weight: 800; padding: 0 0.5rem; }
+.log-list li { padding: 0.5rem 0; border-bottom: 1px solid #555; color: #fff; }
+.hoy-foot { color: #ccc; font-size: 0.9rem; }
+
+/* Medications and alerts (family screens). */
+.med { border: 2px solid var(--primary); border-radius: 12px; padding: 0.75rem 1rem; margin: 0 0 1rem; }
+.med.inactive { border-style: dashed; color: var(--muted); }
+.med-name { font-size: 1.3rem; font-weight: 800; margin: 0 0 0.25rem; }
+.med-dose { font-weight: 600; }
+.tag { margin-left: 0.5rem; padding: 0.1rem 0.6rem; border-radius: 999px; background: var(--surface); font-size: 0.85rem; }
+.med-form fieldset { border: 2px solid var(--surface); border-radius: 12px; margin: 1rem 0; }
+.btn:disabled { opacity: 0.55; cursor: not-allowed; }
+.help { color: var(--muted); font-size: 0.9rem; }
+.alert { border-left: 8px solid var(--primary); background: var(--surface); border-radius: 8px; padding: 0.75rem 1rem; margin: 0 0 1rem; }
+.alert-urgent { border-left-color: #8b0000; }
+.alert-tag { display: inline-block; padding: 0.1rem 0.6rem; border-radius: 6px; font-weight: 800; color: #fff; background: var(--primary); }
+.alert-urgent .alert-tag { background: #8b0000; }
+.alert-info .alert-tag { background: #3d4b57; }
+.alert-time { color: var(--muted); }
+.alert-reason { margin: 0.25rem 0 0.5rem; }
