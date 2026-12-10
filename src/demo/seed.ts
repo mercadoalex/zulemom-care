@@ -1,0 +1,96 @@
+/**
+ * Demo seed data, relative to the current time in America/Mexico_City. "Reiniciar demo" re-creates it,
+ * so the medication and TV times are always around "now".
+ */
+import { runCheckDoses } from '../../amplify/functions/check-doses/logic';
+import { hhmmMx, mxLocalToUtc, mxNow } from '../../amplify/functions/shared/time';
+import type { Schema } from '../../amplify/data/resource';
+import type { DataClient } from '../lib/client';
+import { LIBRIVOX_DEMO } from './librivox';
+import type { createMemoryModels } from './memoryModels';
+
+type Store = ReturnType<typeof createMemoryModels>;
+type ModelName = keyof DataClient['models'] & keyof Schema & string;
+type SeedOf<N extends ModelName> = Omit<Schema[N]['type'], 'id' | 'createdAt' | 'updatedAt'> & { createdAt?: string };
+
+/** Demo users. Their identity ("sub::username") is what the real rules and logic compare. */
+export const DEMO_USERS = {
+  FAMILY: { sub: 'demo-alejandro', username: 'alejandro', displayName: 'Alejandro (familia)' },
+  CAREGIVER: { sub: 'demo-maria', username: 'maria', displayName: 'María (cuidadora)' },
+} as const;
+const F = [`${DEMO_USERS.FAMILY.sub}::${DEMO_USERS.FAMILY.username}`];
+const C = [`${DEMO_USERS.CAREGIVER.sub}::${DEMO_USERS.CAREGIVER.username}`];
+
+/** Bundled placeholder clips, keyed by the s3Key used in the seed. */
+export const DEMO_AUDIO_KEYS = { sofi1: 'demo/sofi-1.mp3', sofi2: 'demo/sofi-2.mp3', alejandro1: 'demo/alejandro-1.mp3' } as const;
+
+export async function seedDemo(store: Store, client: DataClient, now = new Date()) {
+  const put = <N extends ModelName>(name: N, row: SeedOf<N>) => store.seed(name, row as never);
+  const { minutes, ymd } = mxNow(now);
+  const dayStart = mxLocalToUtc(ymd, '00:00').getTime();
+  /** "HH:mm" in CDMX for a number of minutes after local midnight, kept within today. */
+  const hh = (m: number) => hhmmMx(new Date(dayStart + Math.max(0, Math.min(23 * 60 + 59, m)) * 60_000));
+  /** An instant earlier today (never before 00:01 CDMX, never in the future). */
+  const ago = (min: number) => new Date(Math.max(dayStart + 60_000, now.getTime() - min * 60_000)).toISOString();
+  const yesterday = new Date(now.getTime() - 24 * 3_600_000).toISOString();
+
+  const circle = put('CareCircle', { name: 'Familia Mercado', familyMembers: F, caregiverMembers: C });
+  const base = { careCircleId: circle.id, familyMembers: F, caregiverMembers: C };
+  const elder = put('Elder', {
+    ...base,
+    name: 'Zulemom',
+    birthYear: Number(ymd.slice(0, 4)) - 86,
+    notes: 'Baja visión. Casi siempre en cama. Le gusta que le hablen despacio.',
+    phoneAllowlistOnly: false,
+  });
+  const e = { ...base, elderId: elder.id };
+
+  // Medications: one TAKEN this morning, one PENDING right now, one later today.
+  const morning = hh(minutes >= 9 * 60 ? 8 * 60 : minutes - 90);
+  const rightNow = hh(minutes - 5);
+  const later = hh(minutes + 180);
+  const losartan = put('Medication', { ...e, name: 'Losartán', dose: '50 mg', instructions: 'Con un vaso de agua, después del desayuno.', schedule: [morning], active: true, createdAt: yesterday });
+  put('Medication', { ...e, name: 'Metformina', dose: '850 mg', instructions: 'Con la comida.', schedule: [rightNow], active: true, createdAt: yesterday });
+  put('Medication', { ...e, name: 'Atorvastatina', dose: '20 mg', instructions: 'Antes de dormir.', schedule: [later], active: true, createdAt: yesterday });
+  put('DoseEvent', { ...e, medicationId: losartan.id, scheduledAt: mxLocalToUtc(ymd, morning).toISOString(), status: 'TAKEN', recordedBy: DEMO_USERS.CAREGIVER.displayName, note: 'Se la tomó con jugo.' });
+
+  // Today's care logs.
+  put('CareLog', { ...e, type: 'MEAL', value: 'yes', note: 'Desayunó avena con plátano.', recordedBy: DEMO_USERS.CAREGIVER.displayName, createdAt: ago(180) });
+  put('CareLog', { ...e, type: 'WATER', value: 'yes', note: 'Un vaso de agua.', recordedBy: DEMO_USERS.CAREGIVER.displayName, createdAt: ago(90) });
+  put('CareLog', { ...e, type: 'MOOD', value: 'contenta', note: 'Platicó con María y se rió.', recordedBy: DEMO_USERS.CAREGIVER.displayName, createdAt: ago(60) });
+
+  put('Alert', { ...e, severity: 'DECISION', reason: 'Zulemom no quiso tomar su vitamina ayer en la noche. ¿Le preguntamos al médico si se puede cambiar de horario?', resolved: false, createdAt: ago(240) });
+  put('Alert', { ...e, severity: 'INFO', reason: 'A Zulemom le gustó "Como agua para chocolate". Quizá quieran sugerirle otro libro de Laura Esquivel.', resolved: false, createdAt: ago(30) });
+
+  // Family voices (placeholder chimes; real recordings made in /familia replace them).
+  put('FamilyVoice', { ...e, title: 'Mensaje de Sofi', recordedByName: 'Sofi', relationship: 'nieta', durationSec: 3, s3Key: DEMO_AUDIO_KEYS.sofi1, message: 'Buenos días, abuelita. Te quiero mucho.', playCount: 0, createdAt: ago(20) });
+  put('FamilyVoice', { ...e, title: 'Mensaje de Alejandro', recordedByName: 'Alejandro', relationship: 'hijo', durationSec: 3, s3Key: DEMO_AUDIO_KEYS.alejandro1, message: 'Mamá, el domingo vamos a verte.', playCount: 2, lastPlayedAt: ago(200), createdAt: yesterday });
+  put('FamilyVoice', { ...e, title: 'Canción de Sofi', recordedByName: 'Sofi', relationship: 'nieta', durationSec: 3, s3Key: DEMO_AUDIO_KEYS.sofi2, message: 'Una canción para ti.', playCount: 1, lastPlayedAt: yesterday, createdAt: yesterday });
+
+  put('BookSuggestion', { ...e, title: 'Cien años de soledad', author: 'Gabriel García Márquez', suggestedByName: 'Alejandro', note: 'Mamá, este te va a encantar', source: 'AUDIBLE', status: 'SUGGESTED', suggestedForTime: later, alexaPhrase: 'Alexa, lee Cien años de soledad', createdAt: ago(120) });
+  put('BookSuggestion', { ...e, title: 'Como agua para chocolate', author: 'Laura Esquivel', suggestedByName: 'Sofi', note: 'Abuelita, es de recetas y de amor', source: 'AUDIBLE', status: 'LIKED', alexaPhrase: 'Alexa, lee Como agua para chocolate', createdAt: yesterday });
+
+  const quijote = LIBRIVOX_DEMO[0];
+  const progress = put('BookProgress', {
+    ...e, source: 'LIBRIVOX', externalId: quijote.id, title: quijote.title, author: quijote.author,
+    chapterTitles: quijote.chapters.map((c) => c.title), chapterUrls: quijote.chapters.map((c) => c.url),
+    chapterIndex: 2, offsetMs: 600_000, completed: false,
+  });
+
+  put('TvRoutine', { ...e, phrase: 'Alexa, quiero ver las noticias', description: 'Prende la tele y pone el noticiero en YouTube', category: 'NEWS', scheduledTime: '07:30', daysOfWeek: [], active: true });
+  // The novela starts a few minutes from now, so /zulemom announces it during a demo.
+  put('TvRoutine', { ...e, phrase: 'Alexa, quiero ver mi novela', description: 'Prende la tele y abre la novela en ViX', category: 'NOVELA', scheduledTime: hh(minutes + 3), daysOfWeek: [], active: true });
+
+  const alejandro = put('PhoneContact', { ...e, name: 'Alejandro', relationship: 'hijo', phoneE164: '+525512345678', allowlisted: true });
+  const sofi = put('PhoneContact', { ...e, name: 'Sofi', relationship: 'nieta', phoneE164: '+525587654321', allowlisted: true });
+  put('PhoneContact', { ...e, name: 'Dra. López', relationship: 'médica', phoneE164: '+525511112222', allowlisted: true });
+  put('CallLog', { ...e, direction: 'IN', fromNumber: alejandro.phoneE164 as string, contactId: alejandro.id, status: 'ANSWERED', startedAt: ago(240), durationSec: 360 });
+  put('CallLog', { ...e, direction: 'IN', fromNumber: '+525599998888', status: 'MISSED', startedAt: ago(120), durationSec: 0 });
+  put('CallLog', { ...e, direction: 'IN', fromNumber: sofi.phoneE164 as string, contactId: sofi.id, status: 'ANSWERED', startedAt: ago(30), durationSec: 180 });
+
+  put('ListeningSession', { ...e, sourceType: 'FAMILY_VOICE', itemId: 'alejandro', title: 'Mensaje de Alejandro', startedAt: ago(200), durationSec: 40 });
+  put('ListeningSession', { ...e, sourceType: 'BOOK', itemId: progress.id, title: quijote.title, startedAt: ago(150), durationSec: 25 * 60 });
+
+  // The real check-doses logic creates today's PENDING doses from the schedules (CDMX -> UTC).
+  await runCheckDoses(client, now);
+}
