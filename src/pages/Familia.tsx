@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import AlertsList from '../components/AlertsList';
 import BookShelf from '../components/BookShelf';
+import CareTeam from '../components/CareTeam';
 import ElderConfig from '../components/ElderConfig';
 import FreeBooks from '../components/FreeBooks';
 import CallsToday from '../components/CallsToday';
@@ -76,6 +77,9 @@ export default function Familia() {
               Perfil de {elderName(elder)}: solo la familia puede editarlo (nombre, edad, padecimientos, alergias, doctor y contactos de emergencia).
             </p>
           )}
+
+          <h2>Equipo de cuidado</h2>
+          <CareTeam elder={elder} canEdit={canEdit} />
 
           <h2>Alertas</h2>
           <AlertsList elder={elder} />

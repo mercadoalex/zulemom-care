@@ -12,6 +12,7 @@ import { mediaUrl } from './functions/media-url/resource';
 import { freeBooks } from './functions/free-books/resource';
 import { phoneBridge } from './functions/phone-bridge/resource';
 import { phoneAuthorizer } from './functions/phone-authorizer/resource';
+import { inviteMember } from './functions/invite-member/resource';
 
 const backend = defineBackend({
   auth,
@@ -26,6 +27,7 @@ const backend = defineBackend({
   freeBooks,
   phoneBridge,
   phoneAuthorizer,
+  inviteMember,
 });
 
 // parsePrescription: leer recetas de S3 e invocar Nova en Bedrock (mínimo privilegio).

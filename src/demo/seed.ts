@@ -13,13 +13,20 @@ type Store = ReturnType<typeof createMemoryModels>;
 type ModelName = keyof DataClient['models'] & keyof Schema & string;
 type SeedOf<N extends ModelName> = Omit<Schema[N]['type'], 'id' | 'createdAt' | 'updatedAt'> & { createdAt?: string };
 
-/** Demo users. Their identity ("sub::username") is what the real rules and logic compare. */
+/** Demo personas. Their identity ("sub::username") is what the real rules and logic compare. */
 export const DEMO_USERS = {
-  FAMILY: { sub: 'demo-alejandro', username: 'alejandro', displayName: 'Alejandro (familia)' },
-  CAREGIVER: { sub: 'demo-rosa', username: 'rosa', displayName: 'Rosa (cuidadora)' },
+  ALEJANDRO: { sub: 'demo-alejandro', username: 'alejandro', displayName: 'Alejandro', role: 'FAMILY', relationship: 'hijo', email: 'alejandro@demo.mx', phoneE164: '+525512345678' },
+  GABY: { sub: 'demo-gaby', username: 'gaby', displayName: 'Gaby', role: 'FAMILY', relationship: 'hija', email: 'gaby@demo.mx', phoneE164: '+525544332211' },
+  PACO: { sub: 'demo-paco', username: 'paco', displayName: 'Paco', role: 'FAMILY', relationship: 'hijo', email: 'paco@demo.mx', phoneE164: '+525566778899' },
+  ROSA: { sub: 'demo-rosa', username: 'rosa', displayName: 'Rosa', role: 'CAREGIVER', relationship: 'cuidadora', email: 'rosa@demo.mx', phoneE164: '+525599887766' },
 } as const;
-const F = [`${DEMO_USERS.FAMILY.sub}::${DEMO_USERS.FAMILY.username}`];
-const C = [`${DEMO_USERS.CAREGIVER.sub}::${DEMO_USERS.CAREGIVER.username}`];
+export type DemoUser = (typeof DEMO_USERS)[keyof typeof DEMO_USERS];
+const F = [
+  `${DEMO_USERS.ALEJANDRO.sub}::${DEMO_USERS.ALEJANDRO.username}`,
+  `${DEMO_USERS.GABY.sub}::${DEMO_USERS.GABY.username}`,
+  `${DEMO_USERS.PACO.sub}::${DEMO_USERS.PACO.username}`,
+];
+const C = [`${DEMO_USERS.ROSA.sub}::${DEMO_USERS.ROSA.username}`];
 
 /** Bundled placeholder clips, keyed by the s3Key used in the seed. */
 export const DEMO_AUDIO_KEYS = { sofi1: 'demo/sofi-1.mp3', sofi2: 'demo/sofi-2.mp3', alejandro1: 'demo/alejandro-1.mp3' } as const;
@@ -39,11 +46,28 @@ export async function seedDemo(store: Store, client: DataClient, now = new Date(
   const elder = put('Elder', {
     ...base,
     name: 'Zulemom',
+    displayName: 'Zulemom',
+    fullName: 'María de la Luz "Zulemom" Mercado',
     birthYear: Number(ymd.slice(0, 4)) - 86,
+    healthConditions: 'Baja visión (retinopatía), hipertensión controlada, movilidad reducida.',
+    allergies: 'Penicilina, sulfas.',
+    doctorName: 'Dra. Elena López',
+    doctorPhone: '+525511112222',
+    emergencyContacts: [
+      { name: 'Alejandro', relationship: 'hijo', phone: '+525512345678' },
+      { name: 'Gaby', relationship: 'hija', phone: '+525544332211' },
+      { name: 'Paco', relationship: 'hijo', phone: '+525566778899' },
+    ],
     notes: 'Baja visión. Casi siempre en cama. Le gusta que le hablen despacio.',
     phoneAllowlistOnly: false,
   });
+  const nm = String(elder.displayName);
   const e = { ...base, elderId: elder.id };
+
+  // Equipo de cuidado: los cuatro usuarios del modo demo (con su identidad de Cognito simulada).
+  for (const u of Object.values(DEMO_USERS)) {
+    put('CareMember', { ...base, displayName: u.displayName, role: u.role, relationship: u.relationship, email: u.email, phoneE164: u.phoneE164, active: true, cognitoSub: u.sub });
+  }
 
   // Medications: one TAKEN this morning, one PENDING right now, one later today.
   const morning = hh(minutes >= 9 * 60 ? 8 * 60 : minutes - 90);
@@ -52,15 +76,15 @@ export async function seedDemo(store: Store, client: DataClient, now = new Date(
   const losartan = put('Medication', { ...e, name: 'Losartán', dose: '50 mg', instructions: 'Con un vaso de agua, después del desayuno.', schedule: [morning], active: true, createdAt: yesterday });
   put('Medication', { ...e, name: 'Metformina', dose: '850 mg', instructions: 'Con la comida.', schedule: [rightNow], active: true, createdAt: yesterday });
   put('Medication', { ...e, name: 'Atorvastatina', dose: '20 mg', instructions: 'Antes de dormir.', schedule: [later], active: true, createdAt: yesterday });
-  put('DoseEvent', { ...e, medicationId: losartan.id, scheduledAt: mxLocalToUtc(ymd, morning).toISOString(), status: 'TAKEN', recordedBy: DEMO_USERS.CAREGIVER.displayName, note: 'Se la tomó con jugo.' });
+  put('DoseEvent', { ...e, medicationId: losartan.id, scheduledAt: mxLocalToUtc(ymd, morning).toISOString(), status: 'TAKEN', recordedBy: DEMO_USERS.ROSA.displayName, note: 'Se la tomó con jugo.' });
 
   // Today's care logs.
-  put('CareLog', { ...e, type: 'MEAL', value: 'yes', note: 'Comió avena con plátano.', recordedBy: DEMO_USERS.CAREGIVER.displayName, createdAt: ago(180) });
-  put('CareLog', { ...e, type: 'WATER', value: 'yes', note: 'Un vaso de agua.', recordedBy: DEMO_USERS.CAREGIVER.displayName, createdAt: ago(90) });
-  put('CareLog', { ...e, type: 'MOOD', value: 'contenta', note: 'Platicó con Rosa y se rió.', recordedBy: DEMO_USERS.CAREGIVER.displayName, createdAt: ago(60) });
+  put('CareLog', { ...e, type: 'MEAL', value: 'yes', note: 'Comió avena con plátano.', recordedBy: DEMO_USERS.ROSA.displayName, createdAt: ago(180) });
+  put('CareLog', { ...e, type: 'WATER', value: 'yes', note: 'Un vaso de agua.', recordedBy: DEMO_USERS.ROSA.displayName, createdAt: ago(90) });
+  put('CareLog', { ...e, type: 'MOOD', value: 'contenta', note: 'Platicó con Rosa y se rió.', recordedBy: DEMO_USERS.GABY.displayName, createdAt: ago(60) });
 
-  put('Alert', { ...e, severity: 'DECISION', reason: 'Zulemom no quiso tomar su vitamina ayer en la noche. ¿Le preguntamos al médico si se puede cambiar de horario?', resolved: false, createdAt: ago(240) });
-  put('Alert', { ...e, severity: 'INFO', reason: 'A Zulemom le gustó "Como agua para chocolate". Quizá quieran sugerirle otro libro de Laura Esquivel.', resolved: false, createdAt: ago(30) });
+  put('Alert', { ...e, severity: 'DECISION', reason: `${nm} no quiso tomar su vitamina ayer en la noche. ¿Le preguntamos al médico si se puede cambiar de horario?`, resolved: false, createdAt: ago(240) });
+  put('Alert', { ...e, severity: 'INFO', reason: `A ${nm} le gustó "Como agua para chocolate". Quizá quieran sugerirle otro libro de Laura Esquivel.`, resolved: false, createdAt: ago(30) });
 
   // Family voices (placeholder chimes; real recordings made in /familia replace them).
   put('FamilyVoice', { ...e, title: 'Mensaje de Sofi', recordedByName: 'Sofi', relationship: 'nieta', durationSec: 3, s3Key: DEMO_AUDIO_KEYS.sofi1, message: 'Buenos días, abuelita. Te quiero mucho.', playCount: 0, createdAt: ago(20) });

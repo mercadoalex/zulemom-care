@@ -13,7 +13,6 @@ import { runCheckDoses } from '../../amplify/functions/check-doses/logic';
 import AppRoutes from '../AppRoutes';
 import { setClientOverride } from '../lib/client';
 import { phoneEnabled, phoneMock } from '../lib/phone';
-import type { Role } from '../lib/roles';
 import { SessionContext } from '../lib/session';
 import { setUploadOverride } from '../lib/storage';
 import alejandro1 from './audio/alejandro-1.mp3';
@@ -24,10 +23,10 @@ import { createMemoryModels, type Tables } from './memoryModels';
 import { DEMO_AUDIO_KEYS, DEMO_USERS, seedDemo } from './seed';
 import './demo.css';
 
-type DemoRole = Exclude<Role, 'NONE'>;
-const STATE_KEY = 'zc.demo.v1';
+type DemoUserKey = keyof typeof DEMO_USERS;
+const STATE_KEY = 'zc.demo.v2';
 const AUDIO_KEY = 'zc.demo.audio';
-const ROLE_KEY = 'zc.demo.role';
+const ROLE_KEY = 'zc.demo.persona';
 
 const BUNDLED_AUDIO: { [key: string]: string } = {
   [DEMO_AUDIO_KEYS.sofi1]: sofi1,
@@ -45,11 +44,15 @@ function readJson<T>(key: string): T | undefined {
 }
 
 // ---- Module-level setup: runs once, before any screen asks for the client ----------------------
-let role: DemoRole | undefined = (localStorage.getItem(ROLE_KEY) as DemoRole | null) ?? undefined;
-const saved = readJson<{ version: 1; tables: Tables }>(STATE_KEY);
+let persona: DemoUserKey | undefined =
+  (Object.keys(DEMO_USERS) as DemoUserKey[]).includes(localStorage.getItem(ROLE_KEY) as DemoUserKey)
+    ? (localStorage.getItem(ROLE_KEY) as DemoUserKey)
+    : undefined;
+const saved = readJson<{ version: 2; tables: Tables }>(STATE_KEY);
+const usable = saved?.version === 2 ? saved : undefined;
 let saveTimer: number | undefined;
 const store = createMemoryModels({
-  initial: saved?.tables,
+  initial: usable?.tables,
   onChange: (tables) => {
     window.clearTimeout(saveTimer);
     saveTimer = window.setTimeout(() => localStorage.setItem(STATE_KEY, JSON.stringify({ version: 1, tables })), 150);
@@ -61,7 +64,7 @@ const memoryAudio = new Map<string, string>();
 const audioUrl = async (s3Key: string) =>
   BUNDLED_AUDIO[s3Key] ?? readJson<{ [k: string]: string }>(AUDIO_KEY)?.[s3Key] ?? memoryAudio.get(s3Key) ?? sofi1;
 
-const client = createDemoClient(store, { identity: () => DEMO_USERS[role ?? 'CAREGIVER'], audioUrl });
+const client = createDemoClient(store, { identity: () => DEMO_USERS[persona ?? 'ROSA'], audioUrl });
 setClientOverride(client);
 
 setUploadOverride(async (folder, fileName, data) => {
@@ -80,7 +83,7 @@ setUploadOverride(async (folder, fileName, data) => {
   return key;
 });
 
-const ready: Promise<void> = (saved ? Promise.resolve() : seedDemo(store, client)).then(() => {
+const ready: Promise<void> = (usable ? Promise.resolve() : seedDemo(store, client)).then(() => {
   // Stand-in for the 15-minute EventBridge schedule: the real check-doses logic, every minute.
   window.setInterval(() => void runCheckDoses(client).catch((e) => console.error('check-doses (demo)', e)), 60_000);
 });
@@ -93,7 +96,8 @@ function resetDemo() {
 }
 
 // ---- UI --------------------------------------------------------------------------------------------
-function DemoBanner({ current, onSwitch }: { current: DemoRole; onSwitch: () => void }) {
+function DemoBanner({ current, onSwitch }: { current: DemoUserKey; onSwitch: () => void }) {
+  const user = DEMO_USERS[current];
   const simulateCall = () => {
     const fn = (window as unknown as { simulateCall?: (n: string) => void }).simulateCall;
     if (fn) fn('5512345678');
@@ -103,7 +107,7 @@ function DemoBanner({ current, onSwitch }: { current: DemoRole; onSwitch: () => 
     <div className="demo-banner" role="region" aria-label="Modo demo">
       <p>
         <strong>MODO DEMO</strong> <span>Datos de ejemplo guardados en este navegador. Sin AWS.</span>{' '}
-        <span className="demo-who">Usted es: {DEMO_USERS[current].displayName}</span>
+        <span className="demo-who">Usted es: {user.displayName} ({user.role === 'FAMILY' ? 'familia' : 'cuidadora'})</span>
       </p>
       <div className="demo-actions">
         {phoneEnabled && phoneMock && (
@@ -112,7 +116,7 @@ function DemoBanner({ current, onSwitch }: { current: DemoRole; onSwitch: () => 
           </button>
         )}
         <button type="button" className="demo-btn" onClick={onSwitch}>
-          Cambiar rol
+          Cambiar de persona
         </button>
         <button type="button" className="demo-btn" onClick={resetDemo}>
           Reiniciar demo
@@ -122,33 +126,39 @@ function DemoBanner({ current, onSwitch }: { current: DemoRole; onSwitch: () => 
   );
 }
 
-function RolePicker({ onPick }: { onPick: (r: DemoRole) => void }) {
+function RolePicker({ onPick }: { onPick: (r: DemoUserKey) => void }) {
   return (
     <main className="demo-picker" aria-labelledby="t-demo">
       <p className="demo-pill">MODO DEMO</p>
       <h1 id="t-demo">zulemom-care</h1>
       <p>Pruebe la app con datos de ejemplo. Nada se envía a internet.</p>
-      <button type="button" className="demo-choice" onClick={() => onPick('FAMILY')}>
-        Entrar como Familia (Alejandro)
+      <button type="button" className="demo-choice" onClick={() => onPick('ALEJANDRO')}>
+        Entrar como Alejandro (familia)
       </button>
-      <button type="button" className="demo-choice" onClick={() => onPick('CAREGIVER')}>
-        Entrar como Cuidadora (Rosa)
+      <button type="button" className="demo-choice" onClick={() => onPick('GABY')}>
+        Entrar como Gaby (familia)
       </button>
-      <p className="help">La familia ve alertas y administra medicinas. La cuidadora registra tomas y cuidados.</p>
+      <button type="button" className="demo-choice" onClick={() => onPick('PACO')}>
+        Entrar como Paco (familia)
+      </button>
+      <button type="button" className="demo-choice" onClick={() => onPick('ROSA')}>
+        Entrar como Rosa (cuidadora)
+      </button>
+      <p className="help">La familia (Alejandro, Gaby y Paco) ve alertas, configuración y administra medicinas. Rosa registra tomas y cuidados.</p>
     </main>
   );
 }
 
 export default function DemoRoot() {
   const [isReady, setReady] = useState(false);
-  const [current, setCurrent] = useState<DemoRole | undefined>(role);
+  const [current, setCurrent] = useState<DemoUserKey | undefined>(persona);
 
   useEffect(() => {
     void ready.then(() => setReady(true));
   }, []);
 
-  const pick = (r: DemoRole | undefined) => {
-    role = r;
+  const pick = (r: DemoUserKey | undefined) => {
+    persona = r;
     if (r) localStorage.setItem(ROLE_KEY, r);
     else localStorage.removeItem(ROLE_KEY);
     setCurrent(r);
@@ -167,12 +177,13 @@ export default function DemoRoot() {
  * Inside the router. Both roles land on /hoy after (re)picking a role, whatever URL the picker was
  * opened at ("Cambiar rol" from /familia or /medicinas would otherwise keep that URL).
  */
-function DemoScreens({ current, pick }: { current: DemoRole | undefined; pick: (r: DemoRole | undefined) => void }) {
+function DemoScreens({ current, pick }: { current: DemoUserKey | undefined; pick: (r: DemoUserKey | undefined) => void }) {
   const navigate = useNavigate();
   if (!current) return <RolePicker onPick={(r) => { pick(r); navigate('/hoy'); }} />;
+  const user = DEMO_USERS[current];
   return (
-    // key: remount the screens when the role changes, so they reload with the new identity.
-    <SessionContext.Provider key={current} value={{ displayName: DEMO_USERS[current].displayName, role: current, signOut: () => pick(undefined) }}>
+    // key: remount the screens when the persona changes, so they reload with the new identity.
+    <SessionContext.Provider key={current} value={{ displayName: user.displayName, role: user.role, signOut: () => pick(undefined) }}>
       <DemoBanner current={current} onSwitch={() => pick(undefined)} />
       <AppRoutes />
     </SessionContext.Provider>

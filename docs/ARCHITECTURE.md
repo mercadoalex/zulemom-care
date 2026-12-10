@@ -88,7 +88,25 @@ Solución elegida: cada registro lleva dos listas de identidades de Cognito (`su
 | PhoneContact, CallLog, TvRoutine | read |
 | FamilyVoice | read, update (hoy sin limitar a playCount) |
 | ListeningSession | create, read |
-| CareCircle, Elder, Medication, DailySummary, AlexaLink, BookSuggestion, BookProgress | read |
+| CareCircle, Elder, Medication, DailySummary, AlexaLink, BookSuggestion, BookProgress, CareMember | read |
+
+## Equipo de cuidado y Cognito
+
+`/familia > Equipo de cuidado` administra el modelo `CareMember` (displayName, rol `FAMILY|CAREGIVER`, parentesco, email, teléfono, activo). Solo la familia edita; la cuidadora solo lee.
+
+Cómo se mapea un miembro a un usuario de Cognito (flujo de invitación, hoy un **stub**):
+
+1. La familia crea el `CareMember` con su email y rol.
+2. Invoca la mutación `inviteCareMember(memberId)` (solo grupo `FAMILY`). En AWS real debería:
+   - crear el usuario con `CognitoIdentityProvider.AdminCreateUser` (email del miembro; la contraseña se pide en el primer inicio de sesión),
+   - agregarlo a su grupo (`AdminAddUserToGroup`, `FAMILY` o `CAREGIVER`),
+   - con el `sub` resultante, agregar la identidad `sub::username` a `familyMembers`/`caregiverMembers` del `CareCircle` y de los registros existentes (es lo que comparan las reglas de arriba),
+   - guardar el `sub` en `CareMember.cognitoSub`.
+3. La implementación actual (`amplify/functions/invite-member/handler.ts`) es un stub: registra el intento y devuelve `{ status: 'STUB' }` con el plan pendiente; no envía correos ni toca Cognito. El modo demo simula la respuesta.
+
+`recordedBy`: cada registro (DoseEvent, CareLog) guarda el `displayName` del miembro que lo capturó (en modo demo, el de la persona elegida; en la app real, el nombre de usuario de Cognito), y la UI lo muestra como "por Gaby". El encabezado saluda al miembro con sesión iniciada ("Hola, Alejandro").
+
+## Almacenamiento
 
 ### Qué puede modificar cada rol (autorización por campo)
 

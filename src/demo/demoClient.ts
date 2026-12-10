@@ -81,6 +81,17 @@ export function createDemoClient(store: Store, deps: { identity: () => Identity;
         return { id: data?.id, title: book.title, chapters: book.chapters.length };
       }),
     parsePrescription: async () => fail('Leer recetas requiere AWS (Bedrock); no está disponible en modo demo.'),
+    // STUB: en AWS crearía el usuario de Cognito y lo agregaría al círculo (ver el TODO del handler real).
+    inviteCareMember: async (args: Args<M['inviteCareMember']>) =>
+      wrap(async () => {
+        const { data: member } = await self.models.CareMember.get({ id: args.memberId });
+        if (!member) throw new Error('Miembro no encontrado');
+        return {
+          status: 'STUB',
+          memberId: args.memberId,
+          message: `Invitación simulada para ${member.displayName}. El flujo real con Cognito (AdminCreateUser, AdminAddUserToGroup y agregar el sub a las listas de miembros) está pendiente.`,
+        };
+      }),
   };
 
   const generations = {

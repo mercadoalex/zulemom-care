@@ -10,7 +10,7 @@ let pass = 0, fail = 0;
 const check = (name: string, ok: boolean, detail = '') => { ok ? pass++ : fail++; console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${detail ? `: ${detail}` : ''}`); };
 
 const store = createMemoryModels();
-let who: keyof typeof DEMO_USERS = 'CAREGIVER';
+let who: keyof typeof DEMO_USERS = 'ROSA';
 const client = createDemoClient(store, { identity: () => DEMO_USERS[who], audioUrl: async (k) => `demo-audio:${k}` });
 const now = new Date();
 await seedDemo(store, client, now);
@@ -22,6 +22,11 @@ check('Seed: 3 medications', store.rows('Medication').length === 3);
 check('Seed: one dose TAKEN this morning and PENDING doses created by the real check-doses', doses.filter((d) => d.status === 'TAKEN').length === 1 && doses.filter((d) => d.status === 'PENDING').length === 2, JSON.stringify(doses.map((d) => d.status)));
 check('Seed: one PENDING dose is due right now (within the last 30 min)', doses.some((d) => d.status === 'PENDING' && Math.abs(now.getTime() - new Date(d.scheduledAt as string).getTime()) <= 30 * 60_000));
 check('Seed: logs, alerts, voices, books, TV, contacts, calls, listening', ['CareLog', 'Alert', 'FamilyVoice', 'BookSuggestion', 'BookProgress', 'TvRoutine', 'PhoneContact', 'CallLog', 'ListeningSession'].every((m) => store.rows(m).length > 0));
+check('Seed: elder profile (displayName Zulemom, doctor, allergies, 3 emergency contacts)', elder.displayName === 'Zulemom' && !!elder.doctorName && !!elder.allergies && (elder.emergencyContacts ?? []).length === 3, JSON.stringify(elder.emergencyContacts));
+const members = store.rows('CareMember');
+check('Seed: care team of 4 (Alejandro, Gaby, Paco = familia; Rosa = cuidadora)', members.length === 4 && members.filter((m) => m.role === 'FAMILY').length === 3 && members.filter((m) => m.role === 'CAREGIVER').length === 1 && members.every((m) => m.active === true), JSON.stringify(members.map((m) => `${m.displayName}:${m.role}`)));
+const invite = await client.mutations.inviteCareMember({ memberId: String(members[0]!.id) });
+check('inviteCareMember (stub) names the member and explains the pending Cognito flow', !invite.errors && /simulada/i.test(String((invite.data as { message?: string }).message)) && /Familia|Alejandro|Gaby|Paco|Rosa/.test(String((invite.data as { message?: string }).message)), JSON.stringify(invite.data));
 
 const say = async (utterance: string) => {
   const r = await client.mutations.voiceBrain({ elderId: elder.id, utterance, channel: 'web', locale: 'es-MX' });
@@ -43,7 +48,7 @@ const speak = await client.queries.speak({ text: 'hola' });
 check('speak returns an error so the UI falls back to speechSynthesis', !!speak.errors?.length && !speak.data);
 const caller = await client.queries.resolveCaller({ elderId: elder.id, phone: '5512345678' });
 check('resolveCaller (real phone-bridge logic) recognizes Alejandro', caller.data?.name === 'Alejandro', JSON.stringify(caller.data));
-who = 'FAMILY';
+who = 'ALEJANDRO';
 const search = await client.queries.searchFreeBooks({ query: 'platero' });
 const add = await client.mutations.addFreeBook({ elderId: elder.id, librivoxId: '9920' });
 check('searchFreeBooks and addFreeBook use the bundled LibriVox catalog', (search.data as unknown as unknown[]).length === 1 && !add.errors && store.rows('BookProgress').length === 2);

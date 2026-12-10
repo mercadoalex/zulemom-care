@@ -8,6 +8,7 @@ import { mediaUrl } from '../functions/media-url/resource';
 import { freeBooks } from '../functions/free-books/resource';
 import { phoneBridge } from '../functions/phone-bridge/resource';
 import { phoneAuthorizer } from '../functions/phone-authorizer/resource';
+import { inviteMember } from '../functions/invite-member/resource';
 
 /**
  * Modelo de autorización (detalle en docs/ARCHITECTURE.md):
@@ -84,6 +85,30 @@ const schema = a
         notes: a.string(),
         // true: solo suena la tableta para contactos con allowlisted; el resto se desvía al teléfono normal o buzón.
         phoneAllowlistOnly: a.boolean().default(false),
+        ...members,
+      })
+      .secondaryIndexes((i) => [i('careCircleId')])
+      .authorization((allow) => [
+        allow.ownersDefinedIn('familyMembers'),
+        allow.ownersDefinedIn('caregiverMembers').to(['read']),
+      ]),
+
+    /**
+     * Miembro del equipo de cuidado (familia o cuidadora). Solo FAMILY puede crear/editar/desactivar
+     * (misma autorización que el resto de los modelos de configuración). Ver docs/ARCHITECTURE.md
+     * para el mapeo miembro -> usuario de Cognito (inviteCareMember).
+     */
+    CareMember: a
+      .model({
+        careCircleId: a.id().required(),
+        displayName: a.string().required(),
+        role: a.enum(['FAMILY', 'CAREGIVER']),
+        relationship: a.string(), // "hijo", "hija", "cuidadora"...
+        email: a.string(),
+        phoneE164: a.string(),
+        active: a.boolean().default(true),
+        /** Sub de Cognito cuando la invitación ya se completó; lo liga a la identidad "sub::username". */
+        cognitoSub: a.string(),
         ...members,
       })
       .secondaryIndexes((i) => [i('careCircleId')])
@@ -361,6 +386,22 @@ const schema = a
       relationship: a.string(),
       phone: a.string().required(),
     }),
+
+    /**
+     * Invita a un miembro del equipo de cuidado. STUB: hoy no toca AWS.
+     *
+     * TODO (AWS real): crear el usuario en el user pool (AdminCreateUser con el email del
+     * CareMember), agregarlo al grupo de Cognito de su rol (FAMILY o CAREGIVER) y, con el sub
+     * resultante, agregar la identidad "sub::username" a familyMembers/caregiverMembers del
+     * CareCircle y de los registros existentes. Finalmente guardar el sub en CareMember.cognitoSub.
+     * Documentado en docs/ARCHITECTURE.md ("Equipo de cuidado y Cognito").
+     */
+    inviteCareMember: a
+      .mutation()
+      .arguments({ memberId: a.id().required() })
+      .returns(a.json())
+      .handler(a.handler.function(inviteMember))
+      .authorization((allow) => [allow.group('FAMILY')]),
 
     CallerInfo: a.customType({
       e164: a.string(),

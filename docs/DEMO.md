@@ -12,15 +12,15 @@ npm run build:demo        # optional: static build in dist-demo/ (any static hos
 
 ## What you see
 
-1. **Role picker:** "Entrar como Familia (Alejandro)" or "Entrar como Cuidadora (Rosa)". It replaces the Amplify Authenticator.
-2. **"MODO DEMO" banner** on every screen, including `/zulemom`. It has buttons for *Cambiar rol*, *Reiniciar demo* and *Simular llamada de Alejandro*.
-3. Both roles land on **`/hoy`** after picking (and after login in the real app). `/zulemom` stays as a direct URL for the tablet; `/familia` is reached from the top navigation.
+1. **Persona picker:** "Entrar como Alejandro / Gaby / Paco (familia)" or "Entrar como Rosa (cuidadora)". It replaces the Amplify Authenticator.
+2. **"MODO DEMO" banner** on every screen, including `/zulemom`. It has buttons for *Cambiar de persona*, *Reiniciar demo* and *Simular llamada de Alejandro*. It also shows who you are.
+3. Every persona lands on **`/hoy`** after picking (and after login in the real app). `/zulemom` stays as a direct URL for the tablet; `/familia` is reached from the top navigation. The header greets the signed-in member ("Hola, Alejandro") and every record's "por …" shows that member's name.
 
 | Screen | Shows |
 |---|---|
-| `/hoy` (both roles land here) | Today's doses in CDMX time with big **Tomada / Rechazada** buttons (Rechazada also alerts the family), quick **Comió / Agua / Ánimo** buttons, today's logs |
+| `/hoy` (every persona lands here) | Today's doses in CDMX time with big **Tomada / Rechazada** buttons (Rechazada also alerts the family), quick **Comió / Agua / Ánimo** buttons, today's logs |
 | `/medicinas` | Medications and their HH:mm schedules. Family can add and edit; caregivers read only. **Foto de receta (requiere AWS)** is disabled |
-| `/familia` | Alerts with *Resolver*, minutes listened today, family voices (record, upload, listen), Zulemom's bookshelf, LibriVox books, TV routines and today's program, phone contacts, today's calls, Alexa link code |
+| `/familia` | **Configuración** (elder profile: displayName, age, conditions, allergies, doctor, emergency contacts; family edits), **Equipo de cuidado** (care team), alerts with *Resolver*, minutes listened today, family voices (record, upload, listen), the elder's bookshelf, LibriVox books, TV routines and today's program, phone contacts, today's calls, Alexa link code |
 | `/zulemom` | Big "Escuchar a mi familia" and "Hablar" buttons. "Escribir una frase" (demo only) lets you type phrases. Dose and TV announcements. "Activar llamadas" plus the banner button simulate an incoming call |
 
 Phrases to try in `/zulemom`: "ya me tomé la pastilla", "me duele mucho el pecho", "quiero oír a mis nietas", "estoy aburrida", "¿qué hay hoy en la tele?". Their effects appear in `/hoy` and `/familia`.
@@ -28,9 +28,9 @@ Phrases to try in `/zulemom`: "ya me tomé la pastilla", "me duele mucho el pech
 ## Sample data
 
 Created when the demo first opens, and again on *Reiniciar demo*. Times are relative to the current time in America/Mexico_City:
-- CareCircle "Familia Mercado". Elder "Zulemom", 86.
+- CareCircle "Familia Mercado". Elder "Zulemom", 86, with her full profile (displayName, doctor Dra. Elena López, penicillin/sulfa allergies, three emergency contacts) and her care team: **Alejandro, Gaby and Paco (familia) and Rosa (cuidadora)**, seeded as `CareMember` records with a simulated Cognito sub.
 - Three medications: Losartán **TAKEN** this morning, Metformina **PENDING** now (5 minutes ago), Atorvastatina **3 hours later**. Today's PENDING doses are created by the real `check-doses` logic.
-- Today's logs (meal, water, mood). Two alerts (DECISION, INFO).
+- Today's logs (meal, water, mood), recorded by Rosa and Gaby. Two alerts (DECISION, INFO).
 - Three family voices (Sofi, su nieta; Alejandro, su hijo). Two suggested books. One LibriVox book in progress (Don Quijote). Two TV routines (news at 07:30, novela 3 minutes from now). Three contacts, three calls, 26 minutes listened.
 
 ## Real logic vs. mocked
@@ -46,7 +46,8 @@ Created when the demo first opens, and again on *Reiniciar demo*. Times are rela
 | `voiceUrl`, uploads (S3) | **Mocked:** bundled clips, and recordings kept in `localStorage` (memory only if they don't fit) |
 | `searchFreeBooks`, `addFreeBook` | **Mocked:** bundled catalog of 3 real LibriVox books (`src/demo/librivox.ts`), first 3 chapters each |
 | `parsePrescription`, `dailySummary` | Not available (need Bedrock) |
-| Login | **Mocked:** role picker |
+| `inviteCareMember` | **Mocked:** returns the same `{ status: 'STUB' }` the real stub returns; no Cognito user is created |
+| Login | **Mocked:** persona picker (Alejandro, Gaby, Paco, Rosa) |
 
 ## Limitations
 
