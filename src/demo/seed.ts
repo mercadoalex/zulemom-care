@@ -75,6 +75,13 @@ export async function seedDemo(store: Store, client: DataClient, now = new Date(
   put('NotificationPreference', { careCircleId: circle.id, memberId: memberIds.Alejandro, dailyEmail: true, smsAlerts: true, ...pm });
   put('NotificationPreference', { careCircleId: circle.id, memberId: memberIds.Gaby, dailyEmail: true, smsAlerts: true, quietStart: '22:00', quietEnd: '07:00', ...pm });
 
+  // Avisos de ejemplo de ayer (simulados), para que el registro de /familia no empiece vacío.
+  const yday20 = mxLocalToUtc(new Date(now.getTime() - 24 * 3_600_000).toISOString().slice(0, 10), '20:00').toISOString();
+  const yMail = `Resumen del día de ${nm}`;
+  for (const [who, email] of [['Alejandro', DEMO_USERS.ALEJANDRO.email], ['Gaby', DEMO_USERS.GABY.email]] as const) {
+    put('NotificationLog', { ...base, elderId: elder.id, memberId: memberIds[who], memberName: who, channel: 'EMAIL', status: 'SIMULATED', kind: 'DAILY_REPORT', text: `${yMail}\n\nAyer fue un día tranquilo.`, to: `${email.slice(0, 1)}•••@demo.mx`, sentAt: yday20 });
+  }
+
   // Medications: one TAKEN this morning, one PENDING right now (/zulemom asks about it as soon as it opens:
   // 5 minutes late is inside the ask window), one later today.
   const morning = hh(minutes >= 9 * 60 ? 8 * 60 : minutes - 90);

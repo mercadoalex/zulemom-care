@@ -5,6 +5,8 @@
 import { createDemoClient } from '../src/demo/demoClient';
 import { createMemoryModels } from '../src/demo/memoryModels';
 import { DEMO_USERS, seedDemo } from '../src/demo/seed';
+import { composeReport, runDailyReport } from '../amplify/functions/daily-report/logic';
+import { mxNow } from '../amplify/functions/shared/time';
 import { findDoseToAsk } from '../amplify/functions/shared/dose-ask';
 import { snoozeLabel } from '../amplify/functions/shared/dose-confirm';
 
@@ -44,6 +46,27 @@ const take = await say('ya me tomé la pastilla');
 check('"ya me tomé la pastilla" -> CONFIRM_DOSE, dose TAKEN', take.intent === 'CONFIRM_DOSE' && store.rows('DoseEvent').filter((d) => d.status === 'TAKEN').length === 3 && store.rows('DoseEvent').some((d) => d.recordedBy === 'voz'), take.replyText);
 const pain = await say('me duele mucho el pecho');
 check('"me duele mucho el pecho" -> URGENT alert', pain.intent === 'REPORT_SYMPTOM' && store.rows('Alert').some((a) => a.severity === 'URGENT'), pain.replyText);
+await new Promise((r) => setTimeout(r, 200)); // the simulated Alert stream runs after the create returns
+const sms = store.rows('NotificationLog').filter((l) => l.channel === 'SMS');
+check('Demo: the URGENT chest-pain alert "sends" simulated SMS to Alejandro and Gaby (Gaby has quiet hours, URGENT overrides), text with displayName',
+  sms.filter((l) => l.status === 'SIMULATED').map((l) => l.memberName).sort().join() === 'Alejandro,Gaby' && sms.every((l) => String(l.text).startsWith('Zulemom: dolor de pecho reportado ') && /Abra la app/.test(String(l.text))), JSON.stringify(sms.map((l) => [l.memberName, l.status, l.text])));
+const smsBefore = sms.length;
+await client.models.Alert.create({ careCircleId: String(elder.careCircleId), elderId: String(elder.id), severity: 'INFO', reason: 'Aviso informativo', resolved: false, familyMembers: elder.familyMembers as string[], caregiverMembers: elder.caregiverMembers as string[] });
+await new Promise((r) => setTimeout(r, 100));
+check('Demo: INFO alerts never go by SMS', store.rows('NotificationLog').filter((l) => l.channel === 'SMS').length === smsBefore);
+const again = await say('me duele mucho el pecho');
+await new Promise((r) => setTimeout(r, 200));
+const limited = store.rows('NotificationLog').filter((l) => l.channel === 'SMS' && l.status === 'SKIPPED');
+check('Demo: a second chest-pain alert within 10 minutes is rate limited and logged as skipped', again.intent === 'REPORT_SYMPTOM' && limited.length === 2 && store.rows('NotificationLog').filter((l) => l.channel === 'SMS' && l.status === 'SIMULATED').length === 2);
+const prefsSave = await client.mutations.saveNotificationPrefs({ memberId: String(members.find((m) => m.displayName === 'Rosa')!.id), dailyEmail: true, smsAlerts: false, quietStart: null, quietEnd: null });
+check('Demo: Rosa (caregiver) can save her own notification preferences', !prefsSave.errors);
+const denied = await client.mutations.saveNotificationPrefs({ memberId: String(members.find((m) => m.displayName === 'Gaby')!.id), dailyEmail: false, smsAlerts: false, quietStart: null, quietEnd: null });
+check('Demo: Rosa cannot change Gaby\'s preferences', !!denied.errors?.length && /No autorizado/.test(denied.errors[0].message));
+const today = await composeReport(client, elder as never, mxNow().ymd);
+check('Demo: "Generar reporte de hoy" builds today\'s report (1 Glucerna, headache pain, doses with who recorded them)', today.report.liquids.glucerna === 1 && today.report.pains.some((p) => p.where === 'cabeza') && today.report.doses.taken.some((d) => d.by === 'Rosa') && today.summary.includes('Zulemom') && today.source === 'template', today.summary.slice(0, 160));
+const mails: string[] = [];
+const rep = await runDailyReport(client, { mode: 'SIMULATED', sendEmail: async (m) => void mails.push(m.to), appUrl: 'http://localhost' });
+check('Demo: simulated 8 p.m. send goes to Alejandro, Gaby and Rosa (just enabled) and is logged', rep.emailsSent === 3 && mails.sort().join() === 'alejandro@demo.mx,gaby@demo.mx,rosa@demo.mx' && store.rows('NotificationLog').some((l) => l.channel === 'EMAIL' && l.status === 'SIMULATED' && /Zulemom/.test(String(l.text))), mails.join());
 const voice = await say('quiero oír a mis nietas');
 const play = voice.actions.find((a) => a?.type === 'PLAY_AUDIO');
 check('"quiero oír a mis nietas" -> PLAY_AUDIO of the unheard Sofi message', voice.intent === 'PLAY_FAMILY_VOICE' && play?.url === 'demo-audio:demo/sofi-1.mp3', voice.replyText);

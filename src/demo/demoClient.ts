@@ -5,6 +5,7 @@
  *   - resolveCaller,
  *     logCall         -> amplify/functions/phone-bridge/logic.ts (phoneBridge)
  *   - saveNotificationPrefs -> amplify/functions/notification-prefs/logic.ts
+ *   - every new Alert -> amplify/functions/alert-notifier/logic.ts, with the SMS simulated (the Alert DynamoDB stream)
  * and are mocked where they need an AWS service:
  *   - speak           -> error, so the UI falls back to the browser's speechSynthesis (es-MX)
  *   - voiceUrl        -> bundled placeholder clips or recordings kept in the browser
@@ -14,6 +15,7 @@
  * It does NOT enforce AppSync authorization (field-level rules); the UI hides what a role cannot do.
  */
 import { phoneBridge } from '../../amplify/functions/phone-bridge/logic';
+import { notifyAlert } from '../../amplify/functions/alert-notifier/logic';
 import { saveNotificationPrefs } from '../../amplify/functions/notification-prefs/logic';
 import { respond } from '../../amplify/functions/voice-brain/logic';
 import type { DataClient } from '../lib/client';
@@ -35,7 +37,7 @@ async function wrap<T>(work: () => Promise<T>) {
   }
 }
 
-export function createDemoClient(store: Store, deps: { identity: () => Identity; audioUrl: (s3Key: string) => Promise<string> }): DataClient {
+export function createDemoClient(store: Store, deps: { identity: () => Identity; audioUrl: (s3Key: string) => Promise<string>; appUrl?: string }): DataClient {
   // `self` is the full client, passed to the real logic so it reads and writes the same store.
   const self = {} as DataClient;
   const event = <A>(fieldName: string, args: A) => ({ arguments: args, identity: deps.identity(), info: { fieldName } }) as never;
@@ -101,6 +103,27 @@ export function createDemoClient(store: Store, deps: { identity: () => Identity;
     dailySummary: async () => fail('El resumen con IA requiere AWS (Bedrock); no está disponible en modo demo.'),
   };
 
-  Object.assign(self, { models: store.models, queries, mutations, generations });
+  // Stand-in for the DynamoDB Stream on the Alert table: each new Alert runs the real alert-notifier logic, with the
+  // SMS "sent" to the NotificationLog as SIMULATED. Fire and forget, like a stream trigger.
+  const models = new Proxy(store.models as DataClient['models'], {
+    get(target, name: string) {
+      const model = (target as never as Record<string, Record<string, unknown>>)[name];
+      if (name !== 'Alert') return model;
+      return new Proxy(model, {
+        get: (m, method: string) =>
+          method === 'create'
+            ? async (input: unknown) => {
+                const res = await (m.create as (i: unknown) => Promise<{ data?: { id: string } | null }>)(input);
+                const id = res.data?.id;
+                if (id) {
+                  void notifyAlert(self, id, { mode: 'SIMULATED', appUrl: deps.appUrl, sendSms: async () => undefined }).catch((e) => console.error('alert-notifier (demo)', e));
+                }
+                return res;
+              }
+            : m[method],
+      });
+    },
+  });
+  Object.assign(self, { models, queries, mutations, generations });
   return self;
 }

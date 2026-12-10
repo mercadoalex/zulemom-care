@@ -7,6 +7,7 @@ import FreeBooks from '../components/FreeBooks';
 import CallsToday from '../components/CallsToday';
 import ListeningToday from '../components/ListeningToday';
 import NotificationPrefs from '../components/NotificationPrefs';
+import NotificationsSent from '../components/NotificationsSent';
 import PhoneContacts from '../components/PhoneContacts';
 import TvSection from '../components/TvSection';
 import VoiceRecorder from '../components/VoiceRecorder';
@@ -101,6 +102,13 @@ export default function Familia() {
 
           <h2>Avisos a la familia</h2>
           <NotificationPrefs key={elder.id} elder={elder} canEdit={canEdit} />
+
+          {canEdit && (
+            <>
+              <h2>Notificaciones enviadas</h2>
+              <NotificationsSent key={elder.id} elder={elder} />
+            </>
+          )}
 
           <h2>Alertas</h2>
           <AlertsList elder={elder} />

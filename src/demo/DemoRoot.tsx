@@ -64,7 +64,7 @@ const memoryAudio = new Map<string, string>();
 const audioUrl = async (s3Key: string) =>
   BUNDLED_AUDIO[s3Key] ?? readJson<{ [k: string]: string }>(AUDIO_KEY)?.[s3Key] ?? memoryAudio.get(s3Key) ?? sofi1;
 
-const client = createDemoClient(store, { identity: () => DEMO_USERS[persona ?? 'ROSA'], audioUrl });
+const client = createDemoClient(store, { identity: () => DEMO_USERS[persona ?? 'ROSA'], audioUrl, appUrl: window.location.origin });
 setClientOverride(client);
 
 setUploadOverride(async (folder, fileName, data) => {
