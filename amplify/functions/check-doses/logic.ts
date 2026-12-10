@@ -1,8 +1,9 @@
 import type { generateClient } from 'aws-amplify/data';
 import type { Schema } from '../../data/resource';
+import { must } from '../shared/data';
+import { elderDisplayName } from '../shared/elder';
 import { hhmmMx, minutesOf, mxDayBounds, mxLocalToUtc, mxNow } from '../shared/time';
 import { spokenTime } from '../shared/tv';
-import { must } from '../shared/data';
 
 export type DataClient = ReturnType<typeof generateClient<Schema>>;
 
@@ -85,11 +86,12 @@ async function markMissed(client: DataClient, now: Date): Promise<number> {
         client.models.Elder.get({ id: dose.elderId }),
       ]);
       const hora = spokenTime(hhmmMx(new Date(dose.scheduledAt)));
+      const shown = elderDisplayName(elder);
       await client.models.Alert.create({
         careCircleId: dose.careCircleId,
         elderId: dose.elderId,
         severity: 'DECISION',
-        reason: `No se registró la toma de ${med?.name ?? 'una medicina'} de ${hora}${elder ? ` de ${elder.name}` : ''}.`,
+        reason: `No se registró la toma de ${med?.name ?? 'una medicina'} de ${hora}${elder ? ` de ${shown}` : ''}.`,
         resolved: false,
         familyMembers: dose.familyMembers,
         caregiverMembers: dose.caregiverMembers,

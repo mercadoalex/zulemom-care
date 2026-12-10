@@ -97,7 +97,7 @@ function DemoBanner({ current, onSwitch }: { current: DemoRole; onSwitch: () => 
   const simulateCall = () => {
     const fn = (window as unknown as { simulateCall?: (n: string) => void }).simulateCall;
     if (fn) fn('5512345678');
-    else window.alert('Primero abra “Modo Zulemom” y toque “Activar llamadas”.');
+    else window.alert('Primero abra la pantalla de la persona mayor (ruta /zulemom) y toque “Activar llamadas”.');
   };
   return (
     <div className="demo-banner" role="region" aria-label="Modo demo">

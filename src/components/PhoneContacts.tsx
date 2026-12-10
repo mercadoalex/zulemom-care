@@ -6,7 +6,7 @@ import { membersOf, type ElderLite } from '../lib/types';
 
 type Contact = { id: string; name: string; relationship?: string | null; phoneE164: string; allowlisted?: boolean | null };
 
-/** Contactos del teléfono de Zulemom, lista blanca y configuración de la tableta. */
+/** Contactos del teléfono de la persona mayor, lista blanca y configuración de la tableta. */
 export default function PhoneContacts({ elder }: { elder: ElderLite }) {
   const client = getClient();
   const [contacts, setContacts] = useState<Contact[]>([]);

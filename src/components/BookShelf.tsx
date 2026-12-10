@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
 import { getClient } from '../lib/client';
-import { membersOf, type ElderLite } from '../lib/types';
+import { membersOf, elderName, type ElderLite } from '../lib/types';
 
 type Suggestion = { id: string; title: string; suggestedByName: string; status?: string | null; note?: string | null; alexaPhrase?: string | null };
 const STATUS: Record<string, string> = { SUGGESTED: 'Sugerido', STARTED: 'Empezado', LIKED: 'Le gustó', DISLIKED: 'No le gustó' };
 
-/** Estante de Zulemom: la familia sugiere libros (Audible o libres). Alexa los reproduce. */
+/** Estante de la persona mayor: la familia sugiere libros (Audible o libres). Alexa los reproduce. */
 export default function BookShelf({ elder }: { elder: ElderLite }) {
   const client = getClient();
   const [items, setItems] = useState<Suggestion[]>([]);
@@ -42,7 +42,7 @@ export default function BookShelf({ elder }: { elder: ElderLite }) {
   return (
     <div>
       <p>
-        Audible no tiene API: aquí solo se sugiere. Compre el libro en la cuenta de Amazon del Echo de Zulemom y ella
+        Audible no tiene API: aquí solo se sugiere. Compre el libro en la cuenta de Amazon del Echo de {elderName(elder)} y ella
         dirá “Alexa, lee &lt;título&gt;”.
       </p>
       <form onSubmit={(e) => void add(e)}>

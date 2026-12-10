@@ -167,6 +167,39 @@ async function main() {
   check('Una frase larga y ambigua no contesta', classifyCall('qué bonito día hace hoy en la mañana', 'incoming_call') === undefined);
   check('"cuelga" solo cuelga en una frase corta o con "la llamada"', classifyCall('cuelga', 'in_call') === 'HANG_UP' && classifyCall('dile que cuelgue el teléfono cuando termine', 'in_call') === undefined);
 
+  // 6. Nombre parametrizado: el displayName del Elder (no "Zulemom" hardcodeado) aparece en TODO.
+  {
+    const db = createFakeClient();
+    const circle = db.seed('CareCircle', { name: 'Casa', ...members });
+    // name = nombre completo; displayName = cómo la app se dirige a ella.
+    const lupe = db.seed('Elder', { careCircleId: circle.id, name: 'María Guadalupe', displayName: 'Doña Lupe', ...members });
+    const base = { careCircleId: circle.id as string, elderId: lupe.id as string, ...members };
+    const med = db.seed('Medication', { ...base, name: 'Losartán', schedule: [], active: true });
+    db.seed('DoseEvent', { ...base, medicationId: med.id, scheduledAt: new Date(Date.now() + 10 * 60_000).toISOString(), status: 'PENDING' });
+    db.seed('BookSuggestion', { ...base, title: 'Cien años de soledad', suggestedByName: 'Gaby', status: 'SUGGESTED', source: 'AUDIBLE' });
+
+    const take = await say(db, lupe.id as string, 'ya me tomé la pastilla');
+    check('CONFIRM_DOSE la llama por su displayName ("Doña Lupe")', /Doña Lupe\./.test(take.replyText), take.replyText);
+    const meal = await say(db, lupe.id as string, 'ya comí');
+    check('LOG_MEAL la llama "Doña Lupe"', /Doña Lupe\./.test(meal.replyText), meal.replyText);
+    const idle = await say(db, lupe.id as string, 'hola');
+    check('SMALL_TALK la llama "Doña Lupe"', /Doña Lupe\./.test(idle.replyText), idle.replyText);
+    await say(db, lupe.id as string, 'no quiero tomar la pastilla');
+    const refusal = db.rows('Alert').find((a) => String(a.reason).includes('no quiso'));
+    check('La Alert del rechazo dice "Doña Lupe", no "Zulemom" ni el nombre completo', /Doña Lupe no quiso/.test(String(refusal?.reason)), String(refusal?.reason));
+    db.seed('DoseEvent', { ...base, medicationId: med.id, scheduledAt: new Date(Date.now() - 3 * 3_600_000).toISOString(), status: 'PENDING' });
+    await runCheckDoses(db.client);
+    const missed = db.rows('Alert').find((a) => String(a.reason).includes('No se registró'));
+    check('check-doses escribe "Doña Lupe" en la Alert de toma perdida', /de Doña Lupe/.test(String(missed?.reason)), String(missed?.reason));
+    const book = await say(db, lupe.id as string, '¿qué libro me recomendaron?');
+    const texts = [take.replyText, meal.replyText, idle.replyText, String(refusal?.reason), String(missed?.reason), book.replyText, ...db.rows('Alert').map((a) => String(a.reason))];
+    check('Con displayName "Doña Lupe" NINGÚN texto de voz o alerta contiene "Zulemom"', texts.every((t) => !/zulemom/i.test(t)), JSON.stringify(texts.filter((t) => /zulemom/i.test(t))));
+    // Sin displayName configurado, la app usa el campo `name` del Elder.
+    db.rows('Elder')[0]!.displayName = undefined;
+    const fallback = await say(db, lupe.id as string, 'ya me tomé la pastilla');
+    check('Sin displayName, las respuestas usan el campo name ("María Guadalupe")', /María Guadalupe\./.test(fallback.replyText), fallback.replyText);
+  }
+
   console.log(`\n${pass} PASS, ${fail} FAIL`);
   console.log('Alcance: lógica de las Lambdas con datos en memoria. NO valida AppSync, Cognito, autorización por campo, IAM, Bedrock ni Polly.');
   process.exit(fail ? 1 : 0);

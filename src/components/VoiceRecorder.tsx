@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { getClient } from '../lib/client';
 import { uploadUserFile } from '../lib/storage';
 import { MAX_SECONDS, toMp3 } from '../lib/audio';
-import { membersOf, type ElderLite } from '../lib/types';
+import { elderName, membersOf, type ElderLite } from '../lib/types';
 import { playUrl } from '../lib/voice';
 
 type Voice = { id: string; title: string; recordedByName: string; relationship?: string | null; durationSec?: number | null; playCount?: number | null };
@@ -93,7 +93,7 @@ export default function VoiceRecorder({ elder }: { elder: ElderLite }) {
         playCount: 0,
       });
       if (errors?.length) throw new Error(errors[0].message);
-      setStatus('Guardado. Zulemom ya puede escucharlo.');
+      setStatus(`Guardado. ${elderName(elder)} ya puede escucharlo.`);
       setBlob(null);
       setPreviewUrl('');
       setMessage('');

@@ -115,3 +115,17 @@ h2 { margin-top: 2rem; }
 .alert-info .alert-tag { background: #3d4b57; }
 .alert-time { color: var(--muted); }
 .alert-reason { margin: 0.25rem 0 0.5rem; }
+
+/* Configuración (/familia): etiquetas grandes y contraste AA. */
+.cfg-intro { color: var(--muted); }
+.cfg-grid { display: grid; gap: 1rem 1.5rem; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+.cfg-field { display: flex; flex-direction: column; gap: 0.35rem; font-size: 1.05rem; }
+.cfg-label { font-weight: 700; font-size: 1.15rem; }
+.cfg-hint { color: var(--muted); font-size: 0.95rem; }
+.cfg input, .cfg textarea { font: inherit; min-height: 48px; padding: 0.5rem 0.75rem; border: 2px solid var(--fg); border-radius: 8px; background: #fff; color: var(--fg); }
+.cfg-contacts { border: 2px solid var(--fg); border-radius: 12px; padding: 0.75rem 1rem; margin: 1rem 0; }
+.cfg-contacts legend { font-weight: 700; font-size: 1.15rem; padding: 0 0.5rem; }
+.cfg-contact { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: end; margin-bottom: 0.75rem; }
+.cfg-contact label { display: flex; flex-direction: column; gap: 0.25rem; font-weight: 600; }
+.cfg-contact input { min-height: 44px; padding: 0.35rem 0.5rem; border: 2px solid var(--fg); border-radius: 8px; font: inherit; }
+.hoy-age { margin: 0 0 0.5rem; font-weight: 700; }

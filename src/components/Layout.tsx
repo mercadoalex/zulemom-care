@@ -1,19 +1,23 @@
 import { NavLink, Outlet } from 'react-router-dom';
 import { useRole } from '../lib/roles';
 import { useSession } from '../lib/session';
-
-const links = [
-  { to: '/hoy', label: 'Hoy' },
-  { to: '/familia', label: 'Familia' },
-  { to: '/medicinas', label: 'Medicinas' },
-  { to: '/zulemom', label: 'Modo Zulemom' },
-];
+import { elderName } from '../lib/types';
+import { useElder } from '../lib/useElder';
 
 const roleLabel = { FAMILY: 'Familia', CAREGIVER: 'Cuidador/a', NONE: 'Sin rol asignado' } as const;
 
 export default function Layout() {
   const role = useRole();
   const { displayName, signOut } = useSession();
+  const { elder } = useElder();
+  // La ruta sigue siendo /zulemom (nombre del producto), pero la etiqueta usa el nombre configurado.
+  const tabletMode = `Modo ${elder ? elderName(elder) : 'de la persona'}`;
+  const links = [
+    { to: '/hoy', label: 'Hoy' },
+    { to: '/familia', label: 'Familia' },
+    { to: '/medicinas', label: 'Medicinas' },
+    { to: '/zulemom', label: tabletMode },
+  ];
   return (
     <>
       <a className="skip-link" href="#contenido">
@@ -34,7 +38,7 @@ export default function Layout() {
         </nav>
         <div className="session">
           {role && <span className="role">{roleLabel[role]}</span>}
-          {displayName && <span className="email">{displayName}</span>}
+          {displayName && <span className="email">Hola, {displayName}</span>}
           {signOut && (
             <button type="button" className="btn btn-secondary" onClick={signOut}>
               Salir

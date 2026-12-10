@@ -4,6 +4,7 @@ import type { Schema } from '../../data/resource';
 import { classifyCall } from './callIntent';
 import { ALARM, SYMPTOM, classify, extractVoiceFilter, isDislike, normalize } from './classify';
 import { assertMember } from '../shared/auth';
+import { elderDisplayName } from '../shared/elder';
 import { hhmmMx } from '../shared/time';
 import { alexaPhrase, programLabel, spokenTime, todaysProgram, upcoming } from '../shared/tv';
 import { must } from '../shared/data';
@@ -49,7 +50,9 @@ export const respond = async (
       : (callIntent ?? (input.context ? 'SMALL_TALK' : classify(utterance)));
   const who = `voice:${channel}`;
   const actions: VoiceAction[] = [];
-  const first = elder.name.split(' ')[0];
+  // Cómo se dirige a ella: displayName configurado en /familia (p. ej. "Doña Lupe"), no un nombre fijo.
+  const first = elderDisplayName(elder);
+  const shown = first;
 
   const logCare = async (type: 'MEAL' | 'WATER' | 'MOOD' | 'SYMPTOM' | 'NOTE', value: string) => {
     const { data } = await client.models.CareLog.create({
@@ -110,7 +113,7 @@ export const respond = async (
         actions.push({ type: 'DOSE_RECORDED', id: dose.id, detail: 'REFUSED' });
       }
       if (SYMPTOM.test(normalize(utterance))) await logCare('SYMPTOM', utterance);
-      await alert('DECISION', `${elder.name} no quiso tomar ${name}.`);
+      await alert('DECISION', `${shown} no quiso tomar ${name}.`);
       replyText = 'Está bien, no pasa nada. Le aviso a su familia para que lo sepan.';
       break;
     }
@@ -125,14 +128,14 @@ export const respond = async (
     case 'REPORT_SYMPTOM': {
       const urgent = ALARM.test(normalize(utterance));
       await logCare('SYMPTOM', utterance);
-      await alert(urgent ? 'URGENT' : 'DECISION', `${elder.name} dice: "${utterance}"`);
+      await alert(urgent ? 'URGENT' : 'DECISION', `${shown} dice: "${utterance}"`);
       replyText = urgent
         ? 'Ya avisé a su familia ahora mismo. Quédese tranquila y no se levante. Si se siente muy mal, llame al 911.'
         : `Lo siento, ${first}. Ya le avisé a su familia.`;
       break;
     }
     case 'CALL_FAMILY':
-      await alert('URGENT', `${elder.name} pidió ayuda: "${utterance}"`);
+      await alert('URGENT', `${shown} pidió ayuda: "${utterance}"`);
       replyText = 'Ya avisé a su familia. Quédese tranquila, alguien va a comunicarse pronto.';
       break;
     case 'ASK_STATUS': {
@@ -208,7 +211,7 @@ export const respond = async (
       const liked = !isDislike(utterance);
       await client.models.BookSuggestion.update({ id: s.id, status: liked ? 'LIKED' : 'DISLIKED' });
       actions.push({ type: 'BOOK_RATED', id: s.id, detail: liked ? 'LIKED' : 'DISLIKED' });
-      await alert('INFO', `A ${elder.name} ${liked ? 'le gustó' : 'no le gustó'} "${s.title}"${liked ? '' : '. Quizá quieran sugerirle otro.'}`);
+      await alert('INFO', `A ${shown} ${liked ? 'le gustó' : 'no le gustó'} "${s.title}"${liked ? '' : '. Quizá quieran sugerirle otro.'}`);
       replyText = liked ? `Me alegra mucho, ${first}. Le aviso a su familia.` : 'Gracias por decirme. Le aviso a su familia para que le busquen otro.';
       break;
     }
@@ -227,7 +230,7 @@ export const respond = async (
       if (idx >= urls.length) {
         await client.models.BookProgress.update({ id: p.id, completed: true });
         replyText = `Terminó ${p.title}. ¡Qué bien! Le aviso a su familia.`;
-        await alert('INFO', `${elder.name} terminó el libro "${p.title}".`);
+        await alert('INFO', `${shown} terminó el libro "${p.title}".`);
         break;
       }
       const offset = delta !== 0 ? 0 : (input.offsetMs ?? p.offsetMs ?? 0);
@@ -276,7 +279,7 @@ export const respond = async (
       if (any) candidates.push(`Puede decir: ${alexaPhrase(any.phrase)}`);
 
       if (candidates.length === 0) {
-        await alert('INFO', `${elder.name} dice que está aburrida y no hay nada que sugerirle. Quizá quieran mandarle un mensaje de voz o agregar una rutina de tele.`);
+        await alert('INFO', `${shown} dice que está aburrida y no hay nada que sugerirle. Quizá quieran mandarle un mensaje de voz o agregar una rutina de tele.`);
         replyText = `Aquí estoy con usted, ${first}. Le voy a avisar a su familia para que le manden algo.`;
       } else {
         replyText = candidates[prior.length % candidates.length];

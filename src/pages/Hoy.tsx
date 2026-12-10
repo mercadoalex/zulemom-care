@@ -3,7 +3,7 @@ import { mxDayBounds, mxNow } from '../../amplify/functions/shared/time';
 import { getClient } from '../lib/client';
 import { useSession } from '../lib/session';
 import { formatTime, longDate, TZ } from '../lib/time';
-import { membersOf } from '../lib/types';
+import { elderAge, elderName, membersOf } from '../lib/types';
 import { useElder } from '../lib/useElder';
 
 type Dose = { id: string; medicationId: string; scheduledAt: string; status?: string | null; recordedBy?: string | null };
@@ -61,7 +61,7 @@ export default function Hoy() {
       const res = await client.models.DoseEvent.update({ id: dose.id, status: value, recordedBy: who });
       // Same rule as the voice assistant: a refused dose needs a family decision.
       if (value === 'REFUSED' && !res.errors?.length && elder) {
-        await client.models.Alert.create({ ...membersOf(elder), severity: 'DECISION', reason: `${elder.name} no quiso tomar ${name} (registró ${who}).`, resolved: false });
+        await client.models.Alert.create({ ...membersOf(elder), severity: 'DECISION', reason: `${elderName(elder)} no quiso tomar ${name} (registró ${who}).`, resolved: false });
       }
       return res;
     }, value === 'TAKEN' ? `Anotado: tomó ${name}.` : `Anotado: no quiso tomar ${name}. Se avisó a la familia.`);
@@ -83,7 +83,7 @@ export default function Hoy() {
 
   return (
     <section className="hoy" aria-labelledby="t-hoy">
-      <h1 id="t-hoy">Hoy{elder ? `, ${elder.name}` : ''}</h1>
+      <h1 id="t-hoy">Hoy{elder ? `, ${elderName(elder)}` : ''}</h1>
       {/* La fecha se calcula en America/Mexico_City (longDate), no en la zona del navegador. */}
       <p className="hoy-date">{longDate()}</p>
       {elders.length > 1 && (
@@ -96,6 +96,7 @@ export default function Hoy() {
           </select>
         </label>
       )}
+      {elder && elderAge(elder) !== undefined && <p className="hoy-age">{elderName(elder)}, {elderAge(elder)} años</p>}
       <p className="hoy-status" role="status" aria-live="polite">{status}</p>
 
       <h2>Medicinas de hoy</h2>

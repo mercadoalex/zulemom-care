@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { alexaPhrase, programLabel, spokenTime, todaysProgram, type TvCategory } from '../../amplify/functions/shared/tv';
 import { getClient } from '../lib/client';
 import { TZ } from '../lib/time';
-import { membersOf, type ElderLite } from '../lib/types';
+import { elderName, membersOf, type ElderLite } from '../lib/types';
 
 type Routine = {
   id: string;
@@ -55,7 +55,7 @@ export default function TvSection({ elder }: { elder: ElderLite }) {
     <div>
       <p>
         Alexa ya controla el Fire TV por su cuenta. Nuestra skill no puede controlarlo (Amazon no lo permite). La familia
-        crea una <strong>Rutina de Alexa</strong> y aquí la registra para que la app se la sugiera a Zulemom.
+        crea una <strong>Rutina de Alexa</strong> y aquí la registra para que la app se la sugiera a {elderName(elder)}.
       </p>
 
       <details>

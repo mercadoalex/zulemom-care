@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import AlertsList from '../components/AlertsList';
 import BookShelf from '../components/BookShelf';
+import ElderConfig from '../components/ElderConfig';
 import FreeBooks from '../components/FreeBooks';
 import CallsToday from '../components/CallsToday';
 import ListeningToday from '../components/ListeningToday';
@@ -8,13 +9,16 @@ import PhoneContacts from '../components/PhoneContacts';
 import TvSection from '../components/TvSection';
 import VoiceRecorder from '../components/VoiceRecorder';
 import { getClient } from '../lib/client';
-import { membersOf, type ElderLite } from '../lib/types';
+import { useRole } from '../lib/roles';
+import { elderName, membersOf, type ElderLite } from '../lib/types';
 
 const CODE_TTL_MIN = 15;
 
 /** Dashboard familiar: alertas, escucha del día, voces, estante, libros y vinculación de Alexa. */
 export default function Familia() {
   const client = getClient();
+  const role = useRole();
+  const canEdit = role === 'FAMILY';
   const [elders, setElders] = useState<ElderLite[]>([]);
   const [elderId, setElderId] = useState('');
   const [code, setCode] = useState('');
@@ -62,11 +66,20 @@ export default function Familia() {
       )}
       {!elder && <p className="empty">Primero registre a la persona mayor.</p>}
 
-      <h2>Alertas</h2>
-      {elder ? <AlertsList elder={elder} /> : <p className="empty">Sin alertas pendientes.</p>}
-
       {elder && (
         <>
+          <h2>Configuración</h2>
+          {canEdit ? (
+            <ElderConfig key={elder.id} elder={elder} />
+          ) : (
+            <p className="empty">
+              Perfil de {elderName(elder)}: solo la familia puede editarlo (nombre, edad, padecimientos, alergias, doctor y contactos de emergencia).
+            </p>
+          )}
+
+          <h2>Alertas</h2>
+          <AlertsList elder={elder} />
+
           <h2>Entretenimiento de hoy</h2>
           <ListeningToday elder={elder} />
           {/* TODO: DailySummary del día (client.generations.dailySummary) con los minutos escuchados en `events`. */}
@@ -74,7 +87,7 @@ export default function Familia() {
           <h2>Voces de la familia</h2>
           <VoiceRecorder elder={elder} />
 
-          <h2>Estante de Zulemom</h2>
+          <h2>Estante de {elderName(elder)}</h2>
           <BookShelf elder={elder} />
 
           <h2>Libros libres</h2>
@@ -96,7 +109,7 @@ export default function Familia() {
           </p>
           <p>
             <button type="button" className="btn" onClick={() => void generateCode(elder)}>
-              Generar código para {elder.name}
+              Generar código para {elderName(elder)}
             </button>{' '}
             {code && <strong aria-live="polite" className="code">{code}</strong>}
           </p>

@@ -72,7 +72,15 @@ const schema = a
       .model({
         careCircleId: a.id().required(),
         name: a.string().required(),
+        // Cómo la app se dirige a ella (saludos, respuestas de voz, avisos). Si falta, se usa `name`.
+        displayName: a.string(),
+        fullName: a.string(),
         birthYear: a.integer(),
+        healthConditions: a.string(),
+        allergies: a.string(),
+        doctorName: a.string(),
+        doctorPhone: a.string(),
+        emergencyContacts: a.ref('EmergencyContact').array(),
         notes: a.string(),
         // true: solo suena la tableta para contactos con allowlisted; el resto se desvía al teléfono normal o buzón.
         phoneAllowlistOnly: a.boolean().default(false),
@@ -346,6 +354,13 @@ const schema = a
       .returns(a.json())
       .handler(a.handler.function(parsePrescription))
       .authorization((allow) => [allow.group('FAMILY')]),
+
+    /** Contacto de emergencia del Elder (nombre, parentesco y teléfono). */
+    EmergencyContact: a.customType({
+      name: a.string().required(),
+      relationship: a.string(),
+      phone: a.string().required(),
+    }),
 
     CallerInfo: a.customType({
       e164: a.string(),

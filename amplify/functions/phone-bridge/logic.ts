@@ -4,6 +4,7 @@ import type { Schema } from '../../data/resource';
 import { assertMember } from '../shared/auth';
 import { toE164Mx } from '../shared/phone';
 import { must } from '../shared/data';
+import { elderDisplayName } from '../shared/elder';
 
 export type DataClient = ReturnType<typeof generateClient<Schema>>;
 
@@ -82,7 +83,7 @@ export const phoneBridge = async (client: DataClient, event: AppSyncResolverEven
         careCircleId: elder.careCircleId,
         elderId,
         severity: 'INFO',
-        reason: `Llamada de un número desconocido${e164 ? ` (${e164})` : ' (número oculto)'} a ${elder.name}. Estado: ${status}.`,
+        reason: `Llamada de un número desconocido${e164 ? ` (${e164})` : ' (número oculto)'} a ${elderDisplayName(elder)}. Estado: ${status}.`,
         resolved: false,
         familyMembers: elder.familyMembers,
         caregiverMembers: elder.caregiverMembers,
