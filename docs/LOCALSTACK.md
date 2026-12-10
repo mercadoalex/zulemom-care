@@ -1,5 +1,7 @@
 # Validación local con LocalStack
 
+> **Update, Dec 9 2026 (Ultimate license, token …cec8).** The backend now deploys in LocalStack. A LocalStack divergence in AppSync still blocks the Data layer. Results are in "Ultimate: results" at the end. The sections below are the history of the Base-license investigation.
+
 Objetivo: probar el backend antes de usar una región real de AWS. **Resultado: con la licencia que tiene este equipo (LocalStack for AWS, plan Base) el backend de Amplify Gen 2 no se puede desplegar en LocalStack**, porque el plan no incluye AppSync ni Cognito. Lo que sí se puede validar sin AWS son las funciones Lambda, con pruebas de lógica.
 
 Nunca se usan credenciales reales: `scripts/localstack-env.sh` fuerza `test/test`, región `us-east-1`, cuenta `000000000000`, y anula `~/.aws` (`AWS_SHARED_CREDENTIALS_FILE=/dev/null`). No toca la cuenta real ni `AdminRole`.
@@ -135,3 +137,92 @@ TARGET=localstack scripts/smoke-sandbox.sh
 npm run test:logic                  # lógica de las Lambdas, sin AWS
 source scripts/localstack-env.sh    # para usar `aws` contra LocalStack en su terminal
 ```
+
+
+## Ultimate: results (Dec 9 2026)
+
+License: plan `ultimate`, expires 2027-11-14, token ending in `…cec8` (from `~/.localstack/auth.json`). LocalStack 2026.10.7.
+
+### Deploy: works without code changes
+
+`scripts/localstack-up.sh --deploy` (= `npx ampx sandbox --once --identifier local`, `test/test` credentials, `~/.aws` overridden):
+- 5 stacks `CREATE_COMPLETE` (root, auth, storage, data and nested ones) in about 250 s. Redeploys are applied as a hotswap in about 6 s.
+- 1 AppSync API, 15 DynamoDB tables, Cognito user pool and identity pool, 3 S3 buckets, the app Lambdas, and the `check-doses` schedule in **EventBridge Scheduler**: `cron(*/15 * * * ? *)`, enabled. LocalStack creates it in Scheduler, not as an EventBridge rule.
+- `amplify_outputs.json` generated. `.amplify/generated/env` now has the real types. `npx tsc -p amplify --noEmit` and `npm run build` pass with them.
+- No `ZULEMOM_TARGET` change in `amplify/backend.ts` was needed.
+
+### Divergence: AppSync with several auth directives per field
+
+Amplify generates every model field and operation with several directives, for example `listCareCircles: ... @aws_iam @aws_cognito_user_pools`. `@aws_iam` is there because the Lambdas reach Data with IAM. Measured on throwaway APIs with the same user pool:
+
+| Field | Cognito JWT | Valid SigV4 |
+|---|---|---|
+| `@aws_cognito_user_pools` only | 200 | not tried |
+| `@aws_iam` only | 403 `IncompleteSignatureException` | 200 |
+| `@aws_iam @aws_cognito_user_pools` (either order) | **403** `IncompleteSignatureException` | **401** `Unable to parse JWT token` |
+
+On real AppSync a field with several directives accepts **any** of them. LocalStack seems to require **all**. The extra Lambda authorizer (phone bridge) is not the cause: the result is the same with or without it. LocalStack's docs only describe multi-mode selection for **Events** APIs, not GraphQL. I found no setting to change it.
+
+Effect: in LocalStack, **neither users (Cognito) nor Lambdas (IAM) can use Data**. The phone bridge token (Lambda authorizer) is rejected with `Unable to parse JWT token`, for the same reason. Changing the schema to work around it would mean removing IAM from the Lambdas or Cognito from the users, so I did not do it.
+
+Minimal reproduction (with LocalStack running):
+```bash
+source scripts/localstack-env.sh
+printf 'type Query @aws_iam @aws_cognito_user_pools { both: String @aws_iam @aws_cognito_user_pools }\nschema { query: Query }\n' > /tmp/s.graphql
+POOL=$(aws cognito-idp list-user-pools --max-results 1 --query 'UserPools[0].Id' --output text)
+ID=$(aws appsync create-graphql-api --name repro --authentication-type AMAZON_COGNITO_USER_POOLS \
+  --user-pool-config userPoolId=$POOL,awsRegion=us-east-1,defaultAction=ALLOW \
+  --additional-authentication-providers '[{"authenticationType":"AWS_IAM"}]' --query graphqlApi.apiId --output text)
+aws appsync start-schema-creation --api-id $ID --definition fileb:///tmp/s.graphql
+aws appsync create-data-source --api-id $ID --name none --type NONE
+aws appsync create-resolver --api-id $ID --type-name Query --field-name both --data-source-name none \
+  --runtime name=APPSYNC_JS,runtimeVersion=1.0.0 --code 'export function request(){return {payload:"ok"}} export function response(ctx){return ctx.result}'
+# Then call http://localhost.localstack.cloud:4566/graphql/$ID with a Cognito ID token, and again with SigV4: both fail.
+aws appsync delete-graphql-api --api-id $ID
+```
+Worth reporting to LocalStack (GitHub issues or support) with this reproduction.
+
+### Fix made thanks to LocalStack
+
+The Lambdas ignored the `errors` field of the Amplify data client, which does not throw. An authorization error therefore looked like "nothing found": `check-doses` logged "0 doses created" and `voiceBrain` replied "Persona no encontrada". This affects real AWS too. `amplify/functions/shared/data.ts` adds `must()`, now used on the critical reads of `check-doses`, `voice-brain` and `phone-bridge`. Two new logic tests cover it (33 PASS), and the smoke test confirms in LocalStack that `check-doses` now fails with `Data error (Medication.list): Unauthorized`.
+
+### Bedrock
+
+LocalStack's Bedrock catalog (77 models) has **no Amazon Nova**. It rejects both `us.amazon.nova-lite-v1:0` (the inference profile the app uses, valid on AWS) and `amazon.nova-lite-v1:0` with "The provided model identifier is invalid". The models it does list would need a local inference backend (Ollama or an OpenAI-compatible proxy) to answer, and none is configured. A `converse` call to Llama did not answer within 120 s. `dailySummary` (Claude, through AppSync) is also blocked by the AppSync divergence. Result: SKIP. LocalStack Bedrock cannot validate the real model in any case.
+
+### Smoke test result (`TARGET=localstack scripts/smoke-sandbox.sh`)
+
+**6 PASS, 0 FAIL, 22 SKIP, 0 WARN.** Exit code 0 means "everything that ran passed". The 22 SKIP are not validated.
+
+| Test | Result |
+|---|---|
+| FAMILY and CAREGIVER users created; Cognito sign-in with tokens from LocalStack | PASS |
+| 15 DynamoDB tables, app Lambdas deployed, `check-doses` schedule every 15 min | PASS (3) |
+| Seed CareCircle, Elder "Zulemom" and Medication in DynamoDB | PASS |
+| `check-doses` reports the Data error instead of "0 doses" (fix) | PASS |
+| FAMILY creates the circle, Elder and Medication through AppSync | SKIP (divergence) |
+| `check-doses` creates the dose with the CDMX to UTC conversion | SKIP (divergence; covered by `npm run test:logic`) |
+| voiceBrain "ya me tomé la pastilla" gives TAKEN; "me duele mucho el pecho" gives URGENT | SKIP (divergence; covered by `npm run test:logic`) |
+| **CAREGIVER cannot change familyMembers, caregiverMembers or scheduledAt, or create a CareCircle** | **SKIP (divergence)** |
+| Positive controls: CAREGIVER edits note and playCount; FAMILY changes members | SKIP (divergence) |
+| resolveCaller and logCall (tablet and Lambda authorizer); phone-bridge rejects outsiders | SKIP (divergence) |
+| Bedrock (both model IDs) and `dailySummary` | SKIP |
+| speak (Polly) | SKIP (not supported by LocalStack) |
+
+**The CAREGIVER permission test (field-level auth) is not validated in LocalStack.** Even without the divergence it would only be validated against LocalStack's emulation, not AppSync. It can only be confirmed on real AWS with `scripts/smoke-sandbox.sh`.
+
+### What LocalStack Ultimate did validate
+- The full backend synthesizes and deploys with CloudFormation and CDK (including nested stacks, roles, storage, the Lambdas and the schedule).
+- Cognito: create users, assign groups, sign in, and tokens with `cognito:groups`.
+- The Lambdas run and resolve their configuration (endpoint and Data settings from SSM).
+
+### Still unvalidated, against real AWS
+- AppSync field-level auth (the CAREGIVER test and its controls).
+- Lambdas through IAM: reading, creating and copying the field-protected lists.
+- Phone bridge Lambda authorizer, Bedrock (Nova and Claude), Polly, SES and real email.
+- Quotas, AppSync's response size limit (1 MB), real Lambda times.
+
+### Cleanup
+- The sandbox stays deployed in LocalStack (state is lost when it stops; no persistence).
+- Web console: https://app.localstack.cloud, under Resource Browser.
+- Stop it with `scripts/localstack-up.sh --down`. `npx ampx sandbox delete --identifier local` fails in LocalStack (`Fn::Select`); stopping it is enough.
