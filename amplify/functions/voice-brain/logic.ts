@@ -9,6 +9,7 @@ import { hhmmMx } from '../shared/time';
 import { parseQuickLog, type QuickLogFields } from '../shared/quicklog';
 import { alexaPhrase, programLabel, spokenTime, todaysProgram, upcoming } from '../shared/tv';
 import { must } from '../shared/data';
+import { decideReply, joinNames, parseAnswer } from '../shared/dose-confirm';
 import { INTENTS } from './types';
 import type { Intent, VoiceAction, VoiceBrainInput, VoiceBrainOutput } from './types';
 
@@ -21,6 +22,8 @@ const iso = (ms: number) => new Date(ms).toISOString();
 export type VoiceBrainDeps = {
   /** URL HTTPS para reproducir un audio guardado (Lambda: URL prefirmada de S3). */
   signAudioUrl: (s3Key: string) => Promise<string>;
+  /** Reloj (pruebas). Por defecto, la hora actual. */
+  now?: () => Date;
 };
 
 /**
@@ -44,8 +47,14 @@ export const respond = async (
   if (fromAppSync) assertMember(elder, event.identity);
 
   const callIntent = input.context ? classifyCall(utterance, input.context) : undefined;
-  const intent: Intent =
-    input.intentHint && INTENTS.includes(input.intentHint)
+  // Si se acaba de preguntar "¿ya se tomó su pastilla?", lo que diga es la respuesta, salvo que pida ayuda o
+  // cuente un síntoma: eso siempre se atiende primero.
+  const classified = input.doseIds?.length ? classify(utterance) : undefined;
+  const intent: Intent = input.doseIds?.length
+    ? classified === 'CALL_FAMILY' || classified === 'REPORT_SYMPTOM'
+      ? classified
+      : 'DOSE_REPLY'
+    : input.intentHint && INTENTS.includes(input.intentHint)
       ? input.intentHint
       : (callIntent ?? (input.context ? 'SMALL_TALK' : classify(utterance)));
   const who = 'voz'; // atribución: se muestra como "{persona} (por voz)"
@@ -104,6 +113,60 @@ export const respond = async (
   let replyText = '';
 
   switch (intent) {
+    case 'DOSE_REPLY': {
+      const found = await Promise.all((input.doseIds ?? []).map(async (id) => (await client.models.DoseEvent.get({ id })).data));
+      const doses = found.filter((d): d is NonNullable<typeof d> => !!d && d.elderId === elder.id && d.status === 'PENDING');
+      if (doses.length === 0) {
+        // Ya la registró otra persona (o ya se contestó): no se vuelve a preguntar.
+        replyText = `Ya está anotado, ${first}. Gracias.`;
+        break;
+      }
+      const medNames = await Promise.all(doses.map((d) => medName(d.medicationId)));
+      const decision = decideReply({
+        answer: parseAnswer(utterance),
+        name: first,
+        medNames,
+        scheduledAt: doses[0].scheduledAt,
+        snoozeCount: Math.max(...doses.map((d) => d.snoozeCount ?? 0)),
+        unclearCount: input.unclearCount ?? 0,
+        now: deps.now?.() ?? new Date(),
+      });
+      const nowIso = (deps.now?.() ?? new Date()).toISOString();
+      const record = async (status: 'TAKEN' | 'REFUSED') => {
+        for (const d of doses) {
+          await client.models.DoseEvent.update({ id: d.id, status, recordedBy: who, recordedAt: nowIso, note: utterance });
+          actions.push({ type: 'DOSE_RECORDED', id: d.id, detail: status });
+        }
+      };
+      switch (decision.outcome) {
+        case 'TAKEN':
+          await record('TAKEN');
+          break;
+        case 'REFUSED':
+          await record('REFUSED');
+          await alert('DECISION', `${shown} no quiso tomar ${joinNames(medNames)}.`);
+          break;
+        case 'SNOOZE':
+          for (const d of doses) {
+            await client.models.DoseEvent.update({ id: d.id, snoozeCount: decision.snoozeCount, snoozedUntil: decision.snoozedUntil });
+            actions.push({ type: 'DOSE_SNOOZED', id: d.id, detail: String(decision.snoozeCount) });
+          }
+          break;
+        case 'SNOOZE_LIMIT':
+        case 'GIVE_UP':
+          // Deja de preguntar: la familia se entera por la alerta de los 30 minutos (check-doses).
+          for (const d of doses) {
+            await client.models.DoseEvent.update({ id: d.id, snoozedUntil: decision.snoozedUntil });
+            actions.push({ type: 'DOSE_CLOSED', id: d.id });
+          }
+          break;
+        case 'REASK':
+          actions.push({ type: 'DOSE_REASK' });
+          break;
+      }
+      replyText = decision.replyText;
+      break;
+    }
     case 'CONFIRM_DOSE': {
       // TODO: zona horaria del Elder y ventana configurable.
       const [dose] = await pendingDoses(-3 * HOUR, 1 * HOUR);

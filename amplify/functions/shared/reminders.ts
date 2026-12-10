@@ -1,0 +1,65 @@
+/**
+ * Recordatorios de Alexa (Reminders API). Lógica pura: qué recordatorios deben existir, cuáles crear o borrar
+ * y el cuerpo de cada solicitud. Las llamadas a la API viven en alexa-handler (necesitan el token de una
+ * solicitud de Alexa). Una skill personalizada NO puede empezar una conversación sola: por eso se usan
+ * recordatorios, que Alexa dice en voz alta a la hora de cada toma y piden abrir la skill.
+ */
+import { minutesOf, mxNow, TZ } from './time';
+
+export const REMINDERS_SCOPE = 'alexa::alerts:reminders:skill:readwrite';
+
+/** Horas "HH:mm" únicas y ordenadas de las medicinas activas. */
+export function desiredTimes(meds: { schedule?: (string | null)[] | null; active?: boolean | null }[]): string[] {
+  const set = new Set<string>();
+  for (const m of meds) {
+    if (m.active === false) continue;
+    for (const h of m.schedule ?? []) if (h && !Number.isNaN(minutesOf(h))) set.add(h);
+  }
+  return [...set].sort();
+}
+
+export type StoredReminder = { token: string; name: string };
+export type StoredReminders = Record<string, StoredReminder>;
+
+/** Qué crear y qué borrar. Un recordatorio con otro nombre se borra y se vuelve a crear (el texto lleva el nombre). */
+export function planReminderSync(desired: string[], stored: StoredReminders, name: string): { create: string[]; remove: { hhmm: string; token: string }[] } {
+  const remove = Object.entries(stored)
+    .filter(([hhmm, r]) => !desired.includes(hhmm) || r.name !== name)
+    .map(([hhmm, r]) => ({ hhmm, token: r.token }));
+  const removed = new Set(remove.map((r) => r.hhmm));
+  const create = desired.filter((h) => !stored[h] || removed.has(h));
+  return { create, remove };
+}
+
+export const reminderText = (name: string): string => `${name}, es hora de su pastilla. Diga: Alexa, abre mi cuidadora`;
+export const plannedReminderTexts = (times: string[], name: string): string[] => times.map(() => reminderText(name));
+
+/** Cuerpo de ReminderRequest: diario, a la hora local de CDMX, empezando en la próxima ocurrencia. */
+export function buildReminderRequest(hhmm: string, name: string, now: Date = new Date()) {
+  const { minutes, ymd } = mxNow(now);
+  let day = ymd;
+  if (minutesOf(hhmm) <= minutes) {
+    const [y, m, d] = ymd.split('-').map(Number);
+    day = new Date(Date.UTC(y, m - 1, d + 1)).toISOString().slice(0, 10);
+  }
+  return {
+    requestTime: now.toISOString(),
+    trigger: {
+      type: 'SCHEDULED_ABSOLUTE' as const,
+      scheduledTime: `${day}T${hhmm}:00`,
+      timeZoneId: TZ,
+      recurrence: { freq: 'DAILY' as const },
+    },
+    alertInfo: { spokenInfo: { content: [{ locale: 'es-MX', text: reminderText(name) }] } },
+    pushNotification: { status: 'ENABLED' as const },
+  };
+}
+
+export const parseStored = (json?: string | null): StoredReminders => {
+  try {
+    const v = JSON.parse(json ?? '{}');
+    return v && typeof v === 'object' ? (v as StoredReminders) : {};
+  } catch {
+    return {};
+  }
+};

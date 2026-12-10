@@ -14,6 +14,7 @@ import { attributionLabel, canUndo } from '../src/lib/attribution';
 import { logLabel, mealMomentFor, painSeverity, parseQuickLog } from '../amplify/functions/shared/quicklog';
 import { createFakeClient } from './fake-data-client';
 import { presignGet } from '../amplify/functions/shared/s3';
+import { doseConfirmTests } from './dose-confirm-tests';
 
 // Firmar es un cálculo local con credenciales ficticias: sirve para comprobar la forma de la URL.
 const deps = { signAudioUrl: (key: string) => presignGet('bucket-de-prueba', key) };
@@ -289,6 +290,9 @@ async function main() {
     check('voz: se guardan LIQUID/GLUCERNA, MOOD/TRISTE, MEAL/BIEN y dolor de cabeza con recordedBy "voz"',
       logs.some((l) => l.type === 'LIQUID' && l.liquidType === 'GLUCERNA') && logs.some((l) => l.moodValue === 'TRISTE') && logs.some((l) => l.type === 'MEAL' && l.rating === 'BIEN') && logs.some((l) => l.painLocation === 'CABEZA') && logs.every((l) => l.recordedBy === 'voz'), JSON.stringify(logs));
   }
+
+  // 8. Confirmación de medicinas por voz
+  await doseConfirmTests(check, deps);
 
   console.log(`\n${pass} PASS, ${fail} FAIL`);
   console.log('Alcance: lógica de las Lambdas con datos en memoria. NO valida AppSync, Cognito, autorización por campo, IAM, Bedrock ni Polly.');

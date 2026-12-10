@@ -18,6 +18,7 @@ export type Intent =
   | 'ANSWER_CALL'
   | 'DECLINE_CALL'
   | 'HANG_UP'
+  | 'DOSE_REPLY'
   | 'SMALL_TALK';
 
 export const INTENTS: readonly Intent[] = [
@@ -38,6 +39,7 @@ export const INTENTS: readonly Intent[] = [
   'ANSWER_CALL',
   'DECLINE_CALL',
   'HANG_UP',
+  'DOSE_REPLY',
   'SMALL_TALK',
 ];
 
@@ -58,10 +60,14 @@ export type VoiceBrainInput = {
   excludeId?: string;
   /** Solo Alexa: +1 siguiente capítulo, -1 anterior. */
   chapterDelta?: number;
+  /** Respuesta a la pregunta de confirmación: las dosis por las que se preguntó (misma hora). */
+  doseIds?: string[];
+  /** Veces seguidas que no se entendió la respuesta (la primera vez, 0). */
+  unclearCount?: number;
 };
 
 export type VoiceAction = {
-  type: 'DOSE_RECORDED' | 'CARELOG_CREATED' | 'ALERT_CREATED' | 'PLAY_AUDIO' | 'BOOK_RATED' | 'CALL_ANSWER' | 'CALL_DECLINE' | 'CALL_HANGUP';
+  type: 'DOSE_RECORDED' | 'CARELOG_CREATED' | 'ALERT_CREATED' | 'PLAY_AUDIO' | 'BOOK_RATED' | 'CALL_ANSWER' | 'CALL_DECLINE' | 'CALL_HANGUP' | 'DOSE_SNOOZED' | 'DOSE_REASK' | 'DOSE_CLOSED';
   id?: string;
   detail?: string;
   /** PLAY_AUDIO: URL HTTPS del MP3. */

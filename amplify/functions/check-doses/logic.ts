@@ -2,27 +2,38 @@ import type { generateClient } from 'aws-amplify/data';
 import type { Schema } from '../../data/resource';
 import { must } from '../shared/data';
 import { elderDisplayName } from '../shared/elder';
+import { ESCALATE_MIN, escalationAction, escalationReason, joinNames } from '../shared/dose-confirm';
 import { hhmmMx, minutesOf, mxDayBounds, mxLocalToUtc, mxNow } from '../shared/time';
 import { spokenTime } from '../shared/tv';
 
 export type DataClient = ReturnType<typeof generateClient<Schema>>;
 
-const GRACE_MINUTES = 30; // una dosis PENDING pasa a MISSED a los 30 minutos de su hora
+type Dose = {
+  id: string;
+  elderId: string;
+  medicationId: string;
+  careCircleId: string;
+  scheduledAt: string;
+  status?: string | null;
+  escalatedAt?: string | null;
+  familyMembers?: string[] | null;
+  caregiverMembers?: string[] | null;
+};
 
 /**
  * Cada 15 minutos.
  * 1. Genera los DoseEvent PENDING de hoy a partir de Medication.schedule ("HH:mm" en America/Mexico_City),
  *    guardados en UTC.
- * 2. Marca MISSED las dosis PENDING vencidas y crea una Alert DECISION para la familia.
+ * 2. A los 30 min sin confirmar avisa a la familia (una alerta); a los 60 min marca MISSED (sin repetir la alerta).
  * Las horas se interpretan SIEMPRE en America/Mexico_City (shared/time.ts); la comparación de instantes es en UTC.
  */
-export async function runCheckDoses(client: DataClient, now: Date = new Date()): Promise<{ created: number; missed: number }> {
+export async function runCheckDoses(client: DataClient, now: Date = new Date()): Promise<{ created: number; missed: number; escalated: number }> {
   const { ymd } = mxNow(now);
   console.log(`check-doses: ${now.toISOString()} (día local ${ymd})`);
   const created = await generateTodaysDoses(client, ymd);
-  const missed = await markMissed(client, now);
-  console.log(`check-doses: ${created} dosis creadas, ${missed} marcadas MISSED`);
-  return { created, missed };
+  const { missed, escalated } = await markMissed(client, now);
+  console.log(`check-doses: ${created} dosis creadas, ${escalated} alertas, ${missed} marcadas MISSED`);
+  return { created, missed, escalated };
 }
 
 async function generateTodaysDoses(client: DataClient, ymd: string): Promise<number> {
@@ -67,9 +78,17 @@ async function generateTodaysDoses(client: DataClient, ymd: string): Promise<num
   return created;
 }
 
-async function markMissed(client: DataClient, now: Date): Promise<number> {
-  const cutoff = new Date(now.getTime() - GRACE_MINUTES * 60_000).toISOString();
-  let missed = 0;
+/**
+ * Escalamiento (reglas en shared/dose-confirm.ts):
+ *  - 30 min sin confirmar: UNA alerta DECISION por elder y hora ("{name} no ha confirmado su pastilla de las 9"),
+ *    y se marca escalatedAt en las dosis.
+ *  - 60 min: MISSED. Si ya se avisó a los 30 min no se crea otra alerta; solo si no hubo aviso previo
+ *    (p. ej. la función no corrió en esa ventana) se avisa en ese momento.
+ * El estado cambia ANTES de crear la alerta: una segunda ejecución no la repite.
+ */
+async function markMissed(client: DataClient, now: Date): Promise<{ missed: number; escalated: number }> {
+  const cutoff = new Date(now.getTime() - ESCALATE_MIN * 60_000).toISOString();
+  const due: Dose[] = [];
   let nextToken: string | null | undefined;
   do {
     const page = must(
@@ -77,27 +96,52 @@ async function markMissed(client: DataClient, now: Date): Promise<number> {
       'DoseEvent by status',
     );
     nextToken = page.nextToken;
-    for (const dose of page.data) {
-      // Primero el cambio de estado: así una segunda ejecución no repite la alerta.
-      const { errors } = await client.models.DoseEvent.update({ id: dose.id, status: 'MISSED' });
-      if (errors?.length) continue;
-      const [{ data: med }, { data: elder }] = await Promise.all([
-        client.models.Medication.get({ id: dose.medicationId }),
-        client.models.Elder.get({ id: dose.elderId }),
-      ]);
-      const hora = spokenTime(hhmmMx(new Date(dose.scheduledAt)));
-      const shown = elderDisplayName(elder);
-      await client.models.Alert.create({
-        careCircleId: dose.careCircleId,
-        elderId: dose.elderId,
-        severity: 'DECISION',
-        reason: `No se registró la toma de ${med?.name ?? 'una medicina'} de ${hora}${elder ? ` de ${shown}` : ''}.`,
-        resolved: false,
-        familyMembers: dose.familyMembers,
-        caregiverMembers: dose.caregiverMembers,
-      });
-      missed++;
-    }
+    due.push(...(page.data as Dose[]));
   } while (nextToken);
-  return missed;
+
+  let missed = 0;
+  let escalated = 0;
+  const groups = new Map<string, Dose[]>();
+  for (const d of due) groups.set(`${d.elderId}|${d.scheduledAt}`, [...(groups.get(`${d.elderId}|${d.scheduledAt}`) ?? []), d]);
+
+  for (const doses of groups.values()) {
+    const toAlert: Dose[] = []; // dosis de este grupo que la familia aún no conoce
+    let isMissed = false;
+    for (const dose of doses) {
+      const action = escalationAction(dose, now);
+      if (action === 'NONE') continue;
+      const patch = action === 'MISSED' ? { status: 'MISSED' as const } : {};
+      const { errors } = await client.models.DoseEvent.update({ id: dose.id, ...patch, ...(dose.escalatedAt ? {} : { escalatedAt: now.toISOString() }) });
+      if (errors?.length) continue;
+      if (action === 'MISSED') {
+        missed++;
+        isMissed = true;
+      }
+      if (!dose.escalatedAt) toAlert.push(dose);
+    }
+    if (toAlert.length === 0) continue;
+
+    const first = toAlert[0];
+    const [{ data: elder }, ...meds] = await Promise.all([
+      client.models.Elder.get({ id: first.elderId }),
+      ...toAlert.map((d) => client.models.Medication.get({ id: d.medicationId })),
+    ]);
+    const names = [...new Set(meds.map((m) => m.data?.name ?? 'una medicina'))];
+    const hhmm = hhmmMx(new Date(first.scheduledAt));
+    const shown = elderDisplayName(elder);
+    const reason = isMissed
+      ? `No se registró la toma de ${joinNames(names)} de ${spokenTime(hhmm)}${elder ? ` de ${shown}` : ''}.`
+      : escalationReason(shown, hhmm, names);
+    await client.models.Alert.create({
+      careCircleId: first.careCircleId,
+      elderId: first.elderId,
+      severity: 'DECISION',
+      reason,
+      resolved: false,
+      familyMembers: first.familyMembers,
+      caregiverMembers: first.caregiverMembers,
+    });
+    escalated++;
+  }
+  return { missed, escalated };
 }

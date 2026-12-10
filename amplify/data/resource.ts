@@ -124,6 +124,8 @@ const schema = a
         name: a.string().required(),
         dose: a.string(),
         instructions: a.string(),
+        /** Para qué es, en palabras sencillas y con artículo: "la presión", "el azúcar". Se usa al preguntarle en voz alta. */
+        purpose: a.string(),
         schedule: a.string().array(), // horas "HH:mm"
         active: a.boolean().default(true),
         sourcePrescriptionKey: a.string(),
@@ -146,6 +148,10 @@ const schema = a
         recordedBy: a.string(),
         recordedAt: a.datetime(),
         note: a.string(),
+        // Confirmación por voz (ver amplify/functions/shared/dose-confirm.ts).
+        snoozeCount: a.integer(), // veces que pidió "todavía no" (máx. 2)
+        snoozedUntil: a.datetime(), // no volver a preguntar antes de esta hora
+        escalatedAt: a.datetime(), // cuándo se avisó a la familia por no confirmar (evita alertas duplicadas)
         ...membersCreate,
       })
       .secondaryIndexes((i) => [
@@ -228,6 +234,10 @@ const schema = a
         status: a.enum(['PENDING', 'LINKED', 'REVOKED']),
         alexaUserId: a.string(),
         deviceId: a.string(),
+        // Recordatorios de Alexa (Reminders API). La familia los activa en /familia.
+        remindersEnabled: a.boolean(),
+        // JSON { "09:00": { "token": "<alertToken>", "name": "<displayName usado en el texto>" } }
+        reminderTokens: a.string(),
         ...members,
       })
       .secondaryIndexes((i) => [i('code'), i('deviceId'), i('elderId')])
@@ -462,6 +472,8 @@ const schema = a
         channel: a.string().required(), // "web" | "alexa"
         locale: a.string().required(), // "es-MX"
         context: a.string(), // "incoming_call" | "in_call" (opcional)
+        doseIds: a.id().array(), // respuesta a "¿ya se tomó su pastilla?": las dosis por las que se preguntó
+        unclearCount: a.integer(), // veces seguidas que no se entendió la respuesta
       })
       .returns(a.ref('VoiceBrainResult'))
       .handler(a.handler.function(voiceBrain))

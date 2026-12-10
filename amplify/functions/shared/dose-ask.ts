@@ -1,0 +1,42 @@
+import type { generateClient } from 'aws-amplify/data';
+import type { Schema } from '../../data/resource';
+import { ASK_AFTER_MIN, ASK_BEFORE_MIN, questionText, selectDosesToAsk, type DoseGroup } from './dose-confirm';
+import { elderDisplayName } from './elder';
+
+type DataClient = ReturnType<typeof generateClient<Schema>>;
+
+export type DoseAsk = {
+  group: DoseGroup;
+  doseIds: string[];
+  /** Mayor número de "todavía no" del grupo; sirve para no volver a preguntar lo mismo dos veces. */
+  snoozeCount: number;
+  question: string;
+};
+
+/**
+ * ¿Hay una pastilla por la que preguntarle ahora? Lee las dosis PENDING del Elder en la ventana
+ * [hora - 5 min, hora + 60 min] (lógica en dose-confirm.ts) y arma la pregunta con su displayName.
+ * Lo usan la tableta (/zulemom) y la skill de Alexa (LaunchRequest).
+ */
+export async function findDoseToAsk(
+  client: DataClient,
+  elder: { id: string; name?: string | null; displayName?: string | null },
+  now: Date = new Date(),
+): Promise<DoseAsk | null> {
+  const from = new Date(now.getTime() - ASK_AFTER_MIN * 60_000).toISOString();
+  const to = new Date(now.getTime() + ASK_BEFORE_MIN * 60_000).toISOString();
+  const { data } = await client.models.DoseEvent.listDoseEventByElderIdAndScheduledAt(
+    { elderId: elder.id, scheduledAt: { between: [from, to] } },
+    { filter: { status: { eq: 'PENDING' } } },
+  );
+  const group = selectDosesToAsk(data, now);
+  if (!group) return null;
+  const meds = await Promise.all(group.doses.map(async (d) => (await client.models.Medication.get({ id: d.medicationId })).data));
+  const named = meds.map((m) => ({ name: m?.name ?? 'su medicina', purpose: m?.purpose }));
+  return {
+    group,
+    doseIds: group.doses.map((d) => d.id),
+    snoozeCount: Math.max(0, ...group.doses.map((d) => d.snoozeCount ?? 0)),
+    question: questionText(elderDisplayName(elder), named, group.hhmm),
+  };
+}
