@@ -1,126 +1,130 @@
+English | [Español](READMEspanish.md)
+
 # zulemom-care
 
-Web app para familias que cuidan a distancia a una persona mayor. Proyecto para el hackathon AWS "Amplify Your Ideas" (7 dic 2026 – 15 ene 2027), categoría #social-good.
+Web app for families caring from a distance for an elderly relative. Project for the AWS "Amplify Your Ideas" hackathon (Dec 7 2026 – Jan 15 2027), #social-good category.
 
-La usuaria real es Zulemom, 86 años, con baja visión, casi siempre en cama. Los cuidadores registran medicina, comida, agua y ánimo en segundos. La familia solo recibe alertas cuando hay que decidir algo, y un resumen diario con IA. Zulemom también puede hablar: desde una tableta (`/zulemom`) o desde un Echo con Alexa. Y se entretiene: oye mensajes de voz de sus nietas, recibe sugerencias de audiolibros y retoma libros de dominio público ([docs/ENTERTAINMENT.md](docs/ENTERTAINMENT.md)). Tele: la familia crea Rutinas de Alexa para el Fire TV y la app se las sugiere ([docs/TV.md](docs/TV.md)). Prototipo de teléfono: la tableta contesta llamadas del teléfono fijo solo cuando ella dice "contesta" ([docs/TELEPHONY.md](docs/TELEPHONY.md)).
+The real user is Zulemom, 86, low vision, mostly bedridden. Caregivers (Rosa, in demo mode) log medication, meals, water and mood in seconds. The family only gets alerts when something needs a decision, plus a daily AI summary. Zulemom can also talk: from a tablet (`/zulemom`) or from an Echo with Alexa. And she stays entertained: she listens to voice messages from her granddaughters, gets audiobook suggestions and picks public-domain books back up ([docs/ENTERTAINMENT.md](docs/ENTERTAINMENT.md)). TV: the family creates Alexa Routines for the Fire TV and the app suggests them to her ([docs/TV.md](docs/TV.md)). Phone prototype: the tablet answers landline calls only when she says "contesta" ([docs/TELEPHONY.md](docs/TELEPHONY.md)).
 
-> Estado: scaffold. Las pantallas están casi vacías y varias funciones son stubs (ver "Estado").
+> Note: the guides under [docs/](docs/) are in Spanish for now.
 
-## Arquitectura
+> Status: scaffold. The screens are mostly empty and several functions are stubs (see "Status").
+
+## Architecture
 
 AWS Amplify Gen 2 (us-east-1):
 
 - **Frontend**: React + Vite + TypeScript, Amplify UI (`Authenticator`), Amplify Hosting.
-- **Auth**: Cognito con email, grupos `FAMILY` y `CAREGIVER`.
-- **Data**: AppSync + DynamoDB. Modelos: CareCircle, Elder, Medication, DoseEvent, CareLog, Alert, DailySummary, AlexaLink, FamilyVoice, ListeningSession, BookSuggestion, BookProgress, TvRoutine, PhoneContact, CallLog.
-- **Storage**: S3, `prescriptions/{entity_id}/*` y `family-voices/{entity_id}/*` (MP3).
-- **Funciones**: `check-doses` (cada 15 min), `parse-prescription` (Bedrock Nova), `voice-brain` (cerebro de voz), `speak` (Polly), `alexa-handler` (con AudioPlayer), `media-url`, `free-books` (LibriVox), `phone-bridge` y `phone-authorizer` (telefonía).
-- **IA**: AI Kit `dailySummary` (Bedrock Claude) y Nova.
+- **Auth**: Cognito with email, groups `FAMILY` and `CAREGIVER`.
+- **Data**: AppSync + DynamoDB. Models: CareCircle, Elder, Medication, DoseEvent, CareLog, Alert, DailySummary, AlexaLink, FamilyVoice, ListeningSession, BookSuggestion, BookProgress, TvRoutine, PhoneContact, CallLog.
+- **Storage**: S3, `prescriptions/{entity_id}/*` and `family-voices/{entity_id}/*` (MP3).
+- **Functions**: `check-doses` (every 15 min), `parse-prescription` (Bedrock Nova), `voice-brain` (voice brain), `speak` (Polly), `alexa-handler` (with AudioPlayer), `media-url`, `free-books` (LibriVox), `phone-bridge` and `phone-authorizer` (telephony).
+- **AI**: AI Kit `dailySummary` (Bedrock Claude) and Nova.
 
-Diagrama y modelo de autorización: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Skill de Alexa: [docs/ALEXA.md](docs/ALEXA.md). Entretenimiento: [docs/ENTERTAINMENT.md](docs/ENTERTAINMENT.md). Telefonía: [docs/TELEPHONY.md](docs/TELEPHONY.md). Tele: [docs/TV.md](docs/TV.md). Prueba del Amplify skill: [docs/AGENT_TOOLKIT_PROOF.md](docs/AGENT_TOOLKIT_PROOF.md).
+Diagram and authorization model: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Alexa skill: [docs/ALEXA.md](docs/ALEXA.md). Entertainment: [docs/ENTERTAINMENT.md](docs/ENTERTAINMENT.md). Telephony: [docs/TELEPHONY.md](docs/TELEPHONY.md). TV: [docs/TV.md](docs/TV.md). Amplify skill test: [docs/AGENT_TOOLKIT_PROOF.md](docs/AGENT_TOOLKIT_PROOF.md).
 
-## Rutas
+## Routes
 
-| Ruta | Para quién | Qué es |
+| Route | Who | What |
 |---|---|---|
-| `/hoy` | Cuidador | Botones grandes, alto contraste |
-| `/familia` | Familia | Voces de la familia, estante de libros, libros libres, minutos escuchados, vinculación de Alexa |
-| `/medicinas` | Familia | Medicinas y recetas |
-| `/zulemom` | Zulemom (tableta) | Botones gigantes "Hablar" y "Escuchar a mi familia" |
+| `/hoy` | Both roles (landing screen after login) | Big buttons, high contrast, today's date in Mexico City time |
+| `/familia` | Family | Family voices, bookshelf, free books, minutes listened, Alexa linking |
+| `/medicinas` | Family | Medications and prescriptions |
+| `/zulemom` | Zulemom (tablet) | Giant "Hablar" and "Escuchar a mi familia" buttons |
 
-## Requisitos
+## Requirements
 
-- Node.js 22 y npm.
-- Cuenta AWS con credenciales configuradas (`aws sts get-caller-identity`) y región `us-east-1`.
-- Región con acceso a Bedrock (Nova y Claude) y Polly.
+- Node.js 22 and npm.
+- AWS account with credentials configured (`aws sts get-caller-identity`) and region `us-east-1`.
+- Region with Bedrock access (Nova and Claude) and Polly.
 
-## Probar sin backend (modo demo)
+## Try it without a backend (demo mode)
 
-`npm run dev:demo`: todas las pantallas con datos de ejemplo, sin AWS ni LocalStack. Ver [docs/DEMO.md](docs/DEMO.md).
+`npm run dev:demo`: every screen with sample data, no AWS or LocalStack. Role picker: Family (Alejandro) or Caregiver (Rosa); both land on `/hoy`. See [docs/DEMO.md](docs/DEMO.md).
 
-## Correr en local
+## Run locally
 
 ```bash
 npm ci
 export AWS_REGION=us-east-1
-npx ampx sandbox          # despliega un backend personal y genera amplify_outputs.json
-# en otra terminal:
+npx ampx sandbox          # deploys a personal backend and generates amplify_outputs.json
+# in another terminal:
 npm run dev
 ```
 
-Sin `amplify_outputs.json` la app compila y muestra un aviso de configuración. Con la skill de Alexa, arranca el sandbox con `ALEXA_SKILL_ID=... npx ampx sandbox` (ver [docs/ALEXA.md](docs/ALEXA.md)).
+Without `amplify_outputs.json` the app compiles and shows a setup notice. With the Alexa skill, start the sandbox with `ALEXA_SKILL_ID=... npx ampx sandbox` (see [docs/ALEXA.md](docs/ALEXA.md)).
 
-Comprobaciones:
+Checks:
 
 ```bash
 npm run build                  # frontend
-npx tsc -p amplify --noEmit    # backend (requiere haber corrido el sandbox una vez: genera .amplify/generated)
-npm run test:logic             # lógica de las Lambdas con datos en memoria, sin AWS
-npm run test:demo              # modo demo: seed + lógica real de voz contra el cliente en memoria
-scripts/synth-check.sh         # sintetiza el backend (CDK) sin credenciales
-scripts/smoke-sandbox.sh       # prueba de humo contra un sandbox desplegado (ver el script)
+npx tsc -p amplify --noEmit    # backend (requires running the sandbox once: generates .amplify/generated)
+npm run test:logic             # Lambda logic with in-memory data, no AWS
+npm run test:demo              # demo mode: seed + real voice logic against the in-memory client
+scripts/synth-check.sh         # synthesizes the backend (CDK) without credentials
+scripts/smoke-sandbox.sh       # smoke test against a deployed sandbox (see the script)
 ```
 
-Validación local con LocalStack: ver [docs/LOCALSTACK.md](docs/LOCALSTACK.md). Con una licencia que no incluya AppSync y Cognito no se puede desplegar el backend ahí.
+Local validation with LocalStack: see [docs/LOCALSTACK.md](docs/LOCALSTACK.md). With a license that does not include AppSync and Cognito the backend cannot be deployed there.
 
-## Desplegar en Amplify Hosting
+## Deploy to Amplify Hosting
 
-1. Sube el repo a GitHub.
-2. Amplify console > **Create new app** > GitHub > elige repo y rama `main`. Amplify detecta `amplify.yml`.
-3. Si la consola pide un rol de servicio, créalo con la política `AmplifyBackendDeployFullAccess`.
-4. En **Environment variables** añade `ALEXA_SKILL_ID` (cuando tengas la skill).
-5. En **Rewrites and redirects** añade una regla SPA: origen `</^[^.]+$|\.(?!(css|gif|ico|jpg|js|png|txt|svg|woff|woff2|ttf|map|json|webp|mp3)$)([^.]+$)/>`, destino `/index.html`, tipo `200 (Rewrite)`.
-6. Guarda y despliega.
+1. Push the repo to GitHub.
+2. Amplify console > **Create new app** > GitHub > pick the repo and branch `main`. Amplify detects `amplify.yml`.
+3. If the console asks for a service role, create it with the `AmplifyBackendDeployFullAccess` policy.
+4. Under **Environment variables** add `ALEXA_SKILL_ID` (once you have the skill).
+5. Under **Rewrites and redirects** add an SPA rule: source `</^[^.]+$|\.(?!(css|gif|ico|jpg|js|png|txt|svg|woff|woff2|ttf|map|json|webp|mp3)$)([^.]+$)/>`, destination `/index.html`, type `200 (Rewrite)`.
+6. Save and deploy.
 
-## Estimación de costos (placeholder, a validar con la calculadora de AWS)
+## Cost estimate (placeholder, to validate with the AWS calculator)
 
-| Servicio | Supuesto | Costo mensual aprox. |
+| Service | Assumption | Approx. monthly cost |
 |---|---|---|
-| Amplify Hosting | build y tráfico bajos | dentro del free tier |
-| Cognito | < 50 usuarios | $0 |
-| AppSync + DynamoDB | miles de operaciones | ~$0 a unos centavos |
-| Lambda | `check-doses` ~2 900 ejecuciones/mes | $0 |
-| S3 (voces, recetas) | unos MB | $0 |
-| Bedrock (Nova + Claude) | cientos de llamadas cortas | ~$1 |
-| Polly neural | ~100 frases cortas/día | ~$1 a $3 (5 M de caracteres gratis el primer año) |
+| Amplify Hosting | low build and traffic | within the free tier |
+| Cognito | < 50 users | $0 |
+| AppSync + DynamoDB | thousands of operations | ~$0 to a few cents |
+| Lambda | `check-doses` ~2,900 runs/month | $0 |
+| S3 (voices, prescriptions) | a few MB | $0 |
+| Bedrock (Nova + Claude) | hundreds of short calls | ~$1 |
+| Polly neural | ~100 short phrases/day | ~$1 to $3 (5M free characters the first year) |
 
-Bedrock y Polly no tienen free tier equivalente a los demás servicios: ponles un presupuesto en AWS Budgets.
+Bedrock and Polly have no free tier like the other services: set a budget in AWS Budgets for them.
 
-## Estado
+## Status
 
-| Pieza | Estado |
+| Piece | Status |
 |---|---|
-| Auth, Data, Storage, rutas | Listas |
-| Modo Zulemom (voz, Polly, recordatorio) | Implementado, sin probar contra backend |
-| `voice-brain` | Reglas funcionales; Bedrock en TODO |
-| `speak`, `alexa-handler`, `parse-prescription` | Implementadas, sin probar |
-| `check-doses` | Implementada (genera dosis del día, MISSED a los 30 min y alerta); sin probar con datos reales |
-| `/hoy`, `/medicinas`, alertas y resumen en `/familia` | Vacías (TODO) |
-| Voces de la familia (grabar, MP3, reproducir en web y Alexa) | Implementado, sin probar contra AWS ni en un Echo |
-| Estante de Zulemom (sugerencias, anuncio, calificar) | Implementado, sin probar |
-| Libros libres LibriVox (buscar, agregar, retomar) | Implementado; encolado de capítulos y redirecciones de archive.org pendientes |
-| Resumen diario con minutos escuchados | Pendiente (el resumen no está cableado) |
-| Tele (rutinas de Alexa registradas, programa del día, "estoy aburrida") | Implementado, sin probar contra AWS ni con un Fire TV. La skill NO controla el Fire TV |
-| Telefonía (contestar con la voz, contactos, llamadas) | Prototipo detrás de `VITE_ENABLE_PHONE`; sin probar con Asterisk ni HT813 |
-| Recordatorios con Alexa Reminders | Fase 2, documentado |
+| Auth, Data, Storage, routes | Done |
+| Zulemom mode (voice, Polly, reminders) | Implemented, untested against the backend |
+| `voice-brain` | Working rules; Bedrock in TODO |
+| `speak`, `alexa-handler`, `parse-prescription` | Implemented, untested |
+| `check-doses` | Implemented (generates the day's doses, MISSED after 30 min and alerts); untested with real data |
+| `/hoy`, `/medicinas`, alerts and summary in `/familia` | Empty (TODO) |
+| Family voices (record, MP3, play on web and Alexa) | Implemented, untested against AWS or on an Echo |
+| Zulemom's bookshelf (suggestions, announcement, rating) | Implemented, untested |
+| LibriVox free books (search, add, resume) | Implemented; chapter enqueueing and archive.org redirects pending |
+| Daily summary with minutes listened | Pending (the summary is not wired) |
+| TV (registered Alexa routines, day's program, "estoy aburrida") | Implemented, untested against AWS or a Fire TV. The skill does NOT control the Fire TV |
+| Telephony (voice answering, contacts, calls) | Prototype behind `VITE_ENABLE_PHONE`; untested with Asterisk or the HT813 |
+| Alexa Reminders | Phase 2, documented |
 
-## Pasos manuales
+## Manual steps
 
-1. Instalar el Amplify skill en el AWS Agent Toolkit y capturar la prueba (ver `docs/AGENT_TOOLKIT_PROOF.md`).
-2. Credenciales AWS y región `us-east-1`; en una cuenta nueva, bootstrap de CDK desde la consola de Amplify.
-3. Bedrock > **Model access / Model catalog**: probar Nova Lite y Claude 3.5 Haiku (o el modelo que elijas) una vez en el playground. Algunos Claude piden un formulario de uso.
-4. Polly: comprobar que la voz neural es-MX (`Mia`) está disponible en la región.
-5. Conectar el repo de GitHub en Amplify Hosting (sección anterior).
-6. Alexa: crear la skill en developer.amazon.com, copiar su Skill ID a `ALEXA_SKILL_ID`, redeploy ([docs/ALEXA.md](docs/ALEXA.md)).
-7. Crear usuarios y asignarlos a los grupos `FAMILY` / `CAREGIVER` (Cognito), y crear el primer CareCircle y Elder.
-8. Presupuesto en AWS Budgets.
-9. Voces de la familia: dar permiso de micrófono al navegador en la tableta y en los teléfonos que graben (HTTPS requerido).
-10. Audible: comprar los libros en la cuenta de Amazon del Echo de Zulemom. La app no puede hacerlo ni comprobarlo.
-11. Alexa: después de actualizar `skill.json` (interfaz `AUDIO_PLAYER`) y el modelo, volver a guardar y construir la skill, y probar en un Echo real la reproducción de libros de archive.org.
-12. Revisar la licencia de cada libro libre antes de usarlo fuera de EE. UU.
-13. Telefonía (opcional): comprar el HT813, preparar la Pi con `telephony/`, crear el token en SSM y activar `VITE_ENABLE_PHONE=true`. Ver `docs/TELEPHONY.md` (incluye la lista de compras y el plan de pruebas).
-14. Tele: activar HDMI-CEC en la tele y en el Fire TV, crear las Rutinas en la app de Alexa y registrarlas en `/familia > Tele` con la misma frase (guía en `docs/TV.md`). Si la tele usa cable o Izzi con caja propia, probablemente no se pueda controlar.
+1. Install the Amplify skill in the AWS Agent Toolkit and capture the proof (see `docs/AGENT_TOOLKIT_PROOF.md`).
+2. AWS credentials and region `us-east-1`; on a new account, bootstrap CDK from the Amplify console.
+3. Bedrock > **Model access / Model catalog**: try Nova Lite and Claude 3.5 Haiku (or your chosen model) once in the playground. Some Claude models require a use form.
+4. Polly: check that the es-MX neural voice (`Mia`) is available in the region.
+5. Connect the GitHub repo in Amplify Hosting (previous section).
+6. Alexa: create the skill at developer.amazon.com, copy its Skill ID into `ALEXA_SKILL_ID`, redeploy ([docs/ALEXA.md](docs/ALEXA.md)).
+7. Create users and assign them to the `FAMILY` / `CAREGIVER` groups (Cognito), and create the first CareCircle and Elder.
+8. Set a budget in AWS Budgets.
+9. Family voices: grant microphone permission to the browser on the tablet and on the phones that record (HTTPS required).
+10. Audible: buy the books on the Amazon account of Zulemom's Echo. The app cannot do it or verify it.
+11. Alexa: after updating `skill.json` (the `AUDIO PLAYER` interface) and the model, save and rebuild the skill, and test archive.org book playback on a real Echo.
+12. Check the license of each free book before using it outside the US.
+13. Telephony (optional): buy the HT813, prepare the Pi with `telephony/`, create the token in SSM and enable `VITE_ENABLE_PHONE=true`. See `docs/TELEPHONY.md` (includes the shopping list and test plan).
+14. TV: enable HDMI-CEC on the TV and Fire TV, create the Routines in the Alexa app and register them in `/familia > Tele` with the same phrase (guide in `docs/TV.md`). If the TV uses cable or Izzi with its own box, it probably cannot be controlled.
 
-## Licencia
+## License
 
-Código original creado para el hackathon. El directorio `.kiro/skills/aws-amplify` es una copia del skill oficial de AWS (repo `aws/agent-toolkit-for-aws`) y conserva su licencia.
+Original code created for the hackathon. The `.kiro/skills/aws-amplify` directory is a copy of the official AWS skill (repo `aws/agent-toolkit-for-aws`) and keeps its license.
