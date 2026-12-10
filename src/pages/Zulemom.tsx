@@ -22,6 +22,8 @@ export default function Zulemom() {
   const [phase, setPhase] = useState<Phase>('idle');
   const [message, setMessage] = useState('Toque el botón y hable.');
   const [typed, setTyped] = useState('');
+  // Demo mode only: type phrases even when the browser can speak (handy for demos and recordings).
+  const [typing, setTyping] = useState(false);
   const unlocked = useRef(false); // el navegador solo permite audio tras un toque
   const announced = useRef(new Set<string>());
   const hasSpeech = useRef(createRecognition() !== null);
@@ -164,7 +166,7 @@ export default function Zulemom() {
           </button>
         )}
 
-        {hasSpeech.current ? (
+        {hasSpeech.current && !typing ? (
           <button type="button" className="z-talk" onClick={onTalk} disabled={busy}>
             {phase === 'listening' ? 'Escuchando' : phase === 'thinking' ? 'Pensando' : 'Hablar'}
           </button>
@@ -199,6 +201,11 @@ export default function Zulemom() {
       )}
       {elders.length === 0 && <p className="z-small">Aún no hay una persona registrada. Pida ayuda a su familia.</p>}
       {phoneEnabled && elderId && <IncomingCall elderId={elderId} />}
+      {__DEMO__ && hasSpeech.current && (
+        <button type="button" className="z-small z-toggle" onClick={() => setTyping((t) => !t)}>
+          {typing ? 'Usar la voz' : 'Escribir una frase'}
+        </button>
+      )}
       <Link className="z-exit" to="/familia">Salir</Link>
     </main>
   );
