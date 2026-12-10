@@ -8,7 +8,7 @@ import { runCheckDoses } from '../amplify/functions/check-doses/logic';
 import { respond } from '../amplify/functions/voice-brain/logic';
 import { phoneBridge } from '../amplify/functions/phone-bridge/logic';
 import { classifyCall } from '../amplify/functions/voice-brain/callIntent';
-import { hhmmMx, mxDayBounds, mxLocalToUtc, mxNow } from '../amplify/functions/shared/time';
+import { hhmmMx, longDateMx, mxDayBounds, mxLocalToUtc, mxNow } from '../amplify/functions/shared/time';
 import { createFakeClient } from './fake-data-client';
 import { presignGet } from '../amplify/functions/shared/s3';
 
@@ -48,6 +48,11 @@ async function main() {
   check('El día local de CDMX empieza a las 06:00 UTC', mxDayBounds('2026-12-08').start.toISOString() === '2026-12-08T06:00:00.000Z');
   check('05:59 UTC todavía es el día anterior en CDMX', mxNow(new Date('2026-12-09T05:59:00Z')).ymd === '2026-12-08');
   check('hhmmMx(01:00 UTC) = 19:00', hhmmMx(new Date('2026-12-09T01:00:00Z')) === '19:00');
+  // Fecha larga mostrada en /hoy: día, día de la semana y mes SIEMPRE en America/Mexico_City.
+  check('longDateMx(9-dic-2026 12:00 CDMX) = "miércoles, 9 de diciembre de 2026" (día y día de la semana correctos)', longDateMx(new Date('2026-12-09T18:00:00Z')) === 'miércoles, 9 de diciembre de 2026', longDateMx(new Date('2026-12-09T18:00:00Z')));
+  check('longDateMx(10-dic 05:59 UTC) sigue siendo el 9 de diciembre en CDMX (miércoles)', longDateMx(new Date('2026-12-10T05:59:00Z')) === 'miércoles, 9 de diciembre de 2026', longDateMx(new Date('2026-12-10T05:59:00Z')));
+  check('longDateMx(10-dic 06:00 UTC) ya es "jueves, 10 de diciembre de 2026" en CDMX', longDateMx(new Date('2026-12-10T06:00:00Z')) === 'jueves, 10 de diciembre de 2026', longDateMx(new Date('2026-12-10T06:00:00Z')));
+  check('mxNow(9-dic-2026 12:00 CDMX) dice weekday 3 (miércoles), no 4 (jueves)', mxNow(new Date('2026-12-09T18:00:00Z')).weekday === 3, String(mxNow(new Date('2026-12-09T18:00:00Z')).weekday));
 
   // 2. check-doses
   {

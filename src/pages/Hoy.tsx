@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { mxDayBounds, mxNow } from '../../amplify/functions/shared/time';
 import { getClient } from '../lib/client';
 import { useSession } from '../lib/session';
-import { formatTime, TZ } from '../lib/time';
+import { formatTime, longDate, TZ } from '../lib/time';
 import { membersOf } from '../lib/types';
 import { useElder } from '../lib/useElder';
 
@@ -84,6 +84,8 @@ export default function Hoy() {
   return (
     <section className="hoy" aria-labelledby="t-hoy">
       <h1 id="t-hoy">Hoy{elder ? `, ${elder.name}` : ''}</h1>
+      {/* La fecha se calcula en America/Mexico_City (longDate), no en la zona del navegador. */}
+      <p className="hoy-date">{longDate()}</p>
       {elders.length > 1 && (
         <label>
           Persona{' '}

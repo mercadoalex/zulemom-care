@@ -57,3 +57,13 @@ export function mxDayBounds(ymd: string): { start: Date; end: Date } {
   const next = new Date(Date.UTC(y, mo - 1, d + 1)).toISOString().slice(0, 10);
   return { start, end: mxLocalToUtc(next, '00:00') };
 }
+
+/**
+ * Fecha larga en español, SIEMPRE en la zona de la casa (America/Mexico_City), sin importar la zona
+ * del navegador o del servidor: "miércoles, 9 de diciembre de 2026". Nunca usar `toLocaleDateString`
+ * sin zona: cerca de medianoche daría el día (y el día de la semana) de otra zona.
+ */
+export function longDateMx(d: Date = new Date()): string {
+  const s = new Intl.DateTimeFormat('es-MX', { timeZone: TZ, weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(d);
+  return s.charAt(0).toLowerCase() + s.slice(1);
+}

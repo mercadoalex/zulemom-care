@@ -1,4 +1,4 @@
-import { TZ, hhmmMx, mxLocalToUtc, mxNow } from '../../amplify/functions/shared/time';
+import { TZ, hhmmMx, longDateMx, mxLocalToUtc, mxNow } from '../../amplify/functions/shared/time';
 
 /**
  * Hora de la casa en la web: se muestra y calcula en America/Mexico_City, se guarda en UTC.
@@ -16,6 +16,9 @@ export const hhmm = (d: Date = new Date()) => hhmmMx(d);
 
 /** Día de la semana 0 (domingo) a 6 en la zona de la casa. */
 export const weekday = (d: Date = new Date()) => mxNow(d).weekday;
+
+/** Fecha larga en la zona de la casa: "miércoles, 9 de diciembre de 2026". */
+export const longDate = (d: Date = new Date()) => longDateMx(d);
 
 /** Instante ISO (UTC) de la medianoche local de hoy en la zona de la casa. */
 export const startOfTodayIso = (now: Date = new Date()) => mxLocalToUtc(mxNow(now).ymd, '00:00').toISOString();
