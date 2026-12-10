@@ -7,6 +7,7 @@ const outputs = Object.values(found)[0] as Record<string, unknown> | undefined;
 
 export const backendConfigured = outputs !== undefined;
 
-if (outputs) {
+// Demo mode never talks to a backend, even if amplify_outputs.json exists.
+if (outputs && !__DEMO__) {
   Amplify.configure(outputs);
 }

@@ -1,11 +1,13 @@
+import { lazy, Suspense } from 'react';
 import { Authenticator } from '@aws-amplify/ui-react';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
-import Layout from './components/Layout';
-import Familia from './pages/Familia';
-import Hoy from './pages/Hoy';
-import Medicinas from './pages/Medicinas';
-import Zulemom from './pages/Zulemom';
+import { BrowserRouter } from 'react-router-dom';
+import AppRoutes from './AppRoutes';
 import { backendConfigured } from './lib/amplify';
+import { SessionContext } from './lib/session';
+
+// Demo mode (VITE_DEMO=true). __DEMO__ is a build-time constant: in a normal build this is `null`
+// and the dynamic import is dropped, so no demo code reaches the production bundle.
+const DemoRoot = __DEMO__ ? lazy(() => import('./demo/DemoRoot')) : null;
 
 function SetupNotice() {
   return (
@@ -13,30 +15,30 @@ function SetupNotice() {
       <h1>Falta configurar el backend</h1>
       <p>
         No existe <code>amplify_outputs.json</code>. Ejecuta <code>npx ampx sandbox</code> en otra terminal y
-        recarga. Ver README.
+        recarga, o prueba sin backend con <code>npm run dev:demo</code>. Ver README.
       </p>
     </main>
   );
 }
 
 export default function App() {
+  if (DemoRoot) {
+    return (
+      <Suspense fallback={<p className="setup">Cargando demo…</p>}>
+        <DemoRoot />
+      </Suspense>
+    );
+  }
   if (!backendConfigured) return <SetupNotice />;
 
   return (
     <Authenticator>
       {({ signOut, user }) => (
-        <BrowserRouter>
-          <Routes>
-            <Route path="zulemom" element={<Zulemom />} />
-            <Route element={<Layout onSignOut={signOut} email={user?.signInDetails?.loginId} />}>
-              <Route index element={<Navigate to="/hoy" replace />} />
-              <Route path="hoy" element={<Hoy />} />
-              <Route path="familia" element={<Familia />} />
-              <Route path="medicinas" element={<Medicinas />} />
-              <Route path="*" element={<Navigate to="/hoy" replace />} />
-            </Route>
-          </Routes>
-        </BrowserRouter>
+        <SessionContext.Provider value={{ displayName: user?.signInDetails?.loginId, signOut }}>
+          <BrowserRouter>
+            <AppRoutes />
+          </BrowserRouter>
+        </SessionContext.Provider>
       )}
     </Authenticator>
   );

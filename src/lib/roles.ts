@@ -1,12 +1,15 @@
 import { useEffect, useState } from 'react';
 import { fetchAuthSession } from 'aws-amplify/auth';
+import { useSession } from './session';
 
 export type Role = 'FAMILY' | 'CAREGIVER' | 'NONE';
 
-/** Lee el grupo de Cognito del usuario (FAMILY tiene prioridad si pertenece a ambos). */
+/** Reads the user's Cognito group (FAMILY wins if the user is in both). Demo mode: the chosen role. */
 export function useRole(): Role | undefined {
+  const fixed = useSession().role;
   const [role, setRole] = useState<Role>();
   useEffect(() => {
+    if (fixed) return;
     let active = true;
     fetchAuthSession()
       .then((session) => {
@@ -17,6 +20,6 @@ export function useRole(): Role | undefined {
     return () => {
       active = false;
     };
-  }, []);
-  return role;
+  }, [fixed]);
+  return fixed ?? role;
 }

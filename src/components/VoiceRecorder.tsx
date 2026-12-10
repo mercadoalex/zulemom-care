@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { uploadData } from 'aws-amplify/storage';
 import { getClient } from '../lib/client';
+import { uploadUserFile } from '../lib/storage';
 import { MAX_SECONDS, toMp3 } from '../lib/audio';
 import { membersOf, type ElderLite } from '../lib/types';
 import { playUrl } from '../lib/voice';
@@ -81,11 +81,7 @@ export default function VoiceRecorder({ elder }: { elder: ElderLite }) {
     try {
       const mp3 = await toMp3(blob);
       const file = `${crypto.randomUUID()}.mp3`;
-      const { path } = await uploadData({
-        path: ({ identityId }) => `family-voices/${identityId}/${file}`,
-        data: mp3.blob,
-        options: { contentType: 'audio/mpeg' },
-      }).result;
+      const path = await uploadUserFile('family-voices', file, mp3.blob, 'audio/mpeg');
       const { errors } = await client.models.FamilyVoice.create({
         ...membersOf(elder),
         title: `Mensaje de ${name.trim()}`,

@@ -1,5 +1,6 @@
 import { NavLink, Outlet } from 'react-router-dom';
 import { useRole } from '../lib/roles';
+import { useSession } from '../lib/session';
 
 const links = [
   { to: '/hoy', label: 'Hoy' },
@@ -10,10 +11,9 @@ const links = [
 
 const roleLabel = { FAMILY: 'Familia', CAREGIVER: 'Cuidador/a', NONE: 'Sin rol asignado' } as const;
 
-type Props = { onSignOut?: () => void; email?: string };
-
-export default function Layout({ onSignOut, email }: Props) {
+export default function Layout() {
   const role = useRole();
+  const { displayName, signOut } = useSession();
   return (
     <>
       <a className="skip-link" href="#contenido">
@@ -34,9 +34,9 @@ export default function Layout({ onSignOut, email }: Props) {
         </nav>
         <div className="session">
           {role && <span className="role">{roleLabel[role]}</span>}
-          {email && <span className="email">{email}</span>}
-          {onSignOut && (
-            <button type="button" className="btn btn-secondary" onClick={onSignOut}>
+          {displayName && <span className="email">{displayName}</span>}
+          {signOut && (
+            <button type="button" className="btn btn-secondary" onClick={signOut}>
               Salir
             </button>
           )}
