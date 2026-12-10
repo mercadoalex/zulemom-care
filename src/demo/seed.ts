@@ -83,9 +83,12 @@ export async function seedDemo(store: Store, client: DataClient, now = new Date(
   put('DoseEvent', { ...e, medicationId: vitD.id, scheduledAt: mxLocalToUtc(ymd, hh(minutes - 40)).toISOString(), status: 'TAKEN', recordedBy: memberIds[DEMO_USERS.GABY.displayName], recordedAt: ago(35) });
 
   // Today's care logs.
-  put('CareLog', { ...e, type: 'MEAL', value: 'yes', note: 'Comió avena con plátano.', recordedBy: memberIds[DEMO_USERS.ROSA.displayName], createdAt: ago(180) });
-  put('CareLog', { ...e, type: 'WATER', value: 'yes', note: 'Un vaso de agua.', recordedBy: memberIds[DEMO_USERS.ROSA.displayName], createdAt: ago(90) });
-  put('CareLog', { ...e, type: 'MOOD', value: 'contenta', note: 'Platicó con Rosa y se rió.', recordedBy: memberIds[DEMO_USERS.GABY.displayName], createdAt: ago(60) });
+  put('CareLog', { ...e, type: 'MEAL', value: 'yes', rating: 'BIEN', mealMoment: 'DESAYUNO', text: 'avena con plátano', recordedBy: memberIds[DEMO_USERS.ROSA.displayName], recordedAt: ago(180), createdAt: ago(180) });
+  put('CareLog', { ...e, type: 'LIQUID', value: 'agua', liquidType: 'AGUA', amount: 'VASO', recordedBy: memberIds[DEMO_USERS.ROSA.displayName], recordedAt: ago(90), createdAt: ago(90) });
+  put('CareLog', { ...e, type: 'LIQUID', value: 'glucerna', liquidType: 'GLUCERNA', amount: 'LATA', recordedBy: memberIds[DEMO_USERS.ROSA.displayName], recordedAt: ago(75), createdAt: ago(75) });
+  put('CareLog', { ...e, type: 'MOOD', value: 'contenta', moodValue: 'CONTENTA', text: 'Platicó con Rosa y se rió.', recordedBy: memberIds[DEMO_USERS.GABY.displayName], recordedAt: ago(60), createdAt: ago(60) });
+  put('CareLog', { ...e, type: 'MOOD', value: 'dolor', moodValue: 'DOLOR', painLocation: 'CABEZA', painIntensity: 'POCO', recordedBy: memberIds[DEMO_USERS.ROSA.displayName], recordedAt: ago(45), createdAt: ago(45) });
+  put('CareLog', { ...e, type: 'WATER', value: 'yes', note: 'Un vaso de agua.', recordedBy: memberIds[DEMO_USERS.ROSA.displayName], createdAt: ago(300) }); // registro viejo, sin campos nuevos
 
   put('Alert', { ...e, severity: 'DECISION', reason: `${nm} no quiso tomar su vitamina ayer en la noche. ¿Le preguntamos al médico si se puede cambiar de horario?`, resolved: false, createdAt: ago(240) });
   put('Alert', { ...e, severity: 'INFO', reason: `A ${nm} le gustó "Como agua para chocolate". Quizá quieran sugerirle otro libro de Laura Esquivel.`, resolved: false, createdAt: ago(30) });

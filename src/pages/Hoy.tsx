@@ -7,15 +7,15 @@ import { formatTime, hhmm, longDate, TZ } from '../lib/time';
 import { doseToItem, itemStatus, nowIndex, nowLabel, sortTimeline, tvToItem, type TimelineItem } from '../lib/timeline';
 import { elderAge, elderName, membersOf } from '../lib/types';
 import { useElder } from '../lib/useElder';
+import QuickLog from '../components/QuickLog';
+import { PAIN_INTENSITIES, PAIN_LOCATIONS, logLabel, painSeverity, type QuickLogFields } from '../../amplify/functions/shared/quicklog';
 
 type Dose = { id: string; medicationId: string; scheduledAt: string; status?: string | null; recordedBy?: string | null; recordedAt?: string | null };
 type Med = { id: string; name: string; dose?: string | null };
 type Tv = { id: string; phrase: string; description?: string | null; scheduledTime?: string | null; daysOfWeek?: (number | null)[] | null; active?: boolean | null };
-type Log = { id: string; type?: string | null; value?: string | null; note?: string | null; recordedBy?: string | null; createdAt: string };
+type Log = Omit<QuickLogFields, 'type'> & { id: string; type?: string | null; recordedBy?: string | null; recordedAt?: string | null; createdAt: string };
 
 const DOSE_STATUS: Record<string, string> = { PENDING: 'Pendiente', TAKEN: 'Tomada', REFUSED: 'Rechazada', MISSED: 'No se registró' };
-const LOG_LABEL: Record<string, string> = { MEAL: 'Comida', WATER: 'Agua', MOOD: 'Ánimo', SYMPTOM: 'Síntoma', NOTE: 'Nota' };
-const MOODS = ['Contenta', 'Tranquila', 'Triste', 'Inquieta'];
 
 /** Caregiver mode: today's doses with big buttons, quick logs and today's log list. Light theme. */
 export default function Hoy() {
@@ -112,8 +112,22 @@ export default function Hoy() {
   const undoDose = (dose: Dose) =>
     run(() => client.models.DoseEvent.update({ id: dose.id, status: 'PENDING', recordedBy: null, recordedAt: null }), 'Registro deshecho: la toma vuelve a pendiente.');
 
-  const addLog = (type: 'MEAL' | 'WATER' | 'MOOD', value: string, note: string, done: string) =>
-    run(() => client.models.CareLog.create({ ...membersOf(elder!), type, value, note, recordedBy: recorder }), done);
+  const saveQuick = (f: QuickLogFields) =>
+    run(async () => {
+      const res = await client.models.CareLog.create({ ...membersOf(elder!), ...f, type: f.type as 'MEAL', recordedBy: recorder, recordedAt: new Date().toISOString() } as never);
+      // Same rule as the voice assistant: chest pain or "Mucho" is urgent; any other pain needs a family decision.
+      if (f.moodValue === 'DOLOR' && !res.errors?.length && elder) {
+        const where = PAIN_LOCATIONS.find(([k]) => k === f.painLocation)?.[1].toLowerCase() ?? 'una zona';
+        const how = f.painIntensity ? ` (${PAIN_INTENSITIES.find(([k]) => k === f.painIntensity)?.[1].toLowerCase()})` : '';
+        await client.models.Alert.create({
+          ...membersOf(elder),
+          severity: painSeverity({ location: f.painLocation, intensity: f.painIntensity, text: f.text }),
+          reason: `${eName} tiene dolor en ${where}${how}${f.text ? `: ${f.text}` : ''} (registró ${who}).`,
+          resolved: false,
+        });
+      }
+      return res;
+    }, f.moodValue === 'DOLOR' ? 'Anotado. Se avisó a la familia.' : 'Anotado.');
 
   if (loaded && !elder) {
     return (
@@ -208,32 +222,15 @@ export default function Hoy() {
       {pending.length > 0 && <p>{pending.length === 1 ? 'Queda 1 toma pendiente.' : `Quedan ${pending.length} tomas pendientes.`}</p>}
 
       <h2>Registro rápido</h2>
-      <div className="quick-grid">
-        <button type="button" className="big-btn" disabled={busy || !elder} onClick={() => void addLog('MEAL', 'yes', 'Comió', 'Anotado: comió.')}>
-          Comió
-        </button>
-        <button type="button" className="big-btn" disabled={busy || !elder} onClick={() => void addLog('WATER', 'yes', 'Un vaso de agua', 'Anotado: tomó agua.')}>
-          Agua
-        </button>
-      </div>
-      <fieldset className="mood">
-        <legend>Ánimo</legend>
-        <div className="quick-grid">
-          {MOODS.map((m) => (
-            <button key={m} type="button" className="big-btn" disabled={busy || !elder} onClick={() => void addLog('MOOD', m.toLowerCase(), m, `Anotado: ánimo ${m.toLowerCase()}.`)}>
-              {m}
-            </button>
-          ))}
-        </div>
-      </fieldset>
+      <QuickLog disabled={busy || !elder} onSave={saveQuick} />
 
       <h2>Registros de hoy</h2>
       {logs.length === 0 && <p className="empty">Todavía no hay registros hoy.</p>}
       <ul className="log-list">
         {logs.map((l) => (
           <li key={l.id}>
-            <strong>{formatTime(l.createdAt)}</strong> {LOG_LABEL[l.type ?? 'NOTE']}: {l.note ?? l.value}
-            {l.recordedBy ? ` · ${attributionLabel(l.recordedBy, l.createdAt, names, eName)}` : ''}
+            <strong>{formatTime(l.createdAt)}</strong> {logLabel({ ...l, type: (l.type ?? 'NOTE') as QuickLogFields['type'] })}
+            {l.recordedBy ? ` · ${attributionLabel(l.recordedBy, l.recordedAt ?? l.createdAt, names, eName)}` : ''}
           </li>
         ))}
       </ul>

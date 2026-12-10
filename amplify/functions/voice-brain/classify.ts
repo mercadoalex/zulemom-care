@@ -11,7 +11,8 @@ export const normalize = (s: string) =>
 
 const HELP = /\b(ayuda|auxilio|socorro)\b|llama(r|le)? a (mi |la )?(familia|hij[oa]s?|nieto|nieta|cuidador)|quiero hablar con (mi )?(familia|hij)/;
 const REFUSE = /no (quiero|me quiero|voy a|me voy a) (tomar|la pastilla|la medicina)|no quiero (la |mi )?(pastilla|medicina|medicamento)|no la quiero/;
-const WATER = /(tome|bebi|me tome) (un |otro )?(vaso de )?agua|ya tome agua|ya bebi/;
+const WATER = /(tome|bebi|me tome) (un |otro )?(vaso de )?agua|ya tome agua|ya bebi|glucerna/;
+const MOOD = /\bestoy (muy |un poco )?(contenta|tranquila|triste|inquieta)\b/;
 const CONFIRM = /(ya (me )?(la )?tome|tome mi (pastilla|medicina)|ya (me )?tome (la|mi)|ya me la tome)/;
 const MEAL = /(ya )?(comi|desayune|almorce|cene|merende)\b|acabo de comer/;
 const ASK = /^¿|\?$|que (pastilla|medicina) me toca|cuando me toca|me toca|como voy|que me falta/;
@@ -51,6 +52,7 @@ export function classify(utterance: string): Intent {
   if (CONFIRM.test(t) && !MEAL.test(t)) return 'CONFIRM_DOSE';
   if (MEAL.test(t)) return 'LOG_MEAL';
   if (SYMPTOM.test(t)) return 'REPORT_SYMPTOM';
+  if (MOOD.test(t)) return 'LOG_MOOD';
   return 'SMALL_TALK';
 }
 

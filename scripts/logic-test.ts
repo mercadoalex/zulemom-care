@@ -11,6 +11,7 @@ import { classifyCall } from '../amplify/functions/voice-brain/callIntent';
 import { hhmmMx, longDateMx, mxDayBounds, mxLocalToUtc, mxNow } from '../amplify/functions/shared/time';
 import { doseToItem, itemStatus, minutesFromIso, nowIndex, nowLabel, sortTimeline, tvToItem, type TimelineItem } from '../src/lib/timeline';
 import { attributionLabel, canUndo } from '../src/lib/attribution';
+import { logLabel, mealMomentFor, painSeverity, parseQuickLog } from '../amplify/functions/shared/quicklog';
 import { createFakeClient } from './fake-data-client';
 import { presignGet } from '../amplify/functions/shared/s3';
 
@@ -261,6 +262,32 @@ async function main() {
     check('deshacer: justo a los 10 min sí; a los 11 no', canUndo(rec(10), 'm-gaby', now) && !canUndo(rec(11), 'm-gaby', now));
     check('deshacer: otra persona, voz o sin sesión no pueden', !canUndo(rec(1), 'm-rosa', now) && !canUndo(rec(1, 'voz'), 'm-gaby', now) && !canUndo(rec(1), undefined, now));
     check('deshacer: solo TAKEN/REFUSED', !canUndo(rec(1, 'm-gaby', 'PENDING'), 'm-gaby', now) && canUndo(rec(1, 'm-gaby', 'REFUSED'), 'm-gaby', now));
+  }
+
+  {
+    // Registro rápido: severidad de dolor, momento de comida, etiquetas y frases de voz.
+    check('dolor de pecho => URGENT', painSeverity({ location: 'PECHO' }) === 'URGENT');
+    check('dolor con intensidad Mucho => URGENT', painSeverity({ location: 'CABEZA', intensity: 'MUCHO' }) === 'URGENT');
+    check('dolor de cabeza/otro => DECISION', painSeverity({ location: 'CABEZA', intensity: 'POCO' }) === 'DECISION' && painSeverity({ location: 'OTRO', text: 'en el dedo' }) === 'DECISION');
+    check('dolor "Otro" que dice pecho en el texto => URGENT (misma regla que voz)', painSeverity({ location: 'OTRO', text: 'dolor en el pecho' }) === 'URGENT');
+    const m = (h: number, min = 0) => mealMomentFor(h * 60 + min);
+    check('momento de comida por hora CDMX', m(5) === 'DESAYUNO' && m(10, 59) === 'DESAYUNO' && m(11) === 'COMIDA' && m(16, 59) === 'COMIDA' && m(17) === 'CENA' && m(20, 59) === 'CENA' && m(21) === 'COLACION' && m(2) === 'COLACION');
+    check('etiqueta: comida con texto', logLabel({ type: 'MEAL', rating: 'BIEN', mealMoment: 'COMIDA', text: 'sopa y arroz' }) === 'Comida: Bien — sopa y arroz', logLabel({ type: 'MEAL', rating: 'BIEN', mealMoment: 'COMIDA', text: 'sopa y arroz' }));
+    check('etiqueta: desayuno sin texto, No comió', logLabel({ type: 'MEAL', rating: 'NO_COMIO', mealMoment: 'DESAYUNO' }) === 'Desayuno: No comió');
+    check('etiqueta: Glucerna con cantidad; Otro usa el texto', logLabel({ type: 'LIQUID', liquidType: 'GLUCERNA', amount: 'LATA' }) === 'Líquido: Glucerna, 1 lata/botella' && logLabel({ type: 'LIQUID', liquidType: 'OTRO', text: 'atole' }) === 'Líquido: atole');
+    check('etiqueta: ánimo y dolor', logLabel({ type: 'MOOD', moodValue: 'TRISTE' }) === 'Ánimo: Triste' && logLabel({ type: 'MOOD', moodValue: 'DOLOR', painLocation: 'PECHO', painIntensity: 'MUCHO' }) === 'Ánimo: Con dolor (Pecho, mucho)');
+    check('etiqueta: registros viejos', logLabel({ type: 'WATER', note: 'Un vaso de agua.' }) === 'Agua: Un vaso de agua.' && logLabel({ type: 'MEAL', value: 'yes', note: 'Comió' }) === 'Comida: Comió');
+    check('voz: "ya comí bien"', JSON.stringify([parseQuickLog('ya comí bien', 13 * 60)?.type, parseQuickLog('ya comí bien', 13 * 60)?.rating, parseQuickLog('ya comí bien', 13 * 60)?.mealMoment]) === '["MEAL","BIEN","COMIDA"]');
+    check('voz: "me tomé una Glucerna"', parseQuickLog('me tomé una Glucerna')?.liquidType === 'GLUCERNA');
+    check('voz: "estoy triste" y "me duele la cabeza"', parseQuickLog('estoy triste')?.moodValue === 'TRISTE' && parseQuickLog('me duele la cabeza')?.painLocation === 'CABEZA');
+    const { db, elder } = world();
+    await say(db, elder.id as string, 'me tomé una Glucerna');
+    await say(db, elder.id as string, 'estoy triste');
+    await say(db, elder.id as string, 'ya comí bien');
+    await say(db, elder.id as string, 'me duele la cabeza');
+    const logs = db.rows('CareLog');
+    check('voz: se guardan LIQUID/GLUCERNA, MOOD/TRISTE, MEAL/BIEN y dolor de cabeza con recordedBy "voz"',
+      logs.some((l) => l.type === 'LIQUID' && l.liquidType === 'GLUCERNA') && logs.some((l) => l.moodValue === 'TRISTE') && logs.some((l) => l.type === 'MEAL' && l.rating === 'BIEN') && logs.some((l) => l.painLocation === 'CABEZA') && logs.every((l) => l.recordedBy === 'voz'), JSON.stringify(logs));
   }
 
   console.log(`\n${pass} PASS, ${fail} FAIL`);

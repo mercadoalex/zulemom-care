@@ -161,10 +161,21 @@ const schema = a
       .model({
         careCircleId: a.id().required(),
         elderId: a.id().required(),
-        type: a.enum(['MEAL', 'WATER', 'MOOD', 'SYMPTOM', 'NOTE']),
+        // WATER queda por compatibilidad con registros viejos; LIQUID lo reemplaza.
+        type: a.enum(['MEAL', 'WATER', 'LIQUID', 'MOOD', 'SYMPTOM', 'NOTE']),
         value: a.string(),
         note: a.string(),
+        // Registro rápido estructurado (todos opcionales). Valores: ver amplify/functions/shared/quicklog.ts.
+        rating: a.string(), // MUY_BIEN | BIEN | MAL | NO_COMIO
+        mealMoment: a.string(), // DESAYUNO | COMIDA | CENA | COLACION
+        liquidType: a.string(), // AGUA | CAFE | REFRESCO | GLUCERNA | OTRO
+        amount: a.string(), // MEDIO_VASO | VASO | TAZA | LATA
+        moodValue: a.string(), // CONTENTA | TRANQUILA | TRISTE | INQUIETA | DOLOR | OTRO
+        painLocation: a.string(), // CABEZA | PECHO | ESTOMAGO | ESPALDA | PIERNAS | OTRO
+        painIntensity: a.string(), // POCO | REGULAR | MUCHO
+        text: a.string(),
         recordedBy: a.string(),
+        recordedAt: a.datetime(),
         // createdAt lo genera Amplify automáticamente en todos los modelos.
         ...membersCreate,
       })

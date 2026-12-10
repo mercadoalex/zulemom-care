@@ -6,6 +6,7 @@ import { ALARM, SYMPTOM, classify, extractVoiceFilter, isDislike, normalize } fr
 import { assertMember } from '../shared/auth';
 import { elderDisplayName } from '../shared/elder';
 import { hhmmMx } from '../shared/time';
+import { parseQuickLog, type QuickLogFields } from '../shared/quicklog';
 import { alexaPhrase, programLabel, spokenTime, todaysProgram, upcoming } from '../shared/tv';
 import { must } from '../shared/data';
 import { INTENTS } from './types';
@@ -53,13 +54,24 @@ export const respond = async (
   const first = elderDisplayName(elder);
   const shown = first;
 
-  const logCare = async (type: 'MEAL' | 'WATER' | 'MOOD' | 'SYMPTOM' | 'NOTE', value: string) => {
+  const logCare = async (type: 'MEAL' | 'WATER' | 'LIQUID' | 'MOOD' | 'SYMPTOM' | 'NOTE', value: string) => {
+    // Si la frase se entiende, se guarda con la estructura del registro rápido; si no, como antes.
+    const parsed = parseQuickLog(utterance);
+    const s: Partial<QuickLogFields> = parsed && (parsed.type === type || (type === 'SYMPTOM' && parsed.moodValue === 'DOLOR') || (type === 'WATER' && parsed.type === 'LIQUID')) ? parsed : {};
     const { data } = await client.models.CareLog.create({
       careCircleId: elder.careCircleId,
       elderId: elder.id,
-      type,
-      value,
+      type: (s.type ?? type) as 'MEAL',
+      value: s.moodValue ?? s.liquidType ?? value,
       note: utterance,
+      rating: s.rating,
+      mealMoment: s.mealMoment,
+      liquidType: s.liquidType,
+      amount: s.amount,
+      moodValue: s.moodValue,
+      painLocation: s.painLocation,
+      painIntensity: s.painIntensity,
+      recordedAt: new Date().toISOString(),
       recordedBy: who,
       familyMembers: elder.familyMembers,
       caregiverMembers: elder.caregiverMembers,
@@ -120,10 +132,17 @@ export const respond = async (
       await logCare('MEAL', 'yes');
       replyText = `Qué bueno, ${first}. Ya anoté que comió.`;
       break;
-    case 'LOG_WATER':
+    case 'LOG_WATER': {
       await logCare('WATER', 'yes');
-      replyText = 'Muy bien. Ya anoté que tomó agua.';
+      replyText = parseQuickLog(utterance)?.liquidType === 'GLUCERNA' ? 'Muy bien. Ya anoté que tomó su Glucerna.' : 'Muy bien. Ya anoté que tomó agua.';
       break;
+    }
+    case 'LOG_MOOD': {
+      const m = parseQuickLog(utterance)?.moodValue ?? 'OTRO';
+      await logCare('MOOD', m.toLowerCase());
+      replyText = m === 'TRISTE' || m === 'INQUIETA' ? `Lo siento, ${first}. Ya le conté a su familia cómo se siente.` : `Qué bueno, ${first}. Ya anoté cómo se siente.`;
+      break;
+    }
     case 'REPORT_SYMPTOM': {
       const urgent = ALARM.test(normalize(utterance));
       await logCare('SYMPTOM', utterance);
@@ -144,7 +163,7 @@ export const respond = async (
         { elderId: elder.id },
         { filter: { createdAt: { ge: since }, type: { eq: 'MEAL' } } },
       );
-      const ate = logs.length > 0 ? 'Sí, ya comió hoy.' : 'Todavía no anoto que haya comido.';
+      const ate = logs.some((l) => l.rating !== 'NO_COMIO') ? 'Sí, ya comió hoy.' : 'Todavía no anoto que haya comido.';
       const pill = next
         ? `Le toca ${await medName(next.medicationId)} a ${spokenTime(hhmmMx(new Date(next.scheduledAt)))}.`
         : 'No tiene pastillas pendientes por ahora.';

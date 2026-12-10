@@ -149,3 +149,11 @@ h2 { margin-top: 2rem; }
 .cfg-contact label { display: flex; flex-direction: column; gap: 0.25rem; font-weight: 600; }
 .cfg-contact input { min-height: 44px; padding: 0.35rem 0.5rem; border: 2px solid var(--fg); border-radius: 8px; font: inherit; }
 .hoy-age { margin: 0 0 0.5rem; font-weight: 700; }
+
+/* Registro rápido */
+.quicklog fieldset { margin: 0 0 1rem; }
+.quick-panel { margin-top: 0.75rem; display: grid; gap: 0.75rem; }
+.quick-text { display: grid; gap: 0.25rem; }
+.quick-text-row { display: flex; gap: 0.5rem; }
+.quick-text-row input { flex: 1; min-height: 44px; font-size: 1rem; }
+.quicklog .big-btn.selected { outline: 3px solid currentColor; }

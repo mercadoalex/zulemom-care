@@ -5,6 +5,7 @@ export type Intent =
   | 'REFUSE_DOSE'
   | 'LOG_MEAL'
   | 'LOG_WATER'
+  | 'LOG_MOOD'
   | 'REPORT_SYMPTOM'
   | 'ASK_STATUS'
   | 'CALL_FAMILY'
@@ -24,6 +25,7 @@ export const INTENTS: readonly Intent[] = [
   'REFUSE_DOSE',
   'LOG_MEAL',
   'LOG_WATER',
+  'LOG_MOOD',
   'REPORT_SYMPTOM',
   'ASK_STATUS',
   'CALL_FAMILY',
