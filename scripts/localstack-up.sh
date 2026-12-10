@@ -6,6 +6,7 @@
 #   scripts/localstack-up.sh            # arranca, informa y hace bootstrap de CDK
 #   scripts/localstack-up.sh --deploy   # además: npx ampx sandbox --once --identifier local (solo si no hay bloqueos; FORCE=1 lo intenta igual)
 #   scripts/localstack-up.sh --down     # detiene LocalStack
+#   scripts/localstack-up.sh --fresh-license   # descarta la licencia guardada y pide una nueva (úselo después de cambiar el token)
 # Códigos de salida: 0 = listo, 2 = no se pudo arrancar, 3 = la licencia no cubre servicios obligatorios.
 set -uo pipefail
 cd "$(dirname "$0")/.."
@@ -14,6 +15,19 @@ source scripts/localstack-env.sh
 LS=http://localhost:4566
 
 if [ "${1:-}" = "--down" ]; then localstack stop; exit 0; fi
+
+# Una variable de entorno LOCALSTACK_AUTH_TOKEN TIENE PRIORIDAD sobre ~/.localstack/auth.json (comprobado).
+# Se avisa porque es la causa más común de seguir usando un token viejo después de `localstack auth set-token`.
+if [ -n "${LOCALSTACK_AUTH_TOKEN:-}" ] && [ -f "$HOME/.localstack/auth.json" ]; then
+  echo "ATENCIÓN: LOCALSTACK_AUTH_TOKEN (termina en ...${LOCALSTACK_AUTH_TOKEN: -4}) está definida y anula ~/.localstack/auth.json."
+  echo "          Si quiere usar el token de auth.json: unset LOCALSTACK_AUTH_TOKEN y quítela de ~/.zshrc, ~/.zprofile o su CI."
+fi
+
+if [ "${1:-}" = "--fresh-license" ]; then
+  localstack stop >/dev/null 2>&1 || true
+  rm -f "$HOME/Library/Caches/localstack-cli/license.json"   # caché de licencia: se regenera al arrancar
+  echo "Licencia guardada descartada; se pedirá una nueva al arrancar."
+fi
 
 command -v docker >/dev/null && docker info >/dev/null 2>&1 || { echo "Docker no está corriendo."; exit 2; }
 command -v localstack >/dev/null || { echo "Falta el CLI de LocalStack (brew install localstack/tap/localstack-cli)."; exit 2; }

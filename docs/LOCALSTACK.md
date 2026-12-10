@@ -36,9 +36,10 @@ Lo más probable es que `ls-…4d0c` sea un token de otra cuenta, o de una cuent
 Cómo corregirlo, en este orden:
 1. Entre a https://app.localstack.cloud con la cuenta que tiene el plan Ultimate. Confirme en la sección de suscripción o licencias que el plan sea Ultimate. En planes de equipo, la licencia se asigna a cada usuario: compruebe que su usuario tenga una asignada.
 2. En **Auth Tokens** copie el token de esa cuenta.
-3. Guárdelo: `localstack auth set-token <TOKEN>` (reescribe `~/.localstack/auth.json`). Si usa la variable de entorno `LOCALSTACK_AUTH_TOKEN`, bórrela o ponga el token nuevo. Compruebe que no quede un token viejo en `~/.zshrc` ni en variables de CI.
-4. Borre la licencia guardada: `rm ~/Library/Caches/localstack-cli/license.json` y reinicie: `scripts/localstack-up.sh --down && scripts/localstack-up.sh`.
-5. `scripts/localstack-up.sh` imprime la fuente del token (últimos 4 caracteres), el plan y el sondeo por servicio. Debe mostrar AppSync, Cognito y Bedrock como `OK`. También sirve `localstack license info`.
+3. Guárdelo en su terminal: `localstack auth set-token <TOKEN>` (reescribe `~/.localstack/auth.json`).
+4. Fuentes que podrían anularlo. **Una variable de entorno `LOCALSTACK_AUTH_TOKEN` tiene prioridad sobre `auth.json`** (se comprobó con un valor ficticio). En este equipo no hay ninguna definida: se revisaron `~/.zshrc`, `~/.zprofile`, `~/.zshenv`, `~/.profile`, `/etc/zprofile`, `/etc/zshrc`, `/etc/profile`, `launchctl`, direnv y los `.env` del proyecto. Si en su terminal `echo ${LOCALSTACK_AUTH_TOKEN:+definida}` imprime `definida`, ejecute `unset LOCALSTACK_AUTH_TOKEN` y quite la línea de donde se exporta (el archivo de shell, su CI o un administrador de secretos). No hay perfiles de `localstack -p` en `~/.localstack` ni docker-compose con token.
+5. Descarte la licencia guardada y reinicie: `scripts/localstack-up.sh --fresh-license`.
+6. `scripts/localstack-up.sh` imprime la fuente del token (últimos 4 caracteres), el plan y el sondeo por servicio. Debe mostrar AppSync, Cognito y Bedrock como `OK`. También sirve `localstack license info`.
 
 Hasta entonces no se puede continuar con `scripts/localstack-up.sh --deploy`.
 
