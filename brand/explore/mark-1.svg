@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Zulemom Care mark 1">
+  <title>Zulemom Care mark 1</title>
+  
+  <path d="M133.9 99.8 A190 170 0 0 0 256.0 400.0" fill="none" stroke="#E8684A" stroke-width="52" stroke-linecap="round"/>
+  <circle cx="133.9" cy="99.8" r="40.6" fill="#E8684A"/>
+  <path d="M378.1 99.8 A190 170 0 0 1 256.0 400.0" fill="none" stroke="#E8684A" stroke-width="52" stroke-linecap="round"/>
+  <circle cx="378.1" cy="99.8" r="40.6" fill="#E8684A"/>
+  <path d="M256 461.76 C176.64 410.56 202.24 354.24 256 392.64 C309.76 354.24 335.36 410.56 256 461.76Z" fill="#F5C242" stroke="#1F2A44" stroke-width="14" stroke-linejoin="round"/>
+</svg>
