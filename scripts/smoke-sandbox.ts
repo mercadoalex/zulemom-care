@@ -25,6 +25,7 @@ import {
 } from '@aws-sdk/client-cognito-identity-provider';
 import type { Schema } from '../amplify/data/resource';
 import { hhmmMx, mxLocalToUtc, mxNow } from '../amplify/functions/shared/time';
+import { cognitoBlockedByIamDirective, runIamPath } from './smoke-localstack-iam';
 
 const TARGET = process.env.TARGET ?? process.env.ZULEMOM_TARGET ?? 'aws';
 const LOCAL = TARGET === 'localstack';
@@ -126,6 +127,33 @@ async function main() {
   users.family.id = await login(users.family.email); // sesión actual: FAMILY
   const F = [users.family.id];
   const C = [users.caregiver.id];
+
+  // LocalStack: its AppSync rejects Cognito JWTs on @aws_iam fields (every field here). Detect it,
+  // mark every Cognito-path test SKIP with the reason, and run the IAM path instead.
+  if (LOCAL) {
+    const idToken = (await fetchAuthSession()).tokens!.idToken!.toString();
+    const probe = await cognitoBlockedByIamDirective(outputs.data.url, idToken);
+    if (probe.blocked) {
+      const why = `LocalStack AppSync rejects a Cognito JWT on fields that also carry @aws_iam (${probe.detail.slice(0, 60)}…). Real AppSync accepts it. See docs/LOCALSTACK.md.`;
+      for (const name of [
+        'FAMILY creates CareCircle, Elder and Medication (Cognito)',
+        'check-doses dose visible to FAMILY (Cognito)',
+        'voiceBrain from the tablet as CAREGIVER (Cognito)',
+        'CAREGIVER cannot change familyMembers (DoseEvent)',
+        'CAREGIVER cannot change caregiverMembers (DoseEvent)',
+        'CAREGIVER cannot change scheduledAt (DoseEvent)',
+        'CAREGIVER cannot create a CareCircle',
+        'CAREGIVER cannot change title or familyMembers (FamilyVoice)',
+        'Positive control: CAREGIVER can edit note (DoseEvent) and playCount (FamilyVoice)',
+        'Positive control: FAMILY can change familyMembers',
+        'resolveCaller and logCall from the tablet (Cognito)',
+        'Bedrock dailySummary (AppSync generation route)',
+      ]) record(name, 'SKIP', why);
+      await runIamPath(outputs, record);
+      record('speak (Polly es-MX)', 'SKIP', 'LocalStack does not support Polly in any edition; validated only on real AWS.');
+      return;
+    }
+  }
 
   // 2. Círculo, persona y medicina (como FAMILY)
   const circle = await run(() => client.models.CareCircle.create({ name: 'Circulo de prueba', familyMembers: F, caregiverMembers: C }));
@@ -253,6 +281,7 @@ main()
     await cleanup();
     const count = (st: Result['status']) => results.filter((r) => r.status === st).length;
     console.log(`\n${count('PASS')} PASS, ${count('WARN')} WARN, ${count('SKIP')} SKIP, ${count('FAIL')} FAIL`);
+    if (count('SKIP')) console.log(`${count('SKIP')} SKIP: not validated here. SKIP never counts as a pass.`);
     if (count('PASS') === 0 && count('FAIL') === 0) console.log('NO VALIDADO: ninguna prueba pudo correr. Los SKIP no cuentan como aprobados.');
     process.exit(count('FAIL') ? 1 : count('PASS') === 0 ? 2 : 0);
   });
