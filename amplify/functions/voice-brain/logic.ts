@@ -6,7 +6,6 @@ import { ALARM, SYMPTOM, classify, extractVoiceFilter, isDislike, normalize } fr
 import { assertMember } from '../shared/auth';
 import { hhmmMx } from '../shared/time';
 import { alexaPhrase, programLabel, spokenTime, todaysProgram, upcoming } from '../shared/tv';
-import { presignGet } from '../shared/s3';
 import { must } from '../shared/data';
 import { INTENTS } from './types';
 import type { Intent, VoiceAction, VoiceBrainInput, VoiceBrainOutput } from './types';
@@ -16,13 +15,21 @@ export type DataClient = ReturnType<typeof generateClient<Schema>>;
 const HOUR = 3_600_000;
 const iso = (ms: number) => new Date(ms).toISOString();
 
+/** Servicios externos que la lógica necesita y que cambian según dónde corre (Lambda, pruebas, modo demo). */
+export type VoiceBrainDeps = {
+  /** URL HTTPS para reproducir un audio guardado (Lambda: URL prefirmada de S3). */
+  signAudioUrl: (s3Key: string) => Promise<string>;
+};
+
 /**
- * Lógica del cerebro de voz. Recibe el cliente de Data por parámetro (inyección de dependencias)
- * para poder probarla sin AWS: ver scripts/logic-test.ts.
+ * Lógica del cerebro de voz. Recibe el cliente de Data y los servicios por parámetro (inyección de
+ * dependencias) para poder correrla sin AWS: pruebas (scripts/logic-test.ts) y modo demo del navegador.
+ * No importa el AWS SDK ni variables de entorno de la Lambda.
  */
 export const respond = async (
   client: DataClient,
   event: AppSyncResolverEvent<VoiceBrainInput> | VoiceBrainInput,
+  deps: VoiceBrainDeps,
 ): Promise<VoiceBrainOutput> => {
   const fromAppSync = 'arguments' in event;
   const input = fromAppSync ? event.arguments : event;
@@ -159,9 +166,7 @@ export const respond = async (
           break;
         }
       }
-      const bucket = process.env.STORAGE_BUCKET_NAME;
-      if (!bucket) throw new Error('STORAGE_BUCKET_NAME no configurada');
-      const url = await presignGet(bucket, voice.s3Key);
+      const url = await deps.signAudioUrl(voice.s3Key);
       const who = `${voice.recordedByName}${voice.relationship ? `, su ${voice.relationship}` : ''}`;
       const resuming = (input.offsetMs ?? 0) > 0;
       if (!resuming) {
