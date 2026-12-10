@@ -8,7 +8,7 @@
  *   that runs the real check-doses logic.
  */
 import { useEffect, useState } from 'react';
-import { BrowserRouter } from 'react-router-dom';
+import { BrowserRouter, useNavigate } from 'react-router-dom';
 import { runCheckDoses } from '../../amplify/functions/check-doses/logic';
 import AppRoutes from '../AppRoutes';
 import { setClientOverride } from '../lib/client';
@@ -158,15 +158,23 @@ export default function DemoRoot() {
 
   return (
     <BrowserRouter>
-      {!current ? (
-        <RolePicker onPick={pick} />
-      ) : (
-        // key: remount the screens when the role changes, so they reload with the new identity.
-        <SessionContext.Provider key={current} value={{ displayName: DEMO_USERS[current].displayName, role: current, signOut: () => pick(undefined) }}>
-          <DemoBanner current={current} onSwitch={() => pick(undefined)} />
-          <AppRoutes />
-        </SessionContext.Provider>
-      )}
+      <DemoScreens current={current} pick={pick} />
     </BrowserRouter>
+  );
+}
+
+/**
+ * Inside the router. Both roles land on /hoy after (re)picking a role, whatever URL the picker was
+ * opened at ("Cambiar rol" from /familia or /medicinas would otherwise keep that URL).
+ */
+function DemoScreens({ current, pick }: { current: DemoRole | undefined; pick: (r: DemoRole | undefined) => void }) {
+  const navigate = useNavigate();
+  if (!current) return <RolePicker onPick={(r) => { pick(r); navigate('/hoy'); }} />;
+  return (
+    // key: remount the screens when the role changes, so they reload with the new identity.
+    <SessionContext.Provider key={current} value={{ displayName: DEMO_USERS[current].displayName, role: current, signOut: () => pick(undefined) }}>
+      <DemoBanner current={current} onSwitch={() => pick(undefined)} />
+      <AppRoutes />
+    </SessionContext.Provider>
   );
 }

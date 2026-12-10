@@ -14,10 +14,11 @@ npm run build:demo        # optional: static build in dist-demo/ (any static hos
 
 1. **Role picker:** "Entrar como Familia (Alejandro)" or "Entrar como Cuidadora (Rosa)". It replaces the Amplify Authenticator.
 2. **"MODO DEMO" banner** on every screen, including `/zulemom`. It has buttons for *Cambiar rol*, *Reiniciar demo* and *Simular llamada de Alejandro*.
+3. Both roles land on **`/hoy`** after picking (and after login in the real app). `/zulemom` stays as a direct URL for the tablet; `/familia` is reached from the top navigation.
 
 | Screen | Shows |
 |---|---|
-| `/hoy` (caregiver) | Today's doses in CDMX time with big **Tomada / Rechazada** buttons (Rechazada also alerts the family), quick **Comió / Agua / Ánimo** buttons, today's logs |
+| `/hoy` (both roles land here) | Today's doses in CDMX time with big **Tomada / Rechazada** buttons (Rechazada also alerts the family), quick **Comió / Agua / Ánimo** buttons, today's logs |
 | `/medicinas` | Medications and their HH:mm schedules. Family can add and edit; caregivers read only. **Foto de receta (requiere AWS)** is disabled |
 | `/familia` | Alerts with *Resolver*, minutes listened today, family voices (record, upload, listen), Zulemom's bookshelf, LibriVox books, TV routines and today's program, phone contacts, today's calls, Alexa link code |
 | `/zulemom` | Big "Escuchar a mi familia" and "Hablar" buttons. "Escribir una frase" (demo only) lets you type phrases. Dose and TV announcements. "Activar llamadas" plus the banner button simulate an incoming call |
