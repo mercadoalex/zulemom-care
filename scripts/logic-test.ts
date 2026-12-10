@@ -9,7 +9,7 @@ import { respond } from '../amplify/functions/voice-brain/logic';
 import { phoneBridge } from '../amplify/functions/phone-bridge/logic';
 import { classifyCall } from '../amplify/functions/voice-brain/callIntent';
 import { hhmmMx, longDateMx, mxDayBounds, mxLocalToUtc, mxNow } from '../amplify/functions/shared/time';
-import { doseToItem, minutesFromIso, nowIndex, nowLabel, sortTimeline, tvToItem, type TimelineItem } from '../src/lib/timeline';
+import { doseToItem, itemStatus, minutesFromIso, nowIndex, nowLabel, sortTimeline, tvToItem, type TimelineItem } from '../src/lib/timeline';
 import { createFakeClient } from './fake-data-client';
 import { presignGet } from '../amplify/functions/shared/s3';
 
@@ -231,6 +231,20 @@ async function main() {
     check('nowIndex la mete al inicio (0) si aún no pasa nada', nowIndex(tl, new Date('2026-12-09T11:00:00Z')) === 0);
     check('nowIndex la mete al final si ya pasó todo', nowIndex(tl, new Date('2026-12-10T04:00:00Z')) === tl.length); // 22:00 CDMX
     check('nowLabel usa la hora de la casa ("Ahora 08:15")', nowLabel(now) === 'Ahora 08:15');
+
+    // Estados (dosis a las 09:00 CDMX = 15:00Z; "ahora" se mueve alrededor).
+    const dose9 = { kind: 'dose' as const, minutes: 540 };
+    const tv9 = { kind: 'tv' as const, minutes: 540 };
+    const at = (hhmm: string) => new Date(`2026-12-09T${String(Number(hhmm.slice(0, 2)) + 6).padStart(2, '0')}:${hhmm.slice(3)}:00Z`);
+    const st = (i: typeof dose9, rec: string | undefined, hhmm: string) => itemStatus(i, rec, at(hhmm));
+    check('estado: 31 min antes = gris Pendiente', st(dose9, 'PENDING', '08:29').key === 'gray' && st(dose9, 'PENDING', '08:29').label === 'Pendiente');
+    check('estado: 30 min antes = amarillo Toca pronto', st(dose9, 'PENDING', '08:30').key === 'yellow' && st(dose9, undefined, '08:30').label === 'Toca pronto');
+    check('estado: a la hora y hasta 30 min después = amarillo Toca ahora', st(dose9, 'PENDING', '09:00').label === 'Toca ahora' && st(dose9, 'PENDING', '09:30').key === 'yellow');
+    check('estado: más de 30 min tarde sin registro = rojo No se hizo', st(dose9, 'PENDING', '09:31').key === 'red' && st(dose9, undefined, '09:31').label === 'No se hizo');
+    check('estado: TAKEN = verde Hecho, aun antes de tiempo', st(dose9, 'TAKEN', '07:00').key === 'green' && st(dose9, 'TAKEN', '07:00').label === 'Hecho');
+    check('estado: MISSED y REFUSED = rojo aunque sea temprano', st(dose9, 'MISSED', '08:50').key === 'red' && st(dose9, 'REFUSED', '08:00').key === 'red');
+    check('estado: TV pasada de hora = verde; antes = gris o amarillo', st(tv9, undefined, '09:00').key === 'green' && st(tv9, undefined, '12:00').key === 'green' && st(tv9, undefined, '08:45').key === 'yellow' && st(tv9, undefined, '07:00').key === 'gray');
+    check('estado: cada estado trae ícono y texto', ['PENDING', 'TAKEN', 'MISSED'].every((r) => { const s = st(dose9, r, '09:00'); return s.icon.length > 0 && s.label.length > 0; }));
   }
 
   console.log(`\n${pass} PASS, ${fail} FAIL`);

@@ -1,10 +1,15 @@
 /* Accesibilidad (WCAG 2.2 AA): base de 20 px, contraste >= 7:1 en texto, foco visible, objetivos >= 48 px. */
 :root {
   --fg: #14212b;
-  --bg: #ffffff;
+  --bg: #f5f7f4; /* fondo calmado; texto --fg 14:1 */
+  --card: #ffffff;
+  --st-gray: #4b5863; --st-gray-bg: #eceff1;
+  --st-yellow: #5c4300; --st-yellow-bg: #fff3c4; --st-yellow-line: #b88a00;
+  --st-green: #14532d; --st-green-bg: #e1f3e5; --st-green-line: #2e7d32;
+  --st-red: #8b0000; --st-red-bg: #fde7e7; --st-red-line: #c62828;
   --muted: #3d4b57; /* 8.6:1 sobre blanco */
   --primary: #0b4f6c; /* 9.2:1 sobre blanco */
-  --surface: #eef3f6;
+  --surface: #e8eef2;
   --focus: #ffbf47;
   font-size: 125%; /* 20 px */
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
@@ -31,7 +36,7 @@ body { margin: 0; min-height: 100vh; }
 .session { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; font-size: 0.85rem; }
 .role { background: #fff; color: var(--primary); padding: 0.1rem 0.6rem; border-radius: 999px; font-weight: 700; }
 
-main { max-width: 60rem; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
+main { max-width: 60rem; background: var(--bg); margin: 0 auto; padding: 1.5rem 1rem 3rem; }
 main:focus { outline: none; }
 h1 { font-size: 2rem; line-height: 1.2; margin: 0 0 0.5rem; }
 .empty { padding: 1rem 1.25rem; background: var(--surface); border-radius: 12px; color: var(--muted); }
@@ -39,10 +44,10 @@ h1 { font-size: 2rem; line-height: 1.2; margin: 0 0 0.5rem; }
 .btn { min-height: 48px; padding: 0 1.25rem; font: inherit; font-weight: 700; border-radius: 10px; border: 2px solid currentColor; cursor: pointer; background: #fff; color: var(--primary); }
 .btn-secondary { background: transparent; color: #fff; }
 
-/* Modo cuidador: contraste máximo y botones grandes. */
-main:has(.hoy) { max-width: none; background: #000; color: #ffe14d; min-height: calc(100vh - 80px); font-size: 1.15rem; }
-.hoy .empty { background: #1a1a1a; color: #fff; border: 2px solid #ffe14d; }
-.hoy .big-btn { display: block; width: 100%; min-height: 96px; margin: 1rem 0; font-size: 1.6rem; font-weight: 800; border-radius: 16px; border: 4px solid #ffe14d; background: #000; color: #ffe14d; }
+/* Familia y cuidadora: tema claro (variables de :root). El amarillo sobre negro vive solo en .zulemom y .call-screen. */
+.hoy .empty { background: var(--card); color: var(--muted); border: 2px solid var(--muted); }
+.big-btn { display: block; width: 100%; min-height: 96px; margin: 1rem 0; font: inherit; font-size: 1.6rem; font-weight: 800; border-radius: 16px; border: 4px solid var(--primary); background: var(--primary); color: #fff; cursor: pointer; }
+.big-btn-alt { background: var(--card); color: var(--primary); }
 
 .setup { max-width: 40rem; }
 code { background: var(--surface); padding: 0.1rem 0.4rem; border-radius: 4px; }
@@ -80,36 +85,39 @@ h2 { margin-top: 2rem; }
 .call-no { background: #000; color: #ffe14d; border: 8px solid #ffe14d; }
 .call-activate { margin-top: 1rem; }
 
-/* Caregiver screen (/hoy): yellow on black, big targets. */
-.hoy h2 { color: #fff; }
-.hoy-status { min-height: 1.4em; margin: 0 0 0.5rem; font-weight: 700; color: #fff; }
-.hoy-date { margin: 0 0 0.75rem; font-size: 1.25rem; font-weight: 700; color: #ffe14d; }
-.dose-list, .log-list, .med-list, .alert-list { list-style: none; padding: 0; margin: 0; }
-.dose { border: 3px solid #ffe14d; border-radius: 16px; padding: 0.75rem 1rem; margin: 0 0 1rem; }
-.dose-taken, .dose-refused, .dose-missed { border-style: dashed; opacity: 0.9; }
+/* Pantalla de hoy (/hoy). */
+.hoy h2 { color: var(--fg); }
+.hoy-status { min-height: 1.4em; margin: 0 0 0.5rem; font-weight: 700; color: var(--primary); }
+.hoy-date { margin: 0 0 0.75rem; font-size: 1.25rem; font-weight: 700; color: var(--muted); }
+.log-list, .med-list, .alert-list { list-style: none; padding: 0; margin: 0; }
+.dose { background: var(--card); border: 2px solid var(--muted); border-left-width: 10px; border-radius: 16px; padding: 0.75rem 1rem; margin: 0 0 1rem; }
 .dose-head { font-size: 1.6rem; font-weight: 800; margin: 0; }
-.dose-time { display: inline-block; min-width: 6.5ch; }
-.dose-state { margin: 0.25rem 0 0; color: #fff; }
+.dose-state { margin: 0.25rem 0 0; color: var(--muted); }
 .dose-actions, .quick-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: 1rem; }
 .dose-actions .big-btn, .quick-grid .big-btn { margin: 0.5rem 0 0; }
 
 /* Timeline (/hoy): hora a la izquierda, línea de "ahora" punteada en rojo entre items. */
 .tl { list-style: none; padding: 0; margin: 0; }
 .tl-item, .tl-now { display: grid; grid-template-columns: 6rem 1fr; gap: 0 1rem; margin: 0 0 1rem; align-items: start; }
-.tl-time { margin: 0; font-size: 1.25rem; font-weight: 800; color: #fff; text-align: right; padding: 0.75rem 0 0; }
+.tl-time { margin: 0; font-size: 1.25rem; font-weight: 800; color: var(--fg); text-align: right; padding: 0.75rem 0 0; }
 .tl-item .dose { margin: 0; }
-.tl-tv { border: 3px dashed #555; border-radius: 16px; padding: 0.75rem 1rem; min-height: 48px; }
-.tl-tv .dose-head { color: #fff; }
+.tl-tv { min-height: 48px; }
 .tl-now { margin: 0.25rem 0 1.25rem; }
-.tl-now-time { color: #ff6b6b; padding-top: 0; }
-.tl-now-line { position: relative; border-top: 4px dashed #e60000; min-height: 48px; }
-.tl-now-label { position: absolute; top: 0; left: 0.25rem; transform: translateY(-50%); padding: 0.1rem 0.6rem; background: #000; color: #ff6b6b; border: 2px dashed #e60000; border-radius: 999px; font-size: 0.95rem; font-weight: 700; }
-.hoy .big-btn-alt { background: #ffe14d; color: #000; }
+.tl-now-time { color: var(--st-red); padding-top: 0; }
+.tl-now-line { position: relative; border-top: 4px dashed var(--st-red-line); min-height: 48px; }
+.tl-now-label { position: absolute; top: 0; left: 0.25rem; transform: translateY(-50%); padding: 0.1rem 0.6rem; background: var(--bg); color: var(--st-red); border: 2px dashed var(--st-red-line); border-radius: 999px; font-size: 0.95rem; font-weight: 700; }
+
+/* Estado de cada item: borde izquierdo + insignia con ícono y texto (nunca solo color). */
+.st-badge { display: inline-flex; align-items: center; gap: 0.4rem; margin: 0 0 0.35rem; padding: 0.1rem 0.75rem; border-radius: 999px; border: 2px solid currentColor; font-size: 1rem; font-weight: 800; }
+.st-gray { border-left-color: var(--st-gray); background: var(--st-gray-bg); } .st-gray .st-badge { color: var(--st-gray); }
+.st-yellow { border-left-color: var(--st-yellow-line); background: var(--st-yellow-bg); } .st-yellow .st-badge { color: var(--st-yellow); }
+.st-green { border-left-color: var(--st-green-line); background: var(--st-green-bg); } .st-green .st-badge { color: var(--st-green); }
+.st-red { border-left-color: var(--st-red-line); background: var(--st-red-bg); } .st-red .st-badge { color: var(--st-red); }
 .hoy .big-btn:disabled { opacity: 0.6; }
-.hoy fieldset { border: 2px solid #ffe14d; border-radius: 12px; margin: 1rem 0; }
+.hoy fieldset { border: 2px solid var(--muted); border-radius: 12px; margin: 1rem 0; }
 .hoy legend { font-size: 1.3rem; font-weight: 800; padding: 0 0.5rem; }
-.log-list li { padding: 0.5rem 0; border-bottom: 1px solid #555; color: #fff; }
-.hoy-foot { color: #ccc; font-size: 0.9rem; }
+.log-list li { padding: 0.5rem 0; border-bottom: 1px solid var(--muted); }
+.hoy-foot { color: var(--muted); font-size: 0.9rem; }
 
 /* Medications and alerts (family screens). */
 .med { border: 2px solid var(--primary); border-radius: 12px; padding: 0.75rem 1rem; margin: 0 0 1rem; }

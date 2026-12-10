@@ -23,7 +23,7 @@ export type TvInput = {
   phrase: string;
   description?: string | null;
   scheduledTime?: string | null;
-  daysOfWeek?: number[] | null;
+  daysOfWeek?: (number | null)[] | null;
   active?: boolean | null;
 };
 
@@ -81,4 +81,29 @@ export function nowIndex(items: TimelineItem[], now: Date): number {
 /** Etiqueta de la línea: "Ahora 09:42" (24 h en la zona de la casa). */
 export function nowLabel(now: Date): string {
   return `Ahora ${hhmmMx(now)}`;
+}
+
+export type StatusKey = 'gray' | 'yellow' | 'green' | 'red';
+export type ItemStatus = { key: StatusKey; label: string; icon: string };
+
+/** Ventana (min) alrededor de la hora programada: antes = "toca pronto", después = "toca ahora". */
+export const STATUS_WINDOW_MIN = 30;
+
+/**
+ * Estado de un item del timeline, calculado con la hora de la casa (America/Mexico_City).
+ * `record` es el estado guardado de la toma (TAKEN, MISSED, REFUSED, PENDING) o undefined si no hay registro.
+ * Gris: faltan más de 30 min. Amarillo: de 30 min antes a 30 min después, sin registro.
+ * Verde: TAKEN, o programa de TV cuya hora ya pasó. Rojo: MISSED, REFUSED, o más de 30 min tarde sin registro.
+ */
+export function itemStatus(item: Pick<TimelineItem, 'kind' | 'minutes'>, record: string | null | undefined, now: Date): ItemStatus {
+  const done: ItemStatus = { key: 'green', label: 'Hecho', icon: '✔' };
+  const missed: ItemStatus = { key: 'red', label: 'No se hizo', icon: '✖' };
+  if (record === 'TAKEN') return done;
+  if (record === 'MISSED' || record === 'REFUSED') return missed;
+  const diff = mxNow(now).minutes - item.minutes; // > 0: ya pasó la hora
+  if (item.kind === 'tv' && diff >= 0) return done;
+  if (diff > STATUS_WINDOW_MIN) return missed;
+  if (diff > 0) return { key: 'yellow', label: 'Toca ahora', icon: '⏰' };
+  if (diff >= -STATUS_WINDOW_MIN) return { key: 'yellow', label: diff === 0 ? 'Toca ahora' : 'Toca pronto', icon: '⏰' };
+  return { key: 'gray', label: 'Pendiente', icon: '○' };
 }

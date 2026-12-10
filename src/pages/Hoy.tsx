@@ -3,20 +3,20 @@ import { mxDayBounds, mxNow } from '../../amplify/functions/shared/time';
 import { getClient } from '../lib/client';
 import { useSession } from '../lib/session';
 import { formatTime, hhmm, longDate, TZ } from '../lib/time';
-import { doseToItem, nowIndex, nowLabel, sortTimeline, tvToItem, type TimelineItem } from '../lib/timeline';
+import { doseToItem, itemStatus, nowIndex, nowLabel, sortTimeline, tvToItem, type TimelineItem } from '../lib/timeline';
 import { elderAge, elderName, membersOf } from '../lib/types';
 import { useElder } from '../lib/useElder';
 
 type Dose = { id: string; medicationId: string; scheduledAt: string; status?: string | null; recordedBy?: string | null };
 type Med = { id: string; name: string; dose?: string | null };
-type Tv = { id: string; phrase: string; description?: string | null; scheduledTime?: string | null; daysOfWeek?: number[] | null; active?: boolean | null };
+type Tv = { id: string; phrase: string; description?: string | null; scheduledTime?: string | null; daysOfWeek?: (number | null)[] | null; active?: boolean | null };
 type Log = { id: string; type?: string | null; value?: string | null; note?: string | null; recordedBy?: string | null; createdAt: string };
 
 const DOSE_STATUS: Record<string, string> = { PENDING: 'Pendiente', TAKEN: 'Tomada', REFUSED: 'Rechazada', MISSED: 'No se registró' };
 const LOG_LABEL: Record<string, string> = { MEAL: 'Comida', WATER: 'Agua', MOOD: 'Ánimo', SYMPTOM: 'Síntoma', NOTE: 'Nota' };
 const MOODS = ['Contenta', 'Tranquila', 'Triste', 'Inquieta'];
 
-/** Caregiver mode: today's doses with big buttons, quick logs and today's log list. High contrast. */
+/** Caregiver mode: today's doses with big buttons, quick logs and today's log list. Light theme. */
 export default function Hoy() {
   const client = getClient();
   const { displayName } = useSession();
@@ -117,10 +117,14 @@ export default function Hoy() {
 
   const renderItem = (item: TimelineItem) => {
     const dose = item.kind === 'dose' ? doseById.get(item.id) : undefined;
+    const st = itemStatus(item, dose?.status, now);
     return (
-      <li key={item.id} className={`tl-item tl-${item.kind} dose dose-${dose ? (dose.status ?? 'PENDING').toLowerCase() : 'tv'}`}>
+      <li key={item.id} className={`tl-item tl-${item.kind} dose st-${st.key}`}>
         <p className="tl-time">{hhmm(new Date(item.startIso))}</p>
         <div className="tl-body">
+          <p className="st-badge">
+            <span aria-hidden="true">{st.icon}</span> {st.label}
+          </p>
           {item.kind === 'dose' && dose ? (
             <>
               <p className="dose-head">
