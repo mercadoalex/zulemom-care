@@ -55,7 +55,7 @@ export async function seedDemo(store: Store, client: DataClient, now = new Date(
   put('DoseEvent', { ...e, medicationId: losartan.id, scheduledAt: mxLocalToUtc(ymd, morning).toISOString(), status: 'TAKEN', recordedBy: DEMO_USERS.CAREGIVER.displayName, note: 'Se la tomó con jugo.' });
 
   // Today's care logs.
-  put('CareLog', { ...e, type: 'MEAL', value: 'yes', note: 'Desayunó avena con plátano.', recordedBy: DEMO_USERS.CAREGIVER.displayName, createdAt: ago(180) });
+  put('CareLog', { ...e, type: 'MEAL', value: 'yes', note: 'Comió avena con plátano.', recordedBy: DEMO_USERS.CAREGIVER.displayName, createdAt: ago(180) });
   put('CareLog', { ...e, type: 'WATER', value: 'yes', note: 'Un vaso de agua.', recordedBy: DEMO_USERS.CAREGIVER.displayName, createdAt: ago(90) });
   put('CareLog', { ...e, type: 'MOOD', value: 'contenta', note: 'Platicó con María y se rió.', recordedBy: DEMO_USERS.CAREGIVER.displayName, createdAt: ago(60) });
 
