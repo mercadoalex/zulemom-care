@@ -6,9 +6,9 @@ import { TZ } from '../lib/time';
 import { membersOf } from '../lib/types';
 import { useElder } from '../lib/useElder';
 
-type Med = { id: string; name: string; dose?: string | null; instructions?: string | null; schedule?: (string | null)[] | null; active?: boolean | null };
-type Form = { id?: string; name: string; dose: string; instructions: string; schedule: string[]; active: boolean };
-const EMPTY: Form = { name: '', dose: '', instructions: '', schedule: ['08:00'], active: true };
+type Med = { id: string; name: string; dose?: string | null; instructions?: string | null; purpose?: string | null; schedule?: (string | null)[] | null; active?: boolean | null };
+type Form = { id?: string; name: string; dose: string; instructions: string; purpose: string; schedule: string[]; active: boolean };
+const EMPTY: Form = { name: '', dose: '', instructions: '', purpose: '', schedule: ['08:00'], active: true };
 const validTime = (t: string) => !Number.isNaN(minutesOf(t));
 
 /** Medications and their HH:mm schedules (America/Mexico_City). Family edits; caregivers read. */
@@ -37,7 +37,7 @@ export default function Medicinas() {
     const schedule = [...new Set(form.schedule.filter(validTime))].sort();
     if (!form.name.trim()) return setStatus('Escriba el nombre de la medicina.');
     if (schedule.length !== form.schedule.length) return setStatus('Revise las horas: deben tener el formato HH:mm y no repetirse.');
-    const fields = { name: form.name.trim(), dose: form.dose.trim() || undefined, instructions: form.instructions.trim() || undefined, schedule, active: form.active };
+    const fields = { name: form.name.trim(), dose: form.dose.trim() || undefined, instructions: form.instructions.trim() || undefined, purpose: form.purpose.trim() || null, schedule, active: form.active };
     const res = form.id
       ? await client.models.Medication.update({ id: form.id, ...fields })
       : await client.models.Medication.create({ ...membersOf(elder), ...fields });
@@ -91,7 +91,7 @@ export default function Medicinas() {
               <button
                 type="button"
                 className="btn"
-                onClick={() => setForm({ id: m.id, name: m.name, dose: m.dose ?? '', instructions: m.instructions ?? '', schedule: (m.schedule ?? []).filter((t): t is string => !!t), active: m.active !== false })}
+                onClick={() => setForm({ id: m.id, name: m.name, dose: m.dose ?? '', instructions: m.instructions ?? '', purpose: m.purpose ?? '', schedule: (m.schedule ?? []).filter((t): t is string => !!t), active: m.active !== false })}
               >
                 Editar {m.name}
               </button>
@@ -112,6 +112,12 @@ export default function Medicinas() {
             </p>
             <p>
               <label>Indicaciones <input size={40} value={form.instructions} onChange={(e) => setForm({ ...form, instructions: e.target.value })} placeholder="Con un vaso de agua" /></label>
+            </p>
+            <p>
+              <label>
+                Para qué es <input size={30} value={form.purpose} onChange={(e) => setForm({ ...form, purpose: e.target.value })} placeholder="la presión" />
+              </label>{' '}
+              <small>Opcional. Se le dice en voz alta: «su pastilla de la presión».</small>
             </p>
             <fieldset>
               <legend>Horas (HH:mm)</legend>

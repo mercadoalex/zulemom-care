@@ -5,9 +5,11 @@ import IncomingCall from '../components/IncomingCall';
 import { phoneEnabled } from '../lib/phone';
 import { alexaPhrase, appliesOn, mxNow, startingText, type RoutineLike } from '../../amplify/functions/shared/tv';
 import { hhmm } from '../lib/time';
+import { findDoseToAsk } from '../../amplify/functions/shared/dose-ask';
 import { createRecognition, playUrl, speakText, stopAudio } from '../lib/voice';
 
-type Elder = { id: string; name: string };
+type Elder = { id: string; name: string; displayName?: string | null };
+type DoseAsk = { doseIds: string[]; question: string; unclear: number };
 type Phase = 'idle' | 'listening' | 'thinking' | 'playing';
 type Suggestion = { id: string; title: string; suggestedByName: string; suggestedForTime?: string | null };
 
@@ -26,6 +28,9 @@ export default function Zulemom() {
   const [typing, setTyping] = useState(false);
   const unlocked = useRef(false); // el navegador solo permite audio tras un toque
   const announced = useRef(new Set<string>());
+  const [ask, setAsk] = useState<DoseAsk | null>(null);
+  const askRef = useRef<DoseAsk | null>(null);
+  askRef.current = ask;
   const hasSpeech = useRef(createRecognition() !== null);
 
   useEffect(() => {
@@ -90,6 +95,72 @@ export default function Zulemom() {
     rec.start();
   };
 
+  /** Escucha la respuesta a la pregunta de la pastilla. Si el navegador no deja iniciar el micrófono, quedan los botones. */
+  const listenForDose = useCallback(
+    (answer: (utterance: string) => void) => {
+      const rec = createRecognition();
+      if (!rec || !unlocked.current) return;
+      let got = false;
+      rec.onresult = (e) => {
+        got = true;
+        answer(e.results[0][0].transcript);
+      };
+      rec.onerror = () => undefined;
+      rec.onend = () => {
+        if (!got) setPhase((p) => (p === 'listening' ? 'idle' : p));
+      };
+      try {
+        setPhase('listening');
+        rec.start();
+      } catch {
+        setPhase('idle');
+      }
+    },
+    [],
+  );
+
+  /** Respuesta (hablada o con un botón) a "¿ya se tomó su pastilla?": voiceBrain la interpreta y la registra. */
+  const answerDose = useCallback(
+    async (utterance: string) => {
+      const cur = askRef.current;
+      if (!cur || !elderId) return;
+      setPhase('thinking');
+      try {
+        const { data, errors } = await client.mutations.voiceBrain({
+          elderId,
+          utterance,
+          channel: 'web',
+          locale: 'es-MX',
+          doseIds: cur.doseIds,
+          unclearCount: cur.unclear,
+        });
+        if (errors?.length || !data) throw new Error('voiceBrain falló');
+        const reask = data.actions.some((a) => a?.type === 'DOSE_REASK');
+        if (reask) {
+          const next = { ...cur, unclear: cur.unclear + 1 };
+          askRef.current = next;
+          setAsk(next);
+          await say(data.replyText);
+          listenForDose((u) => void answerDose(u));
+          return;
+        }
+        setAsk(null);
+        await say(data.replyText);
+      } catch {
+        await say('Perdón, no pude anotarlo. Toque el botón otra vez.');
+      } finally {
+        setPhase((p) => (p === 'listening' ? p : 'idle'));
+      }
+    },
+    [client, elderId, say, listenForDose],
+  );
+
+  const onDoseButton = (utterance: string) => {
+    unlock();
+    stopAudio();
+    void answerDose(utterance);
+  };
+
   const onFamily = () => {
     unlock();
     void send('quiero oír a mi familia');
@@ -105,16 +176,21 @@ export default function Zulemom() {
   useEffect(() => {
     if (!elderId) return;
     const check = async () => {
-      const now = Date.now();
-      const { data } = await client.models.DoseEvent.listDoseEventByElderIdAndScheduledAt(
-        { elderId, scheduledAt: { between: [new Date(now - 30 * 60_000).toISOString(), new Date(now + 5 * 60_000).toISOString()] } },
-        { filter: { status: { eq: 'PENDING' } } },
-      );
-      const due = data.find((d) => !announced.current.has(d.id));
-      if (due) {
-        announced.current.add(due.id);
-        const med = (await client.models.Medication.get({ id: due.medicationId })).data;
-        await say(`Es hora de su pastilla${med ? `, ${med.name}` : ''}. Cuando la tome, toque el botón y diga: ya la tomé.`);
+      // Pastilla: de 5 min antes a 60 min después de la hora, sin insistir (ver shared/dose-confirm.ts).
+      const elder = elders.find((e) => e.id === elderId);
+      const found = elder ? await findDoseToAsk(client, elder) : null;
+      if (!found) {
+        if (askRef.current) setAsk(null); // alguien más la registró, o se acabó la ventana
+      } else {
+        const key = `${found.doseIds.join(',')}:${found.snoozeCount}`;
+        if (!announced.current.has(key)) {
+          announced.current.add(key);
+          const next = { doseIds: found.doseIds, question: found.question, unclear: 0 };
+          askRef.current = next;
+          setAsk(next);
+          await say(found.question);
+          listenForDose((u) => void answerDose(u));
+        }
         return;
       }
 
@@ -147,13 +223,24 @@ export default function Zulemom() {
     void check();
     const t = setInterval(() => void check(), 60_000);
     return () => clearInterval(t);
-  }, [client, elderId, say]);
+  }, [client, elderId, elders, say, listenForDose, answerDose]);
 
   const busy = phase !== 'idle' || !elderId;
 
   return (
     <main className="zulemom" aria-live="polite">
       <p className="z-message">{message}</p>
+
+      {ask && (
+        <div className="z-buttons z-dose" role="group" aria-label="Su pastilla">
+          <button type="button" className="z-wide z-yes" onClick={() => onDoseButton('sí, ya me la tomé')} disabled={phase === 'thinking'}>
+            Sí, ya me la tomé
+          </button>
+          <button type="button" className="z-wide" onClick={() => onDoseButton('todavía no')} disabled={phase === 'thinking'}>
+            Todavía no
+          </button>
+        </div>
+      )}
 
       <div className="z-buttons">
         {phase === 'playing' ? (

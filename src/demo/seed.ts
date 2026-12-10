@@ -70,12 +70,13 @@ export async function seedDemo(store: Store, client: DataClient, now = new Date(
     memberIds[u.displayName] = put('CareMember', { ...base, displayName: u.displayName, role: u.role, relationship: u.relationship, email: u.email, phoneE164: u.phoneE164, active: true, cognitoSub: u.sub }).id;
   }
 
-  // Medications: one TAKEN this morning, one PENDING right now, one later today.
+  // Medications: one TAKEN this morning, one PENDING right now (/zulemom asks about it as soon as it opens:
+  // 5 minutes late is inside the ask window), one later today.
   const morning = hh(minutes >= 9 * 60 ? 8 * 60 : minutes - 90);
   const rightNow = hh(minutes - 5);
   const later = hh(minutes + 180);
-  const losartan = put('Medication', { ...e, name: 'Losartán', dose: '50 mg', instructions: 'Con un vaso de agua, después del desayuno.', schedule: [morning], active: true, createdAt: yesterday });
-  put('Medication', { ...e, name: 'Metformina', dose: '850 mg', instructions: 'Con la comida.', schedule: [rightNow], active: true, createdAt: yesterday });
+  const losartan = put('Medication', { ...e, name: 'Losartán', dose: '50 mg', purpose: 'la presión', instructions: 'Con un vaso de agua, después del desayuno.', schedule: [morning], active: true, createdAt: yesterday });
+  put('Medication', { ...e, name: 'Metformina', dose: '850 mg', purpose: 'el azúcar', instructions: 'Con la comida.', schedule: [rightNow], active: true, createdAt: yesterday });
   put('Medication', { ...e, name: 'Atorvastatina', dose: '20 mg', instructions: 'Antes de dormir.', schedule: [later], active: true, createdAt: yesterday });
   put('DoseEvent', { ...e, medicationId: losartan.id, scheduledAt: mxLocalToUtc(ymd, morning).toISOString(), status: 'TAKEN', recordedBy: memberIds[DEMO_USERS.ROSA.displayName], recordedAt: ago(120), note: 'Se la tomó con jugo.' });
   // A second dose recorded by Gaby (family), so the attribution shows both roles.

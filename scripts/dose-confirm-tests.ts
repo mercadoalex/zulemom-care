@@ -37,6 +37,7 @@ export async function doseConfirmTests(check: Check, realDeps: Parameters<typeof
 
   // --- Texto de la pregunta ---
   check('pregunta con propósito', questionText('Doña Lupe', [{ name: 'Losartán', purpose: 'la presión' }], '09:00') === 'Doña Lupe, ¿ya se tomó su pastilla de la presión (Losartán)?');
+  check('propósito con "el": "del azúcar"', questionText('Lupe', [{ name: 'Metformina', purpose: 'el azúcar' }], '09:00') === 'Lupe, ¿ya se tomó su pastilla del azúcar (Metformina)?');
   check('pregunta sin propósito', questionText('Doña Lupe', [{ name: 'Losartán' }], '09:00') === 'Doña Lupe, ¿ya se tomó su pastilla (Losartán)?');
   check('pregunta agrupada', questionText('Doña Lupe', [{ name: 'Losartán', purpose: 'la presión' }, { name: 'Metformina' }], '09:00') === 'Doña Lupe, ¿ya tomó sus pastillas de las 9: Losartán y Metformina?');
   check('pregunta agrupada de tres', questionText('Lupe', [{ name: 'A' }, { name: 'B' }, { name: 'C' }], '13:30') === 'Lupe, ¿ya tomó sus pastillas de la 1 y 30: A, B y C?');

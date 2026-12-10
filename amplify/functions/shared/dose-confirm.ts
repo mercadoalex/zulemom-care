@@ -73,6 +73,9 @@ export function shortTime(hhmm: string): string {
 const joinNames = (names: string[]): string =>
   names.length <= 1 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} y ${names[names.length - 1]}`;
 
+/** "la presión" -> "de la presión"; "el azúcar" -> "del azúcar". */
+const withDe = (p: string): string => (/^de(l)? /i.test(p) ? p : /^el /i.test(p) ? `del ${p.slice(3)}` : `de ${p}`);
+
 /**
  * Una dosis: "{name}, ¿ya se tomó su pastilla de la presión (Losartán)?" (sin propósito: "su pastilla (Losartán)").
  * Varias a la misma hora: "{name}, ¿ya tomó sus pastillas de las 9: Losartán y Metformina?".
@@ -81,7 +84,7 @@ export function questionText(name: string, meds: MedLike[], hhmm: string): strin
   if (meds.length === 1) {
     const m = meds[0];
     const purpose = m.purpose?.trim();
-    return `${name}, ¿ya se tomó su pastilla${purpose ? ` ${purpose.startsWith('de ') ? purpose : `de ${purpose}`}` : ''} (${m.name})?`;
+    return `${name}, ¿ya se tomó su pastilla${purpose ? ` ${withDe(purpose)}` : ''} (${m.name})?`;
   }
   return `${name}, ¿ya tomó sus pastillas de ${shortTime(hhmm)}: ${joinNames(meds.map((m) => m.name))}?`;
 }

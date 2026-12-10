@@ -5,6 +5,8 @@
 import { createDemoClient } from '../src/demo/demoClient';
 import { createMemoryModels } from '../src/demo/memoryModels';
 import { DEMO_USERS, seedDemo } from '../src/demo/seed';
+import { findDoseToAsk } from '../amplify/functions/shared/dose-ask';
+import { snoozeLabel } from '../amplify/functions/shared/dose-confirm';
 
 let pass = 0, fail = 0;
 const check = (name: string, ok: boolean, detail = '') => { ok ? pass++ : fail++; console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${detail ? `: ${detail}` : ''}`); };
@@ -33,6 +35,11 @@ const say = async (utterance: string) => {
   if (r.errors?.length) throw new Error(r.errors[0].message);
   return r.data!;
 };
+const ask = await findDoseToAsk(client, elder as never, now);
+check('Demo: /zulemom asks right away about the dose due now, with purpose and displayName', !!ask && ask.question === 'Zulemom, ¿ya se tomó su pastilla del azúcar (Metformina)?', ask?.question);
+const later = await client.mutations.voiceBrain({ elderId: elder.id, utterance: 'todavía no', channel: 'web', locale: 'es-MX', doseIds: ask!.doseIds, unclearCount: 0 });
+const snoozed = store.rows('DoseEvent').find((d) => d.id === ask!.doseIds[0]);
+check('Demo: "todavía no" snoozes the dose (stays PENDING, 1/2) and /hoy shows the label', snoozed?.status === 'PENDING' && snoozed.snoozeCount === 1 && snoozeLabel(snoozed as never) === 'Pospuesta 15 min (1/2)' && /15 minutos/.test(String(later.data?.replyText)), later.data?.replyText);
 const take = await say('ya me tomé la pastilla');
 check('"ya me tomé la pastilla" -> CONFIRM_DOSE, dose TAKEN', take.intent === 'CONFIRM_DOSE' && store.rows('DoseEvent').filter((d) => d.status === 'TAKEN').length === 3 && store.rows('DoseEvent').some((d) => d.recordedBy === 'voz'), take.replyText);
 const pain = await say('me duele mucho el pecho');

@@ -70,6 +70,7 @@ code { background: var(--surface); padding: 0.1rem 0.4rem; border-radius: 4px; }
 .z-buttons { display: flex; flex-wrap: wrap; gap: 2rem; align-items: center; justify-content: center; width: 100%; }
 .z-wide { min-width: min(90vw, 28rem); min-height: 9rem; padding: 1rem 2rem; border-radius: 28px; border: 8px solid #ffe14d; background: #000; color: #ffe14d; font: inherit; font-size: clamp(2rem, 5vw, 3.5rem); font-weight: 900; cursor: pointer; }
 .z-wide:disabled { opacity: 0.6; }
+.z-yes { background: #ffe14d; color: #000; }
 .z-buttons .z-talk { width: min(40vw, 40vh); height: min(40vw, 40vh); }
 main label input, main label select { font: inherit; font-size: 1rem; padding: 0.25rem 0.5rem; }
 .file-btn { display: inline-block; padding: 0.6rem 1.25rem; line-height: 1.6; }
