@@ -92,6 +92,18 @@ h2 { margin-top: 2rem; }
 .dose-state { margin: 0.25rem 0 0; color: #fff; }
 .dose-actions, .quick-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: 1rem; }
 .dose-actions .big-btn, .quick-grid .big-btn { margin: 0.5rem 0 0; }
+
+/* Timeline (/hoy): hora a la izquierda, línea de "ahora" punteada en rojo entre items. */
+.tl { list-style: none; padding: 0; margin: 0; }
+.tl-item, .tl-now { display: grid; grid-template-columns: 6rem 1fr; gap: 0 1rem; margin: 0 0 1rem; align-items: start; }
+.tl-time { margin: 0; font-size: 1.25rem; font-weight: 800; color: #fff; text-align: right; padding: 0.75rem 0 0; }
+.tl-item .dose { margin: 0; }
+.tl-tv { border: 3px dashed #555; border-radius: 16px; padding: 0.75rem 1rem; min-height: 48px; }
+.tl-tv .dose-head { color: #fff; }
+.tl-now { margin: 0.25rem 0 1.25rem; }
+.tl-now-time { color: #ff6b6b; padding-top: 0; }
+.tl-now-line { position: relative; border-top: 4px dashed #e60000; min-height: 48px; }
+.tl-now-label { position: absolute; top: 0; left: 0.25rem; transform: translateY(-50%); padding: 0.1rem 0.6rem; background: #000; color: #ff6b6b; border: 2px dashed #e60000; border-radius: 999px; font-size: 0.95rem; font-weight: 700; }
 .hoy .big-btn-alt { background: #ffe14d; color: #000; }
 .hoy .big-btn:disabled { opacity: 0.6; }
 .hoy fieldset { border: 2px solid #ffe14d; border-radius: 12px; margin: 1rem 0; }

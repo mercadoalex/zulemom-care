@@ -9,6 +9,7 @@ import { respond } from '../amplify/functions/voice-brain/logic';
 import { phoneBridge } from '../amplify/functions/phone-bridge/logic';
 import { classifyCall } from '../amplify/functions/voice-brain/callIntent';
 import { hhmmMx, longDateMx, mxDayBounds, mxLocalToUtc, mxNow } from '../amplify/functions/shared/time';
+import { doseToItem, minutesFromIso, nowIndex, nowLabel, sortTimeline, tvToItem, type TimelineItem } from '../src/lib/timeline';
 import { createFakeClient } from './fake-data-client';
 import { presignGet } from '../amplify/functions/shared/s3';
 
@@ -198,6 +199,38 @@ async function main() {
     db.rows('Elder')[0]!.displayName = undefined;
     const fallback = await say(db, lupe.id as string, 'ya me tomé la pastilla');
     check('Sin displayName, las respuestas usan el campo name ("María Guadalupe")', /María Guadalupe\./.test(fallback.replyText), fallback.replyText);
+  }
+
+  // 7. Timeline de /hoy: orden cronológico, línea de "ahora" y conversión a CDMX.
+  {
+    // Toma de 09:00 CDMX (15:00Z) y programa de TV a las 07:30; entran desordenados.
+    const doseMorning = doseToItem({ id: 'd1', scheduledAt: '2026-12-09T15:00:00Z' }, { name: 'Losartán', dose: '50 mg' });
+    const doseNight = doseToItem({ id: 'd2', scheduledAt: '2026-12-10T02:30:00Z' }, { name: 'Atorvastatina', dose: '20 mg' });
+    const tvNews = tvToItem(
+      { id: 't1', phrase: 'Alexa, quiero ver las noticias', description: 'Noticiero', scheduledTime: '07:30', daysOfWeek: [], active: true },
+      '2026-12-09',
+      3, // miércoles
+    );
+    const tvOtherDay = tvToItem(
+      { id: 't2', phrase: 'Alexa, cine', scheduledTime: '21:00', daysOfWeek: [5], active: true }, // solo viernes
+      '2026-12-09',
+      3,
+    );
+    const tvInactive = tvToItem({ id: 't3', phrase: 'Alexa, música', scheduledTime: '12:00', daysOfWeek: [], active: false }, '2026-12-09', 3);
+    const tvNoTime = tvToItem({ id: 't4', phrase: 'Alexa, tele', scheduledTime: null, daysOfWeek: [], active: true }, '2026-12-09', 3);
+    check('tvToItem solo acepta rutinas activas, con hora y del día de hoy', tvNews !== null && tvOtherDay === null && tvInactive === null && tvNoTime === null);
+
+    const tl = sortTimeline([doseNight, tvNews!, doseMorning]);
+    check('buildTimeline/sortTimeline ordena de menor a mayor hora local', tl.map((i) => i.id).join(',') === 't1,d1,d2' && tl.map((i) => i.minutes).join(',') === '450,540,1230');
+    // 09:00 CDMX = 15:00Z (UTC-6): la conversión de instante a minutos CDMX es la base del timeline.
+    check('minutesFromIso convierte 15:00Z a 09:00 en America/Mexico_City (UTC-6)', minutesFromIso('2026-12-09T15:00:00Z') === 540 && minutesFromIso('2026-12-09T02:30:00Z') === 1230);
+
+    // "Ahora" 08:15 CDMX: tras las noticias (07:30), antes del Losartán (09:00).
+    const now = new Date('2026-12-09T14:15:00Z');
+    check('nowIndex mete la línea de "ahora" entre el item pasado y el próximo', nowIndex(tl, now) === 1);
+    check('nowIndex la mete al inicio (0) si aún no pasa nada', nowIndex(tl, new Date('2026-12-09T11:00:00Z')) === 0);
+    check('nowIndex la mete al final si ya pasó todo', nowIndex(tl, new Date('2026-12-10T04:00:00Z')) === tl.length); // 22:00 CDMX
+    check('nowLabel usa la hora de la casa ("Ahora 08:15")', nowLabel(now) === 'Ahora 08:15');
   }
 
   console.log(`\n${pass} PASS, ${fail} FAIL`);

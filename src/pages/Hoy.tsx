@@ -1,13 +1,15 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { mxDayBounds, mxNow } from '../../amplify/functions/shared/time';
 import { getClient } from '../lib/client';
 import { useSession } from '../lib/session';
-import { formatTime, longDate, TZ } from '../lib/time';
+import { formatTime, hhmm, longDate, TZ } from '../lib/time';
+import { doseToItem, nowIndex, nowLabel, sortTimeline, tvToItem, type TimelineItem } from '../lib/timeline';
 import { elderAge, elderName, membersOf } from '../lib/types';
 import { useElder } from '../lib/useElder';
 
 type Dose = { id: string; medicationId: string; scheduledAt: string; status?: string | null; recordedBy?: string | null };
 type Med = { id: string; name: string; dose?: string | null };
+type Tv = { id: string; phrase: string; description?: string | null; scheduledTime?: string | null; daysOfWeek?: number[] | null; active?: boolean | null };
 type Log = { id: string; type?: string | null; value?: string | null; note?: string | null; recordedBy?: string | null; createdAt: string };
 
 const DOSE_STATUS: Record<string, string> = { PENDING: 'Pendiente', TAKEN: 'Tomada', REFUSED: 'Rechazada', MISSED: 'No se registró' };
@@ -21,28 +23,59 @@ export default function Hoy() {
   const { elders, elder, setElderId, loaded } = useElder();
   const [doses, setDoses] = useState<Dose[]>([]);
   const [meds, setMeds] = useState<Map<string, Med>>(new Map());
+  const [tvs, setTvs] = useState<Tv[]>([]);
   const [logs, setLogs] = useState<Log[]>([]);
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState(false);
+  const [now, setNow] = useState(() => new Date());
+  const nowRef = useRef<HTMLLIElement | null>(null);
+  const scrolledRef = useRef(false);
   const who = displayName ?? 'Cuidador/a';
 
   const load = useCallback(async () => {
     if (!elder) return;
     // "Today" is the day in America/Mexico_City; the data is stored in UTC.
     const { start, end } = mxDayBounds(mxNow().ymd);
-    const [d, m, l] = await Promise.all([
+    const [d, m, t, l] = await Promise.all([
       client.models.DoseEvent.listDoseEventByElderIdAndScheduledAt({ elderId: elder.id, scheduledAt: { between: [start.toISOString(), end.toISOString()] } }),
       client.models.Medication.listMedicationByElderId({ elderId: elder.id }),
+      client.models.TvRoutine.listTvRoutineByElderId({ elderId: elder.id }),
       client.models.CareLog.listCareLogByElderId({ elderId: elder.id }, { filter: { createdAt: { ge: start.toISOString() } } }),
     ]);
     setDoses([...d.data].sort((a, b) => a.scheduledAt.localeCompare(b.scheduledAt)));
     setMeds(new Map(m.data.map((x) => [x.id, x])));
+    setTvs([...t.data]);
     setLogs([...l.data].sort((a, b) => b.createdAt.localeCompare(a.createdAt)));
   }, [client, elder]);
 
   useEffect(() => {
     void load();
   }, [load]);
+
+  // La línea de "ahora" se recalcula cada minuto (30 s de margen para no perderse un minuto por desfase).
+  useEffect(() => {
+    const id = setInterval(() => setNow(new Date()), 30_000);
+    return () => clearInterval(id);
+  }, []);
+
+  // Timeline de hoy: tomas + programas de TV, orden cronológico (CDMX). La lógica vive en lib/timeline.ts.
+  const timeline = useMemo(() => {
+    const today = mxNow();
+    return sortTimeline([
+      ...doses.map((d) => doseToItem(d, meds.get(d.medicationId))),
+      ...tvs.map((t) => tvToItem(t, today.ymd, today.weekday)).filter((x): x is TimelineItem => x !== null),
+    ]);
+  }, [doses, meds, tvs]);
+
+  const markerIndex = nowIndex(timeline, now);
+
+  // Al entrar, la línea de "ahora" queda visible sin que el cuidador tenga que buscarla.
+  useEffect(() => {
+    if (!scrolledRef.current && nowRef.current) {
+      nowRef.current.scrollIntoView({ block: 'center' });
+      scrolledRef.current = true;
+    }
+  }, [markerIndex]);
 
   async function run(work: () => Promise<{ errors?: readonly { message: string }[] | null }>, done: string) {
     setBusy(true);
@@ -80,12 +113,50 @@ export default function Hoy() {
   }
 
   const pending = doses.filter((d) => d.status === 'PENDING');
+  const doseById = new Map(doses.map((d) => [d.id, d]));
+
+  const renderItem = (item: TimelineItem) => {
+    const dose = item.kind === 'dose' ? doseById.get(item.id) : undefined;
+    return (
+      <li key={item.id} className={`tl-item tl-${item.kind} dose dose-${dose ? (dose.status ?? 'PENDING').toLowerCase() : 'tv'}`}>
+        <p className="tl-time">{hhmm(new Date(item.startIso))}</p>
+        <div className="tl-body">
+          {item.kind === 'dose' && dose ? (
+            <>
+              <p className="dose-head">
+                {item.title} {item.detail ?? ''}
+              </p>
+              <p className="dose-state">
+                {DOSE_STATUS[dose.status ?? 'PENDING']}
+                {dose.recordedBy && dose.status !== 'PENDING' ? `, por ${dose.recordedBy}` : ''}
+              </p>
+              {dose.status === 'PENDING' && (
+                <div className="dose-actions">
+                  <button type="button" className="big-btn" disabled={busy} onClick={() => void markDose(dose, 'TAKEN')}>
+                    Tomada
+                  </button>
+                  <button type="button" className="big-btn big-btn-alt" disabled={busy} onClick={() => void markDose(dose, 'REFUSED')}>
+                    Rechazada
+                  </button>
+                </div>
+              )}
+            </>
+          ) : (
+            <p className="dose-head">
+              <span aria-hidden="true">📺 </span>
+              {item.title}
+            </p>
+          )}
+        </div>
+      </li>
+    );
+  };
 
   return (
     <section className="hoy" aria-labelledby="t-hoy">
-      <h1 id="t-hoy">Hoy{elder ? `, ${elderName(elder)}` : ''}</h1>
+      <h1 id="t-hoy">Bitácora de {elder ? elderName(elder) : who}</h1>
       {/* La fecha se calcula en America/Mexico_City (longDate), no en la zona del navegador. */}
-      <p className="hoy-date">{longDate()}</p>
+      <p className="hoy-date">{longDate(now)}</p>
       {elders.length > 1 && (
         <label>
           Persona{' '}
@@ -99,34 +170,20 @@ export default function Hoy() {
       {elder && elderAge(elder) !== undefined && <p className="hoy-age">{elderName(elder)}, {elderAge(elder)} años</p>}
       <p className="hoy-status" role="status" aria-live="polite">{status}</p>
 
-      <h2>Medicinas de hoy</h2>
-      {doses.length === 0 && <p className="empty">No hay tomas programadas para hoy.</p>}
-      <ul className="dose-list">
-        {doses.map((d) => {
-          const med = meds.get(d.medicationId);
-          return (
-            <li key={d.id} className={`dose dose-${(d.status ?? 'PENDING').toLowerCase()}`}>
-              <p className="dose-head">
-                <span className="dose-time">{formatTime(d.scheduledAt)}</span> {med?.name ?? 'Medicina'} {med?.dose ?? ''}
-              </p>
-              <p className="dose-state">
-                {DOSE_STATUS[d.status ?? 'PENDING']}
-                {d.recordedBy && d.status !== 'PENDING' ? `, por ${d.recordedBy}` : ''}
-              </p>
-              {d.status === 'PENDING' && (
-                <div className="dose-actions">
-                  <button type="button" className="big-btn" disabled={busy} onClick={() => void markDose(d, 'TAKEN')}>
-                    Tomada
-                  </button>
-                  <button type="button" className="big-btn big-btn-alt" disabled={busy} onClick={() => void markDose(d, 'REFUSED')}>
-                    Rechazada
-                  </button>
-                </div>
-              )}
-            </li>
-          );
-        })}
-      </ul>
+      <h2>Programa de hoy</h2>
+      {timeline.length === 0 && <p className="empty">No hay tomas programadas para hoy.</p>}
+      {timeline.length > 0 && (
+        <ol className="tl">
+          {timeline.slice(0, markerIndex).map(renderItem)}
+          <li ref={nowRef} className="tl-now" role="separator" aria-label={nowLabel(now)}>
+            <p className="tl-time tl-now-time" aria-hidden="true">{hhmm(now)}</p>
+            <div className="tl-now-line" aria-hidden="true">
+              <span className="tl-now-label">{nowLabel(now)}</span>
+            </div>
+          </li>
+          {timeline.slice(markerIndex).map(renderItem)}
+        </ol>
+      )}
       {pending.length > 0 && <p>{pending.length === 1 ? 'Queda 1 toma pendiente.' : `Quedan ${pending.length} tomas pendientes.`}</p>}
 
       <h2>Registro rápido</h2>
