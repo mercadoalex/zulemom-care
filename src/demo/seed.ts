@@ -16,7 +16,7 @@ type SeedOf<N extends ModelName> = Omit<Schema[N]['type'], 'id' | 'createdAt' | 
 /** Demo users. Their identity ("sub::username") is what the real rules and logic compare. */
 export const DEMO_USERS = {
   FAMILY: { sub: 'demo-alejandro', username: 'alejandro', displayName: 'Alejandro (familia)' },
-  CAREGIVER: { sub: 'demo-maria', username: 'maria', displayName: 'María (cuidadora)' },
+  CAREGIVER: { sub: 'demo-rosa', username: 'rosa', displayName: 'Rosa (cuidadora)' },
 } as const;
 const F = [`${DEMO_USERS.FAMILY.sub}::${DEMO_USERS.FAMILY.username}`];
 const C = [`${DEMO_USERS.CAREGIVER.sub}::${DEMO_USERS.CAREGIVER.username}`];
@@ -57,7 +57,7 @@ export async function seedDemo(store: Store, client: DataClient, now = new Date(
   // Today's care logs.
   put('CareLog', { ...e, type: 'MEAL', value: 'yes', note: 'Comió avena con plátano.', recordedBy: DEMO_USERS.CAREGIVER.displayName, createdAt: ago(180) });
   put('CareLog', { ...e, type: 'WATER', value: 'yes', note: 'Un vaso de agua.', recordedBy: DEMO_USERS.CAREGIVER.displayName, createdAt: ago(90) });
-  put('CareLog', { ...e, type: 'MOOD', value: 'contenta', note: 'Platicó con María y se rió.', recordedBy: DEMO_USERS.CAREGIVER.displayName, createdAt: ago(60) });
+  put('CareLog', { ...e, type: 'MOOD', value: 'contenta', note: 'Platicó con Rosa y se rió.', recordedBy: DEMO_USERS.CAREGIVER.displayName, createdAt: ago(60) });
 
   put('Alert', { ...e, severity: 'DECISION', reason: 'Zulemom no quiso tomar su vitamina ayer en la noche. ¿Le preguntamos al médico si se puede cambiar de horario?', resolved: false, createdAt: ago(240) });
   put('Alert', { ...e, severity: 'INFO', reason: 'A Zulemom le gustó "Como agua para chocolate". Quizá quieran sugerirle otro libro de Laura Esquivel.', resolved: false, createdAt: ago(30) });

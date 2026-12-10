@@ -132,7 +132,7 @@ function RolePicker({ onPick }: { onPick: (r: DemoRole) => void }) {
         Entrar como Familia (Alejandro)
       </button>
       <button type="button" className="demo-choice" onClick={() => onPick('CAREGIVER')}>
-        Entrar como Cuidadora (María)
+        Entrar como Cuidadora (Rosa)
       </button>
       <p className="help">La familia ve alertas y administra medicinas. La cuidadora registra tomas y cuidados.</p>
     </main>

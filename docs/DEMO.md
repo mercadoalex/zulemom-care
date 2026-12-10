@@ -12,7 +12,7 @@ npm run build:demo        # optional: static build in dist-demo/ (any static hos
 
 ## What you see
 
-1. **Role picker:** "Entrar como Familia (Alejandro)" or "Entrar como Cuidadora (María)". It replaces the Amplify Authenticator.
+1. **Role picker:** "Entrar como Familia (Alejandro)" or "Entrar como Cuidadora (Rosa)". It replaces the Amplify Authenticator.
 2. **"MODO DEMO" banner** on every screen, including `/zulemom`. It has buttons for *Cambiar rol*, *Reiniciar demo* and *Simular llamada de Alejandro*.
 
 | Screen | Shows |
