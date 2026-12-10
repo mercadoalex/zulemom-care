@@ -56,11 +56,18 @@ export async function speakText(text: string): Promise<void> {
   }
   if ('speechSynthesis' in window) {
     await new Promise<void>((resolve) => {
+      // Some browsers never fire onend (no voice installed, background tab): resolve after an estimate
+      // of the speaking time so the screen never stays stuck on "Pensando".
+      const fallback = window.setTimeout(resolve, 2000 + text.length * 90);
+      const done = () => {
+        window.clearTimeout(fallback);
+        resolve();
+      };
       const u = new SpeechSynthesisUtterance(text);
       u.lang = 'es-MX';
       u.rate = 0.85;
-      u.onend = () => resolve();
-      u.onerror = () => resolve();
+      u.onend = done;
+      u.onerror = done;
       window.speechSynthesis.cancel();
       window.speechSynthesis.speak(u);
     });
