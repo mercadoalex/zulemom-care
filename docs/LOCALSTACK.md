@@ -18,6 +18,30 @@ Nunca se usan credenciales reales: `scripts/localstack-env.sh` fuerza `test/test
 | Licencia | Tipo **`base`**, emitida el 9-dic-2026, **vence el 14-dic-2026** |
 | Endpoint de salud | Lista 120 servicios como "available", pero **no refleja la licencia** |
 
+## La licencia dice "base" y usted tiene Ultimate
+
+Diagnóstico del 9-dic-2026 (los tokens nunca se imprimen; solo los últimos 4 caracteres):
+
+| Fuente del token | Resultado |
+|---|---|
+| Variable `LOCALSTACK_AUTH_TOKEN` en el shell | No definida |
+| `~/.zshrc`, `~/.zprofile`, `~/.zshenv`, `~/.profile` | Sin referencias a LocalStack. `~/.bash_profile` y `~/.bashrc` no existen |
+| `.env` y docker-compose del proyecto | No hay token (solo `.env.example`, sin LocalStack) |
+| `~/.localstack/auth.json` | **Única fuente.** Token `ls-…4d0c`, 39 caracteres, **modificado el 19-may-2026** |
+
+Prueba de caché: LocalStack había reutilizado una licencia guardada ("activated cached license"). Se movió `~/Library/Caches/localstack-cli/license.json` y se reinició: pidió una licencia nueva al servidor y recibió otra vez tipo **`base`**, con las mismas fechas (vence el 14-dic-2026), 47 proveedores y ninguno de AppSync, Cognito ni Bedrock. **No es una caché vieja:** el servidor de LocalStack asocia ese token a un plan Base.
+
+Lo más probable es que `ls-…4d0c` sea un token de otra cuenta, o de una cuenta personal creada en mayo, distinto del de la cuenta con plan Ultimate. (No se puede saber desde aquí; el plan lo decide el servidor según el token.)
+
+Cómo corregirlo, en este orden:
+1. Entre a https://app.localstack.cloud con la cuenta que tiene el plan Ultimate. Confirme en la sección de suscripción o licencias que el plan sea Ultimate. En planes de equipo, la licencia se asigna a cada usuario: compruebe que su usuario tenga una asignada.
+2. En **Auth Tokens** copie el token de esa cuenta.
+3. Guárdelo: `localstack auth set-token <TOKEN>` (reescribe `~/.localstack/auth.json`). Si usa la variable de entorno `LOCALSTACK_AUTH_TOKEN`, bórrela o ponga el token nuevo. Compruebe que no quede un token viejo en `~/.zshrc` ni en variables de CI.
+4. Borre la licencia guardada: `rm ~/Library/Caches/localstack-cli/license.json` y reinicie: `scripts/localstack-up.sh --down && scripts/localstack-up.sh`.
+5. `scripts/localstack-up.sh` imprime la fuente del token (últimos 4 caracteres), el plan y el sondeo por servicio. Debe mostrar AppSync, Cognito y Bedrock como `OK`. También sirve `localstack license info`.
+
+Hasta entonces no se puede continuar con `scripts/localstack-up.sh --deploy`.
+
 ## Servicios que usa el proyecto
 
 Se sondeó cada uno con una llamada real a su API (`scripts/localstack-up.sh`). El endpoint de salud no basta: `appsync` aparece "available" y la llamada responde que no está incluido en la licencia.

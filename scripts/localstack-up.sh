@@ -30,9 +30,22 @@ fi
 curl -s -m 3 "$LS/_localstack/health" >/dev/null || { echo "LocalStack no respondió en $LS."; exit 2; }
 
 python3 - <<'PY'
-import json,urllib.request
+import json,os,time,urllib.request
 i=json.load(urllib.request.urlopen("http://localhost:4566/_localstack/info"))
 print(f"LocalStack {i.get('version','?').split(':')[0]}, edición {i.get('edition')}, licencia activada: {i.get('is_license_activated')}")
+# Origen del token (solo los últimos 4 caracteres) y plan que activó la licencia.
+tok, src = os.environ.get("LOCALSTACK_AUTH_TOKEN"), "variable LOCALSTACK_AUTH_TOKEN"
+if not tok:
+    try:
+        tok, src = json.load(open(os.path.expanduser("~/.localstack/auth.json"))).get("LOCALSTACK_AUTH_TOKEN"), "~/.localstack/auth.json"
+    except Exception:
+        pass
+print(f"Token activo: {src}, termina en ...{tok[-4:] if tok else '?'}")
+try:
+    lic = json.load(open(os.path.expanduser("~/Library/Caches/localstack-cli/license.json")))
+    print(f"Plan de la licencia: {lic.get('license_type')} (emitida {lic.get('issue_date')}, vence {lic.get('expiry_date')})")
+except Exception:
+    print("Plan de la licencia: no se pudo leer la caché de licencia")
 PY
 
 # Sondeo REAL por servicio: el endpoint de salud dice "available" aunque la licencia no lo incluya.
