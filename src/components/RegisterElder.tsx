@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { getClient } from '../lib/client';
 import { myIdentity } from '../lib/identity';
 import { useSession } from '../lib/session';
+import type { ElderLite } from '../lib/types';
 
 const YEAR = new Date().getFullYear();
 
@@ -10,7 +11,7 @@ const YEAR = new Date().getFullYear();
  * cuidado con quien la registra como familia, la persona mayor y su registro en el equipo (CareMember ligado a su
  * cuenta). La cuidadora y el resto de la familia se agregan después en "Equipo de cuidado".
  */
-export default function RegisterElder({ onDone }: { onDone: () => void }) {
+export default function RegisterElder({ onDone, circleOf, onCancel }: { onDone: (elderId: string) => void; circleOf?: ElderLite; onCancel?: () => void }) {
   const client = getClient();
   const session = useSession();
   const [name, setName] = useState('');
@@ -24,16 +25,23 @@ export default function RegisterElder({ onDone }: { onDone: () => void }) {
   async function save(e: React.FormEvent) {
     e.preventDefault();
     if (!name.trim()) return setStatus('Escriba el nombre de la persona.');
-    if (!me.trim()) return setStatus('Escriba su nombre.');
+    if (!circleOf && !me.trim()) return setStatus('Escriba su nombre.');
     const year = birthYear ? Number(birthYear) : null;
     if (year !== null && (!Number.isInteger(year) || year < YEAR - 120 || year > YEAR)) return setStatus('Revise el año de nacimiento.');
     setBusy(true);
     try {
+      const shown = displayName.trim() || name.trim();
+      // Otra persona en el mismo círculo: hereda el círculo y sus listas de miembros (familia y cuidadora).
+      if (circleOf) {
+        const base = { careCircleId: circleOf.careCircleId, familyMembers: circleOf.familyMembers, caregiverMembers: circleOf.caregiverMembers };
+        const elder = await client.models.Elder.create({ ...base, name: name.trim(), displayName: shown, birthYear: year });
+        if (elder.errors?.length || !elder.data) return setStatus(`No se pudo registrar a la persona: ${elder.errors?.[0]?.message ?? 'sin respuesta'}`);
+        return onDone(elder.data.id);
+      }
       const identity = await myIdentity(session);
       if (!identity) return setStatus('No se pudo leer su sesión. Cierre sesión y vuelva a entrar.');
       const familyMembers = [identity];
       const caregiverMembers: string[] = [];
-      const shown = displayName.trim() || name.trim();
       const circle = await client.models.CareCircle.create({ name: `Familia de ${shown}`, familyMembers, caregiverMembers });
       if (circle.errors?.length || !circle.data) return setStatus(`No se pudo crear el círculo: ${circle.errors?.[0]?.message ?? 'sin respuesta'}`);
       const base = { careCircleId: circle.data.id, familyMembers, caregiverMembers };
@@ -49,7 +57,7 @@ export default function RegisterElder({ onDone }: { onDone: () => void }) {
         active: true,
       });
       if (member.errors?.length) return setStatus(`Se registró a ${shown}, pero no se pudo agregarlo a usted al equipo: ${member.errors[0].message}`);
-      onDone();
+      onDone(elder.data.id);
     } finally {
       setBusy(false);
     }
@@ -65,10 +73,11 @@ export default function RegisterElder({ onDone }: { onDone: () => void }) {
 
   return (
     <form className="cfg register" onSubmit={save} aria-labelledby="t-reg">
-      <h2 id="t-reg">Registrar a la persona que cuidamos</h2>
+      <h2 id="t-reg">{circleOf ? 'Agregar otra persona que cuidamos' : 'Registrar a la persona que cuidamos'}</h2>
       <p className="cfg-intro">
-        Es el primer paso. Después podrá agregar a la cuidadora y al resto de la familia en "Equipo de cuidado", y sus
-        medicinas en "Medicinas".
+        {circleOf
+          ? 'Queda en el mismo círculo: la familia y la cuidadora del equipo la verán también. Cada persona tiene sus propias medicinas, registros y análisis; arriba se elige a quién se está viendo.'
+          : 'Es el primer paso. Después podrá agregar a la cuidadora y al resto de la familia en "Equipo de cuidado", y sus medicinas en "Medicinas".'}
       </p>
       <fieldset className="cfg-contacts">
         <legend>La persona</legend>
@@ -78,6 +87,7 @@ export default function RegisterElder({ onDone }: { onDone: () => void }) {
           {field('Año de nacimiento (opcional)', birthYear, setBirthYear, 'Ejemplo: 1940', 'numeric')}
         </div>
       </fieldset>
+      {!circleOf && (
       <fieldset className="cfg-contacts">
         <legend>Usted</legend>
         <div className="cfg-grid">
@@ -85,10 +95,16 @@ export default function RegisterElder({ onDone }: { onDone: () => void }) {
           {field('Parentesco (opcional)', relationship, setRelationship, 'Ejemplo: hijo, hija, esposo')}
         </div>
       </fieldset>
+      )}
       <p>
         <button type="submit" className="btn" disabled={busy}>
           {busy ? 'Registrando…' : 'Registrar'}
         </button>{' '}
+        {onCancel && (
+          <button type="button" className="btn" onClick={onCancel} disabled={busy}>
+            Cancelar
+          </button>
+        )}{' '}
         <span role="status" aria-live="polite">{status}</span>
       </p>
     </form>

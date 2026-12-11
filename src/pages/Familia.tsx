@@ -10,6 +10,7 @@ import TvSection from '../components/TvSection';
 import VoiceRecorder from '../components/VoiceRecorder';
 import { getClient } from '../lib/client';
 import { useRole } from '../lib/roles';
+import { useElder } from '../lib/useElder';
 import { elderName, membersOf, type ElderLite } from '../lib/types';
 
 const CODE_TTL_MIN = 15;
@@ -19,19 +20,9 @@ export default function Familia() {
   const client = getClient();
   const role = useRole();
   const canEdit = role === 'FAMILY';
-  const [elders, setElders] = useState<ElderLite[]>([]);
-  const [elderId, setElderId] = useState('');
+  const { elders, elder, elderId, setElderId } = useElder();
   const [code, setCode] = useState('');
   const [error, setError] = useState('');
-
-  useEffect(() => {
-    client.models.Elder.list().then(({ data }) => {
-      setElders(data);
-      if (data[0]) setElderId(data[0].id);
-    });
-  }, [client]);
-
-  const elder = elders.find((e) => e.id === elderId);
   const [reminders, setReminders] = useState<{ id: string; enabled: boolean }[]>([]);
 
   useEffect(() => {
@@ -75,7 +66,7 @@ export default function Familia() {
             Persona{' '}
             <select value={elderId} onChange={(e) => { setElderId(e.target.value); setCode(''); }}>
               {elders.map((e) => (
-                <option key={e.id} value={e.id}>{e.name}</option>
+                <option key={e.id} value={e.id}>{elderName(e)}</option>
               ))}
             </select>
           </label>

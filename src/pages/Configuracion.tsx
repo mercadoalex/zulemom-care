@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import CareTeam from '../components/CareTeam';
 import ElderConfig from '../components/ElderConfig';
@@ -20,13 +21,19 @@ export default function Configuracion() {
   const { displayName, email, signOut } = useSession();
   const { elders, elder, setElderId, loaded } = useElder();
   const canEdit = role === 'FAMILY';
+  const [adding, setAdding] = useState(false);
+  const added = (id: string) => {
+    setAdding(false);
+    setElderId(id);
+    notifyEldersChanged();
+  };
 
   return (
     <section className="config" aria-labelledby="t-config">
       <h1 id="t-config">Configuración</h1>
 
       {/* El evento actualiza esta página y el encabezado ("Modo Zulemom"), que leen la lista por separado. */}
-      {loaded && !elder && role === 'FAMILY' && <RegisterElder onDone={notifyEldersChanged} />}
+      {loaded && !elder && role === 'FAMILY' && <RegisterElder onDone={added} />}
       {loaded && !elder && role && role !== 'FAMILY' && (
         <p className="empty">
           Todavía no tiene acceso a ninguna persona. Pida a la familia que la registre y que lo agregue a usted en "Equipo de cuidado".
@@ -38,11 +45,23 @@ export default function Configuracion() {
           <label>
             Persona{' '}
             <select value={elder?.id ?? ''} onChange={(e) => setElderId(e.target.value)}>
-              {elders.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
+              {elders.map((e) => <option key={e.id} value={e.id}>{elderName(e)}</option>)}
             </select>
           </label>
         </p>
       )}
+
+      {elder && canEdit && (
+        <p className="cfg-people">
+          {elders.length > 1 ? `Personas que cuidan: ${elders.map((e) => elderName(e)).join(', ')}.` : `Cuidan a ${elderName(elder)}.`}{' '}
+          {!adding && (
+            <button type="button" className="btn" onClick={() => setAdding(true)}>
+              Agregar otra persona
+            </button>
+          )}
+        </p>
+      )}
+      {elder && adding && <RegisterElder circleOf={elder} onDone={added} onCancel={() => setAdding(false)} />}
 
       {elder && (
         <>

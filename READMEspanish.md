@@ -1,6 +1,10 @@
 [English](README.md) | Español
 
-# zulemom-care
+<p align="center">
+  <img src="public/logo.svg" alt="Zulemom Care" width="300">
+</p>
+
+# Zulemom Care
 
 Web app para familias que cuidan a distancia a una persona mayor. Proyecto para el hackathon AWS "Amplify Your Ideas" (7 dic 2026 – 15 ene 2027), categoría #social-good.
 

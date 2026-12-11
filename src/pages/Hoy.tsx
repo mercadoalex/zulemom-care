@@ -206,7 +206,7 @@ export default function Hoy() {
           Persona{' '}
           <select value={elder?.id ?? ''} onChange={(e) => setElderId(e.target.value)}>
             {elders.map((e) => (
-              <option key={e.id} value={e.id}>{e.name}</option>
+              <option key={e.id} value={e.id}>{elderName(e)}</option>
             ))}
           </select>
         </label>
