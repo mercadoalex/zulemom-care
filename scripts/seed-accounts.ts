@@ -44,8 +44,9 @@ type Row = Record<string, unknown>;
 type DataClient = ReturnType<typeof generateClient<Schema>>;
 
 /**
- * "Store" que recibe seedDemo: asigna el id al momento (los registros siguientes lo referencian) y guarda la alta
- * en una cola; las altas se hacen después con el cliente real. Cambia identidades y avisos para cuentas reales.
+ * "Store" que recibe seedDemo: asigna un id provisional (los registros siguientes lo referencian) y guarda la alta en
+ * una cola. Las altas se hacen después SIN ese id (AppSync no deja que la familia fije `id` en modelos con reglas por
+ * campo: "Unauthorized on [id]"): cada id provisional se cambia por el que devuelve AppSync. Cambia identidades y avisos.
  */
 function queueStore(ids: { F: string; C: string; familySub: string; caregiverSub: string }) {
   const queue: { model: string; row: Row }[] = [];
@@ -115,7 +116,16 @@ async function main() {
 
   if (DRY) {
     dry = createFakeClient();
-    client = dry.client as unknown as DataClient;
+    // Igual que AppSync con reglas por campo: rechaza un `id` fijado por el cliente.
+    const fake = dry.client as unknown as { models: Record<string, Record<string, (...a: unknown[]) => Promise<unknown>>> };
+    const models = fake.models;
+    const strictModels = new Proxy({}, {
+      get: (_t, m: string) => new Proxy({}, {
+        get: (_u, op: string) => (arg: Row, ...more: unknown[]) =>
+          op === 'create' && arg && 'id' in arg ? Promise.resolve({ data: null, errors: [{ message: 'Unauthorized on [id]' }] }) : models[m][op](arg, ...more),
+      }),
+    });
+    client = { ...fake, models: strictModels } as unknown as DataClient;
     ids = { F: 'fam-sub::fam', C: 'care-sub::care', familySub: 'fam-sub', caregiverSub: 'care-sub' };
     console.log('Modo --dry-run: cliente en memoria, sin AWS.');
   } else {
@@ -149,12 +159,19 @@ async function main() {
   for (const q of store.queue) counts[q.model] = (counts[q.model] ?? 0) + 1;
   console.log(`\nCargando ${store.queue.length} registros: ${Object.entries(counts).map(([m, n]) => `${m} ${n}`).join(', ')}`);
 
-  // 2. Altas en orden, una por una (los ids ya vienen asignados). Se detiene en el primer error.
+  // 2. Altas en el orden de seedDemo (cada registro va después de los que referencia). Se detiene en el primer error.
+  const realId = new Map<string, string>();
+  const remap = (v: unknown): unknown =>
+    typeof v === 'string' ? (realId.get(v) ?? v) : Array.isArray(v) ? v.map(remap) : v;
   let done = 0;
   for (const { model, row } of store.queue) {
-    const res = await (client.models as unknown as Record<string, { create: (r: Row) => Promise<{ errors?: { message: string }[] }> }>)[model].create(row);
-    if (res.errors?.length) {
-      console.error(`\nError al crear ${model} (${done} de ${store.queue.length} listos): ${res.errors.map((e) => e.message).join(' | ')}`);
+    const { id: tempId, ...rest } = row;
+    const input = Object.fromEntries(Object.entries(rest).map(([k, v]) => [k, remap(v)]));
+    const res = await (client.models as unknown as Record<string, { create: (r: Row) => Promise<{ data?: { id: string } | null; errors?: { message: string }[] }> }>)[model].create(input);
+    if (res.data?.id) realId.set(String(tempId), res.data.id);
+    if (res.errors?.length || !res.data?.id) {
+      console.error(`\nError al crear ${model} (${done} de ${store.queue.length} listos): ${(res.errors ?? []).map((e) => e.message).join(' | ') || 'sin id en la respuesta'}`);
+      if (done) console.error('Quedaron datos a medias: avíseme antes de repetir (el script no carga nada si ya hay un círculo).');
       process.exit(1);
     }
     if (++done % 100 === 0) console.log(`  ${done}/${store.queue.length}`);
@@ -165,6 +182,26 @@ async function main() {
   console.log(`  tomas de hoy creadas: ${doses.created}`);
 
   if (dry) {
+    // Cada referencia debe apuntar a un registro creado (no a un id provisional).
+    const idsOf = (m: string) => new Set(dry!.rows(m).map((r) => r.id));
+    const bad: string[] = [];
+    const refs: [string, string, string][] = [
+      ['Elder', 'careCircleId', 'CareCircle'], ['CareMember', 'careCircleId', 'CareCircle'], ['Medication', 'elderId', 'Elder'],
+      ['DoseEvent', 'medicationId', 'Medication'], ['NotificationPreference', 'memberId', 'CareMember'], ['CareLog', 'elderId', 'Elder'],
+      ['VitalReading', 'elderId', 'Elder'], ['BedCareEvent', 'elderId', 'Elder'], ['Alert', 'elderId', 'Elder'],
+    ];
+    for (const [m, field, target] of refs) {
+      const ok = idsOf(target);
+      const n = dry.rows(m).filter((r) => !ok.has(r[field] as string)).length;
+      if (n) bad.push(`${m}.${field}: ${n}`);
+    }
+    const members = idsOf('CareMember');
+    const by = dry.rows('CareLog').filter((r) => r.recordedBy && r.recordedBy !== 'voz' && !members.has(r.recordedBy as string)).length;
+    if (by) bad.push(`CareLog.recordedBy: ${by}`);
+    if (bad.length) {
+      console.error(`\nDry-run FALLÓ: referencias rotas -> ${bad.join(', ')}`);
+      process.exit(1);
+    }
     const elder = dry.rows('Elder')[0];
     console.log(`\nDry-run OK: ${dry.rows('CareLog').length} registros, ${dry.rows('VitalReading').length} mediciones, ${dry.rows('BedCareEvent').length} cuidados, ${dry.rows('DoseEvent').length} tomas. Elder ${elder?.displayName}, familyMembers ${JSON.stringify(elder?.familyMembers)}. Avisos: ${JSON.stringify(dry.rows('NotificationPreference').map((p) => [p.dailyEmail, p.smsAlerts]))}. CareMember: ${JSON.stringify(dry.rows('CareMember').map((m) => [m.displayName, m.cognitoSub, m.email]))}`);
     return;
