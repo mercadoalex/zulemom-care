@@ -9,13 +9,13 @@ import { formatTime, hhmm } from '../lib/time';
 import { elderName, type ElderLite } from '../lib/types';
 import { useBedCare } from '../lib/useBedCare';
 
-type Props = { elder: ElderLite; recorder: string; names: ReadonlyMap<string, string>; disabled?: boolean };
+type Props = { elder: ElderLite; recorder: string; names: ReadonlyMap<string, string>; disabled?: boolean; /** Se llama después de guardar (p. ej. para actualizar "Ahora toca"). */ onSaved?: () => void };
 
 const ICON: Record<Tone, string> = { green: '✔', yellow: '⏰', red: '⚠', gray: '○' };
 const label = (t: [string, string][], k?: string | null) => t.find(([key]) => key === k)?.[1] ?? '';
 
 /** Cuidados en cama en /hoy: cambio de postura, piel y sábanas, movilización y comer incorporada. */
-export default function BedCare({ elder, recorder, names, disabled }: Props) {
+export default function BedCare({ elder, recorder, names, disabled, onSaved }: Props) {
   const { events, save } = useBedCare(elder, recorder);
   const [now, setNow] = useState(() => new Date());
   // Mensaje junto a la sección que se guardó (si quedara arriba, el consejo de la piel no se vería).
@@ -43,6 +43,7 @@ export default function BedCare({ elder, recorder, names, disabled }: Props) {
       const error = await work();
       setMsg({ where, text: error ? `No se pudo guardar: ${error}` : done });
       setNow(new Date());
+      if (!error) onSaved?.();
       return !error;
     } finally {
       setBusy(false);

@@ -9,7 +9,7 @@ import { formatTime, TZ } from '../lib/time';
 import { elderName, membersOf, type ElderLite } from '../lib/types';
 
 type Reading = VitalIn & { id: string };
-type Props = { elder: ElderLite; recorder: string; names: ReadonlyMap<string, string>; disabled?: boolean };
+type Props = { elder: ElderLite; recorder: string; names: ReadonlyMap<string, string>; disabled?: boolean; /** Se llama después de guardar (p. ej. para actualizar "Ahora toca"). */ onSaved?: () => void };
 
 /** Lecturas de los últimos 60 días: alcanzan para la tendencia del peso (~30 días) y el historial. */
 const HISTORY_DAYS = 60;
@@ -29,7 +29,7 @@ const parseNum = (s: string): number | null => {
  * Presión arterial (diaria), pulso y peso en /hoy. La cuidadora anota; si la lectura sale de los límites
  * (Elder.bp*, ver shared/vitals.ts) se crea una Alert y la familia recibe el SMS.
  */
-export default function Vitals({ elder, recorder, names, disabled }: Props) {
+export default function Vitals({ elder, recorder, names, disabled, onSaved }: Props) {
   const client = getClient();
   const [readings, setReadings] = useState<Reading[]>([]);
   const [sys, setSys] = useState('');
@@ -85,6 +85,7 @@ export default function Vitals({ elder, recorder, names, disabled }: Props) {
       setWeight('');
       setNote('');
       await load();
+      onSaved?.();
     } finally {
       setBusy(false);
     }
