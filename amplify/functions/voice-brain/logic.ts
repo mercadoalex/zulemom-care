@@ -5,7 +5,8 @@ import { classifyCall } from './callIntent';
 import { ALARM, SYMPTOM, classify, extractVoiceFilter, isDislike, normalize } from './classify';
 import { assertMember } from '../shared/auth';
 import { elderDisplayName } from '../shared/elder';
-import { hhmmMx } from '../shared/time';
+import { hhmmMx, mxDayBounds, mxNow } from '../shared/time';
+import { recallReply } from '../shared/dose-recall';
 import { parseQuickLog, type QuickLogFields } from '../shared/quicklog';
 import { alexaPhrase, programLabel, spokenTime, todaysProgram, upcoming } from '../shared/tv';
 import { must } from '../shared/data';
@@ -231,6 +232,20 @@ export const respond = async (
         ? `Le toca ${await medName(next.medicationId)} a ${spokenTime(hhmmMx(new Date(next.scheduledAt)))}.`
         : 'No tiene pastillas pendientes por ahora.';
       replyText = `${ate} ${pill}`;
+      break;
+    }
+    case 'ASK_DOSE_TAKEN': {
+      // "¿Ya me tomé la Diosmina de las 12?": se contesta con lo anotado hoy; nunca se le dice que se la tome.
+      const now = deps.now?.() ?? new Date();
+      const { start, end } = mxDayBounds(mxNow(now).ymd);
+      const [meds, doses, members] = await Promise.all([
+        client.models.Medication.listMedicationByElderId({ elderId: elder.id }),
+        client.models.DoseEvent.listDoseEventByElderIdAndScheduledAt({ elderId: elder.id, scheduledAt: { between: [start.toISOString(), end.toISOString()] } }),
+        client.models.CareMember.listCareMemberByCareCircleId({ careCircleId: elder.careCircleId }),
+      ]);
+      must(doses, 'DoseEvent by elder');
+      const names = new Map(members.data.map((m) => [m.id, m.displayName]));
+      replyText = recallReply(utterance, meds.data.map((m) => ({ id: m.id, name: m.name })), doses.data, now, (id) => names.get(id));
       break;
     }
     case 'PLAY_FAMILY_VOICE': {

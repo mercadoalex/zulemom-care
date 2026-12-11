@@ -274,7 +274,7 @@ const VoiceIntents: Alexa.RequestHandler = {
   canHandle: (h) =>
     Alexa.getRequestType(h.requestEnvelope) === 'IntentRequest' &&
     (Alexa.getIntentName(h.requestEnvelope) in INTENT_MAP ||
-      ['CatchAllIntent', 'PlayFamilyVoiceIntent'].includes(Alexa.getIntentName(h.requestEnvelope))),
+      ['CatchAllIntent', 'PlayFamilyVoiceIntent', 'AskDoseTakenIntent'].includes(Alexa.getIntentName(h.requestEnvelope))),
   async handle(h) {
     const elderId = await linkedElderId(h);
     if (!elderId) return h.responseBuilder.speak(NOT_LINKED).reprompt(NOT_LINKED).getResponse();
@@ -285,6 +285,14 @@ const VoiceIntents: Alexa.RequestHandler = {
     // Con la pregunta de la pastilla abierta, estas frases son la respuesta (voiceBrain las interpreta).
     if (hasPendingDose(h) && ['CatchAllIntent', 'ConfirmDoseIntent', 'RefuseDoseIntent'].includes(name)) {
       return doseReply(h, name === 'CatchAllIntent' ? (phrase ?? '') : (mapped?.utterance ?? ''));
+    }
+    if (name === 'AskDoseTakenIntent') {
+      // "¿ya me tomé la Diosmina de las 12?": se arma la frase con los slots y voiceBrain contesta con lo anotado hoy.
+      const med = Alexa.getSlotValue(h.requestEnvelope, 'med');
+      const time = Alexa.getSlotValue(h.requestEnvelope, 'time');
+      const at = time && /^\d{2}:\d{2}$/.test(time) ? ` de las ${time}` : '';
+      const out = await askBrain({ elderId, channel: 'alexa', locale: 'es-MX', utterance: `¿ya me tomé ${med ? `la ${med}` : 'mis pastillas'}${at}?`, intentHint: 'ASK_DOSE_TAKEN' });
+      return h.responseBuilder.speak(out.replyText).reprompt('¿Algo más?').getResponse();
     }
     const who = Alexa.getSlotValue(h.requestEnvelope, 'who');
     const isVoice = name === 'PlayFamilyVoiceIntent';
