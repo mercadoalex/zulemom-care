@@ -9,6 +9,7 @@ import { freeBooks } from '../functions/free-books/resource';
 import { phoneBridge } from '../functions/phone-bridge/resource';
 import { phoneAuthorizer } from '../functions/phone-authorizer/resource';
 import { inviteMember } from '../functions/invite-member/resource';
+import { removeElder } from '../functions/remove-elder/resource';
 import { dailyReport } from '../functions/daily-report/resource';
 import { alertNotifier } from '../functions/alert-notifier/resource';
 import { notificationPrefs } from '../functions/notification-prefs/resource';
@@ -584,6 +585,14 @@ const schema = a
       .handler(a.handler.function(inviteMember))
       .authorization((allow) => [allow.group('FAMILY')]),
 
+    /** Quita a una persona del círculo con todo su historial y sus archivos. Solo el administrador (se comprueba en la Lambda). */
+    removeElder: a
+      .mutation()
+      .arguments({ elderId: a.id().required() })
+      .returns(a.json())
+      .handler(a.handler.function(removeElder))
+      .authorization((allow) => [allow.group('FAMILY')]),
+
     /**
      * Guarda las preferencias de aviso de un miembro. Solo la familia del círculo (de cualquiera) o el propio
      * miembro (su sub = CareMember.cognitoSub) pueden llamarla; se comprueba en la Lambda.
@@ -752,6 +761,7 @@ const schema = a
     allow.resource(notificationPrefs),
     allow.resource(alertNotifier),
     allow.resource(inviteMember),
+    allow.resource(removeElder),
   ]); // acceso por IAM a toda la API; voiceBrain verifica pertenencia a mano
 
 export type Schema = ClientSchema<typeof schema>;

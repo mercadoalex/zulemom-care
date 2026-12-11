@@ -6,6 +6,7 @@
  *     logCall         -> amplify/functions/phone-bridge/logic.ts (phoneBridge)
  *   - saveNotificationPrefs -> amplify/functions/notification-prefs/logic.ts
  *   - familyPhotos, removeFamilyPhoto -> amplify/functions/media-url/logic.ts, with photos kept in the browser
+ *   - removeElder -> amplify/functions/remove-elder/logic.ts (files kept in the browser are left in place)
  *   - inviteCareMember -> amplify/functions/invite-member/logic.ts, with Cognito in memory (the demo people already
  *                        have accounts) and the email not sent
  *   - every new Alert -> amplify/functions/alert-notifier/logic.ts, with the SMS simulated (the Alert DynamoDB stream)
@@ -23,6 +24,7 @@ import { saveNotificationPrefs } from '../../amplify/functions/notification-pref
 import { respond } from '../../amplify/functions/voice-brain/logic';
 import { inviteCareMember, makeTempPassword, type CognitoPort } from '../../amplify/functions/invite-member/logic';
 import { mediaUrl } from '../../amplify/functions/media-url/logic';
+import { removeElderFromCircle } from '../../amplify/functions/remove-elder/logic';
 import type { DataClient } from '../lib/client';
 import { LIBRIVOX_DEMO } from './librivox';
 import type { createMemoryModels } from './memoryModels';
@@ -89,6 +91,7 @@ export function createDemoClient(store: Store, deps: { identity: () => Identity;
     voiceBrain: (args: Args<M['voiceBrain']>) =>
       wrap(() => respond(self, event('voiceBrain', args), { signAudioUrl: deps.audioUrl })),
     saveNotificationPrefs: (args: Args<M['saveNotificationPrefs']>) => wrap(() => saveNotificationPrefs(self, event('saveNotificationPrefs', args))),
+    removeElder: (args: Args<M['removeElder']>) => wrap(() => removeElderFromCircle(self, media, event('removeElder', args))),
     removeFamilyPhoto: (args: Args<M['removeFamilyPhoto']>) => wrap(() => mediaUrl(self, media, event('removeFamilyPhoto', args))),
     logCall: (args: Args<M['logCall']>) => wrap(() => phoneBridge(self, event('logCall', args))),
     addFreeBook: (args: Args<M['addFreeBook']>) =>

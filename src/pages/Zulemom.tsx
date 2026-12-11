@@ -28,7 +28,7 @@ type Suggestion = { id: string; title: string; suggestedByName: string; suggeste
  */
 export default function Zulemom() {
   const client = getClient();
-  const { elders, elderId, setElderId } = useElder();
+  const { elders, elderId } = useElder();
   const [phase, setPhase] = useState<Phase>('idle');
   const [message, setMessage] = useState('Toque el botón y hable.');
   const [typed, setTyped] = useState('');
@@ -389,16 +389,8 @@ export default function Zulemom() {
         </button>
       )}
 
-      {elders.length > 1 && (
-        <label className="z-select">
-          Persona
-          <select value={elderId} onChange={(e) => setElderId(e.target.value)}>
-            {elders.map((e) => (
-              <option key={e.id} value={e.id}>{elderName(e)}</option>
-            ))}
-          </select>
-        </label>
-      )}
+      {/* Sin menú de persona: la tableta es de UNA persona (la elegida al entrar al modo). Un menú pequeño confunde y, tocado
+          por error, le preguntaría por las pastillas de otra persona. Para cambiarla, la familia sale y elige a otra. */}
       {elders.length === 0 && <p className="z-small">Aún no hay una persona registrada. Pida ayuda a su familia.</p>}
       {phoneEnabled && elderId && <IncomingCall elderId={elderId} onActiveChange={setCallActive} />}
       {saver && !important && photos.length > 0 && <PhotoScreensaver photos={photos} onDismiss={dismissSaver} />}
