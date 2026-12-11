@@ -1,17 +1,17 @@
 /**
  * Crea (o reutiliza) dos cuentas de prueba en el backend REAL ya desplegado, una FAMILY y una CAREGIVER, y les carga los
  * mismos datos de ejemplo del modo demo (src/demo/seed.ts): círculo, persona mayor, medicinas, presión, cuidados en cama,
- * registros de 30 días para /analisis, libros, tele y contactos. Sirve para el jurado y para probar la app.
+ * registros de 30 días para /analisis, libros, tele y contactos. Sirve para quien evalúa el proyecto y para probar la app.
  *
  * Diferencias con el demo, a propósito:
- *   - Avisos APAGADOS (dailyEmail y smsAlerts = false): un URGENCIA del jurado no manda SMS a números de ejemplo, y SES
+ *   - Avisos APAGADOS (dailyEmail y smsAlerts = false): un URGENCIA de prueba no manda SMS a números de ejemplo, y SES
  *     no rebota correos a direcciones ficticias. Encienda los suyos en Familia > Avisos.
  *   - Sin FamilyVoice (sus audios no están en S3) ni NotificationLog (solo lo escriben las Lambdas).
  *   - Las listas de miembros y los cognitoSub de Alejandro (familia) y Rosa (cuidadora) apuntan a las cuentas reales.
  *
  * Uso (en la raíz del repo, con amplify_outputs.json de la rama: npx ampx generate outputs --app-id <id> --branch main):
  *   AWS_PROFILE=experiment SEED_PASSWORD='...' npx tsx scripts/seed-accounts.ts
- *   Opcional: FAMILY_EMAIL, CAREGIVER_EMAIL (por defecto jurado.familia@… y jurado.cuidadora@… de SEED_DOMAIN).
+ *   Opcional: FAMILY_EMAIL, CAREGIVER_EMAIL (por defecto user-family@… y user-caregiver@… de SEED_DOMAIN).
  *   --dry-run: corre todo contra un cliente en memoria, sin AWS (sirve para probar el script).
  * Si la cuenta de familia ya tiene un círculo, no carga nada otra vez (evita duplicados).
  */
@@ -34,8 +34,8 @@ import { createFakeClient } from './fake-data-client';
 
 const DRY = process.argv.includes('--dry-run');
 const DOMAIN = process.env.SEED_DOMAIN ?? 'aroundk8s.com';
-const FAMILY_EMAIL = process.env.FAMILY_EMAIL ?? `jurado.familia@${DOMAIN}`;
-const CAREGIVER_EMAIL = process.env.CAREGIVER_EMAIL ?? `jurado.cuidadora@${DOMAIN}`;
+const FAMILY_EMAIL = process.env.FAMILY_EMAIL ?? `user-family@${DOMAIN}`;
+const CAREGIVER_EMAIL = process.env.CAREGIVER_EMAIL ?? `user-caregiver@${DOMAIN}`;
 const PASSWORD = process.env.SEED_PASSWORD ?? (DRY ? 'Dry-run-1!' : '');
 
 /** Modelos que no se cargan en cuentas reales (ver arriba). */
@@ -72,7 +72,7 @@ function queueStore(ids: { F: string; C: string; familySub: string; caregiverSub
       delete out.updatedAt;
       if ('familyMembers' in out) out.familyMembers = [ids.F];
       if ('caregiverMembers' in out) out.caregiverMembers = [ids.C];
-      if ('adminIdentity' in out) out.adminIdentity = ids.F; // la cuenta de familia del jurado administra el círculo
+      if ('adminIdentity' in out) out.adminIdentity = ids.F; // la cuenta de familia de prueba administra el círculo
       if (model === 'CareMember') {
         if (typeof out.cognitoSub === 'string') out.cognitoSub = realSub[out.cognitoSub] ?? null;
         if (typeof out.email === 'string') out.email = realEmail[out.email] ?? null;
