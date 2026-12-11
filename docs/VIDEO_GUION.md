@@ -15,6 +15,7 @@ Duración meta: **2:50**. Unas 280 palabras habladas (unos 2 minutos de voz a ri
 - **Cuentas:** `user-family@aroundk8s.com` (familia, administrador) y `user-caregiver@aroundk8s.com` (cuidadora).
   Contraseña: la de `SEED_PASSWORD`.
 - **Fotos reales:** suba 3 o 4 fotos de la familia con su pie ("Sofi, tu nieta") en Familia › Fotos de la familia.
+- **Echo:** grabe el recordatorio real de Alexa ("Mamá, tómate las medicinas") a la hora en que suena.
 - **Tableta:** abra Modo Zulemom en una tableta o en una ventana vertical. Para que salga la pregunta de la pastilla,
   la medicina debe tener una hora cercana a la de la grabación (Medicinas › editar horario).
 - **Celular:** ventana de 390 px de ancho para la vista de la cuidadora.
@@ -36,11 +37,13 @@ Duración meta: **2:50**. Unas 280 palabras habladas (unos 2 minutos de voz a ri
 
 ### 2. El problema · 0:15 – 0:35
 
-**PANTALLA:** el grupo de WhatsApp de la familia con mensajes reales (o una recreación), apareciendo uno tras otro: "¿Saben si comió
-algo?", "¿Quién la cambió de postura?", "Hace rato que fui a verla le di Glucerna, pero vi que no había desayunado".
+**PANTALLA:** primero, su Echo junto a la cama; se oye el recordatorio de Alexa: "Mamá, tómate las medicinas". Luego,
+el grupo de WhatsApp de la familia con mensajes reales (o una recreación), apareciendo uno tras otro: "¿Ya se las tomó?",
+"¿Saben si comió algo?", "¿Quién la cambió de postura?", "Hace rato que fui a verla le di Glucerna, pero vi que no
+había desayunado".
 
 **VOZ:**
-> ¿Ya se tomó la pastilla? ¿Quién la cambió de postura? ¿Comió?
+> Alexa le recuerda sus medicinas todos los días. Pero un recordatorio no sabe si se las tomó.
 > Durante años, todo pasó por WhatsApp… y las respuestas llegaban tarde.
 > Cuando cuidas a alguien que amas, lo que más duele es no saber.
 
@@ -123,11 +126,13 @@ de presión y sueño. Por último, el correo del reporte de las 8 de la noche.
 
 ### 2. The problem · 0:15 – 0:35
 
-**SCREEN:** the family WhatsApp group with real messages (or a recreation), appearing one by one: "Does anyone know if she ate
-anything?", "Who turned her?", "I stopped by a while ago and gave her a Glucerna, but I saw she hadn't had breakfast".
+**SCREEN:** first, her Echo by the bed; Alexa's reminder plays: "Mamá, tómate las medicinas" (subtitle: "Mom, take your
+medicine"). Then the family WhatsApp group with real messages (or a recreation), appearing one by one: "Did she take
+them?", "Does anyone know if she ate anything?", "Who turned her?", "I stopped by a while ago and gave her a Glucerna,
+but I saw she hadn't had breakfast".
 
 **VOICE:**
-> Did she take her pill? Who turned her? Did she eat?
+> Alexa reminds her to take her medicine every day. But a reminder doesn't know whether she took it.
 > For years, it all went through WhatsApp… and the answers came late.
 > When you care for someone you love, not knowing is what hurts most.
 
