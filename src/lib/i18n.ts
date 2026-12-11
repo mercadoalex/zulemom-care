@@ -56,6 +56,16 @@ const EN: Record<string, string> = {
   'Piel bien': 'Skin OK', 'Enrojecida que no se quita al presionar': "Red and doesn't fade when pressed", 'Herida, ampolla o piel abierta': 'Sore, blister or broken skin',
   Brazos: 'Arms', 'Muñecas y manos': 'Wrists and hands', 'Tobillos y pies': 'Ankles and feet',
   Platicamos: 'We talked', Música: 'Music', 'Le leí': 'I read to her', 'Llamada o videollamada': 'Call or video call', Visita: 'Visit', 'Vimos fotos': 'Looked at photos', Rezamos: 'We prayed', 'Luz y ventana': 'Light and window', Otra: 'Other',
+  // Aseo (shared/bedcare.ts HYGIENE_* y shared/hygiene.ts)
+  'Cambio de pañal': 'Diaper change', 'Protector de cama': 'Bed protector', 'Aseo íntimo': 'Intimate cleaning', 'Dentadura y boca': 'Dentures and mouth',
+  'Revisión de pies': 'Foot check', 'Baño completo': 'Full bath', 'Ropa y sábanas limpias': 'Clean clothes and sheets', Cabello: 'Hair', Uñas: 'Nails',
+  'Piel irritada en la zona del pañal': 'Irritated skin in the diaper area', 'Orina con olor fuerte o muy oscura': 'Strong-smelling or very dark urine',
+  'Herida, ampolla o cambio de color en los pies': 'Sore, blister or color change on the feet', 'Llagas, sangrado o dolor en la boca': 'Sores, bleeding or pain in the mouth',
+  'Se avisó a la familia.': 'The family was notified.',
+  'Pies: no corte ni reviente nada y cubra con una gasa limpia. Con diabetes, una herida en el pie la debe ver su médico pronto.': "Feet: don't cut or pop anything, and cover it with clean gauze. With diabetes, a foot sore should be seen by her doctor soon.",
+  'Orina: ofrézcale líquidos y cámbiela seguido. Si además tiene fiebre, ardor o se ve confundida, avise a su médico ese mismo día.': 'Urine: offer fluids and change her often. If she also has a fever, burning or seems confused, tell her doctor the same day.',
+  'Boca: si la dentadura le lastima, déjela fuera un rato y que la revise su dentista.': 'Mouth: if the dentures hurt, leave them out for a while and have her dentist check them.',
+  'Piel: limpie con agua tibia, seque bien sin tallar y deje la piel al aire unos minutos antes del pañal nuevo. Si no mejora en uno o dos días, coméntelo con su médico.': "Skin: clean with warm water, pat dry without rubbing and let the skin air for a few minutes before the new diaper. If it doesn't improve in a day or two, tell her doctor.",
   // Presión y pulso (shared/vitals.ts)
   'Muy alta': 'Very high', Alta: 'High', 'En rango': 'In range', Baja: 'Low', 'Muy baja': 'Very low',
   Acostada: 'Lying down', Sentada: 'Sitting', 'Brazo izquierdo': 'Left arm', 'Brazo derecho': 'Right arm',

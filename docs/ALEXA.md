@@ -16,6 +16,7 @@ Archivos: `alexa-skill/skill-package/skill.json`, `alexa-skill/skill-package/mod
 | "qué me toca" / "cómo voy hoy" | AskStatusIntent | `ASK_STATUS` |
 | "si ya me tomé la diosmina de las 12" / "qué pastillas me he tomado hoy" | AskDoseTakenIntent (slots `med`, tipo `MEDICINE`, y `time`, `AMAZON.TIME`) | `ASK_DOSE_TAKEN`: contesta con lo anotado hoy; si una toma ya pasó y no está anotada, le pide preguntar a quien la cuida para no tomarla dos veces |
 | "necesito ayuda" | CallFamilyIntent | `CALL_FAMILY` (alerta URGENT) |
+| "necesito que me cambien" / "me hice" / "estoy mojada" | NeedChangeIntent | `NEED_CHANGE`: queda como pendiente en /hoy y avisa a la familia (DECISION), sin repetir en 15 min |
 | "quiero oír a mi familia" / "pon a Sofi" / "qué me mandaron" | PlayFamilyVoiceIntent (slot `who`, `AMAZON.SearchQuery`) | `PLAY_FAMILY_VOICE`, reproduce el audio |
 | "qué libro me recomendaron" | AskBookSuggestionIntent | `ASK_BOOK_SUGGESTION` |
 | "me gustó" / "no me gustó" | RateBookLikedIntent / RateBookDislikedIntent | `RATE_BOOK` (alerta INFO) |

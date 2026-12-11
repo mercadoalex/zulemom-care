@@ -262,6 +262,25 @@
             "qué medicinas me he tomado hoy",
             "no me acuerdo si me tomé mis pastillas"
           ]
+        },
+        {
+          "name": "NeedChangeIntent",
+          "slots": [],
+          "samples": [
+            "necesito que me cambien",
+            "quiero que me cambien",
+            "que me cambien",
+            "cámbienme",
+            "cámbiame",
+            "me hice",
+            "me hice pipí",
+            "me mojé",
+            "estoy mojada",
+            "estoy sucia",
+            "cambien mi pañal",
+            "cámbienme el pañal",
+            "necesito cambiarme"
+          ]
         }
       ],
       "types": [

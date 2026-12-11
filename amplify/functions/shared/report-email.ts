@@ -5,6 +5,7 @@
  */
 import { longDateMx, mxLocalToUtc } from './time';
 import type { DayReport, DoseLine } from './report';
+import { findingsText } from './hygiene';
 import { duration } from './bedcare';
 
 export type EmailContent = { subject: string; text: string; html: string };
@@ -65,6 +66,17 @@ function sections(r: DayReport): Section[] {
       ],
     });
     out.push({ title: 'Compañía', empty: 'No se registró compañía.', lines: c.company.map((x) => `${x.time}: ${x.label}${by(x.by)}`) });
+  }
+  if (r.hygiene?.used) {
+    const h = r.hygiene;
+    out.push({
+      title: 'Aseo',
+      lines: [
+        `Cambios de pañal: ${h.diaperChanges}. Protector de cama: ${h.protectorChanges}. Dentadura: ${h.dentures}. Pies revisados: ${h.feetChecked ? 'sí' : 'NO'}.${h.bathed ? ' Baño completo: sí.' : ''}`,
+        ...(h.alertFindings.length ? [`SE NOTÓ: ${findingsText(h.alertFindings)}. Conviene comentarlo con su médico.`] : []),
+        ...h.lines.map((x) => `${x.time}: ${x.label}${by(x.by)}`),
+      ],
+    });
   }
   if (r.body?.lines.length) {
     out.push({ title: 'Sueño, baño y señales', lines: [...(!r.body.bowels ? ['No se registró evacuación hoy.'] : []), ...r.body.lines.map((x) => `${x.time}: ${x.label}${x.flag ? ' — COMENTAR CON SU MÉDICO' : ''}${by(x.by)}`)] });

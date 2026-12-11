@@ -14,7 +14,7 @@ export const shouldSms = (severity?: string | null): severity is 'URGENT' | 'DEC
 /** Como máximo 1 SMS por tipo de alerta y persona mayor cada 10 minutos. */
 export const RATE_LIMIT_MIN = 10;
 
-export type AlertKind = 'DOLOR' | 'AYUDA' | 'CAIDA' | 'RESPIRAR' | 'PRESION' | 'PESO' | 'POSTURA' | 'PIEL' | 'EVACUACION' | 'SENAL' | 'DOSIS' | 'LLAMADA' | 'OTRO';
+export type AlertKind = 'DOLOR' | 'AYUDA' | 'CAIDA' | 'RESPIRAR' | 'PRESION' | 'PESO' | 'POSTURA' | 'ASEO' | 'PIEL' | 'EVACUACION' | 'SENAL' | 'DOSIS' | 'LLAMADA' | 'OTRO';
 
 const plain = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
@@ -32,6 +32,8 @@ export function alertKind(reason: string): AlertKind {
   if (/bajo de peso|subio de peso/.test(t)) return 'PESO';
   // Cuidados en cama (shared/bedcare.ts).
   if (/sin cambio de postura/.test(t)) return 'POSTURA';
+  // Aseo (shared/hygiene.ts): pañal, petición de cambio y lo que se nota al asearla.
+  if (/sin cambio de panal|pide que la cambien|en los pies|en la boca|orina con olor/.test(t)) return 'ASEO';
   // Baño y señales (shared/quicklog.ts logAlert).
   if (/evacuacion negra|sangre roja al evacuar/.test(t)) return 'EVACUACION';
   if (/orina con ardor|esta confundida|tiene fiebre/.test(t)) return 'SENAL';
@@ -93,6 +95,14 @@ export function smsPhrase(reason: string): string {
     case 'POSTURA': {
       const h = /lleva (\d+ h(?: \d+ min)?)/.exec(t)?.[1];
       return `sin cambio de postura${h ? ` hace ${h}` : ''}`;
+    }
+    case 'ASEO': {
+      if (/pide que la cambien/.test(t)) return 'pide que la cambien';
+      const h = /lleva (\d+ h(?: \d+ min)?) sin cambio de panal/.exec(t)?.[1];
+      if (/sin cambio de panal/.test(t)) return `sin cambio de pañal${h ? ` hace ${h}` : ''}`;
+      if (/en los pies/.test(t)) return 'herida en los pies, revisar';
+      if (/orina con olor/.test(t)) return 'orina con olor fuerte';
+      return 'llagas o sangrado en la boca';
     }
     case 'PIEL': return /herida/.test(t) ? 'herida en la piel, revisar' : 'piel enrojecida, revisar';
     case 'EVACUACION': return /negra/.test(t) ? 'evacuacion negra, avisar a su medico hoy' : 'sangre roja al evacuar';

@@ -15,6 +15,8 @@ const WATER = /(tome|bebi|me tome) (un |otro )?(vaso de )?agua|ya tome agua|ya b
 const MOOD = /\bestoy (muy |un poco )?(contenta|tranquila|triste|inquieta)\b/;
 const CONFIRM = /(ya (me )?(la )?tome|tome mi (pastilla|medicina)|ya (me )?tome (la|mi)|ya me la tome)/;
 const MEAL = /(ya )?(comi|desayune|almorce|cene|merende)\b|acabo de comer/;
+/** Pide que la cambien (pañal). "Cámbienme de lado" es de postura, no de pañal. */
+const CHANGE = /necesito que me cambien|(quiero|necesito|tienen que) (que me cambien|cambiarme)|\b(cambienme|cambiame|me cambien|me cambian)\b|me (hice|ensucie|orine|moje)\b|estoy (toda )?(mojada|sucia)|(cambiar|cambien|cambiame|cambienme) (el |mi )?panal/;
 /**
  * "¿Ya me tomé la Diosmina?": pregunta por una toma (se le olvida si ya se la tomó). Sin signos de interrogación (el
  * reconocimiento de voz no siempre los pone) solo cuenta si la frase lo deja claro: "si ya me tomé", "me tomé o no".
@@ -45,6 +47,7 @@ export function classify(utterance: string): Intent {
   const t = normalize(utterance);
   if (HELP.test(t)) return 'CALL_FAMILY';
   if (ALARM.test(t)) return 'REPORT_SYMPTOM';
+  if (CHANGE.test(t) && !/de (lado|postura|posicion)/.test(t)) return 'NEED_CHANGE';
   if (REFUSE.test(t)) return 'REFUSE_DOSE';
   if (BORED.test(t)) return 'BORED_SUGGEST';
   if (ASK_TV.test(t)) return 'ASK_TV_SCHEDULE';

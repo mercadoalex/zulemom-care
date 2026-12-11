@@ -9,12 +9,14 @@
  *  3. Movilización suave: ejercicios pasivos que indique su médico o fisioterapeuta.
  *  4. Comer y beber incorporada (45° a 90°) para evitar atragantamientos.
  * Y el bienestar emocional: compañía, plática, música, llamadas.
+ * Y el aseo (kind ASEO; la lógica está en shared/hygiene.ts): cambio de pañal y del protector de cama en cuanto haga
+ * falta, aseo íntimo, dentadura, revisión de pies (diabetes), baño, ropa y sábanas, cabello y uñas.
  *
  * Esto NO diagnostica: recuerda, registra y avisa a la familia cuando algo se atrasa o la piel cambia.
  */
 import { hhmmMx, mxDayBounds, mxNow } from './time';
 
-export type BedCareKind = 'POSTURA' | 'PIEL' | 'MOVILIZACION' | 'COMPANIA';
+export type BedCareKind = 'POSTURA' | 'PIEL' | 'MOVILIZACION' | 'COMPANIA' | 'ASEO';
 
 export type BedCareIn = {
   kind?: string | null;
@@ -26,6 +28,8 @@ export type BedCareIn = {
   skinFinding?: string | null;
   activity?: string | null;
   minutes?: number | null;
+  /** ASEO: lo que se notó (HYGIENE_FINDINGS). */
+  findings?: (string | null)[] | null;
   note?: string | null;
   recordedBy?: string | null;
 };
@@ -73,6 +77,30 @@ export const ACTIVITIES: [string, string][] = [
   ['OTRO', 'Otra'],
 ];
 
+/**
+ * Aseo (kind ASEO): lo que se hizo va en `areas` y lo que se notó en `findings`. Pañal, protector y aseo íntimo se
+ * cambian juntos casi siempre; por eso el botón rápido de la tableta y de /hoy anota los tres.
+ * PIDE_CAMBIO: ella pidió que la cambien (por voz o con el botón de la tableta). No es un cuidado hecho.
+ */
+export const HYGIENE_TASKS: [string, string][] = [
+  ['PANAL', 'Cambio de pañal'],
+  ['PROTECTOR', 'Protector de cama'],
+  ['ASEO_INTIMO', 'Aseo íntimo'],
+  ['DENTADURA', 'Dentadura y boca'],
+  ['PIES', 'Revisión de pies'],
+  ['BANO', 'Baño completo'],
+  ['ROPA', 'Ropa y sábanas limpias'],
+  ['CABELLO', 'Cabello'],
+  ['UNAS', 'Uñas'],
+];
+export const HYGIENE_FINDINGS: [string, string][] = [
+  ['PIEL_IRRITADA', 'Piel irritada en la zona del pañal'],
+  ['ORINA_OLOR', 'Orina con olor fuerte o muy oscura'],
+  ['PIES_HERIDA', 'Herida, ampolla o cambio de color en los pies'],
+  ['BOCA_LLAGA', 'Llagas, sangrado o dolor en la boca'],
+];
+export const PIDE_CAMBIO = 'PIDE_CAMBIO';
+
 export const DEFAULT_REPOSITION_HOURS = 2;
 /** Fuera de este horario (CDMX) no se cuentan atrasos de postura: de noche se sigue la indicación del médico. */
 export const DAY_START = '07:00';
@@ -84,9 +112,9 @@ export const ALERT_LATE_MIN = 60;
 /** Hora (CDMX) a partir de la cual los cuidados diarios sin registrar cuentan como olvidados. */
 export const DAILY_DUE_HHMM = '18:00';
 
-const label = (table: [string, string][], key?: string | null) => table.find(([k]) => k === key)?.[1];
-const toMin = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
-const isDaytime = (now: Date) => {
+export const label = (table: [string, string][], key?: string | null) => table.find(([k]) => k === key)?.[1];
+export const toMin = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
+export const isDaytime = (now: Date) => {
   const m = mxNow(now).minutes;
   return m >= toMin(DAY_START) && m < toMin(DAY_END);
 };
@@ -131,7 +159,7 @@ export const duration = (min: number): string => {
   const h = Math.floor(min / 60), m = min % 60;
   return h ? `${h} h${m ? ` ${m} min` : ''}` : `${m} min`;
 };
-const clock = (iso: string) => hhmmMx(new Date(iso)).replace(/^0/, '');
+export const clock = (iso: string) => hhmmMx(new Date(iso)).replace(/^0/, '');
 
 /**
  * Aviso a la familia por cambio de postura atrasado: de día, si pasaron `hours` + ALERT_LATE_MIN desde el último
@@ -231,6 +259,12 @@ export function bedCareLabel(e: BedCareIn): string {
     }
     case 'COMPANIA':
       return `Compañía: ${label(ACTIVITIES, e.activity) ?? 'otra'}${e.minutes ? ` (${e.minutes} min)` : ''}`;
+    case 'ASEO': {
+      if ((e.findings ?? []).includes(PIDE_CAMBIO)) return 'Pidió que la cambien';
+      const done = (e.areas ?? []).map((a) => label(HYGIENE_TASKS, a)?.toLowerCase()).filter(Boolean) as string[];
+      const seen = (e.findings ?? []).map((f) => label(HYGIENE_FINDINGS, f)?.toLowerCase()).filter(Boolean) as string[];
+      return `Aseo: ${done.length ? joinList(done) : 'revisión'}${seen.length ? ` · ${joinList(seen)}` : ''}`;
+    }
     default:
       return 'Cuidado';
   }

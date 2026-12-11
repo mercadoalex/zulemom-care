@@ -337,12 +337,19 @@ export default function Zulemom() {
         </div>
       )}
 
-      <div className="z-buttons">
+      {/* Fila de botones secundarios, más bajos: fotos y pedir que la cambien (también por voz: "necesito que me cambien"). */}
+      <div className="z-buttons z-secondary">
         {photos.length > 0 && (
           <button type="button" className="z-wide z-photos" onClick={() => setSaver(true)} disabled={busy}>
             Ver fotos de mi familia
           </button>
         )}
+        <button type="button" className="z-wide z-change" onClick={() => { unlock(); void send('necesito que me cambien'); }} disabled={busy}>
+          Necesito que me cambien
+        </button>
+      </div>
+
+      <div className="z-buttons">
         {phase === 'playing' ? (
           <button type="button" className="z-wide" onClick={onStop}>
             Parar

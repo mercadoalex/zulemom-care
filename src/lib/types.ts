@@ -24,6 +24,8 @@ export type ElderLite = {
   bpLowSystolic?: number | null;
   bpLowDiastolic?: number | null;
   repositionHours?: number | null;
+  diaperHours?: number | null;
+  bathEveryDays?: number | null;
 };
 
 /** Miembros que se copian a cada registro hijo (ver docs/ARCHITECTURE.md). */

@@ -10,6 +10,7 @@ export type Intent =
   | 'ASK_STATUS'
   | 'ASK_DOSE_TAKEN'
   | 'CALL_FAMILY'
+  | 'NEED_CHANGE'
   | 'PLAY_FAMILY_VOICE'
   | 'ASK_BOOK_SUGGESTION'
   | 'RATE_BOOK'
@@ -32,6 +33,7 @@ export const INTENTS: readonly Intent[] = [
   'ASK_STATUS',
   'ASK_DOSE_TAKEN',
   'CALL_FAMILY',
+  'NEED_CHANGE',
   'PLAY_FAMILY_VOICE',
   'ASK_BOOK_SUGGESTION',
   'RATE_BOOK',
@@ -69,7 +71,7 @@ export type VoiceBrainInput = {
 };
 
 export type VoiceAction = {
-  type: 'DOSE_RECORDED' | 'CARELOG_CREATED' | 'ALERT_CREATED' | 'PLAY_AUDIO' | 'BOOK_RATED' | 'CALL_ANSWER' | 'CALL_DECLINE' | 'CALL_HANGUP' | 'DOSE_SNOOZED' | 'DOSE_REASK' | 'DOSE_CLOSED';
+  type: 'DOSE_RECORDED' | 'CARELOG_CREATED' | 'BEDCARE_CREATED' | 'ALERT_CREATED' | 'PLAY_AUDIO' | 'BOOK_RATED' | 'CALL_ANSWER' | 'CALL_DECLINE' | 'CALL_HANGUP' | 'DOSE_SNOOZED' | 'DOSE_REASK' | 'DOSE_CLOSED';
   id?: string;
   detail?: string;
   /** PLAY_AUDIO: URL HTTPS del MP3. */

@@ -5,6 +5,8 @@ import { classifyCall } from './callIntent';
 import { ALARM, SYMPTOM, classify, extractVoiceFilter, isDislike, normalize } from './classify';
 import { assertMember } from '../shared/auth';
 import { elderDisplayName } from '../shared/elder';
+import { requestAlert } from '../shared/hygiene';
+import { PIDE_CAMBIO } from '../shared/bedcare';
 import { hhmmMx, mxDayBounds, mxNow } from '../shared/time';
 import { recallReply } from '../shared/dose-recall';
 import { parseQuickLog, type QuickLogFields } from '../shared/quicklog';
@@ -232,6 +234,35 @@ export const respond = async (
         ? `Le toca ${await medName(next.medicationId)} a ${spokenTime(hhmmMx(new Date(next.scheduledAt)))}.`
         : 'No tiene pastillas pendientes por ahora.';
       replyText = `${ate} ${pill}`;
+      break;
+    }
+    case 'NEED_CHANGE': {
+      // Pide que la cambien: queda como pendiente en /hoy (rojo, primero) y la familia recibe un aviso. Si ya lo pidió
+      // hace menos de 15 minutos, no se repite el aviso.
+      const now = deps.now?.() ?? new Date();
+      const { data: recent } = await client.models.BedCareEvent.listBedCareEventByElderIdAndDoneAt(
+        { elderId: elder.id, doneAt: { ge: iso(now.getTime() - 15 * 60_000) } },
+        { filter: { kind: { eq: 'ASEO' } } },
+      );
+      const already = recent.some((e) => (e.findings ?? []).includes(PIDE_CAMBIO));
+      if (!already) {
+        const at = now.toISOString();
+        const { data } = await client.models.BedCareEvent.create({
+          careCircleId: elder.careCircleId,
+          elderId: elder.id,
+          kind: 'ASEO',
+          findings: [PIDE_CAMBIO],
+          doneAt: at,
+          recordedAt: at,
+          recordedBy: who,
+          familyMembers: elder.familyMembers,
+          caregiverMembers: elder.caregiverMembers,
+        });
+        actions.push({ type: 'BEDCARE_CREATED', id: data?.id, detail: PIDE_CAMBIO });
+        const a = requestAlert(shown);
+        await alert(a.severity, a.reason);
+      }
+      replyText = already ? 'Ya avisé, ya vienen. Aquí estoy con usted.' : 'Ya le avisé a quien la cuida. En un momento la cambian.';
       break;
     }
     case 'ASK_DOSE_TAKEN': {

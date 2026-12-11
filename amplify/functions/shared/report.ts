@@ -10,6 +10,7 @@ import { LIQUID_AMOUNTS, LIQUID_TYPES, MEAL_MOMENTS, MEAL_RATINGS, MOODS, PAIN_I
 import { appliesOn, type RoutineLike } from './tv';
 import { hhmmMx, minutesOf, mxDayBounds, mxNow } from './time';
 import { bedCareLabel, dayCare, duration, type BedCareIn } from './bedcare';
+import { dayHygiene, findingsText } from './hygiene';
 import { bpLimits, classifyBp, classifyPulse, vitalsLabel, weightTrend, type BpConfig, type VitalIn, type WeightTrend } from './vitals';
 
 export type DoseIn = { medicationId: string; scheduledAt: string; status?: string | null; recordedBy?: string | null; snoozeCount?: number | null };
@@ -82,6 +83,8 @@ export type DayReport = {
   vitals: { lines: { time: string; label: string; bp?: string; flag?: string; by?: string }[]; bpTaken: boolean; weight: WeightTrend };
   body: { lines: { time: string; label: string; flag: boolean; by?: string }[]; bowels: number };
   care: { postureChanges: number; longestGapMin: number; skin?: string; skinAlert: boolean; mobility: number; company: { time: string; label: string; by?: string }[]; lines: { time: string; label: string; by?: string }[] };
+  /** Aseo del día (shared/hygiene.ts). `used`: hubo algún registro de aseo; si no, el reporte no dice que faltó. */
+  hygiene?: { used: boolean; diaperChanges: number; protectorChanges: number; dentures: number; feetChecked: boolean; bathed: boolean; requests: number; findings: string[]; alertFindings: string[]; lines: { time: string; label: string; by?: string }[] };
 };
 
 const label = <T extends string>(table: [T, string][], key?: string | null): string | undefined => table.find(([k]) => k === key)?.[1];
@@ -246,10 +249,16 @@ export function buildReport(input: ReportInput): DayReport {
     skinAlert: !!dc.skin && dc.skin.skinFinding !== 'BIEN',
     mobility: dc.mobility,
     company: careEvents.filter((e) => e.kind === 'COMPANIA').map((e) => ({ time: clock(e.doneAt), label: bedCareLabel(e).replace(/^Compañía: /, '') + (e.note ? `: ${e.note}` : ''), by: who(e.recordedBy) })),
-    lines: careEvents.filter((e) => e.kind !== 'COMPANIA').map((e) => ({ time: clock(e.doneAt), label: bedCareLabel(e) + (e.note ? ` — ${e.note}` : ''), by: who(e.recordedBy) })),
+    lines: careEvents.filter((e) => e.kind !== 'COMPANIA' && e.kind !== 'ASEO').map((e) => ({ time: clock(e.doneAt), label: bedCareLabel(e) + (e.note ? ` — ${e.note}` : ''), by: who(e.recordedBy) })),
+  };
+  const dh = dayHygiene(careEvents, input.ymd, input.now ?? end);
+  const hygiene = {
+    ...dh,
+    alertFindings: dh.findings.filter((f) => f !== 'PIEL_IRRITADA'),
+    lines: careEvents.filter((e) => e.kind === 'ASEO').map((e) => ({ time: clock(e.doneAt), label: bedCareLabel(e) + (e.note ? ` — ${e.note}` : ''), by: who(e.recordedBy) })),
   };
 
-  return { ymd: input.ymd, name, doses, meals, liquids, moods, pains, alerts, listening, calls, tv, vitals, body, care };
+  return { ymd: input.ymd, name, doses, meals, liquids, moods, pains, alerts, listening, calls, tv, vitals, body, care, hygiene };
 }
 
 // ---- Texto -------------------------------------------------------------------------------------------
@@ -295,6 +304,17 @@ export function fallbackSummary(r: DayReport): string {
     if (c.company.length) parts.push(`Compañía: ${list(uniq(c.company.map((x) => x.label.replace(/ \(.*$/, '').replace(/:.*$/, '').toLowerCase())))}.`);
   }
 
+  if (r.hygiene?.used) {
+    const h = r.hygiene;
+    const aseo: string[] = [`${plural(h.diaperChanges, 'cambio de pañal', 'cambios de pañal')}${h.protectorChanges ? ` (${plural(h.protectorChanges, 'del protector de cama', 'del protector de cama')})` : ''}`];
+    aseo.push(h.dentures ? `dentadura ${h.dentures === 1 ? 'una vez' : `${h.dentures} veces`}` : 'no se registró la dentadura');
+    aseo.push(h.feetChecked ? 'pies revisados' : 'no se registró la revisión de pies');
+    if (h.bathed) aseo.push('baño completo');
+    if (h.requests) aseo.push(`pidió que la cambien ${h.requests === 1 ? 'una vez' : `${h.requests} veces`}`);
+    parts.push(`Aseo: ${list(aseo)}.`);
+    if (h.findings.length) parts.push(`Al asearla se notó: ${findingsText(h.findings)}${h.alertFindings.length ? '; conviene comentarlo con su médico' : ''}.`);
+  }
+
   if (r.meals.length === 0) parts.push('No se registró ninguna comida.');
   else parts.push(`Comidas registradas: ${list(r.meals.map((m) => `${m.moment.toLowerCase()} (${m.rating.toLowerCase()})`))}.`);
 
@@ -329,6 +349,7 @@ export function aiEvents(r: DayReport): string {
     llamadas: { total: r.calls.total, perdidas: r.calls.missed, desconocidas: r.calls.unknown },
     tele_programada: r.tv.map((x) => `${x.time} ${x.description}`),
     cuidados_cama: r.care ? { cambios_postura: r.care.postureChanges, mayor_hueco_min: r.care.longestGapMin, piel: r.care.skin ?? null, movilizacion: r.care.mobility, compania: r.care.company.map((x) => x.label) } : undefined,
+    aseo: r.hygiene?.used ? { cambios_panal: r.hygiene.diaperChanges, cambios_protector: r.hygiene.protectorChanges, dentadura: r.hygiene.dentures, pies_revisados: r.hygiene.feetChecked, bano: r.hygiene.bathed, pidio_cambio: r.hygiene.requests, se_noto: findingsText(r.hygiene.findings) || null } : undefined,
     sueno_bano_senales: r.body ? r.body.lines.map((l) => `${l.time} ${l.label}`) : undefined,
     signos_vitales: r.vitals ? { mediciones: r.vitals.lines.map((l) => `${l.time} ${l.label}${l.flag ? ` [${l.flag}]` : ''}`), presion_tomada: r.vitals.bpTaken, peso: r.vitals.weight.finding?.label ?? null } : undefined,
   });
