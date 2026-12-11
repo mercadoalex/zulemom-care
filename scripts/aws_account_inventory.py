@@ -77,7 +77,11 @@ def age_days(ts):
         if isinstance(ts, (int, float)):
             d = dt.datetime.fromtimestamp(ts / (1000 if ts > 1e11 else 1), dt.timezone.utc)
         else:
-            d = dt.datetime.fromisoformat(str(ts).replace('Z', '+00:00'))
+            # Lambda usa '2024-01-01T00:00:00.000+0000': Python 3.9 (macOS) no acepta '+0000' ni la Z.
+            txt = str(ts).replace('Z', '+00:00')
+            if len(txt) > 5 and txt[-5] in '+-' and txt[-3] != ':':
+                txt = txt[:-2] + ':' + txt[-2:]
+            d = dt.datetime.fromisoformat(txt)
             if d.tzinfo is None:
                 d = d.replace(tzinfo=dt.timezone.utc)
         return (NOW - d).days
