@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { getClient } from '../lib/client';
 import { type ElderLite, type EmergencyContact } from '../lib/types';
+import { DEFAULT_BP, validateLimits } from '../../amplify/functions/shared/vitals';
 
 type Contact = { name: string; relationship: string; phone: string };
 type Form = {
@@ -14,6 +15,10 @@ type Form = {
   doctorPhone: string;
   notes: string;
   contacts: Contact[];
+  bpHighSystolic: string;
+  bpHighDiastolic: string;
+  bpLowSystolic: string;
+  bpLowDiastolic: string;
 };
 
 const YEAR = new Date().getFullYear() - 130;
@@ -28,6 +33,10 @@ const fromElder = (e?: ElderLite | null): Form => ({
   doctorName: e?.doctorName ?? '',
   doctorPhone: e?.doctorPhone ?? '',
   notes: e?.notes ?? '',
+  bpHighSystolic: e?.bpHighSystolic != null ? String(e.bpHighSystolic) : '',
+  bpHighDiastolic: e?.bpHighDiastolic != null ? String(e.bpHighDiastolic) : '',
+  bpLowSystolic: e?.bpLowSystolic != null ? String(e.bpLowSystolic) : '',
+  bpLowDiastolic: e?.bpLowDiastolic != null ? String(e.bpLowDiastolic) : '',
   contacts: (e?.emergencyContacts ?? []).filter((c): c is EmergencyContact => !!c).map((c) => ({ name: c.name, relationship: c.relationship ?? '', phone: c.phone })),
 });
 
@@ -57,6 +66,20 @@ export default function ElderConfig({ elder }: { elder?: ElderLite | null }) {
     const year = Number(form.birthYear);
     if (form.birthYear && (!Number.isInteger(year) || year < YEAR || year > new Date().getFullYear()))
       return setStatus('Revise el año de nacimiento.');
+    const bp = (s: string) => (s.trim() ? Number(s) : null);
+    const limits = {
+      bpHighSystolic: bp(form.bpHighSystolic),
+      bpHighDiastolic: bp(form.bpHighDiastolic),
+      bpLowSystolic: bp(form.bpLowSystolic),
+      bpLowDiastolic: bp(form.bpLowDiastolic),
+    };
+    const limitsError = validateLimits({
+      highSys: limits.bpHighSystolic ?? DEFAULT_BP.highSys,
+      highDia: limits.bpHighDiastolic ?? DEFAULT_BP.highDia,
+      lowSys: limits.bpLowSystolic ?? DEFAULT_BP.lowSys,
+      lowDia: limits.bpLowDiastolic ?? DEFAULT_BP.lowDia,
+    });
+    if (limitsError) return setStatus(limitsError);
     const contacts = form.contacts
       .filter((c) => c.name.trim() && c.phone.trim())
       .map((c) => ({ name: c.name.trim(), relationship: c.relationship.trim() || null, phone: c.phone.trim() }));
@@ -73,6 +96,7 @@ export default function ElderConfig({ elder }: { elder?: ElderLite | null }) {
         doctorPhone: form.doctorPhone.trim() || null,
         notes: form.notes.trim() || null,
         emergencyContacts: contacts,
+        ...limits,
       };
       const res = await client.models.Elder.update({ id: elder!.id, ...fields });
       setStatus(res.errors?.length ? `No se pudo guardar: ${res.errors[0].message}` : 'Guardado.');
@@ -105,6 +129,20 @@ export default function ElderConfig({ elder }: { elder?: ElderLite | null }) {
         <span className="cfg-label">Notas</span>
         <textarea rows={3} value={form.notes} onChange={(e) => set({ notes: e.target.value })} />
       </label>
+
+      <fieldset className="cfg-contacts">
+        <legend>Límites de presión para avisar</legend>
+        <p className="cfg-hint">
+          Pregúntele a su médico. Si una medición sale de estos límites, la familia recibe un aviso. Vacío = valor por defecto.
+          Siempre es urgente arriba de 180/120 o con el número de arriba por debajo de 80.
+        </p>
+        <div className="cfg-grid">
+          {field('Alta: número de arriba desde', form.bpHighSystolic, (v) => set({ bpHighSystolic: v.replace(/\D/g, '').slice(0, 3) }), 'text', `Por defecto ${DEFAULT_BP.highSys}`)}
+          {field('Alta: número de abajo desde', form.bpHighDiastolic, (v) => set({ bpHighDiastolic: v.replace(/\D/g, '').slice(0, 3) }), 'text', `Por defecto ${DEFAULT_BP.highDia}`)}
+          {field('Baja: número de arriba menor a', form.bpLowSystolic, (v) => set({ bpLowSystolic: v.replace(/\D/g, '').slice(0, 3) }), 'text', `Por defecto ${DEFAULT_BP.lowSys}`)}
+          {field('Baja: número de abajo menor a', form.bpLowDiastolic, (v) => set({ bpLowDiastolic: v.replace(/\D/g, '').slice(0, 3) }), 'text', `Por defecto ${DEFAULT_BP.lowDia}`)}
+        </div>
+      </fieldset>
 
       <fieldset className="cfg-contacts">
         <legend>Contactos de emergencia</legend>

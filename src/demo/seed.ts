@@ -103,6 +103,21 @@ export async function seedDemo(store: Store, client: DataClient, now = new Date(
   put('CareLog', { ...e, type: 'MOOD', value: 'dolor', moodValue: 'DOLOR', painLocation: 'CABEZA', painIntensity: 'POCO', recordedBy: memberIds[DEMO_USERS.ROSA.displayName], recordedAt: ago(45), createdAt: ago(45) });
   put('CareLog', { ...e, type: 'WATER', value: 'yes', note: 'Un vaso de agua.', recordedBy: memberIds[DEMO_USERS.ROSA.displayName], createdAt: ago(300) }); // registro viejo, sin campos nuevos
 
+  // Presión de los últimos 35 días (la de HOY falta a propósito: /hoy muestra "Pendiente" u "Olvidada")
+  // y peso una vez por semana, bajando poco a poco. Valores fijos para que el demo sea reproducible.
+  const BP: [number, number, number][] = [
+    [128, 78, 72], [132, 80, 70], [126, 76, 74], [135, 82, 76], [130, 79, 71], [124, 75, 69], [138, 84, 78],
+    [152, 88, 80], [131, 80, 72], [127, 77, 70], [133, 81, 73], [129, 78, 71], [136, 83, 75], [125, 76, 70],
+  ];
+  const WEIGHTS = [61.2, 60.9, 60.6, 60.4, 59.9];
+  for (let d = 35; d >= 1; d--) {
+    const day = mxNow(new Date(now.getTime() - d * 86_400_000)).ymd;
+    const [sys, dia, pulse] = BP[d % BP.length];
+    const at = mxLocalToUtc(day, d % 3 === 0 ? '09:20' : '09:05').toISOString();
+    const weekly = d % 7 === 1 ? WEIGHTS[Math.min(WEIGHTS.length - 1, Math.floor((35 - d) / 7))] : null;
+    put('VitalReading', { ...e, measuredAt: at, systolic: sys, diastolic: dia, pulse, weightKg: weekly, position: 'ACOSTADA', arm: 'IZQUIERDO', note: sys >= 150 ? 'Estaba inquieta; a los 5 min bajó a 138/82.' : null, recordedBy: memberIds[DEMO_USERS.ROSA.displayName], recordedAt: at, createdAt: at });
+  }
+
   put('Alert', { ...e, severity: 'DECISION', reason: `${nm} no quiso tomar su vitamina ayer en la noche. ¿Le preguntamos al médico si se puede cambiar de horario?`, resolved: false, createdAt: ago(240) });
   put('Alert', { ...e, severity: 'INFO', reason: `A ${nm} le gustó "Como agua para chocolate". Quizá quieran sugerirle otro libro de Laura Esquivel.`, resolved: false, createdAt: ago(30) });
 

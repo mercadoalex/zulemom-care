@@ -40,6 +40,18 @@ function sections(r: DayReport): Section[] {
     ].sort((a, b) => timeKey(a) - timeKey(b)),
   });
   if (d.snoozed.length) out[out.length - 1].lines.push(`Pospuestas con "todavía no": ${d.snoozed.length}.`);
+  if (r.vitals) {
+    const w = r.vitals.weight;
+    out.push({
+      title: 'Presión y peso',
+      empty: 'No se registró la presión ni el peso.',
+      lines: [
+        ...(!r.vitals.bpTaken ? ['NO SE TOMÓ LA PRESIÓN HOY.'] : []),
+        ...r.vitals.lines.map((x) => `${x.time}: ${x.label}${x.flag ? ` — FUERA DE RANGO: ${x.flag}` : ''}${by(x.by)}`),
+        ...(w.finding ? [`Peso: ${w.finding.label}. Conviene comentarlo con su médico.`] : []),
+      ],
+    });
+  }
   out.push({ title: 'Comidas', empty: 'No se registró ninguna comida.', lines: r.meals.map((m) => `${m.time}: ${m.moment}, ${m.rating.toLowerCase()}${m.text ? ` — ${m.text}` : ''}${by(m.by)}`) });
   const l = r.liquids;
   out.push({

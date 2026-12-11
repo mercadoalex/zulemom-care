@@ -89,6 +89,11 @@ const schema = a
         notes: a.string(),
         // true: solo suena la tableta para contactos con allowlisted; el resto se desvía al teléfono normal o buzón.
         phoneAllowlistOnly: a.boolean().default(false),
+        // Límites de presión para avisar (los indica su médico). Vacíos = valores por defecto de shared/vitals.ts.
+        bpHighSystolic: a.integer(),
+        bpHighDiastolic: a.integer(),
+        bpLowSystolic: a.integer(),
+        bpLowDiastolic: a.integer(),
         ...members,
       })
       .secondaryIndexes((i) => [i('careCircleId')])
@@ -240,6 +245,32 @@ const schema = a
         ...membersCreate,
       })
       .secondaryIndexes((i) => [i('elderId')])
+      .authorization((allow) => [
+        allow.ownersDefinedIn('familyMembers'),
+        allow.ownersDefinedIn('caregiverMembers').to(['create', 'read']),
+      ]),
+
+    /**
+     * Signos vitales: presión arterial (diaria), pulso y peso. Una fila por medición; los campos son opcionales
+     * para poder anotar solo el peso o solo la presión. Clasificación y avisos: shared/vitals.ts.
+     */
+    VitalReading: a
+      .model({
+        careCircleId: a.id().required(),
+        elderId: a.id().required(),
+        measuredAt: a.datetime().required(),
+        systolic: a.integer(), // mmHg, número de arriba
+        diastolic: a.integer(), // mmHg, número de abajo
+        pulse: a.integer(), // latidos por minuto
+        weightKg: a.float(),
+        position: a.string(), // ACOSTADA | SENTADA
+        arm: a.string(), // IZQUIERDO | DERECHO
+        note: a.string(),
+        recordedBy: a.string(),
+        recordedAt: a.datetime(),
+        ...membersCreate,
+      })
+      .secondaryIndexes((i) => [i('elderId').sortKeys(['measuredAt'])])
       .authorization((allow) => [
         allow.ownersDefinedIn('familyMembers'),
         allow.ownersDefinedIn('caregiverMembers').to(['create', 'read']),

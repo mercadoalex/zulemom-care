@@ -16,7 +16,7 @@ AWS Amplify Gen 2 (us-east-1):
 
 - **Frontend**: React + Vite + TypeScript, Amplify UI (`Authenticator`), Amplify Hosting.
 - **Auth**: Cognito with email, groups `FAMILY` and `CAREGIVER`.
-- **Data**: AppSync + DynamoDB. Models: CareCircle, Elder, Medication, DoseEvent, CareLog, Alert, DailySummary, AlexaLink, FamilyVoice, ListeningSession, BookSuggestion, BookProgress, TvRoutine, PhoneContact, CallLog.
+- **Data**: AppSync + DynamoDB. Models: CareCircle, Elder, Medication, DoseEvent, CareLog, VitalReading, Alert, DailySummary, AlexaLink, FamilyVoice, ListeningSession, BookSuggestion, BookProgress, TvRoutine, PhoneContact, CallLog.
 - **Storage**: S3, `prescriptions/{entity_id}/*` and `family-voices/{entity_id}/*` (MP3).
 - **Functions**: `check-doses` (every 15 min), `parse-prescription` (Bedrock Nova), `voice-brain` (voice brain), `speak` (Polly), `alexa-handler` (with AudioPlayer), `media-url`, `free-books` (LibriVox), `phone-bridge` and `phone-authorizer` (telephony).
 - **AI**: AI Kit `dailySummary` (Bedrock Claude) and Nova.
@@ -125,6 +125,15 @@ Bedrock and Polly have no free tier like the other services: set a budget in AWS
 13. Telephony (optional): buy the HT813, prepare the Pi with `telephony/`, create the token in SSM and enable `VITE_ENABLE_PHONE=true`. See `docs/TELEPHONY.md` (includes the shopping list and test plan).
 14. TV: enable HDMI-CEC on the TV and Fire TV, create the Routines in the Alexa app and register them in `/familia > Tele` with the same phrase (guide in `docs/TV.md`). If the TV uses cable or Izzi with its own box, it probably cannot be controlled.
 15. Notifications: verify the SES sender and recipients, request SES production access, create an SMS Sender ID in End User Messaging SMS, verify destination numbers, set a monthly SMS spend limit, and set `SES_SENDER_EMAIL`, `APP_URL` and `SMS_ORIGINATION_IDENTITY` (see `docs/NOTIFICATIONS.md`).
+
+## Credits
+
+Built by **Alejandro Mercado** for:
+
+- Family caregivers caring for a parent, spouse, or loved one at home
+- Long-distance family members who can't always be there in person
+- Adult siblings coordinating care responsibilities together
+- Spouses and partners managing a loved one's health day to day
 
 ## License
 

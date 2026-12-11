@@ -9,6 +9,7 @@ import { composeReport, runDailyReport } from '../amplify/functions/daily-report
 import { mxNow } from '../amplify/functions/shared/time';
 import { findDoseToAsk } from '../amplify/functions/shared/dose-ask';
 import { snoozeLabel } from '../amplify/functions/shared/dose-confirm';
+import { bpLimits, bpToday, vitalsAlert } from '../amplify/functions/shared/vitals';
 
 let pass = 0, fail = 0;
 const check = (name: string, ok: boolean, detail = '') => { ok ? pass++ : fail++; console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${detail ? `: ${detail}` : ''}`); };
@@ -82,6 +83,21 @@ who = 'ALEJANDRO';
 const search = await client.queries.searchFreeBooks({ query: 'platero' });
 const add = await client.mutations.addFreeBook({ elderId: elder.id, librivoxId: '9920' });
 check('searchFreeBooks and addFreeBook use the bundled LibriVox catalog', (search.data as unknown as unknown[]).length === 1 && !add.errors && store.rows('BookProgress').length === 2);
+// Presión y peso: 35 días sembrados, la de hoy falta; una lectura muy alta avisa a la familia por SMS.
+const vit = store.rows('VitalReading');
+const todayYmd = mxNow(now).ymd;
+check('Seed: 35 days of blood pressure (none today) and 5 weekly weights by Rosa', vit.length === 35 && vit.filter((v) => v.weightKg != null).length === 5 && !vit.some((v) => mxNow(new Date(v.measuredAt as string)).ymd === todayYmd) && vit.every((v) => v.recordedBy === String(members.find((m) => m.displayName === 'Rosa')!.id)));
+check('Seed: /hoy shows today\'s blood pressure as pending or missed', bpToday(vit as never, now).state !== 'DONE');
+who = 'ROSA';
+const reading = { measuredAt: new Date().toISOString(), systolic: 186, diastolic: 96, pulse: 88 };
+const vr = await client.models.VitalReading.create({ careCircleId: String(elder.careCircleId), elderId: String(elder.id), familyMembers: elder.familyMembers as string[], caregiverMembers: elder.caregiverMembers as string[], ...reading });
+const va = vitalsAlert('Zulemom', reading, bpLimits(elder as never), vit as never);
+await client.models.Alert.create({ careCircleId: String(elder.careCircleId), elderId: String(elder.id), familyMembers: elder.familyMembers as string[], caregiverMembers: elder.caregiverMembers as string[], severity: va!.severity, reason: va!.reason, resolved: false });
+await new Promise((r) => setTimeout(r, 200));
+const bpSms = store.rows('NotificationLog').filter((l) => l.channel === 'SMS' && /presion arterial muy alta 186\/96/.test(String(l.text)));
+check('Demo: Rosa records 186/96 -> URGENT alert -> simulated SMS "presion arterial muy alta 186/96" to Alejandro and Gaby', !vr.errors && va?.severity === 'URGENT' && bpSms.filter((l) => l.status === 'SIMULATED').map((l) => l.memberName).sort().join() === 'Alejandro,Gaby', JSON.stringify(bpSms.map((l) => [l.memberName, l.status, l.text])));
+check('Demo: today\'s blood pressure now counts as done', bpToday(store.rows('VitalReading') as never, new Date()).state === 'DONE');
+
 const json = JSON.stringify(store.snapshot());
 check('The whole state serializes for localStorage', JSON.parse(json).Elder.length === 1, `${(json.length / 1024).toFixed(1)} KB`);
 console.log(`\n${pass} PASS, ${fail} FAIL`);

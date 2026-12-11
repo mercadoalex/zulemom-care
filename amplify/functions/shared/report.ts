@@ -9,6 +9,7 @@ import { elderDisplayName, type ElderNameLike } from './elder';
 import { LIQUID_AMOUNTS, LIQUID_TYPES, MEAL_MOMENTS, MEAL_RATINGS, MOODS, PAIN_INTENSITIES, PAIN_LOCATIONS } from './quicklog';
 import { appliesOn, type RoutineLike } from './tv';
 import { hhmmMx, minutesOf, mxDayBounds, mxNow } from './time';
+import { bpLimits, classifyBp, classifyPulse, vitalsLabel, weightTrend, type BpConfig, type VitalIn, type WeightTrend } from './vitals';
 
 export type DoseIn = { medicationId: string; scheduledAt: string; status?: string | null; recordedBy?: string | null; snoozeCount?: number | null };
 export type LogIn = {
@@ -46,6 +47,10 @@ export type ReportInput = {
   listening: ListeningIn[];
   calls: CallIn[];
   tvRoutines: (RoutineLike & { id?: string })[];
+  /** Signos vitales de los últimos ~45 días (para la tendencia del peso). Opcional: reportes viejos no lo traen. */
+  vitals?: VitalIn[];
+  /** Límites de presión de la persona (Elder.bp*). */
+  bpConfig?: BpConfig | null;
 };
 
 export type DoseLine = { time: string; med: string; by?: string; snoozes: number };
@@ -62,6 +67,7 @@ export type DayReport = {
   listening: { totalMin: number; familyVoiceMin: number; bookMin: number; otherMin: number; items: { title: string; min: number; kind: string }[] };
   calls: { total: number; answered: number; missed: number; declined: number; unknown: number; lines: { time: string; who: string; status: string; min: number }[] };
   tv: { time: string; description: string }[];
+  vitals: { lines: { time: string; label: string; bp?: string; flag?: string; by?: string }[]; bpTaken: boolean; weight: WeightTrend };
 };
 
 const label = <T extends string>(table: [T, string][], key?: string | null): string | undefined => table.find(([k]) => k === key)?.[1];
@@ -185,7 +191,24 @@ export function buildReport(input: ReportInput): DayReport {
     .sort((a, b) => minutesOf(a.scheduledTime!) - minutesOf(b.scheduledTime!))
     .map((r) => ({ time: (r.scheduledTime ?? '').replace(/^0/, ''), description: r.description || r.phrase }));
 
-  return { ymd: input.ymd, name, doses, meals, liquids, moods, pains, alerts, listening, calls, tv };
+  // --- Presión y peso: las mediciones del día, y la tendencia del peso hasta el final del día.
+  const limits = bpLimits(input.bpConfig);
+  const allVitals = (input.vitals ?? []).filter((v) => new Date(v.measuredAt) < end);
+  const dayVitals = allVitals.filter((v) => inDay(v.measuredAt)).sort((a, b) => a.measuredAt.localeCompare(b.measuredAt));
+  const vitals = {
+    lines: dayVitals.map((v) => {
+      const flags = [
+        v.systolic != null && v.diastolic != null && classifyBp(v.systolic, v.diastolic, limits).severity ? `presión ${classifyBp(v.systolic, v.diastolic, limits).label.toLowerCase()}` : '',
+        v.pulse != null && classifyPulse(v.pulse).severity ? classifyPulse(v.pulse).label.toLowerCase() : '',
+      ].filter(Boolean);
+      const bp = v.systolic != null && v.diastolic != null ? `${v.systolic}/${v.diastolic}${v.pulse != null ? `, pulso ${v.pulse}` : ''}` : undefined;
+      return { time: clock(v.measuredAt), label: vitalsLabel(v), bp, flag: flags.length ? flags.join(', ') : undefined, by: who(v.recordedBy) };
+    }),
+    bpTaken: dayVitals.some((v) => v.systolic != null),
+    weight: weightTrend(allVitals),
+  };
+
+  return { ymd: input.ymd, name, doses, meals, liquids, moods, pains, alerts, listening, calls, tv, vitals };
 }
 
 // ---- Texto -------------------------------------------------------------------------------------------
@@ -213,6 +236,13 @@ export function fallbackSummary(r: DayReport): string {
     if (d.missed.length) issues.push(`no se registró la toma de ${list(uniq(d.missed.map((x) => x.med)))}`);
     if (d.pending.length) issues.push(`quedan pendientes ${list(uniq(d.pending.map((x) => x.med)))}`);
     parts.push(`${s}${issues.length ? `; ${issues.join('; ')}` : ''}.`);
+  }
+
+  if (r.vitals) {
+    const bps = r.vitals.lines.filter((l) => l.bp);
+    if (!r.vitals.bpTaken) parts.push('No se registró la presión arterial hoy.');
+    else parts.push(`Presión: ${list(bps.map((l) => `${l.bp}${l.flag ? ` (${l.flag})` : ''}`))}.`);
+    if (r.vitals.weight.finding) parts.push(`Peso: ${r.vitals.weight.finding.label.toLowerCase()}; conviene comentarlo con su médico.`);
   }
 
   if (r.meals.length === 0) parts.push('No se registró ninguna comida.');
@@ -243,5 +273,6 @@ export function aiEvents(r: DayReport): string {
     escucha_min: { total: r.listening.totalMin, voces: r.listening.familyVoiceMin, libros: r.listening.bookMin },
     llamadas: { total: r.calls.total, perdidas: r.calls.missed, desconocidas: r.calls.unknown },
     tele_programada: r.tv.map((x) => `${x.time} ${x.description}`),
+    signos_vitales: r.vitals ? { mediciones: r.vitals.lines.map((l) => `${l.time} ${l.label}${l.flag ? ` [${l.flag}]` : ''}`), presion_tomada: r.vitals.bpTaken, peso: r.vitals.weight.finding?.label ?? null } : undefined,
   });
 }

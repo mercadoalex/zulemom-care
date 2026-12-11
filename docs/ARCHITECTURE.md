@@ -19,7 +19,7 @@ flowchart LR
   C --> W
   F --> W
 
-  W -->|AppSync, JWT Cognito| D[("Data: DynamoDB<br/>CareCircle, Elder, Medication,<br/>DoseEvent, CareLog, Alert,<br/>DailySummary, AlexaLink,<br/>FamilyVoice, ListeningSession,<br/>BookSuggestion, BookProgress,<br/>TvRoutine,<br/>PhoneContact, CallLog")]
+  W -->|AppSync, JWT Cognito| D[("Data: DynamoDB<br/>CareCircle, Elder, Medication,<br/>DoseEvent, CareLog, VitalReading, Alert,<br/>DailySummary, AlexaLink,<br/>FamilyVoice, ListeningSession,<br/>BookSuggestion, BookProgress,<br/>TvRoutine,<br/>PhoneContact, CallLog")]
   W -->|mutation voiceBrain| VB["Lambda voice-brain<br/>cerebro compartido"]
   W -->|query speak| SP["Lambda speak"]
   W -->|mutation parsePrescription| PP["Lambda parse-prescription"]
@@ -84,6 +84,7 @@ Solución elegida: cada registro lleva dos listas de identidades de Cognito (`su
 |---|---|
 | DoseEvent | create, read, update |
 | CareLog | create, read |
+| VitalReading | create, read |
 | Alert | create, read |
 | PhoneContact, CallLog, TvRoutine | read |
 | FamilyVoice | read, update (hoy sin limitar a playCount) |
@@ -121,7 +122,7 @@ Decisión: **autorización a nivel de campo (field-level)** de Amplify Data, no 
 | Campos operativos de `DoseEvent`: `status`, `recordedBy`, `note` | todo | leer, crear y actualizar |
 | `FamilyVoice`: `playCount`, `lastPlayedAt` | todo | leer y actualizar |
 | `FamilyVoice`: resto (`title`, `s3Key`, `recordedByName`, `message`, ids...) | todo | solo leer |
-| `CareLog`, `Alert`, `ListeningSession` | todo | crear y leer (nunca actualizar ni borrar) |
+| `CareLog`, `VitalReading`, `Alert`, `ListeningSession` | todo | crear y leer (nunca actualizar ni borrar) |
 | Resto de modelos | todo | solo leer |
 
 Otras correcciones de la misma revisión:
@@ -220,3 +221,13 @@ Regla: **se guarda en UTC y se calcula y muestra en `America/Mexico_City`.** El 
 | Sandbox real | `scripts/smoke-sandbox.sh` | Usuarios, autorización por campo, IAM de las Lambdas, Polly, Bedrock |
 
 Las funciones `check-doses` y `voice-brain` tienen la lógica en `logic.ts` (recibe el cliente de Data por parámetro) y el arranque en `handler.ts`, para poder probarlas sin AWS.
+
+## Signos vitales (presión, pulso y peso)
+
+- Modelo `VitalReading` (índice `elderId` + `measuredAt`). La cuidadora crea y lee; nunca actualiza ni borra, igual que `CareLog`.
+- Lógica pura en `amplify/functions/shared/vitals.ts`: límites, clasificación, validación de captura, tendencia del peso y texto de la alerta. Pruebas en `scripts/vitals-tests.ts`.
+- Límites por persona en `Elder.bpHighSystolic`, `bpHighDiastolic`, `bpLowSystolic`, `bpLowDiastolic` (los indica su médico; vacío = 140/90 y 90/60). Siempre urgente: >= 180 o >= 120 de diastólica, o < 80 de sistólica. Objetivo general de la guía AHA/ACC 2025: < 130/80, con metas individuales en personas mayores frágiles.
+- Una lectura fuera de rango crea una `Alert` (DECISION o URGENT) desde `/hoy`. El SMS usa el tipo `PRESION` o `PESO` de `shared/sms-alert.ts` ("presion arterial muy alta 186/96").
+- Peso: aviso si baja 5 % o más en ~30 días o sube 2 kg o más en una semana.
+- `/hoy` marca la presión del día como pendiente hasta las 12:00 (CDMX) y como olvidada (rojo) después. El reporte diario incluye la sección "Presión y peso" y dice si no se tomó.
+- La app no diagnostica: compara con los límites y avisa.

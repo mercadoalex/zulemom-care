@@ -14,7 +14,7 @@ AWS Amplify Gen 2 (us-east-1):
 
 - **Frontend**: React + Vite + TypeScript, Amplify UI (`Authenticator`), Amplify Hosting.
 - **Auth**: Cognito con email, grupos `FAMILY` y `CAREGIVER`.
-- **Data**: AppSync + DynamoDB. Modelos: CareCircle, Elder, Medication, DoseEvent, CareLog, Alert, DailySummary, AlexaLink, FamilyVoice, ListeningSession, BookSuggestion, BookProgress, TvRoutine, PhoneContact, CallLog.
+- **Data**: AppSync + DynamoDB. Modelos: CareCircle, Elder, Medication, DoseEvent, CareLog, VitalReading, Alert, DailySummary, AlexaLink, FamilyVoice, ListeningSession, BookSuggestion, BookProgress, TvRoutine, PhoneContact, CallLog.
 - **Storage**: S3, `prescriptions/{entity_id}/*` y `family-voices/{entity_id}/*` (MP3).
 - **Funciones**: `check-doses` (cada 15 min), `parse-prescription` (Bedrock Nova), `voice-brain` (cerebro de voz), `speak` (Polly), `alexa-handler` (con AudioPlayer), `media-url`, `free-books` (LibriVox), `phone-bridge` y `phone-authorizer` (telefonía).
 - **IA**: AI Kit `dailySummary` (Bedrock Claude) y Nova.
@@ -122,6 +122,15 @@ Bedrock y Polly no tienen free tier equivalente a los demás servicios: ponles u
 12. Revisar la licencia de cada libro libre antes de usarlo fuera de EE. UU.
 13. Telefonía (opcional): comprar el HT813, preparar la Pi con `telephony/`, crear el token en SSM y activar `VITE_ENABLE_PHONE=true`. Ver `docs/TELEPHONY.md` (incluye la lista de compras y el plan de pruebas).
 14. Tele: activar HDMI-CEC en la tele y en el Fire TV, crear las Rutinas en la app de Alexa y registrarlas en `/familia > Tele` con la misma frase (guía en `docs/TV.md`). Si la tele usa cable o Izzi con caja propia, probablemente no se pueda controlar.
+
+## Créditos
+
+Aplicación desarrollada por **Alejandro Mercado** para:
+
+- Cuidadores familiares que atienden a un padre, madre, cónyuge o ser querido en el hogar
+- Familiares que viven lejos y no siempre pueden estar presentes en persona
+- Hermanos adultos que coordinan entre sí las responsabilidades de cuidado
+- Cónyuges y parejas que gestionan la salud de un ser querido en el día a día
 
 ## Licencia
 
