@@ -21,6 +21,7 @@ import { bedcareTests } from './bedcare-tests';
 import { insightsTests } from './insights-tests';
 import { inviteTests } from './invite-tests';
 import { photoTests } from './photo-tests';
+import { removeTests } from './remove-tests';
 
 // Firmar es un cálculo local con credenciales ficticias: sirve para comprobar la forma de la URL.
 const deps = { signAudioUrl: (key: string) => presignGet('bucket-de-prueba', key) };
@@ -304,6 +305,7 @@ async function main() {
   await notificationTests(check);
   await inviteTests(check);
   await photoTests(check);
+  await removeTests(check);
 
   // Presión, pulso y peso
   vitalsTests(check);

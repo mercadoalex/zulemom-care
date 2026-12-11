@@ -171,6 +171,8 @@ Qué hace el administrador hoy:
 - **Invitar** (`inviteCareMember`): solo él; lo comprueba la Lambda.
 - **Borrar cualquier foto** (`removeFamilyPhoto`); los demás, solo las suyas.
 - **Ceder el papel** (Configuración › Administrador) a alguien de la familia que ya tiene acceso.
+- **Quitar a una persona** (Configuración › Personas que cuidamos; mutación `removeElder`, Lambda `remove-elder`): borra a la persona con todo su historial (los modelos de `ELDER_MODELS`) y sus fotos y voces de S3. Se confirma escribiendo su nombre. No se puede quitar a la única persona del círculo. Es idempotente: si se corta, repetir termina. Una prueba revisa que `ELDER_MODELS` tenga todos los modelos con `elderId`.
+- **Una persona por tableta:** el modo Zulemom ya no tiene menú de persona; muestra a la que está elegida al entrar.
 - **Mi cuenta** (`/cuenta`, el enlace "Hola, …" del encabezado) es para todos: datos, papel y sus propios avisos.
 
 Límite actual: editar los datos de la persona, el equipo y los avisos de otros sigue permitido en AppSync a toda la familia (la interfaz solo se lo muestra al administrador). Llevarlo al servidor necesita la identidad del administrador en esos registros; va con el historial de cambios.

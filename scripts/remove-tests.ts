@@ -1,0 +1,49 @@
+/**
+ * Pruebas de removeElder (quitar a una persona con todo su historial) y de que la lista de modelos por persona
+ * (ELDER_MODELS) esté completa: la usan removeElder y la invitación (dar acceso a todo). Se llama desde logic-test.ts.
+ */
+import { readFileSync } from 'node:fs';
+import { removeElderFromCircle } from '../amplify/functions/remove-elder/logic';
+import { ELDER_MODELS } from '../amplify/functions/shared/membership';
+import { createFakeClient } from './fake-data-client';
+
+type Check = (name: string, ok: boolean, detail?: string) => void;
+
+export async function removeTests(check: Check) {
+  // Todo modelo con elderId en el esquema debe estar en ELDER_MODELS (si no, quitar a alguien deja basura e invitar
+  // a alguien no le da acceso a ese modelo). Elder mismo no tiene elderId.
+  const schema = readFileSync(new URL('../amplify/data/resource.ts', import.meta.url), 'utf8');
+  const withElder = [...schema.matchAll(/^ {4}(\w+): a\s*\n\s*\.model\(\{([\s\S]*?)\n {6}\}\)/gm)].filter((m) => /\belderId: a\.id\(\)/.test(m[2])).map((m) => m[1]);
+  const listed = new Set(ELDER_MODELS.map((m) => m.model));
+  const missing = withElder.filter((m) => !listed.has(m));
+  check(`ELDER_MODELS tiene todos los modelos con elderId (${withElder.length})`, withElder.length >= 17 && missing.length === 0, `faltan: ${missing.join(', ')}`);
+
+  const ADMIN = 'ale-sub::ale', GABY = 'gaby-sub::gaby';
+  const as = (id: string) => ({ sub: id.split('::')[0], username: id.split('::')[1] });
+  const F = [ADMIN, GABY];
+  const db = createFakeClient();
+  const circle = db.seed('CareCircle', { name: 'Casa', adminIdentity: ADMIN, familyMembers: F, caregiverMembers: [] });
+  const base = { careCircleId: circle.id, familyMembers: F, caregiverMembers: [] };
+  const mom = db.seed('Elder', { ...base, name: 'Zulemom' });
+  const test = db.seed('Elder', { ...base, name: 'Fertts' });
+  for (const el of [mom, test]) {
+    const e = { ...base, elderId: el.id };
+    db.seed('Medication', { ...e, name: 'Losartán' });
+    db.seed('CareLog', { ...e, type: 'NOTE', text: 'x' });
+    db.seed('FamilyPhoto', { ...e, s3Key: `family-photos/a/${el.name}.jpg`, uploadedByName: 'Ale', uploaderIdentity: ADMIN });
+    db.seed('FamilyVoice', { ...e, title: 'Hola', recordedByName: 'Ale', s3Key: `family-voices/a/${el.name}.mp3` });
+    // Una clave fuera de las carpetas permitidas: el registro se borra, el archivo no se toca.
+    db.seed('FamilyPhoto', { ...e, s3Key: `prescriptions/a/${el.name}.jpg`, uploadedByName: 'Ale', uploaderIdentity: ADMIN });
+  }
+  const files: string[] = [];
+  const run = (elderId: string, who: string) =>
+    removeElderFromCircle(db.client, { deleteObject: async (k) => void files.push(k) }, { arguments: { elderId }, identity: as(who), info: { fieldName: 'removeElder' } } as never).then((r) => r, (e: Error) => e.message);
+
+  check('quitar persona: la familia que no administra no puede', /Solo el administrador/.test(String(await run(test.id, GABY))) && db.rows('Elder').length === 2);
+  const r = await run(test.id, ADMIN);
+  const left = (m: string) => db.rows(m).filter((x) => x.elderId === test.id).length;
+  check('quitar persona: el administrador borra a Fertts y todo lo suyo', typeof r === 'object' && r.done && !db.rows('Elder').some((x) => x.id === test.id) && ['Medication', 'CareLog', 'FamilyPhoto', 'FamilyVoice'].every((m) => left(m) === 0), JSON.stringify(r));
+  check('quitar persona: borra sus fotos y voces de S3, nada fuera de esas carpetas', files.sort().join() === 'family-photos/a/Fertts.jpg,family-voices/a/Fertts.mp3', files.join());
+  check('quitar persona: lo de Zulemom queda intacto', db.rows('Medication').filter((x) => x.elderId === mom.id).length === 1 && db.rows('FamilyPhoto').filter((x) => x.elderId === mom.id).length === 2);
+  check('quitar persona: no se puede quitar a la única del círculo', /única persona/.test(String(await run(mom.id, ADMIN))) && db.rows('Elder').some((x) => x.id === mom.id));
+}

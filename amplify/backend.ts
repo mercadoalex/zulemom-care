@@ -17,6 +17,7 @@ import { freeBooks } from './functions/free-books/resource';
 import { phoneBridge } from './functions/phone-bridge/resource';
 import { phoneAuthorizer } from './functions/phone-authorizer/resource';
 import { inviteMember } from './functions/invite-member/resource';
+import { removeElder } from './functions/remove-elder/resource';
 import { dailyReport } from './functions/daily-report/resource';
 import { notificationPrefs } from './functions/notification-prefs/resource';
 import { alertNotifier } from './functions/alert-notifier/resource';
@@ -35,6 +36,7 @@ const backend = defineBackend({
   phoneBridge,
   phoneAuthorizer,
   inviteMember,
+  removeElder,
   dailyReport,
   notificationPrefs,
   alertNotifier,
@@ -98,6 +100,11 @@ for (const fn of [backend.voiceBrain, backend.mediaUrl]) {
   backend.storage.resources.bucket.grantRead(fn.resources.lambda, 'family-voices/*');
   fn.addEnvironment('STORAGE_BUCKET_NAME', backend.storage.resources.bucket.bucketName);
 }
+// Quitar a una persona: remove-elder borra sus fotos y voces de S3 (solo esos dos prefijos).
+backend.storage.resources.bucket.grantDelete(backend.removeElder.resources.lambda, 'family-photos/*');
+backend.storage.resources.bucket.grantDelete(backend.removeElder.resources.lambda, 'family-voices/*');
+backend.removeElder.addEnvironment('STORAGE_BUCKET_NAME', backend.storage.resources.bucket.bucketName);
+
 // Fotos de la familia: media-url las firma (familyPhotos) y las borra (deleteFamilyPhoto). Solo ese prefijo.
 backend.storage.resources.bucket.grantRead(backend.mediaUrl.resources.lambda, 'family-photos/*');
 backend.storage.resources.bucket.grantDelete(backend.mediaUrl.resources.lambda, 'family-photos/*');
