@@ -674,7 +674,9 @@ const schema = a
      */
     dailySummary: a
       .generation({
-        aiModel: a.ai.model('Claude 3.5 Haiku'),
+        // a.generation solo acepta Claude. Claude 3.5 Haiku ya no está vigente en Bedrock; Haiku 4.5 usa un perfil global y
+        // pide aceptar una vez el acuerdo de Anthropic en la consola de Bedrock (ver README, pasos manuales).
+        aiModel: a.ai.model('Claude Haiku 4.5'),
         // Mismo prompt que usa daily-report al llamar a Bedrock directamente (una Lambda no puede invocar
         // una a.generation: las operaciones personalizadas no admiten allow.resource).
         systemPrompt: DAILY_SUMMARY_PROMPT,

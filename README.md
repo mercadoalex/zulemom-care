@@ -19,7 +19,7 @@ AWS Amplify Gen 2 (us-east-1):
 - **Data**: AppSync + DynamoDB. Models: CareCircle, Elder, Medication, DoseEvent, CareLog, VitalReading, BedCareEvent, Alert, DailySummary, AlexaLink, FamilyVoice, ListeningSession, BookSuggestion, BookProgress, TvRoutine, PhoneContact, CallLog.
 - **Storage**: S3, `prescriptions/{entity_id}/*` and `family-voices/{entity_id}/*` (MP3).
 - **Functions**: `check-doses` (every 15 min), `parse-prescription` (Bedrock Nova), `voice-brain` (voice brain), `speak` (Polly), `alexa-handler` (with AudioPlayer), `media-url`, `free-books` (LibriVox), `phone-bridge` and `phone-authorizer` (telephony).
-- **AI**: AI Kit `dailySummary` (Bedrock Claude) and Nova.
+- **AI**: Bedrock Nova Lite (daily email summary, prescriptions) and AI Kit `dailySummary` (Claude Haiku 4.5).
 
 Diagram and authorization model: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Alexa skill: [docs/ALEXA.md](docs/ALEXA.md). Entertainment: [docs/ENTERTAINMENT.md](docs/ENTERTAINMENT.md). Telephony: [docs/TELEPHONY.md](docs/TELEPHONY.md). TV: [docs/TV.md](docs/TV.md). Family notifications (daily email via SES, SMS alerts): [docs/NOTIFICATIONS.md](docs/NOTIFICATIONS.md). Amplify skill test: [docs/AGENT_TOOLKIT_PROOF.md](docs/AGENT_TOOLKIT_PROOF.md).
 
@@ -113,7 +113,7 @@ Bedrock and Polly have no free tier like the other services: set a budget in AWS
 
 1. Install the Amplify skill in the AWS Agent Toolkit and capture the proof (see `docs/AGENT_TOOLKIT_PROOF.md`).
 2. AWS credentials and region `us-east-1`; on a new account, bootstrap CDK from the Amplify console.
-3. Bedrock > **Model access / Model catalog**: try Nova Lite and Claude 3.5 Haiku (or your chosen model) once in the playground. Some Claude models require a use form.
+3. Bedrock > **Model catalog** (us-east-1): try **Nova Lite** and **Claude Haiku 4.5** once in the playground. Claude asks you to accept Anthropic's agreement the first time.
 4. Polly: check that the es-MX neural voice (`Mia`) is available in the region.
 5. Connect the GitHub repo in Amplify Hosting (previous section).
 6. Alexa: create the skill at developer.amazon.com, copy its Skill ID into `ALEXA_SKILL_ID`, redeploy ([docs/ALEXA.md](docs/ALEXA.md)).

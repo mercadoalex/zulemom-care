@@ -53,10 +53,11 @@ con quién las registró (o "por voz"); comidas con calificación y texto; líqu
 
 ### Texto del resumen
 
-1. Se llama a Bedrock (Converse) con el **mismo modelo y prompt que la generación `dailySummary`** (Claude 3.5 Haiku,
-   `shared/summary-prompt.ts`). No se invoca la `a.generation` misma porque una Lambda no puede: las operaciones
-   personalizadas no admiten `allow.resource`. El modelo se puede cambiar con la variable `SUMMARY_MODEL_ID` (Claude 3.5 Haiku
-   puede quedar retirado por AWS; entonces conviene apuntar a un modelo vigente y dar acceso en Bedrock).
+1. Se llama a Bedrock (Converse) con **Nova Lite** (`us.amazon.nova-lite-v1:0`) y el mismo prompt que la generación
+   `dailySummary` (`shared/summary-prompt.ts`). No se invoca la `a.generation` misma porque una Lambda no puede: las operaciones
+   personalizadas no admiten `allow.resource`; además `a.generation` solo acepta Claude (hoy Claude Haiku 4.5). El modelo se
+   puede cambiar con la variable `SUMMARY_MODEL_ID`, junto con su permiso en `amplify/backend.ts`. Claude 3.5 Haiku, el modelo
+   anterior, ya no está vigente en Bedrock.
 2. Si falla (sin acceso al modelo, retirado, cuota) o responde vacío, se usa `fallbackSummary`, una plantilla determinista y
    cálida. **El correo siempre llega.** Los datos detallados del correo son siempre los de `buildReport`, no los de la IA.
 
@@ -94,7 +95,7 @@ SES arranca en **sandbox** por región y cuenta:
 El permiso IAM de la Lambda es `ses:SendEmail` sobre `identity/*` de la cuenta y la región del backend.
 
 Costo: SES cobra 0.10 USD por 1 000 correos. Con 3 destinatarios al día son ~90 correos al mes: menos de 1 centavo.
-Bedrock (Claude 3.5 Haiku, ~1 000 tokens por reporte): centavos al mes.
+Bedrock (Nova Lite, ~1 500 tokens por reporte): menos de 1 centavo al mes.
 
 ## SMS de alertas (Lambda `alert-notifier`)
 

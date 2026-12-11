@@ -120,13 +120,13 @@ for (const [key, value] of [['SES_SENDER_EMAIL', process.env.SES_SENDER_EMAIL], 
 dailyReportFn.addToRolePolicy(
   new PolicyStatement({ actions: ['ses:SendEmail', 'ses:SendRawEmail'], resources: [`arn:aws:ses:${dailyReportFn.stack.region}:${dailyReportFn.stack.account}:identity/*`] }),
 );
-// Texto con IA: Bedrock Converse con Claude 3.5 Haiku (el modelo de dailySummary). Si no está disponible, plantilla.
+// Texto con IA: Bedrock Converse con Nova Lite (DEFAULT_SUMMARY_MODEL_ID). Si no está disponible, plantilla.
 dailyReportFn.addToRolePolicy(
   new PolicyStatement({
     actions: ['bedrock:InvokeModel'],
     resources: [
-      'arn:aws:bedrock:*::foundation-model/anthropic.claude-3-5-haiku-20241022-v1:0',
-      'arn:aws:bedrock:*:*:inference-profile/us.anthropic.claude-3-5-haiku-20241022-v1:0',
+      'arn:aws:bedrock:*::foundation-model/amazon.nova-lite-v1:0',
+      'arn:aws:bedrock:*:*:inference-profile/us.amazon.nova-lite-v1:0',
     ],
   }),
 );

@@ -17,7 +17,7 @@ AWS Amplify Gen 2 (us-east-1):
 - **Data**: AppSync + DynamoDB. Modelos: CareCircle, Elder, Medication, DoseEvent, CareLog, VitalReading, BedCareEvent, Alert, DailySummary, AlexaLink, FamilyVoice, ListeningSession, BookSuggestion, BookProgress, TvRoutine, PhoneContact, CallLog.
 - **Storage**: S3, `prescriptions/{entity_id}/*` y `family-voices/{entity_id}/*` (MP3).
 - **Funciones**: `check-doses` (cada 15 min), `parse-prescription` (Bedrock Nova), `voice-brain` (cerebro de voz), `speak` (Polly), `alexa-handler` (con AudioPlayer), `media-url`, `free-books` (LibriVox), `phone-bridge` y `phone-authorizer` (telefonía).
-- **IA**: AI Kit `dailySummary` (Bedrock Claude) y Nova.
+- **IA**: Bedrock Nova Lite (resumen del correo diario, recetas) y AI Kit `dailySummary` (Claude Haiku 4.5).
 
 Diagrama y modelo de autorización: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Skill de Alexa: [docs/ALEXA.md](docs/ALEXA.md). Entretenimiento: [docs/ENTERTAINMENT.md](docs/ENTERTAINMENT.md). Telefonía: [docs/TELEPHONY.md](docs/TELEPHONY.md). Tele: [docs/TV.md](docs/TV.md). Prueba del Amplify skill: [docs/AGENT_TOOLKIT_PROOF.md](docs/AGENT_TOOLKIT_PROOF.md).
 
@@ -111,7 +111,7 @@ Bedrock y Polly no tienen free tier equivalente a los demás servicios: ponles u
 
 1. Instalar el Amplify skill en el AWS Agent Toolkit y capturar la prueba (ver `docs/AGENT_TOOLKIT_PROOF.md`).
 2. Credenciales AWS y región `us-east-1`; en una cuenta nueva, bootstrap de CDK desde la consola de Amplify.
-3. Bedrock > **Model access / Model catalog**: probar Nova Lite y Claude 3.5 Haiku (o el modelo que elijas) una vez en el playground. Algunos Claude piden un formulario de uso.
+3. Bedrock > **Model catalog** (us-east-1): probar **Nova Lite** y **Claude Haiku 4.5** una vez en el playground. Claude pide aceptar el acuerdo de Anthropic la primera vez.
 4. Polly: comprobar que la voz neural es-MX (`Mia`) está disponible en la región.
 5. Conectar el repo de GitHub en Amplify Hosting (sección anterior).
 6. Alexa: crear la skill en developer.amazon.com, copiar su Skill ID a `ALEXA_SKILL_ID`, redeploy ([docs/ALEXA.md](docs/ALEXA.md)).
