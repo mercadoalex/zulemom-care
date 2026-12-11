@@ -7,9 +7,9 @@ import { alexaPhrase, appliesOn, mxNow, startingText, type RoutineLike } from '.
 import { hhmm } from '../lib/time';
 import { findDoseToAsk } from '../../amplify/functions/shared/dose-ask';
 import { createRecognition, playUrl, speakText, stopAudio } from '../lib/voice';
-import { elderName, membersOf, type ElderLite } from '../lib/types';
+import { elderName, membersOf } from '../lib/types';
+import { useElder } from '../lib/useElder';
 
-type Elder = ElderLite;
 /** Segundos de espera antes de avisar, para poder cancelar un toque sin querer. */
 const SOS_SECONDS = 5;
 type DoseAsk = { doseIds: string[]; question: string; unclear: number };
@@ -22,8 +22,7 @@ type Suggestion = { id: string; title: string; suggestedByName: string; suggeste
  */
 export default function Zulemom() {
   const client = getClient();
-  const [elders, setElders] = useState<Elder[]>([]);
-  const [elderId, setElderId] = useState('');
+  const { elders, elderId, setElderId } = useElder();
   const [phase, setPhase] = useState<Phase>('idle');
   const [message, setMessage] = useState('Toque el botón y hable.');
   const [typed, setTyped] = useState('');
@@ -38,13 +37,6 @@ export default function Zulemom() {
   // Botón de Urgencias: cuenta regresiva (cancelable) y luego una Alert URGENT, que dispara el SMS a la familia.
   const [sos, setSos] = useState<number | null>(null);
   const [sosSent, setSosSent] = useState(false);
-
-  useEffect(() => {
-    client.models.Elder.list().then(({ data }) => {
-      setElders(data);
-      if (data[0]) setElderId(data[0].id);
-    });
-  }, [client]);
 
   // Al abrir: avisar (en texto) si hay un mensaje nuevo de la familia.
   useEffect(() => {
@@ -274,6 +266,8 @@ export default function Zulemom() {
 
   return (
     <main className="zulemom" aria-live="polite">
+      {/* Misma posición que "Salir" en el resto de la app: arriba a la derecha. */}
+      <Link className="z-exit" to="/hoy">Salir</Link>
       <p className="z-message">{message}</p>
 
       {ask && (
@@ -339,7 +333,7 @@ export default function Zulemom() {
           Persona
           <select value={elderId} onChange={(e) => setElderId(e.target.value)}>
             {elders.map((e) => (
-              <option key={e.id} value={e.id}>{e.name}</option>
+              <option key={e.id} value={e.id}>{elderName(e)}</option>
             ))}
           </select>
         </label>
@@ -351,7 +345,6 @@ export default function Zulemom() {
           {typing ? 'Usar la voz' : 'Escribir una frase'}
         </button>
       )}
-      <Link className="z-exit" to="/familia">Salir</Link>
     </main>
   );
 }

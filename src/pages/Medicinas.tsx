@@ -3,7 +3,7 @@ import { minutesOf } from '../../amplify/functions/shared/time';
 import { getClient } from '../lib/client';
 import { useRole } from '../lib/roles';
 import { TZ } from '../lib/time';
-import { membersOf } from '../lib/types';
+import { membersOf, elderName } from '../lib/types';
 import { useElder } from '../lib/useElder';
 
 type Med = { id: string; name: string; dose?: string | null; instructions?: string | null; purpose?: string | null; schedule?: (string | null)[] | null; active?: boolean | null };
@@ -66,7 +66,7 @@ export default function Medicinas() {
           Persona{' '}
           <select value={elder?.id ?? ''} onChange={(e) => setElderId(e.target.value)}>
             {elders.map((e) => (
-              <option key={e.id} value={e.id}>{e.name}</option>
+              <option key={e.id} value={e.id}>{elderName(e)}</option>
             ))}
           </select>
         </label>
