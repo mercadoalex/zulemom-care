@@ -24,7 +24,10 @@ export default function Layout() {
         Saltar al contenido
       </a>
       <header className="app-header">
-        <p className="brand">zulemom-care</p>
+        <p className="brand">
+          <img className="app-logo" src="/logo-mark.svg" alt="" />
+          Zulemom Care
+        </p>
         <nav aria-label="Principal">
           <ul>
             {links.map((l) => (
