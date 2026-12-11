@@ -42,7 +42,7 @@ export default function App() {
       }}
     >
       {({ signOut, user }) => (
-        <SessionContext.Provider value={{ displayName: user?.signInDetails?.loginId?.split('@')[0], sub: user?.userId, signOut }}>
+        <SessionContext.Provider value={{ displayName: user?.signInDetails?.loginId?.split('@')[0], sub: user?.userId, email: user?.signInDetails?.loginId, signOut }}>
           <BrowserRouter>
             <AppRoutes />
           </BrowserRouter>

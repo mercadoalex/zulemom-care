@@ -1,13 +1,10 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import AlertsList from '../components/AlertsList';
 import BookShelf from '../components/BookShelf';
-import CareTeam from '../components/CareTeam';
-import ElderConfig from '../components/ElderConfig';
 import FreeBooks from '../components/FreeBooks';
 import CallsToday from '../components/CallsToday';
 import ListeningToday from '../components/ListeningToday';
-import NotificationPrefs from '../components/NotificationPrefs';
-import NotificationsSent from '../components/NotificationsSent';
 import PhoneContacts from '../components/PhoneContacts';
 import TvSection from '../components/TvSection';
 import VoiceRecorder from '../components/VoiceRecorder';
@@ -84,31 +81,15 @@ export default function Familia() {
           </label>
         </p>
       )}
-      {!elder && <p className="empty">Primero registre a la persona mayor.</p>}
+      {!elder && (
+        <p className="empty">
+          Todavía no hay una persona registrada. Regístrela en <Link to="/configuracion">Configuración</Link>.
+        </p>
+      )}
 
       {elder && (
         <>
-          <h2>Configuración</h2>
-          {canEdit ? (
-            <ElderConfig key={elder.id} elder={elder} />
-          ) : (
-            <p className="empty">
-              Perfil de {elderName(elder)}: solo la familia puede editarlo (nombre, edad, padecimientos, alergias, doctor y contactos de emergencia).
-            </p>
-          )}
-
-          <h2>Equipo de cuidado</h2>
-          <CareTeam elder={elder} canEdit={canEdit} />
-
-          <h2>Avisos a la familia</h2>
-          <NotificationPrefs key={elder.id} elder={elder} canEdit={canEdit} />
-
-          {canEdit && (
-            <>
-              <h2>Notificaciones enviadas</h2>
-              <NotificationsSent key={elder.id} elder={elder} />
-            </>
-          )}
+          <p className="help">Datos de {elderName(elder)}, equipo de cuidado y avisos: <Link to="/configuracion">Configuración</Link>.</p>
 
           <h2>Alertas</h2>
           <AlertsList elder={elder} />

@@ -113,7 +113,7 @@ export default function ElderConfig({ elder }: { elder?: ElderLite | null }) {
 
   return (
     <form className="cfg" onSubmit={save} aria-labelledby="t-cfg">
-      <h2 id="t-cfg">Configuración</h2>
+      <h2 id="t-cfg">Datos de la persona</h2>
       <p className="cfg-intro">
         Cómo la app se dirige a la persona mayor y sus datos de salud. Solo la familia puede cambiarlos.
       </p>

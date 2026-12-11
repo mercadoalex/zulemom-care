@@ -210,7 +210,7 @@ function DemoScreens({ current, pick }: { current: DemoUserKey | undefined; pick
   const user = DEMO_USERS[current];
   return (
     // key: remount the screens when the persona changes, so they reload with the new identity.
-    <SessionContext.Provider key={current} value={{ displayName: user.displayName, sub: user.sub, role: user.role, signOut: () => pick(undefined) }}>
+    <SessionContext.Provider key={current} value={{ displayName: user.displayName, sub: user.sub, email: user.email, identity: `${user.sub}::${user.username}`, role: user.role, signOut: () => pick(undefined) }}>
       <DemoBanner current={current} onSwitch={() => pick(undefined)} />
       <AppRoutes />
     </SessionContext.Provider>

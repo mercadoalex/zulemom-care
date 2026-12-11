@@ -39,7 +39,9 @@ body { margin: 0; min-height: 100vh; }
 .app-header a:hover { border-color: var(--cream); }
 .app-header a.active { background: var(--cream); color: var(--navy); }
 .session { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; font-size: 0.85rem; }
-.role { background: var(--cream); color: var(--navy); padding: 0.1rem 0.6rem; border-radius: 999px; font-weight: 700; }
+.role { display: inline-flex; align-items: center; gap: 0.25rem; min-height: 44px; background: var(--cream); color: var(--navy); padding: 0 0.9rem; border-radius: 999px; font-weight: 700; text-decoration: none; border: 2px solid var(--cream); }
+.app-header a.role:hover, .app-header a.role.active { background: #fff; color: var(--navy); border-color: var(--coral); }
+.role-sep { opacity: 0.6; }
 
 main { max-width: 60rem; background: var(--bg); margin: 0 auto; padding: 1.5rem 1rem 3rem; }
 main:focus { outline: none; }
@@ -240,3 +242,9 @@ h3 { font-size: 1.25rem; margin: 1.5rem 0 0.5rem; }
 /* Inicio de sesión real (Authenticator de Amplify): logo arriba del formulario. */
 .auth-header { display: flex; justify-content: center; padding: 2rem 0 1rem; }
 .auth-header img { width: min(70vw, 260px); height: auto; }
+
+/* Configuración */
+.cfg-account { display: grid; grid-template-columns: max-content 1fr; gap: 0.25rem 1rem; }
+.cfg-account dt { font-weight: 700; }
+.cfg-account dd { margin: 0; }
+.register { background: var(--card); border: 3px solid var(--coral); border-radius: 16px; padding: 0.5rem 1.25rem 1rem; }
