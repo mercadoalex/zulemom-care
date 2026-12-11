@@ -1,5 +1,5 @@
 import { defineBackend } from '@aws-amplify/backend';
-import { Duration } from 'aws-cdk-lib';
+import { Duration, Tags } from 'aws-cdk-lib';
 import { PolicyStatement, Role, ServicePrincipal } from 'aws-cdk-lib/aws-iam';
 import { StartingPosition, FilterCriteria, FilterRule } from 'aws-cdk-lib/aws-lambda';
 import { DynamoEventSource } from 'aws-cdk-lib/aws-lambda-event-sources';
@@ -39,6 +39,10 @@ const backend = defineBackend({
   notificationPrefs,
   alertNotifier,
 });
+
+// Etiqueta en TODOS los recursos (todas las pilas): permite encontrarlos, ver su costo y comprobar que no quede nada al borrar.
+// AWS Resource Groups / Tag Editor y Cost Explorer filtran por project=zulemom-care.
+Tags.of(backend.stack.node.root).add('project', 'zulemom-care');
 
 // parsePrescription: leer recetas de S3 e invocar Nova en Bedrock (mínimo privilegio).
 const parseFn = backend.parsePrescription.resources.lambda;

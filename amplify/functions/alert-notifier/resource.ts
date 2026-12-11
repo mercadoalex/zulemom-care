@@ -5,6 +5,8 @@ import { defineFunction } from '@aws-amplify/backend';
  * miembros con smsAlerts = true si la gravedad es URGENT o DECISION. Ver docs/NOTIFICATIONS.md.
  */
 export const alertNotifier = defineFunction({
+  // Log group dentro de la pila (se borra con ella, sin huérfanos) y con vencimiento: ver docs/ARCHITECTURE.md.
+  logging: { retention: '1 month' },
   name: 'alert-notifier',
   entry: './handler.ts',
   timeoutSeconds: 30,

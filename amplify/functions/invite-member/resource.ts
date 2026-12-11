@@ -5,6 +5,8 @@ import { defineFunction } from '@aws-amplify/backend';
  * la versión real con AWS está descrita en el TODO del handler y en docs/ARCHITECTURE.md.
  */
 export const inviteMember = defineFunction({
+  // Log group dentro de la pila (se borra con ella, sin huérfanos) y con vencimiento: ver docs/ARCHITECTURE.md.
+  logging: { retention: '1 month' },
   name: 'invite-member',
   entry: './handler.ts',
   timeoutSeconds: 15,

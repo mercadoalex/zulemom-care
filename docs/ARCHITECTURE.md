@@ -252,3 +252,14 @@ Las funciones `check-doses` y `voice-brain` tienen la lógica en `logic.ts` (rec
 - `shared/insights.ts`: `daySeries` (una fila por día para las gráficas) e `insights` (observaciones por reglas, ordenadas rojo → ámbar → verde). Es puro y no tiene IA.
 - Gráficas: `src/components/Chart.tsx`, SVG sin dependencias (líneas y barras). Se dibujan al ancho real con `ResizeObserver` para que el texto no se encoja en el celular. Incluyen la tabla de datos en `<details>`.
 - Reglas, umbrales y fuentes: `docs/ANALISIS.md`.
+
+## Separar y borrar el proyecto
+
+- **Etiqueta:** todo recurso de las pilas lleva `project=zulemom-care` (`amplify/backend.ts`). Así se ve en Tag Editor y en Cost Explorer (activar la etiqueta en Billing → Cost allocation tags).
+- **Nada se retiene:** tablas, Cognito y buckets tienen `DeletionPolicy: Delete`, y los buckets se vacían solos. Ningún recurso tiene protección contra borrado.
+- **Logs:** cada Lambda declara `logging: { retention: '1 month' }`, que crea su log group dentro de la pila. Sin eso, Lambda lo crea por fuera, sin vencimiento, y queda huérfano al borrar.
+- **Borrar:**
+  - Una rama desplegada se borra desde la consola de Amplify (la app o la rama).
+  - Un sandbox se borra con `npx ampx sandbox delete`.
+  - Después, `scripts/aws-leftovers.sh` (solo lectura) lista lo que haya quedado con la etiqueta o con nombres del proyecto.
+- **Queda fuera de las pilas (se borra a mano si ya no se usa):** remitente de SES, Sender ID y números verificados de SMS, acceso a modelos de Bedrock, la skill de Alexa y el bootstrap de CDK (compartido por todos los proyectos de la cuenta).
