@@ -96,15 +96,18 @@ Solución elegida: cada registro lleva dos listas de identidades de Cognito (`su
 
 `/familia > Equipo de cuidado` administra el modelo `CareMember` (displayName, rol `FAMILY|CAREGIVER`, parentesco, email, teléfono, activo). Solo la familia edita; la cuidadora solo lee.
 
-Cómo se mapea un miembro a un usuario de Cognito (flujo de invitación, hoy un **stub**):
+Cómo se mapea un miembro a un usuario de Cognito (`inviteCareMember`, `amplify/functions/invite-member`):
 
-1. La familia crea el `CareMember` con su email y rol.
-2. Invoca la mutación `inviteCareMember(memberId)` (solo grupo `FAMILY`). En AWS real debería:
-   - crear el usuario con `CognitoIdentityProvider.AdminCreateUser` (email del miembro; la contraseña se pide en el primer inicio de sesión),
-   - agregarlo a su grupo (`AdminAddUserToGroup`, `FAMILY` o `CAREGIVER`),
-   - con el `sub` resultante, agregar la identidad `sub::username` a `familyMembers`/`caregiverMembers` del `CareCircle` y de los registros existentes (es lo que comparan las reglas de arriba),
-   - guardar el `sub` en `CareMember.cognitoSub`.
-3. La implementación actual (`amplify/functions/invite-member/handler.ts`) es un stub: registra el intento y devuelve `{ status: 'STUB' }` con el plan pendiente; no envía correos ni toca Cognito. El modo demo simula la respuesta.
+1. La familia crea el `CareMember` con su correo y rol, y oprime **Invitar por correo**.
+2. La Lambda comprueba que quien llama esté en `familyMembers` del miembro (entra a Data por IAM, así que esa es la barrera) y que el miembro esté activo y tenga un correo válido.
+3. Cognito: busca al usuario por correo (`ListUsers`). Si no existe, lo crea con `AdminCreateUser` y una contraseña temporal, con `MessageAction: SUPPRESS` (Cognito no manda nada). Si existe pero nunca entró (`FORCE_CHANGE_PASSWORD`), le pone una temporal nueva (`AdminSetUserPassword`, `Permanent: false`). Si ya usa la app (otro círculo), no se toca su contraseña. Luego `AdminAddUserToGroup` con el grupo de su rol.
+4. Pone la identidad `sub::username` en la lista de su rol del `CareCircle` y de **todos** los registros del círculo, y la quita de la otra lista (cambio de rol). Si el miembro estaba ligado a otra cuenta (se corrigió el correo), esa cuenta pierde el acceso. Lo hace `amplify/functions/shared/membership.ts`, de 10 en 10 y sin tocar lo que ya está bien.
+5. Guarda `cognitoSub` e `invitedAt` en el `CareMember` y, al final, manda el correo por SES desde `SES_SENDER_EMAIL`, con el enlace a la app y la contraseña temporal. Así nadie entra antes de tener acceso. La contraseña nunca se registra en los logs.
+6. Al entrar por primera vez, el inicio de sesión de Amplify le pide elegir su propia contraseña.
+
+Se puede repetir sin riesgo: sirve para reenviar la invitación, aplicar un cambio de rol o terminar una que se cortó (AppSync corta los resolvers a los 30 s). Permisos de la Lambda: `cognito-idp:ListUsers`, `AdminCreateUser`, `AdminSetUserPassword` y `AdminAddUserToGroup` solo sobre el user pool de la app, y `ses:SendEmail` sobre las identidades de la cuenta. En el modo demo corre la misma lógica con Cognito en memoria y sin mandar el correo.
+
+Límite conocido: el grupo de Cognito es el rol global. Si alguien es familia en un círculo y cuidadora en otro, la interfaz le muestra las opciones de familia en los dos; los datos siguen protegidos por las listas de cada registro.
 
 `recordedBy`: cada registro (DoseEvent, CareLog) guarda el `displayName` del miembro que lo capturó (en modo demo, el de la persona elegida; en la app real, el nombre de usuario de Cognito), y la UI lo muestra como "por Gaby". El encabezado saluda al miembro con sesión iniciada ("Hola, Alejandro").
 

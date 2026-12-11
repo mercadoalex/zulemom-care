@@ -13,8 +13,9 @@ Lista viva de lo que falta, por prioridad. Al terminar algo, se borra de aquí y
 - **Fotos: cada quien borra las suyas; el administrador, cualquiera** (decidido el 11-dic-2026).
 - **Historial de cambios** en lugar de proteger lo que edita el administrador (decidido el 11-dic-2026): "Gaby cambió la
   dosis de Losartán, 9:15". Quién, qué, cuándo; visible para la familia.
-- **Invitar a la cuidadora y a la familia.** El botón "Invitar por correo" del equipo de cuidado es un stub (`inviteCareMember`): crear el usuario en Cognito, agregarlo a su grupo y a las listas de miembros del círculo y de los registros existentes.
-- **Inicio de sesión con los colores de la marca.** El formulario de Amplify usa su verde azulado por defecto; cambiarlo al azul marino y crema.
+- **Quitar el acceso al desactivar a alguien.** Hoy "Desactivar" solo marca al miembro; su cuenta sigue en las listas
+  del círculo. Va con el administrador: una mutación que quite su identidad con `syncCircleMembership` (ya existe en
+  `amplify/functions/shared/membership.ts`).
 
 ## Para el hackathon (fecha límite: 15 de enero de 2027)
 

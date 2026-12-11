@@ -32,8 +32,14 @@ check('Seed: logs, alerts, voices, books, TV, contacts, calls, listening', ['Car
 check('Seed: elder profile (displayName Zulemom, doctor, allergies, 3 emergency contacts)', elder.displayName === 'Zulemom' && !!elder.doctorName && !!elder.allergies && (elder.emergencyContacts ?? []).length === 3, JSON.stringify(elder.emergencyContacts));
 const members = store.rows('CareMember');
 check('Seed: care team of 4 (Alejandro, Gaby, Paco = familia; Rosa = cuidadora)', members.length === 4 && members.filter((m) => m.role === 'FAMILY').length === 3 && members.filter((m) => m.role === 'CAREGIVER').length === 1 && members.every((m) => m.active === true), JSON.stringify(members.map((m) => `${m.displayName}:${m.role}`)));
-const invite = await client.mutations.inviteCareMember({ memberId: String(members[0]!.id) });
-check('inviteCareMember (stub) names the member and explains the pending Cognito flow', !invite.errors && /simulada/i.test(String((invite.data as { message?: string }).message)) && /Familia|Alejandro|Gaby|Paco|Rosa/.test(String((invite.data as { message?: string }).message)), JSON.stringify(invite.data));
+const gabyM = members.find((m) => m.displayName === 'Gaby')!;
+const inviteDenied = await client.mutations.inviteCareMember({ memberId: String(gabyM.id) });
+check('inviteCareMember: the caregiver (Rosa) cannot invite', inviteDenied.errors?.[0]?.message === 'No autorizado', JSON.stringify(inviteDenied));
+who = 'ALEJANDRO';
+const invite = await client.mutations.inviteCareMember({ memberId: String(gabyM.id) });
+who = 'ROSA';
+const inv = invite.data as { status?: string; updated?: number } | null;
+check('inviteCareMember (real logic, Cognito in memory): Gaby already has an account -> GRANTED, nothing to change', !invite.errors && inv?.status === 'GRANTED' && inv.updated === 0, JSON.stringify(invite));
 
 const say = async (utterance: string) => {
   const r = await client.mutations.voiceBrain({ elderId: elder.id, utterance, channel: 'web', locale: 'es-MX' });

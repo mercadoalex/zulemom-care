@@ -19,6 +19,7 @@ import { notificationTests } from './notification-tests';
 import { vitalsTests } from './vitals-tests';
 import { bedcareTests } from './bedcare-tests';
 import { insightsTests } from './insights-tests';
+import { inviteTests } from './invite-tests';
 
 // Firmar es un cálculo local con credenciales ficticias: sirve para comprobar la forma de la URL.
 const deps = { signAudioUrl: (key: string) => presignGet('bucket-de-prueba', key) };
@@ -300,6 +301,7 @@ async function main() {
 
   // 9. Avisos a la familia: preferencias, reporte diario y SMS
   await notificationTests(check);
+  await inviteTests(check);
 
   // Presión, pulso y peso
   vitalsTests(check);

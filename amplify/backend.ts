@@ -111,8 +111,12 @@ backend.phoneAuthorizer.resources.lambda.addToRolePolicy(
 
 // Remitente (identidad verificada en SES) y URL de la app: variables de entorno de build (consola de Amplify
 // Hosting o shell del sandbox), igual que ALEXA_SKILL_ID. No son secretos.
+// Sin APP_URL, en Amplify Hosting se usa la URL por defecto de la rama (AWS_APP_ID y AWS_BRANCH existen en su build).
+const appUrl =
+  process.env.APP_URL ||
+  (process.env.AWS_APP_ID && process.env.AWS_BRANCH ? `https://${process.env.AWS_BRANCH.replace(/[^a-zA-Z0-9-]/g, '-')}.${process.env.AWS_APP_ID}.amplifyapp.com` : undefined);
 const dailyReportFn = backend.dailyReport.resources.lambda;
-for (const [key, value] of [['SES_SENDER_EMAIL', process.env.SES_SENDER_EMAIL], ['APP_URL', process.env.APP_URL]] as const) {
+for (const [key, value] of [['SES_SENDER_EMAIL', process.env.SES_SENDER_EMAIL], ['APP_URL', appUrl]] as const) {
   if (value) backend.dailyReport.addEnvironment(key, value);
   else console.warn(`${key} no definido: daily-report ${key === 'SES_SENDER_EMAIL' ? 'no enviará correos' : 'enviará correos sin enlace a la app'}.`);
 }
@@ -162,9 +166,28 @@ alertFn.addEventSource(
     filters: [FilterCriteria.filter({ eventName: FilterRule.isEqual('INSERT') })],
   }),
 );
-for (const [key, value] of [['SMS_ORIGINATION_IDENTITY', process.env.SMS_ORIGINATION_IDENTITY], ['SMS_CONFIGURATION_SET', process.env.SMS_CONFIGURATION_SET], ['APP_URL', process.env.APP_URL]] as const) {
+for (const [key, value] of [['SMS_ORIGINATION_IDENTITY', process.env.SMS_ORIGINATION_IDENTITY], ['SMS_CONFIGURATION_SET', process.env.SMS_CONFIGURATION_SET], ['APP_URL', appUrl]] as const) {
   if (value) backend.alertNotifier.addEnvironment(key, value);
   else if (key === 'SMS_ORIGINATION_IDENTITY') console.warn('SMS_ORIGINATION_IDENTITY no definido: alert-notifier enviará SMS sin identidad de origen (puede fallar en México).');
 }
 // SendTextMessage no admite restricción por el destino. Solo las identidades de origen de la cuenta, o todas si no se fijó una.
 alertFn.addToRolePolicy(new PolicyStatement({ actions: ['sms-voice:SendTextMessage'], resources: ['*'] }));
+
+// ---- Invitación al equipo de cuidado (docs/ARCHITECTURE.md, "Equipo de cuidado y Cognito") -------------------------
+
+// Cognito: solo las 4 acciones que usa, solo sobre el user pool de la app. SES: igual que daily-report.
+const inviteFn = backend.inviteMember.resources.lambda;
+const userPool = backend.auth.resources.userPool;
+backend.inviteMember.addEnvironment('USER_POOL_ID', userPool.userPoolId);
+inviteFn.addToRolePolicy(
+  new PolicyStatement({
+    actions: ['cognito-idp:ListUsers', 'cognito-idp:AdminCreateUser', 'cognito-idp:AdminSetUserPassword', 'cognito-idp:AdminAddUserToGroup'],
+    resources: [userPool.userPoolArn],
+  }),
+);
+inviteFn.addToRolePolicy(
+  new PolicyStatement({ actions: ['ses:SendEmail', 'ses:SendRawEmail'], resources: [`arn:aws:ses:${inviteFn.stack.region}:${inviteFn.stack.account}:identity/*`] }),
+);
+if (process.env.SES_SENDER_EMAIL) backend.inviteMember.addEnvironment('SES_SENDER_EMAIL', process.env.SES_SENDER_EMAIL);
+else console.warn('SES_SENDER_EMAIL no definido: invite-member dará acceso, pero no podrá mandar el correo de invitación.');
+if (appUrl) backend.inviteMember.addEnvironment('APP_URL', appUrl);

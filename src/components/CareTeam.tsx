@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { getClient } from '../lib/client';
+import { useT } from '../lib/i18n';
 import { type ElderLite } from '../lib/types';
+import { notifyEldersChanged } from '../lib/useElder';
+import type { InviteResult } from '../../amplify/functions/invite-member/logic';
 
 type Member = {
   id: string;
@@ -12,28 +15,32 @@ type Member = {
   phoneE164?: string | null;
   active?: boolean | null;
   cognitoSub?: string | null;
+  invitedAt?: string | null;
 };
 type Form = { id?: string; displayName: string; role: 'FAMILY' | 'CAREGIVER'; relationship: string; email: string; phoneE164: string };
 const EMPTY: Form = { displayName: '', role: 'FAMILY', relationship: '', email: '', phoneE164: '' };
 
-const ROLE_LABEL: Record<string, string> = { FAMILY: 'Familia', CAREGIVER: 'Cuidador/a' };
-
 /**
- * "Equipo de cuidado" (/familia). Solo FAMILY agrega, edita o desactiva; la cuidadora solo ve.
- * Cada miembro se mapea a un usuario de Cognito con la mutación inviteCareMember (hoy un stub:
- * ver el TODO de amplify/functions/invite-member/handler.ts y docs/ARCHITECTURE.md).
+ * "Equipo de cuidado" (Configuración). Solo la familia agrega, edita, desactiva e invita; la cuidadora solo ve.
+ * "Invitar" llama a inviteCareMember (amplify/functions/invite-member): crea la cuenta de Cognito, la agrega al grupo
+ * de su rol y al círculo, y manda el correo con la contraseña temporal. Ver docs/ARCHITECTURE.md.
  */
 export default function CareTeam({ elder, canEdit = true }: { elder: ElderLite; canEdit?: boolean }) {
   const client = getClient();
+  const { t, lang } = useT();
   const [items, setItems] = useState<Member[]>([]);
   const [form, setForm] = useState<Form | null>(null);
   const [status, setStatus] = useState('');
+  const [busy, setBusy] = useState<string | null>(null);
+
+  const roleLabel = (r?: string | null) => (r === 'CAREGIVER' ? t('Cuidador/a', 'Caregiver') : t('Familia', 'Family'));
+  const when = (iso: string) => new Date(iso).toLocaleString(lang === 'en' ? 'en-US' : 'es-MX', { timeZone: 'America/Mexico_City', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
   const load = useCallback(async () => {
-    const { data, errors } = await client.models.CareMember.list({ filter: { careCircleId: { eq: elder.careCircleId } } });
-    if (errors?.length) return setStatus(`No se pudo cargar el equipo: ${errors[0].message}`);
+    const { data, errors } = await client.models.CareMember.listCareMemberByCareCircleId({ careCircleId: elder.careCircleId });
+    if (errors?.length) return setStatus(`${t('No se pudo cargar el equipo', 'Could not load the team')}: ${errors[0].message}`);
     setItems([...data].sort((a, b) => Number(b.active !== false) - Number(a.active !== false) || a.displayName.localeCompare(b.displayName)));
-  }, [client, elder.careCircleId]);
+  }, [client, elder.careCircleId, t]);
 
   useEffect(() => {
     void load();
@@ -41,66 +48,85 @@ export default function CareTeam({ elder, canEdit = true }: { elder: ElderLite; 
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
-    if (!form || !form.displayName.trim()) return setStatus('Escriba el nombre.');
-    if (!form.email.trim()) return setStatus('Escriba el correo: con él se crea el usuario.');
+    if (!form || !form.displayName.trim()) return setStatus(t('Escriba el nombre.', 'Enter the name.'));
+    if (!form.email.trim()) return setStatus(t('Escriba el correo: con él se invita y se entra a la app.', 'Enter the email: it is used to invite them and to sign in.'));
     const fields = {
       displayName: form.displayName.trim(),
       role: form.role,
       relationship: form.relationship.trim() || null,
-      email: form.email.trim(),
+      email: form.email.trim().toLowerCase(),
       phoneE164: form.phoneE164.trim() || null,
       active: true,
     };
+    const before = items.find((m) => m.id === form.id);
     const res = form.id
       ? await client.models.CareMember.update({ id: form.id, ...fields })
       // CareMember no tiene elderId (es del círculo): solo el círculo y las listas de miembros.
       : await client.models.CareMember.create({ careCircleId: elder.careCircleId, familyMembers: elder.familyMembers, caregiverMembers: elder.caregiverMembers, ...fields });
-    if (res.errors?.length) return setStatus(`No se pudo guardar: ${res.errors[0].message}`);
-    setStatus('Guardado.');
+    if (res.errors?.length) return setStatus(`${t('No se pudo guardar', 'Could not save')}: ${res.errors[0].message}`);
+    // Si ya tenía acceso y cambió el rol o el correo, el acceso no cambia solo: hay que volver a invitar.
+    const needsReinvite = before?.cognitoSub && (before.role !== fields.role || (before.email ?? '').toLowerCase() !== fields.email);
+    setStatus(needsReinvite ? t('Guardado. Cambió el rol o el correo: oprima "Volver a invitar" para actualizar su acceso.', 'Saved. The role or email changed: press "Invite again" to update their access.') : t('Guardado.', 'Saved.'));
     setForm(null);
     void load();
   }
 
   async function toggle(m: Member) {
     const res = await client.models.CareMember.update({ id: m.id, active: m.active === false });
-    if (res.errors?.length) return setStatus(`No se pudo cambiar: ${res.errors[0].message}`);
+    if (res.errors?.length) return setStatus(`${t('No se pudo cambiar', 'Could not change it')}: ${res.errors[0].message}`);
     void load();
   }
 
   async function invite(m: Member) {
+    setBusy(m.id);
+    setStatus(t(`Invitando a ${m.displayName}…`, `Inviting ${m.displayName}…`));
     const { data, errors } = await client.mutations.inviteCareMember({ memberId: m.id });
-    if (errors?.length || !data) return setStatus(`No se pudo invitar: ${errors?.[0].message ?? 'error'}`);
-    setStatus(String((data as { message?: string }).message ?? 'Invitación enviada.'));
+    setBusy(null);
+    if (errors?.length || !data) return setStatus(`${t('No se pudo invitar', 'Could not send the invitation')}: ${errors?.[0].message ?? 'error'}`);
+    const r = (typeof data === 'string' ? JSON.parse(data) : data) as InviteResult;
+    const n = m.displayName;
+    const msg: Record<InviteResult['status'], string> = {
+      INVITED: t(`Listo: ${n} ya tiene cuenta. Le mandamos a ${r.email} un correo con su contraseña temporal.`, `Done: ${n} now has an account. We emailed a temporary password to ${r.email}.`),
+      RESENT: t(`Le mandamos a ${r.email} una contraseña temporal nueva. La anterior ya no sirve.`, `We emailed a new temporary password to ${r.email}. The old one no longer works.`),
+      GRANTED: t(`${n} ya tenía cuenta: ya puede ver a esta persona. Le avisamos a ${r.email}.`, `${n} already had an account and can now see this person. We let ${r.email} know.`),
+      EMAIL_FAILED: t(`${n} ya tiene acceso, pero el correo no salió. Inténtelo de nuevo en un rato.`, `${n} has access, but the email could not be sent. Try again later.`),
+    };
+    setStatus(msg[r.status] ?? t('Invitación enviada.', 'Invitation sent.'));
+    // Las listas de miembros de la persona cambiaron: lo que se registre desde aquí debe incluir a quien se invitó.
+    notifyEldersChanged();
+    void load();
   }
 
   return (
     <div className="team">
-      {items.length === 0 && <p className="empty">Todavía no hay miembros del equipo.</p>}
+      {items.length === 0 && <p className="empty">{t('Todavía no hay miembros del equipo.', 'No team members yet.')}</p>}
       <ul className="team-list">
         {items.map((m) => (
           <li key={m.id} className={m.active === false ? 'med inactive' : 'med'}>
             <p className="dose-head">
-              {m.displayName} {m.role && <span className="tag">{ROLE_LABEL[m.role]}</span>}
+              {m.displayName} {m.role && <span className="tag">{roleLabel(m.role)}</span>}
               {m.relationship && <span className="tag">{m.relationship}</span>}
             </p>
             <p className="dose-state">
               {m.email}
               {m.phoneE164 ? ` · ${m.phoneE164}` : ''}
-              {m.active === false ? ' · inactivo' : ''}
-              {m.cognitoSub ? ' · ya aceptó' : ''}
+              {m.active === false ? ` · ${t('inactivo', 'inactive')}` : ''}
+              {m.cognitoSub
+                ? ` · ${t('tiene acceso', 'has access')}${m.invitedAt ? ` (${t('invitación', 'invited')} ${when(m.invitedAt)})` : ''}`
+                : ` · ${t('sin invitar', 'not invited')}`}
             </p>
             <div className="dose-actions">
               {canEdit && (
                 <>
                   <button type="button" className="btn" onClick={() => setForm({ displayName: m.displayName, role: m.role ?? 'FAMILY', relationship: m.relationship ?? '', email: m.email ?? '', phoneE164: m.phoneE164 ?? '', id: m.id })}>
-                    Editar
+                    {t('Editar', 'Edit')}
                   </button>
                   <button type="button" className="btn" onClick={() => void toggle(m)}>
-                    {m.active === false ? 'Reactivar' : 'Desactivar'}
+                    {m.active === false ? t('Reactivar', 'Reactivate') : t('Desactivar', 'Deactivate')}
                   </button>
-                  {!m.cognitoSub && (
-                    <button type="button" className="btn" onClick={() => void invite(m)}>
-                      Invitar por correo
+                  {m.active !== false && m.email && (
+                    <button type="button" className="btn" disabled={busy !== null} onClick={() => void invite(m)}>
+                      {busy === m.id ? t('Invitando…', 'Inviting…') : m.cognitoSub ? t('Volver a invitar', 'Invite again') : t('Invitar por correo', 'Invite by email')}
                     </button>
                   )}
                 </>
@@ -112,38 +138,39 @@ export default function CareTeam({ elder, canEdit = true }: { elder: ElderLite; 
 
       {form ? (
         canEdit ? (
-        <form onSubmit={save} aria-label="Miembro del equipo">
-          <p>
-            <label>Nombre <input required value={form.displayName} onChange={(e) => setForm({ ...form, displayName: e.target.value })} /></label>{' '}
-            <label>
-              Rol{' '}
-              <select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value as 'FAMILY' | 'CAREGIVER' })}>
-                <option value="FAMILY">Familia</option>
-                <option value="CAREGIVER">Cuidador/a</option>
-              </select>
-            </label>{' '}
-            <label>Parentesco <input placeholder="hijo, hija, cuidadora…" value={form.relationship} onChange={(e) => setForm({ ...form, relationship: e.target.value })} /></label>{' '}
-            <label>Correo <input required type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></label>{' '}
-            <label>Teléfono <input value={form.phoneE164} onChange={(e) => setForm({ ...form, phoneE164: e.target.value })} placeholder="+525512345678" /></label>
-          </p>
-          <p>
-            <button type="submit" className="btn">Guardar miembro</button>{' '}
-            <button type="button" className="btn btn-secondary" onClick={() => setForm(null)}>Cancelar</button>
-          </p>
-        </form>
+          <form onSubmit={save} aria-label={t('Miembro del equipo', 'Team member')}>
+            <p>
+              <label>{t('Nombre', 'Name')} <input required value={form.displayName} onChange={(e) => setForm({ ...form, displayName: e.target.value })} /></label>{' '}
+              <label>
+                {t('Rol', 'Role')}{' '}
+                <select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value as 'FAMILY' | 'CAREGIVER' })}>
+                  <option value="FAMILY">{t('Familia', 'Family')}</option>
+                  <option value="CAREGIVER">{t('Cuidador/a', 'Caregiver')}</option>
+                </select>
+              </label>{' '}
+              <label>{t('Parentesco', 'Relationship')} <input placeholder={t('hijo, hija, cuidadora…', 'son, daughter, caregiver…')} value={form.relationship} onChange={(e) => setForm({ ...form, relationship: e.target.value })} /></label>{' '}
+              <label>{t('Correo', 'Email')} <input required type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></label>{' '}
+              <label>{t('Teléfono', 'Phone')} <input value={form.phoneE164} onChange={(e) => setForm({ ...form, phoneE164: e.target.value })} placeholder="+525512345678" /></label>
+            </p>
+            <p>
+              <button type="submit" className="btn">{t('Guardar miembro', 'Save member')}</button>{' '}
+              <button type="button" className="btn btn-secondary" onClick={() => setForm(null)}>{t('Cancelar', 'Cancel')}</button>
+            </p>
+          </form>
         ) : null
       ) : canEdit ? (
         <p>
           <button type="button" className="btn" onClick={() => setForm(EMPTY)}>
-            Agregar miembro
+            {t('Agregar miembro', 'Add member')}
           </button>
         </p>
       ) : null}
 
       <p className="team-note">
-        La invitación crea el usuario de Cognito, lo agrega a su grupo (FAMILY o CAREGIVER) y lo registra en las listas de
-        miembros del círculo. Hoy es un stub (no se envía ningún correo). El mapeo completo está documentado en
-        docs/ARCHITECTURE.md.
+        {t(
+          'Al invitar, la app crea la cuenta de la persona con su correo y le manda una contraseña temporal. Al entrar por primera vez elige su propia contraseña. La familia ve y edita todo; la cuidadora registra tomas y cuidados, pero no cambia medicinas ni el equipo.',
+          'Inviting creates an account with their email and sends them a temporary password. On first sign-in they choose their own password. Family members see and edit everything; caregivers log doses and care, but cannot change medications or the team.',
+        )}
       </p>
       <p role="status" aria-live="polite">{status}</p>
     </div>
