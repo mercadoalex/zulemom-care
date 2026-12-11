@@ -18,7 +18,7 @@ export default function SignInPage() {
   return (
     <div className="auth-page">
       <aside className="auth-brand" aria-label="Zulemom Care">
-        <img className="auth-logo" src="/logo-dark.svg" alt="Zulemom Care" />
+        <img className="auth-logo" src="/logo.svg" alt="Zulemom Care" />
         <p className="auth-lead">{t('Cuidar juntos a quien nos cuidó.', 'Caring together for those who cared for us.')}</p>
         <ul className="auth-points">
           {points.map(([icon, title, text]) => (
