@@ -245,3 +245,10 @@ Las funciones `check-doses` y `voice-brain` tienen la lógica en `logic.ts` (rec
 - **Comer incorporada:** recordatorio fijo en `/hoy` y en el registro de comida (45° o más; seguir así 30 min).
 - **Compañía:** actividades que anota la cuidadora, más las llamadas contestadas y los minutos escuchados del día.
 - Lo diario sin registrar pasa a rojo a las 18:00. El reporte diario incluye "Cuidados en cama" y "Compañía".
+
+## Análisis de hábitos (`/analisis`)
+
+- `CareLog.type` suma `SLEEP | BOWEL | URINE | SIGN` con los campos `sleepHours`, `sleepQuality`, `bowelType` (Bristol), `blood`, `strain`, `urine` y `sign`. Las opciones y avisos están en `shared/quicklog.ts` (`logAlert`, `logAdvice`).
+- `shared/insights.ts`: `daySeries` (una fila por día para las gráficas) e `insights` (observaciones por reglas, ordenadas rojo → ámbar → verde). Es puro y no tiene IA.
+- Gráficas: `src/components/Chart.tsx`, SVG sin dependencias (líneas y barras). Se dibujan al ancho real con `ResizeObserver` para que el texto no se encoja en el celular. Incluyen la tabla de datos en `<details>`.
+- Reglas, umbrales y fuentes: `docs/ANALISIS.md`.

@@ -134,6 +134,42 @@ export async function seedDemo(store: Store, client: DataClient, now = new Date(
   put('BedCareEvent', { ...e, kind: 'COMPANIA', activity: 'PLATICA', minutes: 20, note: 'Le contó de cuando vivía en Guanajuato.', ...careAt(100) });
   put('BedCareEvent', { ...e, kind: 'COMPANIA', activity: 'MUSICA', minutes: 30, note: 'Cantó con Javier Solís.', ...careAt(55) });
 
+  // Historia de 30 días (nunca hoy) para /analisis: en la última semana come y toma menos, hace 3 días evacuó
+  // con esfuerzo y sangre roja, y hay cansancio, palidez y días tristes. Patrón fijo para que el demo sea reproducible.
+  const at = (daysAgo: number, hhmm: string) => mxLocalToUtc(mxNow(new Date(now.getTime() - daysAgo * 86_400_000)).ymd, hhmm).toISOString();
+  const log = (daysAgo: number, hhmm: string, row: Omit<SeedOf<'CareLog'>, 'careCircleId' | 'elderId' | 'familyMembers' | 'caregiverMembers'>) => {
+    const t = at(daysAgo, hhmm);
+    put('CareLog', { ...e, ...row, recordedBy: rosaId, recordedAt: t, createdAt: t });
+  };
+  for (let d = 30; d >= 1; d--) {
+    const recent = d <= 9;
+    // Comidas: antes casi siempre bien; en los últimos 9 días, la mitad mal o nada.
+    const ratings = recent ? [['BIEN', 'MAL', 'NO_COMIO'], ['MAL', 'BIEN', 'MAL'], ['BIEN', 'NO_COMIO', 'BIEN']][d % 3] : [['MUY_BIEN', 'BIEN', 'BIEN'], ['BIEN', 'BIEN', 'MAL'], ['BIEN', 'MUY_BIEN', 'BIEN']][d % 3];
+    (['DESAYUNO', 'COMIDA', 'CENA'] as const).forEach((moment, k) => log(d, ['08:30', '14:00', '19:30'][k], { type: 'MEAL', value: 'yes', rating: ratings[k], mealMoment: moment }));
+    // Líquidos: ~1.5 L antes; ~0.8 L en la última semana.
+    const drinks = d <= 7 ? (['VASO', 'TAZA', 'MEDIO_VASO'] as const) : (['VASO', 'VASO', 'TAZA', 'VASO', 'MEDIO_VASO', 'LATA'] as const);
+    drinks.forEach((amount, k) => log(d, `${String(9 + k * 2).padStart(2, '0')}:15`, { type: 'LIQUID', value: 'agua', liquidType: amount === 'LATA' ? 'GLUCERNA' : 'AGUA', amount }));
+    // Sueño de la noche anterior.
+    const hours = [7, 7, 5, 7, 9, 5][d % 6];
+    log(d, '07:40', { type: 'SLEEP', value: 'sleep', sleepHours: hours, sleepQuality: hours <= 5 ? 'INQUIETA' : 'BIEN' });
+    // Evacuación cada 2 días; las últimas, duras; hace 3 días con esfuerzo y sangre roja.
+    if (d === 3) log(d, '10:10', { type: 'BOWEL', value: '2', bowelType: 2, blood: 'ROJA', strain: true });
+    else if (d >= 6 && d % 2 === 0) log(d, '10:10', { type: 'BOWEL', value: String(d <= 8 ? (d === 6 ? 1 : 2) : 4), bowelType: d <= 8 ? (d === 6 ? 1 : 2) : 4, blood: 'NO', strain: d === 6 });
+    if (d === 1 || d === 3) log(d, '16:00', { type: 'URINE', value: 'oscura', urine: 'OSCURA' });
+    if ([9, 5, 2].includes(d)) log(d, '12:00', { type: 'SIGN', value: 'cansancio', sign: 'CANSANCIO' });
+    if (d === 4) log(d, '12:30', { type: 'SIGN', value: 'palidez', sign: 'PALIDEZ' });
+    if ([2, 4, 6].includes(d)) log(d, '18:00', { type: 'MOOD', value: 'triste', moodValue: 'TRISTE' });
+  }
+  // Cambios de postura de los días 2 a 14 (fuera de la ventana de 24 h del aviso): cada 2 h desde las 7:30,
+  // con un hueco de 4 h los días 5 y 9.
+  for (let d = 14; d >= 2; d--) {
+    const times = d === 5 || d === 9 ? ['07:30', '09:30', '13:30', '15:30', '17:30', '19:30', '21:30'] : ['07:30', '09:30', '11:30', '13:30', '15:30', '17:30', '19:30', '21:30'];
+    times.forEach((hhmm, k) => {
+      const t = at(d, hhmm);
+      put('BedCareEvent', { ...e, kind: 'POSTURA', position: turns[k % 3], doneAt: t, recordedBy: rosaId, recordedAt: t });
+    });
+  }
+
   put('Alert', { ...e, severity: 'DECISION', reason: `${nm} no quiso tomar su vitamina ayer en la noche. ¿Le preguntamos al médico si se puede cambiar de horario?`, resolved: false, createdAt: ago(240) });
   put('Alert', { ...e, severity: 'INFO', reason: `A ${nm} le gustó "Como agua para chocolate". Quizá quieran sugerirle otro libro de Laura Esquivel.`, resolved: false, createdAt: ago(30) });
 

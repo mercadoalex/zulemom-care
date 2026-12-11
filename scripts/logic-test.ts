@@ -18,6 +18,7 @@ import { doseConfirmTests } from './dose-confirm-tests';
 import { notificationTests } from './notification-tests';
 import { vitalsTests } from './vitals-tests';
 import { bedcareTests } from './bedcare-tests';
+import { insightsTests } from './insights-tests';
 
 // Firmar es un cálculo local con credenciales ficticias: sirve para comprobar la forma de la URL.
 const deps = { signAudioUrl: (key: string) => presignGet('bucket-de-prueba', key) };
@@ -305,6 +306,9 @@ async function main() {
 
   // Cuidados en cama y compañía
   await bedcareTests(check);
+
+  // Análisis de hábitos, baño y señales
+  insightsTests(check);
 
   console.log(`\n${pass} PASS, ${fail} FAIL`);
   console.log('Alcance: lógica de las Lambdas con datos en memoria. NO valida AppSync, Cognito, autorización por campo, IAM, Bedrock ni Polly.');

@@ -66,6 +66,9 @@ function sections(r: DayReport): Section[] {
     });
     out.push({ title: 'Compañía', empty: 'No se registró compañía.', lines: c.company.map((x) => `${x.time}: ${x.label}${by(x.by)}`) });
   }
+  if (r.body?.lines.length) {
+    out.push({ title: 'Sueño, baño y señales', lines: [...(!r.body.bowels ? ['No se registró evacuación hoy.'] : []), ...r.body.lines.map((x) => `${x.time}: ${x.label}${x.flag ? ' — COMENTAR CON SU MÉDICO' : ''}${by(x.by)}`)] });
+  }
   out.push({ title: 'Comidas', empty: 'No se registró ninguna comida.', lines: r.meals.map((m) => `${m.time}: ${m.moment}, ${m.rating.toLowerCase()}${m.text ? ` — ${m.text}` : ''}${by(m.by)}`) });
   const l = r.liquids;
   out.push({

@@ -6,7 +6,7 @@
  * generación con Bedrock falla, así el reporte siempre llega); aiEvents arma el JSON que recibe dailySummary.
  */
 import { elderDisplayName, type ElderNameLike } from './elder';
-import { LIQUID_AMOUNTS, LIQUID_TYPES, MEAL_MOMENTS, MEAL_RATINGS, MOODS, PAIN_INTENSITIES, PAIN_LOCATIONS } from './quicklog';
+import { LIQUID_AMOUNTS, LIQUID_TYPES, MEAL_MOMENTS, MEAL_RATINGS, MOODS, PAIN_INTENSITIES, PAIN_LOCATIONS, logLabel, type QuickLogFields } from './quicklog';
 import { appliesOn, type RoutineLike } from './tv';
 import { hhmmMx, minutesOf, mxDayBounds, mxNow } from './time';
 import { bedCareLabel, dayCare, duration, type BedCareIn } from './bedcare';
@@ -25,6 +25,13 @@ export type LogIn = {
   painLocation?: string | null;
   painIntensity?: string | null;
   text?: string | null;
+  sleepHours?: number | null;
+  sleepQuality?: string | null;
+  bowelType?: number | null;
+  blood?: string | null;
+  strain?: boolean | null;
+  urine?: string | null;
+  sign?: string | null;
   recordedBy?: string | null;
   recordedAt?: string | null;
   createdAt: string;
@@ -73,6 +80,7 @@ export type DayReport = {
   calls: { total: number; answered: number; missed: number; declined: number; unknown: number; lines: { time: string; who: string; status: string; min: number }[] };
   tv: { time: string; description: string }[];
   vitals: { lines: { time: string; label: string; bp?: string; flag?: string; by?: string }[]; bpTaken: boolean; weight: WeightTrend };
+  body: { lines: { time: string; label: string; flag: boolean; by?: string }[]; bowels: number };
   care: { postureChanges: number; longestGapMin: number; skin?: string; skinAlert: boolean; mobility: number; company: { time: string; label: string; by?: string }[]; lines: { time: string; label: string; by?: string }[] };
 };
 
@@ -148,6 +156,20 @@ export function buildReport(input: ReportInput): DayReport {
       text: isPain(l) ? l.text || undefined : undefined,
       by: who(l.recordedBy),
     }));
+
+  // --- Sueño, baño y señales
+  const BODY = new Set(['SLEEP', 'BOWEL', 'URINE', 'SIGN']);
+  const body = {
+    lines: logs
+      .filter(({ l }) => BODY.has(l.type ?? ''))
+      .map(({ l, at }) => ({
+        time: clock(at),
+        label: logLabel(l as QuickLogFields),
+        flag: (l.type === 'BOWEL' && (l.blood === 'ROJA' || l.blood === 'NEGRA')) || (l.type === 'URINE' && l.urine === 'ARDOR') || l.type === 'SIGN',
+        by: who(l.recordedBy),
+      })),
+    bowels: logs.filter(({ l }) => l.type === 'BOWEL').length,
+  };
 
   // --- Alertas: las del día y las anteriores sin resolver
   const alerts: ReportAlert[] = input.alerts
@@ -227,7 +249,7 @@ export function buildReport(input: ReportInput): DayReport {
     lines: careEvents.filter((e) => e.kind !== 'COMPANIA').map((e) => ({ time: clock(e.doneAt), label: bedCareLabel(e) + (e.note ? ` — ${e.note}` : ''), by: who(e.recordedBy) })),
   };
 
-  return { ymd: input.ymd, name, doses, meals, liquids, moods, pains, alerts, listening, calls, tv, vitals, care };
+  return { ymd: input.ymd, name, doses, meals, liquids, moods, pains, alerts, listening, calls, tv, vitals, body, care };
 }
 
 // ---- Texto -------------------------------------------------------------------------------------------
@@ -279,6 +301,11 @@ export function fallbackSummary(r: DayReport): string {
   if (r.liquids.total === 0) parts.push('No se registraron líquidos.');
   else parts.push(`Líquidos registrados: ${r.liquids.total}${r.liquids.glucerna ? `, ${r.liquids.glucerna === 1 ? 'una' : r.liquids.glucerna} de ellas Glucerna` : ''}.`);
 
+  if (r.body?.lines.length) {
+    const flagged = r.body.lines.filter((l) => l.flag).map((l) => l.label.toLowerCase());
+    if (flagged.length) parts.push(`Para comentar con su médico: ${list(uniq(flagged))}.`);
+  }
+  if (r.body && r.body.lines.length && !r.body.bowels) parts.push('Hoy no se registró evacuación.');
   if (r.pains.length) parts.push(`Se registró dolor: ${list(uniq(r.pains.map((p) => `${p.where}${p.intensity ? ` (${p.intensity})` : ''}`)))}.`);
   if (r.moods.length) parts.push(`Ánimo registrado: ${list(uniq(r.moods.map((m) => m.label.toLowerCase())))}.`);
 
@@ -302,6 +329,7 @@ export function aiEvents(r: DayReport): string {
     llamadas: { total: r.calls.total, perdidas: r.calls.missed, desconocidas: r.calls.unknown },
     tele_programada: r.tv.map((x) => `${x.time} ${x.description}`),
     cuidados_cama: r.care ? { cambios_postura: r.care.postureChanges, mayor_hueco_min: r.care.longestGapMin, piel: r.care.skin ?? null, movilizacion: r.care.mobility, compania: r.care.company.map((x) => x.label) } : undefined,
+    sueno_bano_senales: r.body ? r.body.lines.map((l) => `${l.time} ${l.label}`) : undefined,
     signos_vitales: r.vitals ? { mediciones: r.vitals.lines.map((l) => `${l.time} ${l.label}${l.flag ? ` [${l.flag}]` : ''}`), presion_tomada: r.vitals.bpTaken, peso: r.vitals.weight.finding?.label ?? null } : undefined,
   });
 }

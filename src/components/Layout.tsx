@@ -16,6 +16,7 @@ export default function Layout() {
     { to: '/hoy', label: 'Hoy' },
     { to: '/familia', label: 'Familia' },
     { to: '/medicinas', label: 'Medicinas' },
+    { to: '/analisis', label: 'Análisis' },
     { to: '/zulemom', label: tabletMode },
   ];
   return (

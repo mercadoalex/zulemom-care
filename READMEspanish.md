@@ -25,10 +25,11 @@ Diagrama y modelo de autorización: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 
 | Ruta | Para quién | Qué es |
 |---|---|---|
-| `/hoy` | Ambos roles (pantalla de inicio tras iniciar sesión) | Botones grandes, alto contraste, fecha del día en hora de CDMX |
+| `/hoy` | Ambos roles (pantalla de inicio tras iniciar sesión) | Tomas, cuidados en cama (postura, piel, movilización), presión y peso, compañía, registro rápido (comida, líquidos, sueño, baño, señales) |
 | `/familia` | Familia | Voces de la familia, estante de libros, libros libres, minutos escuchados, vinculación de Alexa |
 | `/medicinas` | Familia | Medicinas y recetas |
-| `/zulemom` | Zulemom (tableta) | Botones gigantes "Hablar" y "Escuchar a mi familia" |
+| `/analisis` | Ambos roles | Análisis de hábitos con gráficas SVG y observaciones por reglas (no es diagnóstico; ver `docs/ANALISIS.md`) |
+| `/zulemom` | Zulemom (tableta) | Botones gigantes "Hablar" y "Escuchar a mi familia", y el botón rojo URGENCIA |
 
 ## Requisitos
 

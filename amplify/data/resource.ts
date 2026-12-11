@@ -229,7 +229,7 @@ const schema = a
         careCircleId: a.id().required(),
         elderId: a.id().required(),
         // WATER queda por compatibilidad con registros viejos; LIQUID lo reemplaza.
-        type: a.enum(['MEAL', 'WATER', 'LIQUID', 'MOOD', 'SYMPTOM', 'NOTE']),
+        type: a.enum(['MEAL', 'WATER', 'LIQUID', 'MOOD', 'SYMPTOM', 'NOTE', 'SLEEP', 'BOWEL', 'URINE', 'SIGN']),
         value: a.string(),
         note: a.string(),
         // Registro rápido estructurado (todos opcionales). Valores: ver amplify/functions/shared/quicklog.ts.
@@ -240,6 +240,14 @@ const schema = a
         moodValue: a.string(), // CONTENTA | TRANQUILA | TRISTE | INQUIETA | DOLOR | OTRO
         painLocation: a.string(), // CABEZA | PECHO | ESTOMAGO | ESPALDA | PIERNAS | OTRO
         painIntensity: a.string(), // POCO | REGULAR | MUCHO
+        // Sueño, baño y señales (análisis de hábitos, ver shared/insights.ts).
+        sleepHours: a.float(), // horas de sueño de anoche (punto medio del rango elegido)
+        sleepQuality: a.string(), // BIEN | INQUIETA | MAL
+        bowelType: a.integer(), // escala de Bristol 1-7
+        blood: a.string(), // NO | ROJA | NEGRA
+        strain: a.boolean(), // evacuó con esfuerzo
+        urine: a.string(), // NORMAL | OSCURA | ARDOR
+        sign: a.string(), // CANSANCIO | PALIDEZ | MAREO | FALTA_AIRE | CONFUSION | FIEBRE
         text: a.string(),
         recordedBy: a.string(),
         recordedAt: a.datetime(),

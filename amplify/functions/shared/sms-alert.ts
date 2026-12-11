@@ -14,7 +14,7 @@ export const shouldSms = (severity?: string | null): severity is 'URGENT' | 'DEC
 /** Como máximo 1 SMS por tipo de alerta y persona mayor cada 10 minutos. */
 export const RATE_LIMIT_MIN = 10;
 
-export type AlertKind = 'DOLOR' | 'AYUDA' | 'CAIDA' | 'RESPIRAR' | 'PRESION' | 'PESO' | 'POSTURA' | 'PIEL' | 'DOSIS' | 'LLAMADA' | 'OTRO';
+export type AlertKind = 'DOLOR' | 'AYUDA' | 'CAIDA' | 'RESPIRAR' | 'PRESION' | 'PESO' | 'POSTURA' | 'PIEL' | 'EVACUACION' | 'SENAL' | 'DOSIS' | 'LLAMADA' | 'OTRO';
 
 const plain = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
@@ -32,6 +32,9 @@ export function alertKind(reason: string): AlertKind {
   if (/bajo de peso|subio de peso/.test(t)) return 'PESO';
   // Cuidados en cama (shared/bedcare.ts).
   if (/sin cambio de postura/.test(t)) return 'POSTURA';
+  // Baño y señales (shared/quicklog.ts logAlert).
+  if (/evacuacion negra|sangre roja al evacuar/.test(t)) return 'EVACUACION';
+  if (/orina con ardor|esta confundida|tiene fiebre/.test(t)) return 'SENAL';
   if (/piel enrojecida|herida o ampolla en la piel/.test(t)) return 'PIEL';
   if (/dolor|duele|duelen|opresion/.test(t)) return 'DOLOR';
   if (/pastilla|medicin|medicament|tomar|la toma de|vitamina/.test(t)) return 'DOSIS';
@@ -92,6 +95,8 @@ export function smsPhrase(reason: string): string {
       return `sin cambio de postura${h ? ` hace ${h}` : ''}`;
     }
     case 'PIEL': return /herida/.test(t) ? 'herida en la piel, revisar' : 'piel enrojecida, revisar';
+    case 'EVACUACION': return /negra/.test(t) ? 'evacuacion negra, avisar a su medico hoy' : 'sangre roja al evacuar';
+    case 'SENAL': return /fiebre/.test(t) ? 'tiene fiebre' : /confundida/.test(t) ? 'esta confundida' : 'orina con ardor';
     case 'DOSIS': return /no quiso/.test(t) ? 'no quiso tomar una medicina' : 'no ha confirmado una medicina';
     case 'LLAMADA': return 'llamada de un número desconocido';
     default: return 'necesita su atención';

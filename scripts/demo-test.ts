@@ -11,6 +11,7 @@ import { findDoseToAsk } from '../amplify/functions/shared/dose-ask';
 import { snoozeLabel } from '../amplify/functions/shared/dose-confirm';
 import { bpLimits, bpToday, vitalsAlert } from '../amplify/functions/shared/vitals';
 import { postureStatus, skinAlert } from '../amplify/functions/shared/bedcare';
+import { insights } from '../amplify/functions/shared/insights';
 
 let pass = 0, fail = 0;
 const check = (name: string, ok: boolean, detail = '') => { ok ? pass++ : fail++; console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${detail ? `: ${detail}` : ''}`); };
@@ -112,6 +113,12 @@ await client.models.Alert.create({ careCircleId: String(elder.careCircleId), eld
 await new Promise((r) => setTimeout(r, 200));
 const skinSms = store.rows('NotificationLog').filter((l) => l.channel === 'SMS' && /piel enrojecida, revisar/.test(String(l.text)));
 check('Demo: reddened skin on the heels -> DECISION alert -> SMS "piel enrojecida, revisar" (Gaby may be in quiet hours)', skinSms.some((l) => l.memberName === 'Alejandro' && l.status === 'SIMULATED'), JSON.stringify(skinSms.map((l) => [l.memberName, l.status, l.text])));
+
+// Análisis (/analisis) sobre los 30 días sembrados.
+const found = insights({ logs: store.rows('CareLog') as never, vitals: store.rows('VitalReading') as never, bedcare: store.rows('BedCareEvent') as never, limits: bpLimits(elder as never), repositionHours: 2, days: 14, now });
+const got = found.map((i) => `${i.id}:${i.tone}`);
+check('Demo analysis: 3 days without a bowel movement, red blood, signs that may relate to anemia, low fluids, poor eating, sad days, posture gaps; blood pressure mostly in range',
+  ['sin-evacuar:red', 'sangre-roja:red', 'anemia:red', 'liquidos:red', 'comida:yellow', 'animo:yellow', 'postura:yellow'].every((x) => got.includes(x)) && found[0].tone === 'red', got.join(', '));
 
 const json = JSON.stringify(store.snapshot());
 check('The whole state serializes for localStorage', JSON.parse(json).Elder.length === 1, `${(json.length / 1024).toFixed(1)} KB`);

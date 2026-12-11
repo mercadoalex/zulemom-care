@@ -210,3 +210,29 @@ h3 { font-size: 1.25rem; margin: 1.5rem 0 0.5rem; }
 .company-list { margin: 0.25rem 0 0; padding-left: 1.25rem; }
 .quick-reminder { margin: 0; padding: 0.5rem 0.75rem; border-left: 6px solid var(--st-yellow-line); background: var(--st-yellow-bg); color: var(--st-yellow); font-weight: 800; border-radius: 6px; }
 .cfg-on { background: var(--primary); color: #fff; }
+.quick-sub { margin: 0.5rem 0 0; font-weight: 800; }
+
+/* Análisis (/analisis): observaciones y gráficas SVG. */
+.an-intro { color: var(--muted); max-width: 48rem; }
+.an-periods { display: flex; flex-wrap: wrap; gap: 0.75rem; margin: 1rem 0; }
+.an-insights { list-style: none; padding: 0; margin: 0; }
+.an-insights > li { margin: 0 0 1rem; }
+.an-title { margin: 0.25rem 0; font-size: 1.35rem; }
+.an-actions { margin: 0.5rem 0 0; padding-left: 1.25rem; }
+.an-actions li { margin: 0.2rem 0; }
+.an-charts { display: grid; gap: 1.5rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr)); }
+.chart { margin: 0; background: var(--card); border: 2px solid var(--muted); border-radius: 12px; padding: 0.75rem 1rem; }
+.chart figcaption { display: grid; gap: 0.15rem; margin-bottom: 0.5rem; }
+.chart-title { font-size: 1.2rem; font-weight: 800; }
+.chart-summary { color: var(--muted); font-size: 0.95rem; }
+.chart-box { width: 100%; }
+.chart-box > svg { display: block; max-width: 100%; height: auto; }
+.chart-legend li { display: inline-flex; align-items: center; gap: 0.4rem; }
+.chart-legend svg { flex: none; }
+.chart-grid { stroke: #e3dccf; stroke-width: 1; }
+.chart-axis { font-size: 14px; fill: #3f4a63; }
+.chart-ref { font-size: 14px; font-weight: 700; }
+.chart-legend { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; list-style: none; padding: 0; margin: 0.5rem 0 0; font-size: 0.9rem; }
+.chart-data summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-weight: 700; }
+.chart-data table { border-collapse: collapse; width: 100%; font-size: 0.9rem; }
+.chart-data th, .chart-data td { border-bottom: 1px solid #e3dccf; padding: 0.25rem 0.5rem; text-align: left; }

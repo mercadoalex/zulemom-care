@@ -27,10 +27,11 @@ Diagram and authorization model: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). A
 
 | Route | Who | What |
 |---|---|---|
-| `/hoy` | Both roles (landing screen after login) | Big buttons, high contrast, today's date in Mexico City time |
+| `/hoy` | Both roles (landing screen after login) | Doses, bed care (repositioning, skin, mobility), blood pressure and weight, company, quick log (meals, liquids, sleep, bathroom, signs) |
 | `/familia` | Family | Family voices, bookshelf, free books, minutes listened, Alexa linking |
 | `/medicinas` | Family | Medications and prescriptions |
-| `/zulemom` | Zulemom (tablet) | Giant "Hablar" and "Escuchar a mi familia" buttons |
+| `/analisis` | Both roles | Habit analysis with SVG charts and rule-based observations (not a diagnosis; see `docs/ANALISIS.md`) |
+| `/zulemom` | Zulemom (tablet) | Giant "Hablar" and "Escuchar a mi familia" buttons, and a red URGENCIA button |
 
 ## Requirements
 
