@@ -13,10 +13,12 @@ import { longDateIn, useT } from '../lib/i18n';
 import QuickLog from '../components/QuickLog';
 import Vitals from '../components/Vitals';
 import BedCare from '../components/BedCare';
+import Hygiene from '../components/Hygiene';
 import Company from '../components/Company';
 import Icon, { type IconName } from '../components/Icon';
 import { bpLimits, bpToday, classifyBp, type VitalIn } from '../../amplify/functions/shared/vitals';
 import { POSITIONS, dayCare, duration, postureStatus, repositionHours, type BedCareIn } from '../../amplify/functions/shared/bedcare';
+import { bathEveryDays, dayHygiene, daysSince, diaperHours, diaperStatus, lastTask } from '../../amplify/functions/shared/hygiene';
 import { ML, ML_DEFAULT, LIQUID_GOAL_ML } from '../../amplify/functions/shared/insights';
 import { MEAL_RATINGS, MOODS, PAIN_INTENSITIES, PAIN_LOCATIONS, logAdvice, logAlert, logLabel, painSeverity, type QuickLogFields } from '../../amplify/functions/shared/quicklog';
 
@@ -25,10 +27,11 @@ type Med = { id: string; name: string; dose?: string | null };
 type Tv = { id: string; phrase: string; description?: string | null; scheduledTime?: string | null; daysOfWeek?: (number | null)[] | null; active?: boolean | null };
 type Log = Omit<QuickLogFields, 'type'> & { id: string; type?: string | null; recordedBy?: string | null; recordedAt?: string | null; createdAt: string };
 
-type Tab = 'programa' | 'cuidados' | 'presion' | 'compania' | 'registrar' | 'bitacora';
+type Tab = 'programa' | 'cuidados' | 'aseo' | 'presion' | 'compania' | 'registrar' | 'bitacora';
 const TABS: [Tab, string, string, IconName][] = [
   ['programa', 'Programa', 'Schedule', 'calendar'],
   ['cuidados', 'Cuidados en cama', 'Bed care', 'rotate'],
+  ['aseo', 'Aseo', 'Hygiene', 'clean'],
   ['presion', 'Presión y peso', 'Blood pressure & weight', 'heart'],
   ['compania', 'Compañía', 'Company', 'users'],
   ['registrar', 'Registrar', 'Log', 'plus'],
@@ -58,6 +61,8 @@ export default function Hoy() {
   const [now, setNow] = useState(() => new Date());
   const [vitals, setVitals] = useState<VitalIn[]>([]);
   const [bedcare, setBedcare] = useState<BedCareIn[]>([]);
+  // Aseo de 14 días: el baño, el cabello y las uñas no son diarios (shared/hygiene.ts).
+  const [aseo, setAseo] = useState<BedCareIn[]>([]);
   const [tab, setTab] = useState<Tab>('programa');
   /** Cambia después de registrar desde "Ahora toca": los paneles de detalle se vuelven a montar y releen sus datos. */
   const [rev, setRev] = useState(0);
@@ -74,7 +79,8 @@ export default function Hoy() {
     // "Today" is the day in America/Mexico_City; the data is stored in UTC.
     const { start, end } = mxDayBounds(mxNow().ymd);
     const since24 = new Date(Date.now() - 24 * 3_600_000).toISOString();
-    const [d, m, t, l, cm, v, b] = await Promise.all([
+    const aseoSince = new Date(Date.now() - 14 * 86_400_000).toISOString();
+    const [d, m, t, l, cm, v, b, a] = await Promise.all([
       client.models.DoseEvent.listDoseEventByElderIdAndScheduledAt({ elderId: elder.id, scheduledAt: { between: [start.toISOString(), end.toISOString()] } }),
       client.models.Medication.listMedicationByElderId({ elderId: elder.id }),
       client.models.TvRoutine.listTvRoutineByElderId({ elderId: elder.id }),
@@ -82,9 +88,11 @@ export default function Hoy() {
       client.models.CareMember.listCareMemberByCareCircleId({ careCircleId: elder.careCircleId }),
       client.models.VitalReading.listVitalReadingByElderIdAndMeasuredAt({ elderId: elder.id, measuredAt: { ge: start.toISOString() } }),
       client.models.BedCareEvent.listBedCareEventByElderIdAndDoneAt({ elderId: elder.id, doneAt: { ge: since24 } }),
+      client.models.BedCareEvent.listBedCareEventByElderIdAndDoneAt({ elderId: elder.id, doneAt: { ge: aseoSince } }, { filter: { kind: { eq: 'ASEO' } }, limit: 1000 }),
     ]);
     setVitals(v.data as VitalIn[]);
     setBedcare(b.data as BedCareIn[]);
+    setAseo(a.data as BedCareIn[]);
     setDoses([...d.data].sort((a, b) => a.scheduledAt.localeCompare(b.scheduledAt)));
     setMeds(new Map(m.data.map((x) => [x.id, x])));
     setTvs([...t.data]);
@@ -148,6 +156,14 @@ export default function Hoy() {
       return res;
     }, t(`Anotado: ${posName(position)}. Próximo cambio en ${repositionHours(elder)} horas.`, `Logged: ${l(POSITIONS.find(([x]) => x === position)?.[1] ?? '').toLowerCase()}. Next change in ${repositionHours(elder)} hours.`));
 
+  const saveDiaper = () =>
+    run(async () => {
+      const at = new Date().toISOString();
+      const res = await client.models.BedCareEvent.create({ ...membersOf(elder!), kind: 'ASEO', areas: ['PANAL', 'ASEO_INTIMO'], doneAt: at, recordedBy: recorder, recordedAt: at });
+      setRev((r) => r + 1);
+      return res;
+    }, t('Anotado: cambio de pañal y aseo.', 'Logged: diaper change and cleaning.'));
+
   const openTab = (t: Tab) => {
     setTab(t);
     requestAnimationFrame(() => tabsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
@@ -195,6 +211,15 @@ export default function Hoy() {
   const bp = bpToday(vitals, now);
   const care = dayCare(bedcare, ymd, now);
   const limits = bpLimits(elder);
+  // Aseo: el reloj del pañal y lo diario solo cuentan si la familia ya usa el registro de aseo (si no, no se insiste).
+  const allCare = [...bedcare.filter((e) => e.kind !== 'ASEO'), ...aseo];
+  const usesAseo = aseo.length > 0;
+  const usesDiaper = aseo.some((e) => (e.areas ?? []).includes('PANAL'));
+  const dHours = diaperHours(elder);
+  const diaper = diaperStatus(allCare, now, dHours);
+  const hyg = dayHygiene(allCare, ymd, now);
+  const lastBath = lastTask(aseo, 'BANO');
+  const bathDue = usesAseo && (!lastBath || daysSince(lastBath.doneAt, now) >= bathEveryDays(elder));
 
   // --- "Ahora toca"
   const nowItems: NowItem[] = [];
@@ -245,6 +270,26 @@ export default function Hoy() {
       ),
     });
   }
+  if (diaper.state === 'PIDE' || (usesDiaper && (diaper.state === 'TOCA' || diaper.state === 'ATRASADO' || diaper.state === 'SIN_REGISTRO'))) {
+    nowItems.push({
+      key: 'panal',
+      icon: 'clean',
+      what: diaper.state === 'PIDE' ? t(`${eName} pide que la cambien`, `${eName} asked to be changed`) : t('Revisar y cambiar el pañal', 'Check and change the diaper'),
+      when: diaper.state === 'PIDE' && diaper.request ? t(`Lo pidió a las ${hhmm(new Date(diaper.request.doneAt))}`, `Asked at ${hhmm(new Date(diaper.request.doneAt))}`) : diaper.state === 'ATRASADO' ? t(`Atrasado ${duration(diaper.lateMin)} · cada ${dHours} horas`, `${duration(diaper.lateMin)} late · every ${dHours} hours`) : diaper.state === 'TOCA' ? t(`Toca ahora · cada ${dHours} horas`, `Due now · every ${dHours} hours`) : t('Todavía no hay cambios registrados hoy', 'No changes logged yet today'),
+      late: diaper.state === 'PIDE' || diaper.state === 'ATRASADO',
+      order: diaper.state === 'PIDE' ? -1 : 0,
+      actions: (
+        <>
+          <button type="button" className="ui-btn ui-btn-primary" disabled={busy} onClick={() => void saveDiaper()}>
+            <Icon name="check" /> {t('Listo: cambiada', 'Done: changed')}
+          </button>
+          <button type="button" className="ui-btn ui-btn-secondary" disabled={busy} onClick={() => openTab('aseo')}>
+            {t('Con protector u otra cosa', 'With protector or more')}
+          </button>
+        </>
+      ),
+    });
+  }
   if (bp.state !== 'DONE') {
     nowItems.push({
       key: 'presion',
@@ -264,6 +309,12 @@ export default function Hoy() {
     nowItems.push({ key: 'piel', icon: 'bed', what: t('Revisar la piel y las sábanas', 'Check skin and sheets'), when: t('Olvidado: es una vez al día', 'Missed: once a day'), late: true, order: 3, actions: <button type="button" className="ui-btn ui-btn-secondary" onClick={() => openTab('cuidados')}>{t('Revisar', 'Check')}</button> });
   if (care.dailyDue && care.mobility === 0)
     nowItems.push({ key: 'movilizacion', icon: 'users', what: t('Movilización suave', 'Gentle range-of-motion'), when: t('Olvidado: es una vez al día', 'Missed: once a day'), late: true, order: 4, actions: <button type="button" className="ui-btn ui-btn-secondary" onClick={() => openTab('cuidados')}>{t('Anotar', 'Log')}</button> });
+  if (usesAseo && hyg.dailyDue && hyg.dentures === 0)
+    nowItems.push({ key: 'dentadura', icon: 'clean', what: t('Limpiar la dentadura y la boca', 'Clean dentures and mouth'), when: t('Olvidado: dos veces al día', 'Missed: twice a day'), late: true, order: 5, actions: <button type="button" className="ui-btn ui-btn-secondary" onClick={() => openTab('aseo')}>{t('Anotar', 'Log')}</button> });
+  if (usesAseo && hyg.dailyDue && !hyg.feetChecked)
+    nowItems.push({ key: 'pies', icon: 'clean', what: t('Revisar los pies (diabetes)', 'Check her feet (diabetes)'), when: t('Olvidado: es una vez al día', 'Missed: once a day'), late: true, order: 6, actions: <button type="button" className="ui-btn ui-btn-secondary" onClick={() => openTab('aseo')}>{t('Revisar', 'Check')}</button> });
+  if (bathDue && hyg.dailyDue)
+    nowItems.push({ key: 'bano', icon: 'clean', what: t('Baño completo', 'Full bath'), when: lastBath ? t(`Último: hace ${daysSince(lastBath.doneAt, now)} días`, `Last: ${daysSince(lastBath.doneAt, now)} days ago`) : t('Sin baño anotado en 2 semanas', 'No bath logged in 2 weeks'), late: false, order: 7, actions: <button type="button" className="ui-btn ui-btn-secondary" onClick={() => openTab('aseo')}>{t('Anotar', 'Log')}</button> });
   nowItems.sort((a, b) => Number(b.late) - Number(a.late) || a.order - b.order);
 
   // Lo siguiente, para cuando no hay nada pendiente.
@@ -286,6 +337,7 @@ export default function Hoy() {
     { tab: 'programa', icon: 'pill', label: t('Medicinas', 'Medications'), value: t(`${taken} de ${doses.length}`, `${taken} of ${doses.length}`), sub: bad ? t(`${bad} sin tomar`, `${bad} not taken`) : pending.length ? plural(pending.length, 'pendiente', 'pendientes', 'pending', 'pending') : doses.length ? t('Todas tomadas', 'All taken') : t('Sin tomas hoy', 'No doses today'), tone: bad ? 'bad' : nowItems.some((n) => n.icon === 'pill' && n.late) ? 'warn' : doses.length && !pending.length ? 'ok' : '' },
     { tab: 'presion', icon: 'heart', label: t('Presión', 'Blood pressure'), value: bp.reading ? `${bp.reading.systolic}/${bp.reading.diastolic}` : bp.state === 'MISSED' ? t('Olvidada', 'Missed') : t('Pendiente', 'Pending'), sub: bpTone ? l(bpTone.label) : t('Una vez al día', 'Once a day'), tone: bp.state === 'MISSED' || bpTone?.tone === 'red' ? 'bad' : bp.reading ? 'ok' : 'warn' },
     { tab: 'cuidados', icon: 'rotate', label: t('Postura', 'Position'), value: plural(care.postureChanges, 'cambio', 'cambios', 'change', 'changes'), sub: posture.state === 'ATRASADO' ? t(`Atrasado ${duration(posture.lateMin)}`, `${duration(posture.lateMin)} late`) : posture.dueAt && posture.state === 'AL_DIA' ? t(`Próximo ${hhmm(posture.dueAt)}`, `Next ${hhmm(posture.dueAt)}`) : posture.state === 'NOCHE' ? t('Noche', 'Night') : t('Toca ahora', 'Due now'), tone: posture.state === 'ATRASADO' ? 'bad' : posture.state === 'AL_DIA' ? 'ok' : 'warn' },
+    { tab: 'aseo', icon: 'clean', label: t('Aseo', 'Hygiene'), value: plural(hyg.diaperChanges, 'cambio', 'cambios', 'change', 'changes'), sub: diaper.state === 'PIDE' ? t('Pide que la cambien', 'Asked to be changed') : diaper.state === 'ATRASADO' ? t(`Atrasado ${duration(diaper.lateMin)}`, `${duration(diaper.lateMin)} late`) : diaper.dueAt && diaper.state === 'AL_DIA' ? t(`Revisar ${hhmm(diaper.dueAt)}`, `Check ${hhmm(diaper.dueAt)}`) : usesAseo ? t('Toca revisar', 'Check now') : t('Sin anotar', 'Not logged'), tone: diaper.state === 'PIDE' || diaper.state === 'ATRASADO' || hyg.findings.length ? 'bad' : diaper.state === 'AL_DIA' ? 'ok' : usesAseo ? 'warn' : '' },
     { tab: 'registrar', icon: 'meal', label: t('Comida', 'Meals'), value: plural(meals.length, 'comida', 'comidas', 'meal', 'meals'), sub: lastMeal ? `${t('Última', 'Last')}: ${l(MEAL_RATINGS.find(([k]) => k === lastMeal.rating)?.[1] ?? t('anotada', 'logged')).toLowerCase()}` : t('Sin anotar', 'Not logged'), tone: meals.length ? 'ok' : '' },
     { tab: 'registrar', icon: 'drop', label: t('Líquidos', 'Fluids'), value: `~${(ml / 1000).toFixed(1)} L`, sub: `${t('Meta', 'Goal')} ${LIQUID_GOAL_ML / 1000} L`, tone: ml >= LIQUID_GOAL_ML ? 'ok' : mxNow(now).minutes >= 18 * 60 && ml < 1000 ? 'warn' : '' },
     { tab: 'compania', icon: 'smile', label: t('Ánimo', 'Mood'), value: lastMood ? l((MOODS.find(([k]) => k === lastMood.moodValue)?.[1] ?? t('Anotado', 'Logged')).replace(' (explica)', '')) : '—', sub: care.company.length ? plural(care.company.length, 'rato de compañía', 'ratos de compañía', 'visit', 'visits') : t('Sin compañía anotada', 'No company logged'), tone: lastMood?.moodValue === 'DOLOR' || lastMood?.moodValue === 'TRISTE' ? 'warn' : care.company.length ? 'ok' : '' },
@@ -444,6 +496,7 @@ export default function Hoy() {
           </>
         ))}
         {panel('cuidados', elder && <BedCare key={`bed-${elder.id}-${rev}`} elder={elder} recorder={recorder} names={names} disabled={busy} onSaved={panelSaved} />)}
+        {panel('aseo', elder && <Hygiene key={`aseo-${elder.id}-${rev}`} elder={elder} recorder={recorder} names={names} disabled={busy} onSaved={panelSaved} />)}
         {panel('presion', elder && <Vitals key={`vitals-${elder.id}-${rev}`} elder={elder} recorder={recorder} names={names} disabled={busy} onSaved={panelSaved} />)}
         {panel('compania', elder && <Company key={`company-${elder.id}-${rev}`} elder={elder} recorder={recorder} names={names} disabled={busy} onSaved={panelSaved} />)}
         {panel('registrar', (

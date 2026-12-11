@@ -137,6 +137,15 @@ export async function seedDemo(store: Store, client: DataClient, now = new Date(
   put('BedCareEvent', { ...e, kind: 'PIEL', areas: ['TALONES', 'CADERAS', 'ESPALDA_BAJA', 'CODOS'], creamApplied: true, linensOk: true, skinFinding: 'BIEN', ...careAt(150) });
   put('BedCareEvent', { ...e, kind: 'COMPANIA', activity: 'PLATICA', minutes: 20, note: 'Le contó de cuando vivía en Guanajuato.', ...careAt(100) });
   put('BedCareEvent', { ...e, kind: 'COMPANIA', activity: 'MUSICA', minutes: 30, note: 'Cantó con Javier Solís.', ...careAt(55) });
+  // Aseo de hoy: cambios de pañal cada ~3 h (el último hace 60 min: "al día"), uno con el protector de cama, la
+  // dentadura en la mañana; los pies todavía no se revisan (pendiente).
+  for (let k = 0; k < 5; k++) {
+    const t = now.getTime() - (60 + k * 180) * 60_000;
+    if (k > 0 && t < sevenAm) break;
+    const at = new Date(t).toISOString();
+    put('BedCareEvent', { ...e, kind: 'ASEO', areas: k === 1 ? ['PANAL', 'ASEO_INTIMO', 'PROTECTOR'] : ['PANAL', 'ASEO_INTIMO'], doneAt: at, recordedBy: rosaId, recordedAt: at });
+  }
+  put('BedCareEvent', { ...e, kind: 'ASEO', areas: ['DENTADURA'], ...careAt(170) });
 
   // Historia de 30 días (nunca hoy) para /analisis: en la última semana come y toma menos, hace 3 días evacuó
   // con esfuerzo y sangre roja, y hay cansancio, palidez y días tristes. Patrón fijo para que el demo sea reproducible.
@@ -173,6 +182,11 @@ export async function seedDemo(store: Store, client: DataClient, now = new Date(
       put('BedCareEvent', { ...e, kind: 'POSTURA', position: turns[k % 3], doneAt: t, recordedBy: rosaId, recordedAt: t });
     });
   }
+
+  // Aseo de días anteriores: baño cada 2 días (el último, ayer), cabello hace 4 días y uñas hace 9 (las corta Gaby).
+  for (const d of [1, 3, 5, 7, 9, 11, 13]) { const t = at(d, '11:00'); put('BedCareEvent', { ...e, kind: 'ASEO', areas: ['BANO', 'ROPA'], doneAt: t, recordedBy: rosaId, recordedAt: t }); }
+  { const t = at(4, '11:30'); put('BedCareEvent', { ...e, kind: 'ASEO', areas: ['CABELLO'], doneAt: t, recordedBy: rosaId, recordedAt: t }); }
+  { const t = at(9, '17:00'); put('BedCareEvent', { ...e, kind: 'ASEO', areas: ['UNAS'], doneAt: t, recordedBy: memberIds[DEMO_USERS.GABY.displayName], recordedAt: t }); }
 
   put('Alert', { ...e, severity: 'DECISION', reason: `${nm} no quiso tomar su vitamina ayer en la noche. ¿Le preguntamos al médico si se puede cambiar de horario?`, resolved: false, createdAt: ago(240) });
   put('Alert', { ...e, severity: 'INFO', reason: `A ${nm} le gustó "Como agua para chocolate". Quizá quieran sugerirle otro libro de Laura Esquivel.`, resolved: false, createdAt: ago(30) });

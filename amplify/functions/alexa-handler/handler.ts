@@ -159,6 +159,7 @@ const INTENT_MAP: Record<string, { intent: Intent; utterance: string }> = {
   ReportSymptomIntent: { intent: 'REPORT_SYMPTOM', utterance: 'me siento mal' },
   AskStatusIntent: { intent: 'ASK_STATUS', utterance: '¿cómo voy hoy?' },
   CallFamilyIntent: { intent: 'CALL_FAMILY', utterance: 'necesito ayuda' },
+  NeedChangeIntent: { intent: 'NEED_CHANGE', utterance: 'necesito que me cambien' },
   AskBookSuggestionIntent: { intent: 'ASK_BOOK_SUGGESTION', utterance: '¿qué libro me recomendaron?' },
   RateBookLikedIntent: { intent: 'RATE_BOOK', utterance: 'me gustó' },
   RateBookDislikedIntent: { intent: 'RATE_BOOK', utterance: 'no me gustó' },

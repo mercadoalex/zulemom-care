@@ -226,6 +226,25 @@
             "qué programa me toca",
             "qué me toca ver hoy"
           ]
+        },
+        {
+          "name": "NeedChangeIntent",
+          "slots": [],
+          "samples": [
+            "necesito que me cambien",
+            "quiero que me cambien",
+            "que me cambien",
+            "cámbienme",
+            "cámbiame",
+            "me hice",
+            "me hice pipí",
+            "me mojé",
+            "estoy mojada",
+            "estoy sucia",
+            "cambien mi pañal",
+            "cámbienme el pañal",
+            "necesito cambiarme"
+          ]
         }
       ],
       "types": []

@@ -255,6 +255,9 @@ h3 { font-size: 1.25rem; margin: 1.5rem 0 0.5rem; }
 /* ---- Salvapantallas de fotos (modo Zulemom) ----------------------------------------------------------------
    z-index 38: debajo de URGENCIA (40), de su cuenta regresiva (45) y de la llamada (50). Nunca los tapa. */
 .z-photos { border-color: #fff; color: #fff; }
+/* Botones secundarios de la tableta (fotos, pedir cambio): más bajos para que quepan juntos y no empujen "Hablar" debajo de URGENCIA. */
+.z-secondary { gap: 1rem; }
+.z-secondary .z-wide { min-width: 0; flex: 1 1 18rem; max-width: 30rem; min-height: 4.5rem; padding: 0.5rem 1rem; border-width: 5px; font-size: clamp(1.6rem, 3.6vw, 2.2rem); }
 .z-saver { position: fixed; inset: 0; z-index: 38; overflow: hidden; background: #000; color: #fff; cursor: pointer; outline: none; }
 .z-saver-slide { position: absolute; inset: 0; animation: z-fade 1.6s ease both; }
 .z-saver-bg { position: absolute; inset: -8%; width: 116%; height: 116%; object-fit: cover; filter: blur(40px) brightness(0.55) saturate(1.2); }
@@ -273,3 +276,6 @@ h3 { font-size: 1.25rem; margin: 1.5rem 0 0.5rem; }
 @media (prefers-reduced-motion: reduce) {
   .z-saver-slide, .z-saver-img, .z-saver-caption { animation: none; }
 }
+
+/* Pedir que la cambien: discreto (blanco), distinto del amarillo de las acciones y del rojo de URGENCIA. */
+.z-change { border-color: #fff; color: #fff; }

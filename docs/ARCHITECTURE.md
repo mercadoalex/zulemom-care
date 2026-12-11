@@ -271,6 +271,16 @@ Las funciones `check-doses` y `voice-brain` tienen la lógica en `logic.ts` (rec
 - **Compañía:** actividades que anota la cuidadora, más las llamadas contestadas y los minutos escuchados del día.
 - Lo diario sin registrar pasa a rojo a las 18:00. El reporte diario incluye "Cuidados en cama" y "Compañía".
 
+## Aseo
+
+Pestaña **Aseo** en `/hoy` (`src/components/Hygiene.tsx`), con la lógica en `amplify/functions/shared/hygiene.ts`. Se guarda como `BedCareEvent` con `kind = ASEO`: lo hecho va en `areas` (PANAL, PROTECTOR, ASEO_INTIMO, DENTADURA, PIES, BANO, ROPA, CABELLO, UNAS) y lo que se notó en `findings` (PIEL_IRRITADA, ORINA_OLOR, PIES_HERIDA, BOCA_LLAGA).
+
+- **Pañal y protector de cama:** si no le da tiempo de ir al baño, hay que cambiarla en cuanto haga falta. Reloj como el de la postura: cada 2, 3 o 4 horas (`Elder.diaperHours`, 3 por defecto). Pasado ese tiempo se marca en "Ahora toca", y con una hora de atraso, de día, `check-doses` avisa a la familia una vez.
+- **"Necesito que me cambien":** botón en la tableta, frase por voz y `NeedChangeIntent` en Alexa. Se guarda un `ASEO` con `findings = [PIDE_CAMBIO]`, aparece primero y en rojo en "Ahora toca" (también de noche) y la familia recibe un aviso DECISION. El aviso dice solo "pide que la cambien", no repite lo que dijo. No se repite en 15 minutos.
+- **Dentadura** (2 veces al día), **pies** (diario, por la diabetes) y **baño** (cada 1, 2 o 3 días, `Elder.bathEveryDays`): olvidados desde las 18:00. Solo se insiste si la familia ya usa el registro de aseo.
+- **Avisos:** herida en los pies, llagas o sangrado en la boca y orina con olor fuerte avisan a la familia ("conviene comentarlo con su médico"). La piel irritada solo da el consejo a la cuidadora.
+- **Reporte diario:** frase "Aseo: …" en el resumen y sección "Aseo" en el correo, solo si hubo registros de aseo ese día.
+
 ## Análisis de hábitos (`/analisis`)
 
 - `CareLog.type` suma `SLEEP | BOWEL | URINE | SIGN` con los campos `sleepHours`, `sleepQuality`, `bowelType` (Bristol), `blood`, `strain`, `urine` y `sign`. Las opciones y avisos están en `shared/quicklog.ts` (`logAlert`, `logAdvice`).

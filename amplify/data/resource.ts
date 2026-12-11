@@ -111,6 +111,10 @@ const schema = a
         bpLowDiastolic: a.integer(),
         // Cambio de postura cada 2 o 3 horas (lo indica su médico). Vacío = 2. Ver shared/bedcare.ts.
         repositionHours: a.integer(),
+        // Aseo (shared/hygiene.ts): cambio de pañal cada 2, 3 o 4 horas si no se sabe antes (vacío = 3) y baño completo
+        // cada 1, 2 o 3 días (vacío = 2).
+        diaperHours: a.integer(),
+        bathEveryDays: a.integer(),
         ...members,
       })
       .secondaryIndexes((i) => [i('careCircleId')])
@@ -304,14 +308,14 @@ const schema = a
       ]),
 
     /**
-     * Cuidados en cama y compañía: cambio de postura, piel y sábanas, movilización y actividades de compañía.
-     * Un registro por cuidado hecho. Lógica y avisos: shared/bedcare.ts.
+     * Cuidados en cama y compañía: cambio de postura, piel y sábanas, movilización, actividades de compañía y aseo.
+     * Un registro por cuidado hecho. Lógica y avisos: shared/bedcare.ts y shared/hygiene.ts (aseo).
      */
     BedCareEvent: a
       .model({
         careCircleId: a.id().required(),
         elderId: a.id().required(),
-        kind: a.enum(['POSTURA', 'PIEL', 'MOVILIZACION', 'COMPANIA']),
+        kind: a.enum(['POSTURA', 'PIEL', 'MOVILIZACION', 'COMPANIA', 'ASEO']),
         doneAt: a.datetime().required(),
         position: a.string(), // DERECHO | BOCA_ARRIBA | IZQUIERDO | SEMISENTADA
         areas: a.string().array(), // zonas de piel revisadas o partes movilizadas
@@ -320,6 +324,7 @@ const schema = a
         skinFinding: a.string(), // BIEN | ENROJECIDA | HERIDA
         activity: a.string(), // PLATICA | MUSICA | LECTURA | LLAMADA | VISITA | FOTOS | ORACION | VENTANA | OTRO
         minutes: a.integer(),
+        findings: a.string().array(), // ASEO: PIEL_IRRITADA | ORINA_OLOR | PIES_HERIDA | BOCA_LLAGA | PIDE_CAMBIO
         note: a.string(),
         recordedBy: a.string(),
         recordedAt: a.datetime(),

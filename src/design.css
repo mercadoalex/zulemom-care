@@ -157,7 +157,7 @@ main label input:not([type='checkbox']), main label select, .cfg input, .cfg tex
 /* ---------- Pie ---------- */
 .app-footer { font-size: var(--fs-sm); }
 
-@media (min-width: 60rem) { .tiles { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+@media (min-width: 60rem) { .tiles { grid-template-columns: repeat(7, minmax(0, 1fr)); } }
 @media (max-width: 34rem) {
   .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .tile { padding: var(--sp-3) var(--sp-4); }

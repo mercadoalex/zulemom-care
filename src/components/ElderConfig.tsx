@@ -20,6 +20,8 @@ type Form = {
   bpLowSystolic: string;
   bpLowDiastolic: string;
   repositionHours: string;
+  diaperHours: string;
+  bathEveryDays: string;
 };
 
 const YEAR = new Date().getFullYear() - 130;
@@ -39,6 +41,8 @@ const fromElder = (e?: ElderLite | null): Form => ({
   bpLowSystolic: e?.bpLowSystolic != null ? String(e.bpLowSystolic) : '',
   bpLowDiastolic: e?.bpLowDiastolic != null ? String(e.bpLowDiastolic) : '',
   repositionHours: e?.repositionHours === 3 ? '3' : '2',
+  diaperHours: String(e?.diaperHours === 2 || e?.diaperHours === 4 ? e.diaperHours : 3),
+  bathEveryDays: String(e?.bathEveryDays === 1 || e?.bathEveryDays === 3 ? e.bathEveryDays : 2),
   contacts: (e?.emergencyContacts ?? []).filter((c): c is EmergencyContact => !!c).map((c) => ({ name: c.name, relationship: c.relationship ?? '', phone: c.phone })),
 });
 
@@ -100,6 +104,8 @@ export default function ElderConfig({ elder }: { elder?: ElderLite | null }) {
         emergencyContacts: contacts,
         ...limits,
         repositionHours: Number(form.repositionHours),
+        diaperHours: Number(form.diaperHours),
+        bathEveryDays: Number(form.bathEveryDays),
       };
       const res = await client.models.Elder.update({ id: elder!.id, ...fields });
       setStatus(res.errors?.length ? `No se pudo guardar: ${res.errors[0].message}` : 'Guardado.');
@@ -140,6 +146,28 @@ export default function ElderConfig({ elder }: { elder?: ElderLite | null }) {
           {(['2', '3'] as const).map((h) => (
             <button key={h} type="button" className={`btn${form.repositionHours === h ? ' cfg-on' : ''}`} aria-pressed={form.repositionHours === h} onClick={() => set({ repositionHours: h })}>
               Cada {h} horas
+            </button>
+          ))}
+        </div>
+      </fieldset>
+
+      <fieldset className="cfg-contacts">
+        <legend>Aseo</legend>
+        <p className="cfg-hint">
+          Revisar el pañal cada cuántas horas, si no se sabe antes (de día). Si se atrasa más de una hora, la familia recibe un aviso. Y cada
+          cuántos días toca el baño completo.
+        </p>
+        <div className="quick-grid" role="group" aria-label="Pañal cada cuántas horas">
+          {(['2', '3', '4'] as const).map((h) => (
+            <button key={h} type="button" className={`btn${form.diaperHours === h ? ' cfg-on' : ''}`} aria-pressed={form.diaperHours === h} onClick={() => set({ diaperHours: h })}>
+              Pañal cada {h} horas
+            </button>
+          ))}
+        </div>
+        <div className="quick-grid" role="group" aria-label="Baño cada cuántos días">
+          {(['1', '2', '3'] as const).map((d) => (
+            <button key={d} type="button" className={`btn${form.bathEveryDays === d ? ' cfg-on' : ''}`} aria-pressed={form.bathEveryDays === d} onClick={() => set({ bathEveryDays: d })}>
+              {d === '1' ? 'Baño diario' : `Baño cada ${d} días`}
             </button>
           ))}
         </div>
