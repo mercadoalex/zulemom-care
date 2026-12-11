@@ -4,139 +4,182 @@
   <img src="public/logo.svg" alt="Zulemom Care" width="300">
 </p>
 
+<h3 align="center">Cuidar juntos a quien nos cuidó.</h3>
+
+<p align="center">
+  <a href="https://main.d146fhslf32hq0.amplifyapp.com"><strong>Abrir la app</strong></a> ·
+  <a href="#pruebela">Cuentas de prueba</a> ·
+  <a href="docs/VIDEO_GUION.md">Guion del video</a> ·
+  <a href="docs/ARCHITECTURE.md">Arquitectura</a>
+</p>
+
 # Zulemom Care
 
-Web app para familias que cuidan a distancia a una persona mayor. Proyecto para el hackathon AWS "Amplify Your Ideas" (7 dic 2026 – 15 ene 2027), categoría #social-good.
+Mi mamá tiene 86 años. Casi no ve y ya no se levanta de la cama. La cuidamos entre varios, y no vivimos en la misma
+casa. Todos los días salían las mismas preguntas en distintos chats: *¿ya se tomó la pastilla? ¿quién la cambió de
+postura? ¿comió?* Las respuestas llegaban tarde, o nunca.
 
-La usuaria real es Zulemom, 86 años, con baja visión, casi siempre en cama. Los cuidadores (Rosa, en el modo demo) registran medicina, comida, agua y ánimo en segundos. La familia solo recibe alertas cuando hay que decidir algo, y un resumen diario con IA. Zulemom también puede hablar: desde una tableta (`/zulemom`) o desde un Echo con Alexa. Y se entretiene: oye mensajes de voz de sus nietas, recibe sugerencias de audiolibros y retoma libros de dominio público ([docs/ENTERTAINMENT.md](docs/ENTERTAINMENT.md)). Tele: la familia crea Rutinas de Alexa para el Fire TV y la app se las sugiere ([docs/TV.md](docs/TV.md)). Prototipo de teléfono: la tableta contesta llamadas del teléfono fijo solo cuando ella dice "contesta" ([docs/TELEPHONY.md](docs/TELEPHONY.md)).
+**Zulemom Care** es la app que hicimos para ella: un solo lugar donde la cuidadora anota en segundos, la familia ve el
+día completo desde donde esté y solo recibe avisos cuando hace falta, y Zulemom tiene una tableta hecha para sus ojos.
 
-> Estado: scaffold. Las pantallas están casi vacías y varias funciones son stubs (ver "Estado").
+Hackathon de AWS **"Amplify Your Ideas"** · **#social-good** · hecha con **AWS Amplify Gen 2** y **Kiro**, con el skill
+de Amplify del AWS Agent Toolkit ([prueba](docs/AGENT_TOOLKIT_PROOF.md)).
 
-## Arquitectura
+<p align="center">
+  <img src="docs/screenshots/tablet-photos.png" alt="La tableta de Zulemom con una foto de la familia, la hora, el día y el pie en letra grande" width="720">
+</p>
 
-AWS Amplify Gen 2 (us-east-1):
+## Qué hace
 
-- **Frontend**: React + Vite + TypeScript, Amplify UI (`Authenticator`), Amplify Hosting.
-- **Auth**: Cognito con email, grupos `FAMILY` y `CAREGIVER`.
-- **Data**: AppSync + DynamoDB. Modelos: CareCircle, Elder, Medication, DoseEvent, CareLog, VitalReading, BedCareEvent, Alert, DailySummary, AlexaLink, FamilyVoice, ListeningSession, BookSuggestion, BookProgress, TvRoutine, PhoneContact, CallLog.
-- **Storage**: S3, `prescriptions/{entity_id}/*` y `family-voices/{entity_id}/*` (MP3).
-- **Funciones**: `check-doses` (cada 15 min), `parse-prescription` (Bedrock Nova), `voice-brain` (cerebro de voz), `speak` (Polly), `alexa-handler` (con AudioPlayer), `media-url`, `free-books` (LibriVox), `phone-bridge` y `phone-authorizer` (telefonía).
-- **IA**: Bedrock Nova Lite (resumen del correo diario, recetas) y AI Kit `dailySummary` (Claude Haiku 4.5).
+**Para Zulemom: su tableta** (`/zulemom`)
+- Letra enorme y botones gigantes, amarillo sobre negro para su poca visión. Nada más en la pantalla.
+- A la hora de cada medicina **le pregunta en voz alta** si ya se la tomó, y ella contesta con la voz o con un botón.
+- **Botón de URGENCIA:** 5 segundos para cancelar y luego la familia recibe un SMS.
+- **Fotos de la familia como salvapantallas:** cuando nadie usa la tableta, las fotos de la familia llenan la pantalla
+  con la hora, el día y el pie en letra grande ("Sofi, tu nieta"). Un toque las quita. Nunca tapan una pregunta de
+  pastilla, una llamada ni el botón de urgencia.
+- Mensajes de voz de sus nietas, audiolibros y rutinas de tele con Alexa.
 
-Diagrama y modelo de autorización: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Skill de Alexa: [docs/ALEXA.md](docs/ALEXA.md). Entretenimiento: [docs/ENTERTAINMENT.md](docs/ENTERTAINMENT.md). Telefonía: [docs/TELEPHONY.md](docs/TELEPHONY.md). Tele: [docs/TV.md](docs/TV.md). Prueba del Amplify skill: [docs/AGENT_TOOLKIT_PROOF.md](docs/AGENT_TOOLKIT_PROOF.md).
+**Para la cuidadora** (celular)
+- Anota tomas, presión, comidas, líquidos, sueño, baño y cambios de postura con uno o dos toques.
+- **Cuidados en cama:** cambio de postura cada 2 o 3 horas (lo indica su médico). Pasado ese tiempo, la app lo marca
+  en rojo para prevenir llagas.
 
-## Rutas
+**Para la familia** (desde donde esté)
+- Tablero **Hoy:** lo que toca ahora, lo atrasado y cómo va el día.
+- **Correo diario a las 8 p. m.** con un resumen escrito con Amazon Bedrock (Nova Lite), y **SMS** solo cuando algo
+  es urgente o pide una decisión.
+- **Análisis:** tendencias de presión, peso, sueño, comidas y baño, con observaciones por reglas. Orienta;
+  **no diagnostica**.
+- **Fotos y voces de la familia:** cada quien sube desde su celular.
 
-| Ruta | Para quién | Qué es |
+## Responsable desde el diseño
+
+- **Solo el círculo de cuidado ve los datos.** Cada registro lleva las listas de miembros de su círculo y AppSync las
+  hace cumplir, no solo la interfaz ([modelo de autorización](docs/ARCHITECTURE.md)).
+- **Un administrador por círculo** (quien registró a la persona). Solo él entra a Configuración e invita; la invitación
+  crea la cuenta en Cognito y manda un correo con la marca y una contraseña temporal.
+- **Sin diagnósticos.** El análisis usa reglas fijas y revisadas (sin IA) y siempre remite al médico ([docs/ANALISIS.md](docs/ANALISIS.md)).
+- **Privacidad:** las fotos se reducen y **pierden su ubicación GPS** antes de subirse; los archivos viven en S3 y solo
+  se muestran con URLs firmadas de corta duración, después de comprobar que quien pide es del círculo.
+- **Nunca estorba:** el salvapantallas, las alertas y las horas de silencio están pensados para que lo importante
+  siempre se vea.
+- **Español e inglés**, según el navegador de cada quien.
+
+<p align="center">
+  <img src="docs/screenshots/today.png" alt="Tablero Hoy: lo que toca ahora, medicinas, presión, postura, comidas, líquidos y ánimo" width="49%">
+  <img src="docs/screenshots/tablet-pill.png" alt="La tableta de Zulemom preguntando por su pastilla en letra gigante" width="49%">
+  <img src="docs/screenshots/settings.png" alt="Configuración del administrador, dividida en secciones con íconos" width="49%">
+  <img src="docs/screenshots/sign-in.png" alt="Inicio de sesión con la marca" width="49%">
+</p>
+
+<a id="pruebela"></a>
+## Pruébela
+
+**App publicada:** https://main.d146fhslf32hq0.amplifyapp.com (región de AWS `us-east-1`)
+
+| Cuenta | Papel | Qué verá |
 |---|---|---|
-| `/hoy` | Ambos roles (pantalla de inicio tras iniciar sesión) | Tomas, cuidados en cama (postura, piel, movilización), presión y peso, compañía, registro rápido (comida, líquidos, sueño, baño, señales) |
-| `/familia` | Familia | Voces de la familia, estante de libros, libros libres, minutos escuchados, vinculación de Alexa |
-| `/medicinas` | Familia | Medicinas y recetas |
-| `/analisis` | Ambos roles | Análisis de hábitos con gráficas SVG y observaciones por reglas (no es diagnóstico; ver `docs/ANALISIS.md`) |
-| `/zulemom` | Zulemom (tableta) | Botones gigantes "Hablar" y "Escuchar a mi familia", y el botón rojo URGENCIA |
+| `user-family@aroundk8s.com` | Familia, administrador del círculo | Hoy, Familia, Medicinas, Análisis, Configuración y la tableta |
+| `user-caregiver@aroundk8s.com` | Cuidadora | Hoy y el registro rápido; sin Configuración |
 
-## Requisitos
+La contraseña va en el formulario de entrega (no se publica aquí). Las dos cuentas traen 30 días de datos de ejemplo
+de "Zulemom" y tienen los avisos apagados: oprimir URGENCIA no le manda SMS a nadie.
 
-- Node.js 22 y npm.
-- Cuenta AWS con credenciales configuradas (`aws sts get-caller-identity`) y región `us-east-1`.
-- Región con acceso a Bedrock (Nova y Claude) y Polly.
+**Sin cuenta:** `npm ci && npm run dev:demo` abre todas las pantallas con datos de ejemplo en el navegador, sin AWS
+([docs/DEMO.md](docs/DEMO.md)).
 
-## Probar sin backend (modo demo)
+## Cómo está hecha
 
-`npm run dev:demo`: todas las pantallas con datos de ejemplo, sin AWS ni LocalStack. Selector de roles: Familia (Alejandro) o Cuidadora (Rosa); ambos entran a `/hoy`. Ver [docs/DEMO.md](docs/DEMO.md).
+<p align="center"><em>React + Vite + TypeScript · AWS Amplify Gen 2 · us-east-1</em></p>
 
-## Correr en local
+| Pieza | Servicio de AWS | Para qué |
+|---|---|---|
+| Hosting | Amplify Hosting | Compila y publica `main` en cada fusión |
+| Inicio de sesión | Amazon Cognito | Correo, grupos `FAMILY` / `CAREGIVER`, invitaciones; correos con la marca enviados por SES |
+| Datos | AWS AppSync + DynamoDB | 21 modelos con listas de miembros por registro y reglas por campo |
+| Archivos | Amazon S3 | Fotos y voces de la familia, recetas; una carpeta por identidad |
+| Lógica | AWS Lambda (14 funciones) | Revisión de tomas, cerebro de voz, invitaciones, reporte diario, alertas, URLs de archivos, bajas |
+| IA | Amazon Bedrock (Nova Lite) | Resumen diario y lectura de recetas |
+| Voz | Amazon Polly | Voz neural en español (es-MX) para la tableta |
+| Correo / SMS | Amazon SES, AWS End User Messaging SMS | Reporte diario, invitaciones, alertas |
+| Horarios | Amazon EventBridge Scheduler | Reporte diario a las 8 p. m., hora de la Ciudad de México |
+
+Detalles: [arquitectura y autorización](docs/ARCHITECTURE.md), [avisos](docs/NOTIFICATIONS.md),
+[reglas del análisis](docs/ANALISIS.md), [Alexa](docs/ALEXA.md), [entretenimiento](docs/ENTERTAINMENT.md), [tele](docs/TV.md),
+[prototipo de teléfono](docs/TELEPHONY.md).
+
+**Hecha con Kiro y el skill de Amplify** del [AWS Agent Toolkit](https://github.com/aws/agent-toolkit-for-aws): el
+agente siguió las guías de Gen 2 del skill para el andamiaje, los datos, la autenticación, el almacenamiento, las
+funciones, la IA y el hosting ([prueba](docs/AGENT_TOOLKIT_PROOF.md)).
+
+## Costo
+
+Todo se cobra por uso, sin servidores prendidos todo el tiempo. Cada recurso lleva la etiqueta `project=zulemom-care`
+para ver su costo por separado.
+
+| Servicio | Uso para una familia | Aprox. al mes |
+|---|---|---|
+| Amplify Hosting, Cognito, AppSync, DynamoDB, Lambda, S3 | pocas personas, miles de solicitudes, unos cientos de MB | USD 0 a unos centavos (capa gratuita) |
+| Bedrock Nova Lite | ~30 resúmenes diarios | < USD 0.10 |
+| Polly neural | ~100 frases cortas al día en la tableta | ~USD 1 a 3 |
+| SES | ~100 correos | ~USD 0.02 |
+| SMS | solo alertas (urgentes o de decisión) | según el destino; tiene un límite de gasto mensual |
+
+Costo real por etiqueta:
 
 ```bash
-npm ci
-export AWS_REGION=us-east-1
-npx ampx sandbox          # despliega un backend personal y genera amplify_outputs.json
-# en otra terminal:
-npm run dev
+aws ce get-cost-and-usage --time-period Start=2026-12-01,End=2027-01-01 --granularity MONTHLY \
+  --metrics UnblendedCost --filter '{"Tags":{"Key":"project","Values":["zulemom-care"]}}'
 ```
-
-Sin `amplify_outputs.json` la app compila y muestra un aviso de configuración. Con la skill de Alexa, arranca el sandbox con `ALEXA_SKILL_ID=... npx ampx sandbox` (ver [docs/ALEXA.md](docs/ALEXA.md)).
-
-Comprobaciones:
-
-```bash
-npm run build                  # frontend
-npx tsc -p amplify --noEmit    # backend (requiere haber corrido el sandbox una vez: genera .amplify/generated)
-npm run test:logic             # lógica de las Lambdas con datos en memoria, sin AWS
-npm run test:demo              # modo demo: seed + lógica real de voz contra el cliente en memoria
-scripts/synth-check.sh         # sintetiza el backend (CDK) sin credenciales
-scripts/smoke-sandbox.sh       # prueba de humo contra un sandbox desplegado (ver el script)
-```
-
-Validación local con LocalStack: ver [docs/LOCALSTACK.md](docs/LOCALSTACK.md). Con una licencia que no incluya AppSync y Cognito no se puede desplegar el backend ahí.
-
-## Desplegar en Amplify Hosting
-
-1. Sube el repo a GitHub.
-2. Amplify console > **Create new app** > GitHub > elige repo y rama `main`. Amplify detecta `amplify.yml`.
-3. Si la consola pide un rol de servicio, créalo con la política `AmplifyBackendDeployFullAccess`.
-4. En **Environment variables** añade `ALEXA_SKILL_ID` (cuando tengas la skill).
-5. En **Rewrites and redirects** añade una regla SPA: origen `</^[^.]+$|\.(?!(css|gif|ico|jpg|js|png|txt|svg|woff|woff2|ttf|map|json|webp|mp3)$)([^.]+$)/>`, destino `/index.html`, tipo `200 (Rewrite)`.
-6. Guarda y despliega.
-
-## Estimación de costos (placeholder, a validar con la calculadora de AWS)
-
-| Servicio | Supuesto | Costo mensual aprox. |
-|---|---|---|
-| Amplify Hosting | build y tráfico bajos | dentro del free tier |
-| Cognito | < 50 usuarios | $0 |
-| AppSync + DynamoDB | miles de operaciones | ~$0 a unos centavos |
-| Lambda | `check-doses` ~2 900 ejecuciones/mes | $0 |
-| S3 (voces, recetas) | unos MB | $0 |
-| Bedrock (Nova + Claude) | cientos de llamadas cortas | ~$1 |
-| Polly neural | ~100 frases cortas/día | ~$1 a $3 (5 M de caracteres gratis el primer año) |
-
-Bedrock y Polly no tienen free tier equivalente a los demás servicios: ponles un presupuesto en AWS Budgets.
 
 ## Estado
 
-| Pieza | Estado |
+| Área | Estado |
 |---|---|
-| Auth, Data, Storage, rutas | Listas |
-| Modo Zulemom (voz, Polly, recordatorio) | Implementado, sin probar contra backend |
-| `voice-brain` | Reglas funcionales; Bedrock en TODO |
-| `speak`, `alexa-handler`, `parse-prescription` | Implementadas, sin probar |
-| `check-doses` | Implementada (genera dosis del día, MISSED a los 30 min y alerta); sin probar con datos reales |
-| `/hoy`, `/medicinas`, alertas y resumen en `/familia` | Vacías (TODO) |
-| Voces de la familia (grabar, MP3, reproducir en web y Alexa) | Implementado, sin probar contra AWS ni en un Echo |
-| Estante de Zulemom (sugerencias, anuncio, calificar) | Implementado, sin probar |
-| Libros libres LibriVox (buscar, agregar, retomar) | Implementado; encolado de capítulos y redirecciones de archive.org pendientes |
-| Resumen diario con minutos escuchados | Pendiente (el resumen no está cableado) |
-| Tele (rutinas de Alexa registradas, programa del día, "estoy aburrida") | Implementado, sin probar contra AWS ni con un Fire TV. La skill NO controla el Fire TV |
-| Telefonía (contestar con la voz, contactos, llamadas) | Prototipo detrás de `VITE_ENABLE_PHONE`; sin probar con Asterisk ni HT813 |
-| Recordatorios con Alexa Reminders | Fase 2, documentado |
+| Inicio de sesión, invitaciones, administrador, Configuración, Mi cuenta | Publicado |
+| Hoy, medicinas, cuidados en cama, presión y peso, registro rápido | Publicado |
+| Análisis (gráficas y reglas) | Publicado |
+| Tableta de Zulemom: pregunta de la pastilla, URGENCIA, fotos de la familia | Publicado |
+| Correo diario (SES) | Publicado; remitente verificado |
+| SMS de alertas | Publicado; SMS está en sandbox, así que solo llega a números verificados |
+| Español / inglés | Inicio de sesión, encabezado, Hoy, Configuración, equipo y fotos; Familia, Medicinas y Análisis siguen solo en español |
+| Skill de Alexa, rutinas de tele | Hechos; falta probarlos en un Echo y un Fire TV reales |
+| Puente con el teléfono de casa | Prototipo detrás de una bandera (`VITE_ENABLE_PHONE`); sin probar con el equipo |
 
-## Pasos manuales
+Lo que sigue: [docs/PENDIENTES.md](docs/PENDIENTES.md).
 
-1. Instalar el Amplify skill en el AWS Agent Toolkit y capturar la prueba (ver `docs/AGENT_TOOLKIT_PROOF.md`).
-2. Credenciales AWS y región `us-east-1`; en una cuenta nueva, bootstrap de CDK desde la consola de Amplify.
-3. Bedrock > **Model catalog** (us-east-1): probar **Nova Lite** y **Claude Haiku 4.5** una vez en el playground. Claude pide aceptar el acuerdo de Anthropic la primera vez.
-4. Polly: comprobar que la voz neural es-MX (`Mia`) está disponible en la región.
-5. Conectar el repo de GitHub en Amplify Hosting (sección anterior).
-6. Alexa: crear la skill en developer.amazon.com, copiar su Skill ID a `ALEXA_SKILL_ID`, redeploy ([docs/ALEXA.md](docs/ALEXA.md)).
-7. Crear usuarios y asignarlos a los grupos `FAMILY` / `CAREGIVER` (Cognito), y crear el primer CareCircle y Elder.
-8. Presupuesto en AWS Budgets.
-9. Voces de la familia: dar permiso de micrófono al navegador en la tableta y en los teléfonos que graben (HTTPS requerido).
-10. Audible: comprar los libros en la cuenta de Amazon del Echo de Zulemom. La app no puede hacerlo ni comprobarlo.
-11. Alexa: después de actualizar `skill.json` (interfaz `AUDIO_PLAYER`) y el modelo, volver a guardar y construir la skill, y probar en un Echo real la reproducción de libros de archive.org.
-12. Revisar la licencia de cada libro libre antes de usarlo fuera de EE. UU.
-13. Telefonía (opcional): comprar el HT813, preparar la Pi con `telephony/`, crear el token en SSM y activar `VITE_ENABLE_PHONE=true`. Ver `docs/TELEPHONY.md` (incluye la lista de compras y el plan de pruebas).
-14. Tele: activar HDMI-CEC en la tele y en el Fire TV, crear las Rutinas en la app de Alexa y registrarlas en `/familia > Tele` con la misma frase (guía en `docs/TV.md`). Si la tele usa cable o Izzi con caja propia, probablemente no se pueda controlar.
+## Correrla usted mismo
+
+```bash
+npm ci
+npm run dev:demo                  # todas las pantallas con datos de ejemplo, sin AWS
+# o con su propio backend:
+export AWS_REGION=us-east-1
+npx ampx sandbox                  # despliega un backend personal y escribe amplify_outputs.json
+npm run dev
+```
+
+Verificaciones: `npm run build`, `npm run lint`, `npm run test:logic` (lógica de las Lambdas, en memoria),
+`npm run test:demo`, `npm run synth:check` (sintetiza el backend sin credenciales).
+
+**Despliegue:** la app se creó con `aws amplify create-app` y la rama `main` conectada a este repositorio; Amplify
+Hosting la compila con [`amplify.yml`](amplify.yml) en cada fusión. Necesita la variable `SES_SENDER_EMAIL` y una regla
+de reescritura para SPA. Los pasos manuales (acceso a los modelos de Bedrock, SES, SMS, Alexa) están en
+[docs/NOTIFICATIONS.md](docs/NOTIFICATIONS.md) y [docs/ALEXA.md](docs/ALEXA.md). Cuentas de prueba: `scripts/seed-accounts.ts`.
 
 ## Créditos
 
-Aplicación desarrollada con mucho ❤️ por **Alejandro Mercado** (mercadoalex[at]gmail.com) para:
+Aplicación desarrollada con mucho ❤️ por **Alejandro Mercado** (mercadoalex[at]gmail.com), para Zulemom, y para:
 
 - Cuidadores familiares que atienden a un padre, madre, cónyuge o ser querido en el hogar
 - Familiares que viven lejos y no siempre pueden estar presentes en persona
 - Hermanos adultos que coordinan entre sí las responsabilidades de cuidado
 - Cónyuges y parejas que gestionan la salud de un ser querido en el día a día
 
+Tipografía: Atkinson Hyperlegible (SIL Open Font License).
+
 ## Licencia
 
-Código original creado para el hackathon. El directorio `.kiro/skills/aws-amplify` es una copia del skill oficial de AWS (repo `aws/agent-toolkit-for-aws`) y conserva su licencia.
+Código original creado para el hackathon. El directorio `.kiro/skills/aws-amplify` es una copia del skill oficial de
+AWS (repositorio `aws/agent-toolkit-for-aws`) y conserva su licencia.
