@@ -262,4 +262,6 @@ Las funciones `check-doses` y `voice-brain` tienen la lógica en `logic.ts` (rec
   - Una rama desplegada se borra desde la consola de Amplify (la app o la rama).
   - Un sandbox se borra con `npx ampx sandbox delete`.
   - Después, `scripts/aws-leftovers.sh` (solo lectura) lista lo que haya quedado con la etiqueta o con nombres del proyecto.
+- **Auditoría de etiquetas (después de desplegar):** `python3 scripts/aws_tag_audit.py --app-id <id>` revisa cada recurso de las pilas (incluidas las anidadas) más la app de Amplify, el remitente de SES y el Sender ID de SMS. Con `--apply` agrega la etiqueta a lo que falte. Las tablas de DynamoDB reciben la etiqueta del administrador de tablas de Amplify, que copia las etiquetas de su Lambda.
+- **Inventario de toda la cuenta:** `python3 scripts/aws_account_inventory.py` (solo lectura, todas las regiones) marca huérfanos, pilas rotas, recursos sin uso en 30 días y los que cobran fijo, y suma el costo por servicio y región.
 - **Queda fuera de las pilas (se borra a mano si ya no se usa):** remitente de SES, Sender ID y números verificados de SMS, acceso a modelos de Bedrock, la skill de Alexa y el bootstrap de CDK (compartido por todos los proyectos de la cuenta).
