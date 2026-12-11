@@ -32,13 +32,23 @@ más pesaba no era el trabajo: era no saber.
 Por eso construí **Zulemom Care** para el hackathon "Amplify Your Ideas". La premisa es simple: cada persona del círculo
 de cuidado ve lo que necesita, y nadie tiene que preguntar.
 
-### Tres pantallas para tres personas
+### Una experiencia para cada persona
 
-**Su tableta.** Con glaucoma, mi mamá no puede usar una app normal. Su pantalla tiene letra enorme, amarillo sobre
-negro y botones gigantes. A la hora de cada medicina le pregunta en voz alta si ya se la tomó, y ella contesta con la voz o con un
-botón. Abajo hay un botón rojo de URGENCIA: cinco segundos para arrepentirse y luego la familia recibe un SMS.
+**Su tableta y su Alexa.** Con glaucoma y sin poder levantarse, mi mamá no puede usar una app normal. Para una persona
+mayor con poca vista y poca movilidad, la voz es el medio más natural: no hay que ver la pantalla ni alcanzarla. Por eso
+Zulemom Care le llega por dos caminos que comparten el mismo "cerebro":
 
-Lo que más me importaba es lo que pasa cuando nadie la usa. La tableta se llena de fotos de la familia, a pantalla
+- **Con la voz, en su Alexa.** Dice "Alexa, abre mi cuidadora" y luego "ya tomé mi pastilla", "ya comí", "me siento
+  mal", "quiero oír a mi familia" o "necesito ayuda". Alexa lo anota, le pone los mensajes de voz de sus nietas o le
+  avisa a la familia. Al abrirla, Alexa le recuerda si le toca una medicina o si alguien le mandó un mensaje.
+- **Con los ojos y un toque, en su tableta.** Letra enorme, amarillo sobre negro y botones gigantes. A la hora de cada
+  medicina le pregunta en voz alta si ya se la tomó, y ella contesta con la voz o con un botón. Abajo hay un botón rojo
+  de URGENCIA: cinco segundos para arrepentirse y luego la familia recibe un SMS.
+
+La combinación es lo que cambia su día: la voz cuando no puede ver o no alcanza la tableta, y la pantalla para lo que se
+entiende mejor viendo.
+
+Lo que más me importaba es lo que pasa cuando nadie usa la tableta. La tableta se llena de fotos de la familia, a pantalla
 completa, con la hora, el día y un pie en letra grande: "Sofi, tu nieta". Cada quien sube sus fotos desde su celular.
 Un toque las quita, y nunca tapan una pregunta de pastilla, una llamada ni el botón de urgencia.
 
@@ -118,14 +128,23 @@ hardest part wasn't the work. It was not knowing.
 So I built **Zulemom Care** for the "Amplify Your Ideas" hackathon. The idea is simple: everyone in the care circle
 sees what they need, and nobody has to ask.
 
-### Three screens for three people
+### One experience for each person
 
-**Her tablet.** With glaucoma, my mom can't use a regular app. Her screen has huge type, yellow on black, and giant
-buttons. At each
-medication time it asks her out loud whether she took her pill, and she answers by voice or with one button. At the
-bottom there is a red URGENCY button: five seconds to cancel, then the family gets a text message.
+**Her tablet and her Alexa.** With glaucoma and unable to get up, my mom can't use a regular app. For an older person
+with little sight and limited mobility, voice is the most natural way in: no need to see the screen or reach it. So
+Zulemom Care reaches her two ways, sharing the same "brain":
 
-What mattered most to me is what happens when nobody is using it. The tablet fills with family photos, full screen,
+- **By voice, on her Alexa.** She says "Alexa, open my caregiver" and then "I took my pill", "I ate", "I feel
+  sick", "I want to hear my family" or "I need help". Alexa logs it, plays her granddaughters' voice messages or alerts
+  the family. When she opens it, Alexa reminds her if a medication is due or if someone sent her a message.
+- **By sight and a tap, on her tablet.** Huge type, yellow on black, and giant buttons. At each medication time it asks
+  her out loud whether she took her pill, and she answers by voice or with one button. At the bottom there is a red
+  URGENCY button: five seconds to cancel, then the family gets a text message.
+
+The combination is what changes her day: voice when she can't see or can't reach the tablet, and the screen for what is
+easier to understand by looking.
+
+What mattered most to me is what happens when nobody is using the tablet. The tablet fills with family photos, full screen,
 with the time, the day and a large caption: "Sofi, your granddaughter". Everyone uploads photos from their phone. One
 tap dismisses them, and they never cover a pill question, a call or the urgency button.
 
