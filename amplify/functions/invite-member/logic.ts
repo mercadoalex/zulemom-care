@@ -2,7 +2,7 @@ import type { AppSyncResolverEvent } from 'aws-lambda';
 import type { DataClient } from '../shared/notify-log';
 import { must } from '../shared/data';
 import { assertMember } from '../shared/auth';
-import { syncCircleMembership } from '../shared/membership';
+import { circleAdmin, syncCircleMembership } from '../shared/membership';
 import { escapeHtml } from '../shared/report-email';
 
 export type InviteArgs = { memberId: string };
@@ -51,7 +51,7 @@ export function makeTempPassword(rand: (n: number) => number): string {
 /**
  * inviteCareMember: da a un miembro del equipo acceso real a la app.
  *
- * Quién puede: alguien de la FAMILIA del círculo del miembro (la Lambda entra a Data por IAM, así que esta comprobación
+ * Quién puede: el ADMINISTRADOR del círculo del miembro (y debe estar en la familia) (la Lambda entra a Data por IAM, así que esta comprobación
  * es la barrera). Pasos, en este orden para que nadie entre antes de tener acceso:
  *  1. Buscar o crear el usuario de Cognito con el correo del miembro (contraseña temporal; Cognito no manda correo).
  *  2. Agregarlo al grupo de su rol (FAMILY o CAREGIVER).
@@ -66,6 +66,13 @@ export async function inviteCareMember(client: DataClient, deps: InviteDeps, eve
   const { data: member } = must(await client.models.CareMember.get({ id: event.arguments.memberId }), 'CareMember.get');
   if (!member) throw new Error('Miembro no encontrado');
   assertMember(member, event.identity, true);
+  // Solo el administrador del círculo invita (uno solo: quien registró a la persona).
+  const { data: adminCircle } = must(await client.models.CareCircle.get({ id: member.careCircleId }), 'CareCircle.get');
+  const callerIdentity = (() => {
+    const i = event.identity as { sub?: string; username?: string } | null;
+    return i?.sub ? `${i.sub}::${i.username}` : '';
+  })();
+  if (!adminCircle || circleAdmin(adminCircle) !== callerIdentity) throw new Error('Solo el administrador del círculo puede invitar.');
   if (member.active === false) throw new Error('El miembro está desactivado. Reactívelo antes de invitarlo.');
   const email = (member.email ?? '').trim().toLowerCase();
   if (!EMAIL_RE.test(email)) throw new Error(`${member.displayName} no tiene un correo válido.`);
