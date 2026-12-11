@@ -38,9 +38,11 @@ de cuidado ve lo que necesita, y nadie tiene que preguntar.
 mayor con poca vista y poca movilidad, la voz es el medio más natural: no hay que ver la pantalla ni alcanzarla. Por eso
 Zulemom Care le llega por dos caminos que comparten el mismo "cerebro":
 
-- **Con la voz, en su Alexa.** Dice "Alexa, abre mi cuidadora" y luego "ya tomé mi pastilla", "ya comí", "me siento
-  mal", "quiero oír a mi familia" o "necesito ayuda". Alexa lo anota, le pone los mensajes de voz de sus nietas o le
-  avisa a la familia. Al abrirla, Alexa le recuerda si le toca una medicina o si alguien le mandó un mensaje.
+- **Con la voz, en su Alexa.** Mi mamá ya le habla a Alexa todos los días, y le pusimos recordatorios como "Mamá,
+  tómate las medicinas". Pero un recordatorio no sabe si se las tomó, y la familia tampoco. Zulemom Care cierra ese
+  hueco con una skill propia: ella dice "Alexa, abre mi cuidadora" y luego "ya tomé mi pastilla", "ya comí", "me siento
+  mal", "quiero oír a mi familia" o "necesito ayuda". La app lo anota, le pone los mensajes de voz de sus nietas o le
+  avisa a la familia. La skill ya está hecha; el siguiente paso es probarla en su Echo.
 - **Con los ojos y un toque, en su tableta.** Letra enorme, amarillo sobre negro y botones gigantes. A la hora de cada
   medicina le pregunta en voz alta si ya se la tomó, y ella contesta con la voz o con un botón. Abajo hay un botón rojo
   de URGENCIA: cinco segundos para arrepentirse y luego la familia recibe un SMS.
@@ -98,7 +100,8 @@ continuo. Las dos quedaron corregidas, y la revisión completa está en el repos
 
 ### Lo que sigue
 
-Un reporte en PDF para llevar a la consulta del médico, un historial de quién cambió qué y un dominio propio. Si cuidas
+Probar la skill de Alexa en el Echo de mi mamá, un reporte en PDF para llevar a la consulta del médico, un historial de
+quién cambió qué y un dominio propio. Si cuidas
 a alguien, me encantaría saber qué te haría falta.
 
 **Pruébala:** [enlace a la app] · **Código:** [enlace al repositorio] · **Video:** [enlace]
@@ -134,9 +137,11 @@ sees what they need, and nobody has to ask.
 with little sight and limited mobility, voice is the most natural way in: no need to see the screen or reach it. So
 Zulemom Care reaches her two ways, sharing the same "brain":
 
-- **By voice, on her Alexa.** She says, in Spanish, "Alexa, open my caregiver" and then "I took my pill", "I ate", "I feel
-  sick", "I want to hear my family" or "I need help". Alexa logs it, plays her granddaughters' voice messages or alerts
-  the family. When she opens it, Alexa reminds her if a medication is due or if someone sent her a message.
+- **By voice, on her Alexa.** My mom already talks to Alexa every day, and we set reminders like "Mom, take your
+  medicine". But a reminder doesn't know whether she took it, and neither does the family. Zulemom Care closes that gap
+  with its own skill: she says, in Spanish, "Alexa, open my caregiver" and then "I took my pill", "I ate", "I feel sick",
+  "I want to hear my family" or "I need help". The app logs it, plays her granddaughters' voice messages or alerts the
+  family. The skill is built; the next step is testing it on her Echo.
 - **By sight and a tap, on her tablet.** Huge type, yellow on black, and giant buttons. At each medication time it asks
   her out loud whether she took her pill, and she answers by voice or with one button. At the bottom there is a red
   URGENCY button: five seconds to cancel, then the family gets a text message.
@@ -193,7 +198,8 @@ and the full review is in the repository.
 
 ### What's next
 
-A PDF report to bring to doctor's visits, a history of who changed what, and a domain of its own. If you care for
+Testing the Alexa skill on my mom's Echo, a PDF report to bring to doctor's visits, a history of who changed what, and
+a domain of its own. If you care for
 someone, I'd love to hear what you would need.
 
 **Try it:** [link to the app] · **Code:** [link to the repository] · **Video:** [link]
