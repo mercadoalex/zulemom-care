@@ -5,6 +5,7 @@ import { StartingPosition, FilterCriteria, FilterRule } from 'aws-cdk-lib/aws-la
 import { DynamoEventSource } from 'aws-cdk-lib/aws-lambda-event-sources';
 import { CfnSchedule } from 'aws-cdk-lib/aws-scheduler';
 import { auth } from './auth/resource';
+import { appUrl } from './app-url';
 import { data } from './data/resource';
 import { storage } from './storage/resource';
 import { checkDoses } from './functions/check-doses/resource';
@@ -45,6 +46,21 @@ const backend = defineBackend({
 // Etiqueta en TODOS los recursos (todas las pilas): permite encontrarlos, ver su costo y comprobar que no quede nada al borrar.
 // AWS Resource Groups / Tag Editor y Cost Explorer filtran por project=zulemom-care.
 Tags.of(backend.stack.node.root).add('project', 'zulemom-care');
+
+// ---- Correos de Cognito desde SES (amplify/auth/emails.ts) -------------------------------------------------
+// Con SES_SENDER_EMAIL, Cognito manda sus correos (código para cambiar la contraseña, invitación por la terminal) desde
+// esa dirección, con la identidad de SES del DOMINIO (verificado en esta cuenta y región). Sin el límite de 50 al día
+// del remitente de Cognito. Costo: el de SES por correo. Si no está definida, Cognito usa su remitente por defecto.
+// TEMPORAL: aroundk8s.com es de otro proyecto; se usa durante el hackathon (ver docs/PENDIENTES.md, "Dominio propio").
+const sender = process.env.SES_SENDER_EMAIL;
+if (sender && /^[^\s@]+@[^\s@]+$/.test(sender)) {
+  const pool = backend.auth.resources.cfnResources.cfnUserPool;
+  pool.emailConfiguration = {
+    emailSendingAccount: 'DEVELOPER',
+    from: `Zulemom Care <${sender}>`,
+    sourceArn: `arn:aws:ses:${pool.stack.region}:${pool.stack.account}:identity/${sender.split('@')[1]}`,
+  };
+}
 
 // parsePrescription: leer recetas de S3 e invocar Nova en Bedrock (mínimo privilegio).
 const parseFn = backend.parsePrescription.resources.lambda;
@@ -121,10 +137,7 @@ backend.phoneAuthorizer.resources.lambda.addToRolePolicy(
 
 // Remitente (identidad verificada en SES) y URL de la app: variables de entorno de build (consola de Amplify
 // Hosting o shell del sandbox), igual que ALEXA_SKILL_ID. No son secretos.
-// Sin APP_URL, en Amplify Hosting se usa la URL por defecto de la rama (AWS_APP_ID y AWS_BRANCH existen en su build).
-const appUrl =
-  process.env.APP_URL ||
-  (process.env.AWS_APP_ID && process.env.AWS_BRANCH ? `https://${process.env.AWS_BRANCH.replace(/[^a-zA-Z0-9-]/g, '-')}.${process.env.AWS_APP_ID}.amplifyapp.com` : undefined);
+// La URL de la app sale de amplify/app-url.ts (APP_URL o la URL por defecto de la rama en Amplify Hosting).
 const dailyReportFn = backend.dailyReport.resources.lambda;
 for (const [key, value] of [['SES_SENDER_EMAIL', process.env.SES_SENDER_EMAIL], ['APP_URL', appUrl]] as const) {
   if (value) backend.dailyReport.addEnvironment(key, value);

@@ -23,6 +23,10 @@ Lista viva de lo que falta, por prioridad. Al terminar algo, se borra de aquí y
 
 ## Operación
 
+- **Dominio propio (después del hackathon).** Los correos (Cognito, invitaciones y reporte diario) salen de
+  `zulemom@aroundk8s.com`, un dominio de otro proyecto que se usa temporalmente. Con un dominio propio: verificarlo en SES
+  (DKIM), cambiar `SES_SENDER_EMAIL` en Amplify y volver a desplegar; no hay que tocar código.
+
 - `APP_URL` en las variables de entorno de Amplify y volver a desplegar.
 - Auditoría de etiquetas: `python3 scripts/aws_tag_audit.py --app-id d146fhslf32hq0 --apply --ses-identity aroundk8s.com`.
 - SMS reales: Sender ID `ZulemomCare`, números verificados y, para el uso real, salir del sandbox de SMS.
