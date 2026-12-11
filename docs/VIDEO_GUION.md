@@ -36,12 +36,12 @@ Duración meta: **2:50**. Unas 280 palabras habladas (unos 2 minutos de voz a ri
 
 ### 2. El problema · 0:15 – 0:35
 
-**PANTALLA:** el chat familiar con mensajes reales (o una recreación), apareciendo uno tras otro: "¿Saben si comió
+**PANTALLA:** el grupo de WhatsApp de la familia con mensajes reales (o una recreación), apareciendo uno tras otro: "¿Saben si comió
 algo?", "¿Quién la cambió de postura?", "Hace rato que fui a verla le di Glucerna, pero vi que no había desayunado".
 
 **VOZ:**
 > ¿Ya se tomó la pastilla? ¿Quién la cambió de postura? ¿Comió?
-> Las preguntas llegan por diez chats… y las respuestas, tarde.
+> Durante años, todo pasó por WhatsApp… y las respuestas llegaban tarde.
 > Cuando cuidas a alguien que amas, lo que más duele es no saber.
 
 ### 3. Su tableta · 0:35 – 1:05
@@ -123,12 +123,12 @@ de presión y sueño. Por último, el correo del reporte de las 8 de la noche.
 
 ### 2. The problem · 0:15 – 0:35
 
-**SCREEN:** the family chat with real messages (or a recreation), appearing one by one: "Does anyone know if she ate
+**SCREEN:** the family WhatsApp group with real messages (or a recreation), appearing one by one: "Does anyone know if she ate
 anything?", "Who turned her?", "I stopped by a while ago and gave her a Glucerna, but I saw she hadn't had breakfast".
 
 **VOICE:**
 > Did she take her pill? Who turned her? Did she eat?
-> The questions arrive in ten different chats… and the answers come late.
+> For years, it all went through WhatsApp… and the answers came late.
 > When you care for someone you love, not knowing is what hurts most.
 
 ### 3. Her tablet · 0:35 – 1:05

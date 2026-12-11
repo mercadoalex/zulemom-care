@@ -20,7 +20,7 @@ Mi mamá tiene 86 años. Por el glaucoma casi no ve, y tiene diabetes. Tiene una
 de la otra se canceló por la pandemia de COVID-19, y hoy ya no quiere hacérsela. Ya no se levanta de la cama. La
 cuidamos entre varios: [mis hermanos, yo y una cuidadora que está con ella en el día]. No vivimos en la misma casa.
 
-Durante meses, la coordinación fue un chat familiar, con mensajes como estos:
+Durante años, hemos estado al pendiente de ella por WhatsApp, con mensajes como estos:
 
 > ¿Saben si comió algo?
 > ¿Quién la cambió de postura?
@@ -106,7 +106,7 @@ on the other was cancelled during the COVID-19 pandemic, and now she doesn't wan
 of bed. Several of us take care of her: [my siblings, me, and a caregiver who is with her during the day]. We don't
 live in the same house.
 
-For months, coordination happened in a family chat, with messages like these:
+For years, we've kept an eye on her through WhatsApp, with messages like these:
 
 > Does anyone know if she ate anything?
 > Who turned her?
