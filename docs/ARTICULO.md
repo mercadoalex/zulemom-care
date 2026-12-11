@@ -134,7 +134,7 @@ sees what they need, and nobody has to ask.
 with little sight and limited mobility, voice is the most natural way in: no need to see the screen or reach it. So
 Zulemom Care reaches her two ways, sharing the same "brain":
 
-- **By voice, on her Alexa.** She says "Alexa, open my caregiver" and then "I took my pill", "I ate", "I feel
+- **By voice, on her Alexa.** She says, in Spanish, "Alexa, open my caregiver" and then "I took my pill", "I ate", "I feel
   sick", "I want to hear my family" or "I need help". Alexa logs it, plays her granddaughters' voice messages or alerts
   the family. When she opens it, Alexa reminds her if a medication is due or if someone sent her a message.
 - **By sight and a tap, on her tablet.** Huge type, yellow on black, and giant buttons. At each medication time it asks
