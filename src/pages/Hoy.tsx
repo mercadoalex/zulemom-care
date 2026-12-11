@@ -4,11 +4,12 @@ import { mxDayBounds, mxNow } from '../../amplify/functions/shared/time';
 import { attributionLabel, canUndo } from '../lib/attribution';
 import { getClient } from '../lib/client';
 import { useSession } from '../lib/session';
-import { formatTime, hhmm, longDate, TZ } from '../lib/time';
+import { formatTime, hhmm, TZ } from '../lib/time';
 import { doseToItem, itemStatus, nowIndex, nowLabel, sortTimeline, tvToItem, type TimelineItem } from '../lib/timeline';
 import { snoozeLabel } from '../../amplify/functions/shared/dose-confirm';
 import { elderAge, elderName, membersOf } from '../lib/types';
 import { useElder } from '../lib/useElder';
+import { longDateIn, useT } from '../lib/i18n';
 import QuickLog from '../components/QuickLog';
 import Vitals from '../components/Vitals';
 import BedCare from '../components/BedCare';
@@ -25,18 +26,17 @@ type Tv = { id: string; phrase: string; description?: string | null; scheduledTi
 type Log = Omit<QuickLogFields, 'type'> & { id: string; type?: string | null; recordedBy?: string | null; recordedAt?: string | null; createdAt: string };
 
 type Tab = 'programa' | 'cuidados' | 'presion' | 'compania' | 'registrar' | 'bitacora';
-const TABS: [Tab, string, IconName][] = [
-  ['programa', 'Programa', 'calendar'],
-  ['cuidados', 'Cuidados en cama', 'rotate'],
-  ['presion', 'Presión y peso', 'heart'],
-  ['compania', 'Compañía', 'users'],
-  ['registrar', 'Registrar', 'plus'],
-  ['bitacora', 'Bitácora', 'list'],
+const TABS: [Tab, string, string, IconName][] = [
+  ['programa', 'Programa', 'Schedule', 'calendar'],
+  ['cuidados', 'Cuidados en cama', 'Bed care', 'rotate'],
+  ['presion', 'Presión y peso', 'Blood pressure & weight', 'heart'],
+  ['compania', 'Compañía', 'Company', 'users'],
+  ['registrar', 'Registrar', 'Log', 'plus'],
+  ['bitacora', 'Bitácora', 'Activity', 'list'],
 ];
 type NowItem = { key: string; icon: IconName; what: string; when: string; late: boolean; order: number; actions: ReactNode };
-const posLabel = (k?: string | null) => (POSITIONS.find(([x]) => x === k)?.[1] ?? '').toLowerCase();
 
-const DOSE_STATUS: Record<string, string> = { PENDING: 'Pendiente', TAKEN: 'Tomada', REFUSED: 'Rechazada', MISSED: 'No se registró' };
+const DOSE_STATUS: Record<string, [string, string]> = { PENDING: ['Pendiente', 'Pending'], TAKEN: ['Tomada', 'Taken'], REFUSED: ['Rechazada', 'Refused'], MISSED: ['No se registró', 'Not logged'] };
 
 /**
  * /hoy como tablero. Arriba, "Ahora toca": solo lo pendiente en este momento (tomas, cambio de postura, presión, cuidados
@@ -47,6 +47,7 @@ export default function Hoy() {
   const client = getClient();
   const { displayName, sub } = useSession();
   const { elders, elder, setElderId, loaded } = useElder();
+  const { t, l, lang } = useT();
   const [doses, setDoses] = useState<Dose[]>([]);
   const [meds, setMeds] = useState<Map<string, Med>>(new Map());
   const [tvs, setTvs] = useState<Tv[]>([]);
@@ -61,12 +62,12 @@ export default function Hoy() {
   /** Cambia después de registrar desde "Ahora toca": los paneles de detalle se vuelven a montar y releen sus datos. */
   const [rev, setRev] = useState(0);
   const tabsRef = useRef<HTMLDivElement | null>(null);
-  const who = displayName ?? 'Cuidador/a';
+  const who = displayName ?? t('Cuidador/a', 'Caregiver');
   // Quien está conectado, como CareMember (por su sub de Cognito). Sin miembro ligado se guarda el nombre.
   const myId = sub ? [...team].find(([, m]) => m.sub === sub)?.[0] : undefined;
   const recorder = myId ?? who;
   const names = useMemo(() => new Map([...team].map(([id, m]) => [id, m.name])), [team]);
-  const eName = elder ? elderName(elder) : 'la persona';
+  const eName = elder ? elderName(elder) : t('la persona', 'the person');
 
   const load = useCallback(async () => {
     if (!elder) return;
@@ -116,7 +117,7 @@ export default function Hoy() {
     setBusy(true);
     try {
       const res = await work();
-      setStatus(res.errors?.length ? `No se pudo guardar: ${res.errors[0].message}` : done);
+      setStatus(res.errors?.length ? `${t('No se pudo guardar', 'Could not save')}: ${res.errors[0].message}` : done);
       await load();
     } finally {
       setBusy(false);
@@ -124,7 +125,7 @@ export default function Hoy() {
   }
 
   const markDose = (dose: Dose, value: 'TAKEN' | 'REFUSED') => {
-    const name = meds.get(dose.medicationId)?.name ?? 'la medicina';
+    const name = meds.get(dose.medicationId)?.name ?? t('la medicina', 'the medication');
     return run(async () => {
       const res = await client.models.DoseEvent.update({ id: dose.id, status: value, recordedBy: recorder, recordedAt: new Date().toISOString() });
       // Same rule as the voice assistant: a refused dose needs a family decision.
@@ -132,19 +133,20 @@ export default function Hoy() {
         await client.models.Alert.create({ ...membersOf(elder), severity: 'DECISION', reason: `${elderName(elder)} no quiso tomar ${name} (registró ${who}).`, resolved: false });
       }
       return res;
-    }, value === 'TAKEN' ? `Anotado: tomó ${name}.` : `Anotado: no quiso tomar ${name}. Se avisó a la familia.`);
+    }, value === 'TAKEN' ? t(`Anotado: tomó ${name}.`, `Logged: took ${name}.`) : t(`Anotado: no quiso tomar ${name}. Se avisó a la familia.`, `Logged: refused ${name}. The family was notified.`));
   };
 
   const undoDose = (dose: Dose) =>
-    run(() => client.models.DoseEvent.update({ id: dose.id, status: 'PENDING', recordedBy: null, recordedAt: null }), 'Registro deshecho: la toma vuelve a pendiente.');
+    run(() => client.models.DoseEvent.update({ id: dose.id, status: 'PENDING', recordedBy: null, recordedAt: null }), t('Registro deshecho: la toma vuelve a pendiente.', 'Undone: the dose is pending again.'));
 
+  const posName = (k?: string | null) => (POSITIONS.find(([x]) => x === k)?.[1] ?? '').toLowerCase();
   const savePosture = (position: string) =>
     run(async () => {
       const at = new Date().toISOString();
       const res = await client.models.BedCareEvent.create({ ...membersOf(elder!), kind: 'POSTURA', position, doneAt: at, recordedBy: recorder, recordedAt: at });
       setRev((r) => r + 1);
       return res;
-    }, `Anotado: ${posLabel(position)}. Próximo cambio en ${repositionHours(elder)} horas.`);
+    }, t(`Anotado: ${posName(position)}. Próximo cambio en ${repositionHours(elder)} horas.`, `Logged: ${l(POSITIONS.find(([x]) => x === position)?.[1] ?? '').toLowerCase()}. Next change in ${repositionHours(elder)} hours.`));
 
   const openTab = (t: Tab) => {
     setTab(t);
@@ -170,17 +172,21 @@ export default function Hoy() {
       const extra = !res.errors?.length && elder ? logAlert(eName, f) : null;
       if (extra) await client.models.Alert.create({ ...membersOf(elder!), severity: extra.severity, reason: `${extra.reason.replace(/\.$/, '')} (registró ${who}).`, resolved: false });
       return res;
-    }, logAdvice(f) ?? (f.moodValue === 'DOLOR' || logAlert(eName, f) ? 'Anotado. Se avisó a la familia.' : 'Anotado.'));
+    }, (lang === 'es' ? logAdvice(f) : null) ?? (f.moodValue === 'DOLOR' || logAlert(eName, f) ? t('Anotado. Se avisó a la familia.', 'Logged. The family was notified.') : t('Anotado.', 'Logged.')));
 
   if (loaded && !elder) {
     return (
       <section className="hoy" aria-labelledby="t-hoy">
-        <h1 id="t-hoy">Hoy</h1>
-        <p className="empty">Todavía no hay una persona registrada. La familia la registra en <Link to="/configuracion">Configuración</Link>.</p>
+        <h1 id="t-hoy">{t('Hoy', 'Today')}</h1>
+        <p className="empty">
+          {t('Todavía no hay una persona registrada. La familia la registra en', 'Nobody has been registered yet. The family adds them in')}{' '}
+          <Link to="/configuracion">{t('Configuración', 'Settings')}</Link>.
+        </p>
       </section>
     );
   }
 
+  const posLabel = (k?: string | null) => l(POSITIONS.find(([x]) => x === k)?.[1] ?? '').toLowerCase();
   const pending = doses.filter((d) => d.status === 'PENDING');
   const doseById = new Map(doses.map((d) => [d.id, d]));
   const ymd = mxNow(now).ymd;
@@ -204,16 +210,16 @@ export default function Hoy() {
       key: dose.id,
       icon: 'pill',
       what: `${item.title}${item.detail ? ` ${item.detail}` : ''}`,
-      when: late ? `Atrasada ${duration(mins)} · era a las ${hhmm(new Date(item.startIso))}` : mins > 0 ? `Toca ahora · ${hhmm(new Date(item.startIso))}` : `A las ${hhmm(new Date(item.startIso))}`,
+      when: late ? t(`Atrasada ${duration(mins)} · era a las ${hhmm(new Date(item.startIso))}`, `${duration(mins)} late · was due at ${hhmm(new Date(item.startIso))}`) : mins > 0 ? t(`Toca ahora · ${hhmm(new Date(item.startIso))}`, `Due now · ${hhmm(new Date(item.startIso))}`) : t(`A las ${hhmm(new Date(item.startIso))}`, `At ${hhmm(new Date(item.startIso))}`),
       late,
       order: 1,
       actions: (
         <>
           <button type="button" className="ui-btn ui-btn-primary" disabled={busy} onClick={() => void markDose(dose, 'TAKEN')}>
-            <Icon name="check" /> Tomada
+            <Icon name="check" /> {t('Tomada', 'Taken')}
           </button>
           <button type="button" className="ui-btn ui-btn-secondary" disabled={busy} onClick={() => void markDose(dose, 'REFUSED')}>
-            No quiso
+            {t('No quiso', 'Refused')}
           </button>
         </>
       ),
@@ -223,17 +229,17 @@ export default function Hoy() {
     nowItems.push({
       key: 'postura',
       icon: 'rotate',
-      what: `Cambio de postura: ${posLabel(posture.next)}`,
-      when: posture.state === 'ATRASADO' ? `Atrasado ${duration(posture.lateMin)} · cada ${hours} horas` : posture.state === 'TOCA' ? `Toca ahora · cada ${hours} horas` : 'Todavía no hay cambios registrados hoy',
+      what: t(`Cambio de postura: ${posLabel(posture.next)}`, `Reposition: ${posLabel(posture.next)}`),
+      when: posture.state === 'ATRASADO' ? t(`Atrasado ${duration(posture.lateMin)} · cada ${hours} horas`, `${duration(posture.lateMin)} late · every ${hours} hours`) : posture.state === 'TOCA' ? t(`Toca ahora · cada ${hours} horas`, `Due now · every ${hours} hours`) : t('Todavía no hay cambios registrados hoy', 'No changes logged yet today'),
       late: posture.state === 'ATRASADO',
       order: 0,
       actions: (
         <>
           <button type="button" className="ui-btn ui-btn-primary" disabled={busy} onClick={() => void savePosture(posture.next)}>
-            <Icon name="check" /> Listo: {posLabel(posture.next)}
+            <Icon name="check" /> {t('Listo', 'Done')}: {posLabel(posture.next)}
           </button>
           <button type="button" className="ui-btn ui-btn-secondary" disabled={busy} onClick={() => openTab('cuidados')}>
-            Otra postura
+            {t('Otra postura', 'Other position')}
           </button>
         </>
       ),
@@ -243,28 +249,28 @@ export default function Hoy() {
     nowItems.push({
       key: 'presion',
       icon: 'heart',
-      what: 'Tomar la presión de hoy',
-      when: bp.state === 'MISSED' ? 'Olvidada: tocaba antes de las 12:00' : 'Antes de las 12:00',
+      what: t('Tomar la presión de hoy', "Take today's blood pressure"),
+      when: bp.state === 'MISSED' ? t('Olvidada: tocaba antes de las 12:00', 'Missed: due before 12:00') : t('Antes de las 12:00', 'Before 12:00'),
       late: bp.state === 'MISSED',
       order: 2,
       actions: (
         <button type="button" className="ui-btn ui-btn-primary" onClick={() => openTab('presion')}>
-          Anotar presión
+          {t('Anotar presión', 'Log blood pressure')}
         </button>
       ),
     });
   }
   if (care.dailyDue && care.skinChecks === 0)
-    nowItems.push({ key: 'piel', icon: 'bed', what: 'Revisar la piel y las sábanas', when: 'Olvidado: es una vez al día', late: true, order: 3, actions: <button type="button" className="ui-btn ui-btn-secondary" onClick={() => openTab('cuidados')}>Revisar</button> });
+    nowItems.push({ key: 'piel', icon: 'bed', what: t('Revisar la piel y las sábanas', 'Check skin and sheets'), when: t('Olvidado: es una vez al día', 'Missed: once a day'), late: true, order: 3, actions: <button type="button" className="ui-btn ui-btn-secondary" onClick={() => openTab('cuidados')}>{t('Revisar', 'Check')}</button> });
   if (care.dailyDue && care.mobility === 0)
-    nowItems.push({ key: 'movilizacion', icon: 'users', what: 'Movilización suave', when: 'Olvidado: es una vez al día', late: true, order: 4, actions: <button type="button" className="ui-btn ui-btn-secondary" onClick={() => openTab('cuidados')}>Anotar</button> });
+    nowItems.push({ key: 'movilizacion', icon: 'users', what: t('Movilización suave', 'Gentle range-of-motion'), when: t('Olvidado: es una vez al día', 'Missed: once a day'), late: true, order: 4, actions: <button type="button" className="ui-btn ui-btn-secondary" onClick={() => openTab('cuidados')}>{t('Anotar', 'Log')}</button> });
   nowItems.sort((a, b) => Number(b.late) - Number(a.late) || a.order - b.order);
 
   // Lo siguiente, para cuando no hay nada pendiente.
   const nextDose = timeline.find((it) => it.kind === 'dose' && doseById.get(it.id)?.status === 'PENDING' && new Date(it.startIso) > now);
   const nextText = [
-    nextDose && `${nextDose.title} a las ${hhmm(new Date(nextDose.startIso))}`,
-    posture.dueAt && posture.state === 'AL_DIA' && `cambio de postura a las ${hhmm(posture.dueAt)}`,
+    nextDose && t(`${nextDose.title} a las ${hhmm(new Date(nextDose.startIso))}`, `${nextDose.title} at ${hhmm(new Date(nextDose.startIso))}`),
+    posture.dueAt && posture.state === 'AL_DIA' && t(`cambio de postura a las ${hhmm(posture.dueAt)}`, `reposition at ${hhmm(posture.dueAt)}`),
   ].filter(Boolean).join(' · ');
 
   // --- Resumen del día
@@ -275,14 +281,16 @@ export default function Hoy() {
   const ml = logs.filter((l) => l.type === 'LIQUID' || l.type === 'WATER').reduce((n, l) => n + (ML[l.amount ?? ''] ?? ML_DEFAULT), 0);
   const lastMood = logs.find((l) => l.type === 'MOOD');
   const bpTone = bp.reading?.systolic != null && bp.reading?.diastolic != null ? classifyBp(bp.reading.systolic, bp.reading.diastolic, limits) : undefined;
+  const plural = (n: number, es1: string, esN: string, en1: string, enN: string) => `${n} ${n === 1 ? t(es1, en1) : t(esN, enN)}`;
   const tiles: { tab: Tab; icon: IconName; label: string; value: string; sub: string; tone: 'ok' | 'warn' | 'bad' | '' }[] = [
-    { tab: 'programa', icon: 'pill', label: 'Medicinas', value: `${taken} de ${doses.length}`, sub: bad ? `${bad} sin tomar` : pending.length ? `${pending.length} ${pending.length === 1 ? 'pendiente' : 'pendientes'}` : doses.length ? 'Todas tomadas' : 'Sin tomas hoy', tone: bad ? 'bad' : nowItems.some((n) => n.icon === 'pill' && n.late) ? 'warn' : doses.length && !pending.length ? 'ok' : '' },
-    { tab: 'presion', icon: 'heart', label: 'Presión', value: bp.reading ? `${bp.reading.systolic}/${bp.reading.diastolic}` : bp.state === 'MISSED' ? 'Olvidada' : 'Pendiente', sub: bpTone ? bpTone.label : 'Una vez al día', tone: bp.state === 'MISSED' || bpTone?.tone === 'red' ? 'bad' : bp.reading ? 'ok' : 'warn' },
-    { tab: 'cuidados', icon: 'rotate', label: 'Postura', value: `${care.postureChanges} ${care.postureChanges === 1 ? 'cambio' : 'cambios'}`, sub: posture.state === 'ATRASADO' ? `Atrasado ${duration(posture.lateMin)}` : posture.dueAt && posture.state === 'AL_DIA' ? `Próximo ${hhmm(posture.dueAt)}` : posture.state === 'NOCHE' ? 'Noche' : 'Toca ahora', tone: posture.state === 'ATRASADO' ? 'bad' : posture.state === 'AL_DIA' ? 'ok' : 'warn' },
-    { tab: 'registrar', icon: 'meal', label: 'Comida', value: `${meals.length} ${meals.length === 1 ? 'comida' : 'comidas'}`, sub: lastMeal ? `Última: ${(MEAL_RATINGS.find(([k]) => k === lastMeal.rating)?.[1] ?? 'anotada').toLowerCase()}` : 'Sin anotar', tone: meals.length ? 'ok' : '' },
-    { tab: 'registrar', icon: 'drop', label: 'Líquidos', value: `~${(ml / 1000).toFixed(1)} L`, sub: `Meta ${LIQUID_GOAL_ML / 1000} L`, tone: ml >= LIQUID_GOAL_ML ? 'ok' : mxNow(now).minutes >= 18 * 60 && ml < 1000 ? 'warn' : '' },
-    { tab: 'compania', icon: 'smile', label: 'Ánimo', value: lastMood ? (MOODS.find(([k]) => k === lastMood.moodValue)?.[1] ?? 'Anotado').replace(' (explica)', '') : '—', sub: care.company.length ? `${care.company.length} ${care.company.length === 1 ? 'rato' : 'ratos'} de compañía` : 'Sin compañía anotada', tone: lastMood?.moodValue === 'DOLOR' || lastMood?.moodValue === 'TRISTE' ? 'warn' : care.company.length ? 'ok' : '' },
+    { tab: 'programa', icon: 'pill', label: t('Medicinas', 'Medications'), value: t(`${taken} de ${doses.length}`, `${taken} of ${doses.length}`), sub: bad ? t(`${bad} sin tomar`, `${bad} not taken`) : pending.length ? plural(pending.length, 'pendiente', 'pendientes', 'pending', 'pending') : doses.length ? t('Todas tomadas', 'All taken') : t('Sin tomas hoy', 'No doses today'), tone: bad ? 'bad' : nowItems.some((n) => n.icon === 'pill' && n.late) ? 'warn' : doses.length && !pending.length ? 'ok' : '' },
+    { tab: 'presion', icon: 'heart', label: t('Presión', 'Blood pressure'), value: bp.reading ? `${bp.reading.systolic}/${bp.reading.diastolic}` : bp.state === 'MISSED' ? t('Olvidada', 'Missed') : t('Pendiente', 'Pending'), sub: bpTone ? l(bpTone.label) : t('Una vez al día', 'Once a day'), tone: bp.state === 'MISSED' || bpTone?.tone === 'red' ? 'bad' : bp.reading ? 'ok' : 'warn' },
+    { tab: 'cuidados', icon: 'rotate', label: t('Postura', 'Position'), value: plural(care.postureChanges, 'cambio', 'cambios', 'change', 'changes'), sub: posture.state === 'ATRASADO' ? t(`Atrasado ${duration(posture.lateMin)}`, `${duration(posture.lateMin)} late`) : posture.dueAt && posture.state === 'AL_DIA' ? t(`Próximo ${hhmm(posture.dueAt)}`, `Next ${hhmm(posture.dueAt)}`) : posture.state === 'NOCHE' ? t('Noche', 'Night') : t('Toca ahora', 'Due now'), tone: posture.state === 'ATRASADO' ? 'bad' : posture.state === 'AL_DIA' ? 'ok' : 'warn' },
+    { tab: 'registrar', icon: 'meal', label: t('Comida', 'Meals'), value: plural(meals.length, 'comida', 'comidas', 'meal', 'meals'), sub: lastMeal ? `${t('Última', 'Last')}: ${l(MEAL_RATINGS.find(([k]) => k === lastMeal.rating)?.[1] ?? t('anotada', 'logged')).toLowerCase()}` : t('Sin anotar', 'Not logged'), tone: meals.length ? 'ok' : '' },
+    { tab: 'registrar', icon: 'drop', label: t('Líquidos', 'Fluids'), value: `~${(ml / 1000).toFixed(1)} L`, sub: `${t('Meta', 'Goal')} ${LIQUID_GOAL_ML / 1000} L`, tone: ml >= LIQUID_GOAL_ML ? 'ok' : mxNow(now).minutes >= 18 * 60 && ml < 1000 ? 'warn' : '' },
+    { tab: 'compania', icon: 'smile', label: t('Ánimo', 'Mood'), value: lastMood ? l((MOODS.find(([k]) => k === lastMood.moodValue)?.[1] ?? t('Anotado', 'Logged')).replace(' (explica)', '')) : '—', sub: care.company.length ? plural(care.company.length, 'rato de compañía', 'ratos de compañía', 'visit', 'visits') : t('Sin compañía anotada', 'No company logged'), tone: lastMood?.moodValue === 'DOLOR' || lastMood?.moodValue === 'TRISTE' ? 'warn' : care.company.length ? 'ok' : '' },
   ];
+
 
   const renderItem = (item: TimelineItem) => {
     const dose = item.kind === 'dose' ? doseById.get(item.id) : undefined;
@@ -292,30 +300,30 @@ export default function Hoy() {
         <p className="tl-time">{hhmm(new Date(item.startIso))}</p>
         <div className="tl-body">
           <p className="st-badge">
-            <span aria-hidden="true">{st.icon}</span> {st.label}
+            <span aria-hidden="true">{st.icon}</span> {l(st.label)}
           </p>
           {item.kind === 'dose' && dose ? (
             <>
               <p className="dose-head">
                 {item.title} {item.detail ?? ''}
               </p>
-              <p className="dose-state">{DOSE_STATUS[dose.status ?? 'PENDING']}</p>
+              <p className="dose-state">{t(...DOSE_STATUS[dose.status ?? 'PENDING'])}</p>
               {snoozeLabel(dose) && <p className="dose-snooze">{snoozeLabel(dose)}</p>}
               {dose.recordedBy && dose.status !== 'PENDING' && (
-                <p className="dose-by">{attributionLabel(dose.recordedBy, dose.recordedAt, names, eName)}</p>
+                <p className="dose-by">{attributionLabel(dose.recordedBy, dose.recordedAt, names, eName, lang)}</p>
               )}
               {canUndo(dose, myId, now) && (
                 <button type="button" className="btn" disabled={busy} onClick={() => void undoDose(dose)}>
-                  Deshacer
+                  {t('Deshacer', 'Undo')}
                 </button>
               )}
               {dose.status === 'PENDING' && (
                 <div className="dose-actions">
                   <button type="button" className="big-btn" disabled={busy} onClick={() => void markDose(dose, 'TAKEN')}>
-                    Tomada
+                    {t('Tomada', 'Taken')}
                   </button>
                   <button type="button" className="big-btn big-btn-alt" disabled={busy} onClick={() => void markDose(dose, 'REFUSED')}>
-                    Rechazada
+                    {t('Rechazada', 'Refused')}
                   </button>
                 </div>
               )}
@@ -330,9 +338,9 @@ export default function Hoy() {
     );
   };
 
-  const panel = (t: Tab, content: ReactNode) => (
-    <div role="tabpanel" id={`panel-${t}`} aria-labelledby={`tab-${t}`} hidden={tab !== t} className="tabpanel">
-      {tab === t && content}
+  const panel = (p: Tab, content: ReactNode) => (
+    <div role="tabpanel" id={`panel-${p}`} aria-labelledby={`tab-${p}`} hidden={tab !== p} className="tabpanel">
+      {tab === p && content}
     </div>
   );
 
@@ -342,15 +350,15 @@ export default function Hoy() {
         <div>
           {/* La fecha se calcula en America/Mexico_City (longDate), no en la zona del navegador. */}
           <p className="today-eyebrow">
-            {longDate(now)}
-            {elder && elderAge(elder) !== undefined && ` · ${elderAge(elder)} años`}
+            {longDateIn(lang, now, TZ)}
+            {elder && elderAge(elder) !== undefined && ` · ${elderAge(elder)} ${t('años', 'years old')}`}
           </p>
-          <h1 id="t-hoy">Hoy con {eName}</h1>
+          <h1 id="t-hoy">{t(`Hoy con ${eName}`, `Today with ${eName}`)}</h1>
         </div>
         <div className="today-person">
           {elders.length > 1 && (
             <label>
-              <span className="sr-only">Persona</span>
+              <span className="sr-only">{t('Persona', 'Person')}</span>
               <select value={elder?.id ?? ''} onChange={(e) => setElderId(e.target.value)}>
                 {elders.map((e) => (
                   <option key={e.id} value={e.id}>{elderName(e)}</option>
@@ -364,12 +372,12 @@ export default function Hoy() {
 
       <section className="now" aria-labelledby="t-now">
         <h2 id="t-now" className="now-title">
-          <Icon name="clock" /> Ahora toca {nowItems.length > 0 && <span className="count">{nowItems.length}</span>}
+          <Icon name="clock" /> {t('Ahora toca', 'Up next')} {nowItems.length > 0 && <span className="count">{nowItems.length}</span>}
         </h2>
         {nowItems.length === 0 ? (
           <>
-            <p className="now-clear"><Icon name="checkCircle" size={32} /> Todo al día. Buen trabajo.</p>
-            {nextText && <p className="now-next">Lo siguiente: {nextText}.</p>}
+            <p className="now-clear"><Icon name="checkCircle" size={32} /> {t('Todo al día. Buen trabajo.', 'All caught up. Nice work.')}</p>
+            {nextText && <p className="now-next">{t('Lo siguiente', 'Next')}: {nextText}.</p>}
           </>
         ) : (
           <ul className="now-list">
@@ -387,25 +395,25 @@ export default function Hoy() {
         )}
       </section>
 
-      <h2 className="sr-only">Resumen del día</h2>
+      <h2 className="sr-only">{t('Resumen del día', "Today's summary")}</h2>
       <ul className="tiles">
-        {tiles.map((t) => (
-          <li key={t.label}>
-            <button type="button" className={`tile${t.tone ? ` is-${t.tone}` : ''}`} aria-current={tab === t.tab} onClick={() => openTab(t.tab)}>
-              <span className="tile-label"><Icon name={t.icon} size={20} /> {t.label}</span>
-              <span className="tile-value">{t.value}</span>
-              <span className="tile-sub">{t.sub}</span>
+        {tiles.map((tl) => (
+          <li key={tl.icon}>
+            <button type="button" className={`tile${tl.tone ? ` is-${tl.tone}` : ''}`} aria-current={tab === tl.tab} onClick={() => openTab(tl.tab)}>
+              <span className="tile-label"><Icon name={tl.icon} size={20} /> {tl.label}</span>
+              <span className="tile-value">{tl.value}</span>
+              <span className="tile-sub">{tl.sub}</span>
             </button>
           </li>
         ))}
       </ul>
 
       <div className="tabs" ref={tabsRef}>
-        <div role="tablist" aria-label="Detalle del día" className="tablist">
-          {TABS.map(([t, label, icon]) => (
-            <button key={t} type="button" role="tab" id={`tab-${t}`} aria-controls={`panel-${t}`} aria-selected={tab === t} tabIndex={tab === t ? 0 : -1} className="tab" onClick={() => setTab(t)}
+        <div role="tablist" aria-label={t('Detalle del día', "Today's details")} className="tablist">
+          {TABS.map(([tb, es, en, icon]) => (
+            <button key={tb} type="button" role="tab" id={`tab-${tb}`} aria-controls={`panel-${tb}`} aria-selected={tab === tb} tabIndex={tab === tb ? 0 : -1} className="tab" onClick={() => setTab(tb)}
               onKeyDown={(e) => {
-                const i = TABS.findIndex(([x]) => x === t);
+                const i = TABS.findIndex(([x]) => x === tb);
                 const next = e.key === 'ArrowRight' ? TABS[(i + 1) % TABS.length] : e.key === 'ArrowLeft' ? TABS[(i - 1 + TABS.length) % TABS.length] : null;
                 if (next) {
                   e.preventDefault();
@@ -413,21 +421,21 @@ export default function Hoy() {
                   document.getElementById(`tab-${next[0]}`)?.focus();
                 }
               }}>
-              <Icon name={icon} size={20} /> {label}
+              <Icon name={icon} size={20} /> {t(es, en)}
             </button>
           ))}
         </div>
 
         {panel('programa', (
           <>
-            {timeline.length === 0 && <p className="empty">No hay tomas programadas para hoy.</p>}
+            {timeline.length === 0 && <p className="empty">{t('No hay tomas programadas para hoy.', 'No doses scheduled today.')}</p>}
             {timeline.length > 0 && (
               <ol className="tl">
                 {timeline.slice(0, markerIndex).map(renderItem)}
-                <li className="tl-now" role="separator" aria-label={nowLabel(now)}>
+                <li className="tl-now" role="separator" aria-label={t(nowLabel(now), `Now ${hhmm(now)}`)}>
                   <p className="tl-time tl-now-time" aria-hidden="true">{hhmm(now)}</p>
                   <div className="tl-now-line" aria-hidden="true">
-                    <span className="tl-now-label">{nowLabel(now)}</span>
+                    <span className="tl-now-label">{t(nowLabel(now), `Now ${hhmm(now)}`)}</span>
                   </div>
                 </li>
                 {timeline.slice(markerIndex).map(renderItem)}
@@ -447,19 +455,19 @@ export default function Hoy() {
         ))}
         {panel('bitacora', (
           <>
-            {logs.length === 0 && <p className="empty">Todavía no hay registros hoy.</p>}
+            {logs.length === 0 && <p className="empty">{t('Todavía no hay registros hoy.', 'Nothing logged yet today.')}</p>}
             <ul className="log-list">
               {logs.map((l) => (
                 <li key={l.id}>
                   <strong>{formatTime(l.createdAt)}</strong> {logLabel({ ...l, type: (l.type ?? 'NOTE') as QuickLogFields['type'] })}
-                  {l.recordedBy ? ` · ${attributionLabel(l.recordedBy, l.recordedAt ?? l.createdAt, names, eName)}` : ''}
+                  {l.recordedBy ? ` · ${attributionLabel(l.recordedBy, l.recordedAt ?? l.createdAt, names, eName, lang)}` : ''}
                 </li>
               ))}
             </ul>
           </>
         ))}
       </div>
-      <p className="today-foot">Horas en {TZ}.</p>
+      <p className="today-foot">{t('Horas en', 'Times in')} {TZ}.</p>
     </section>
   );
 }

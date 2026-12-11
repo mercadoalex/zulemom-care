@@ -15,6 +15,8 @@ import { setClientOverride } from '../lib/client';
 import { phoneEnabled, phoneMock } from '../lib/phone';
 import { SessionContext } from '../lib/session';
 import { ROLE_EMOJI } from '../lib/roles';
+import { useT } from '../lib/i18n';
+import { LangSwitch } from '../components/LangProvider';
 import { setUploadOverride } from '../lib/storage';
 import alejandro1 from './audio/alejandro-1.mp3';
 import sofi1 from './audio/sofi-1.mp3';
@@ -99,43 +101,45 @@ function resetDemo() {
 // ---- UI --------------------------------------------------------------------------------------------
 function DemoBanner({ current, onSwitch }: { current: DemoUserKey; onSwitch: () => void }) {
   const user = DEMO_USERS[current];
+  const { t } = useT();
   const simulateCall = () => {
     const fn = (window as unknown as { simulateCall?: (n: string) => void }).simulateCall;
     if (fn) fn('5512345678');
-    else window.alert('Primero abra la pantalla de la persona mayor (ruta /zulemom) y toque “Activar llamadas”.');
+    else window.alert(t('Primero abra la pantalla de la persona mayor (ruta /zulemom) y toque “Activar llamadas”.', 'First open the tablet screen (/zulemom) and tap “Activar llamadas”.'));
   };
   return (
-    <div className="demo-banner" role="region" aria-label="Modo demo">
+    <div className="demo-banner" role="region" aria-label={t('Modo demo', 'Demo mode')}>
       <p>
-        <strong>MODO DEMO</strong> <span>Datos de ejemplo guardados en este navegador. Sin AWS.</span>{' '}
+        <strong>{t('MODO DEMO', 'DEMO MODE')}</strong> <span>{t('Datos de ejemplo guardados en este navegador. Sin AWS.', 'Sample data stored in this browser. No AWS.')}</span>{' '}
         <span className="demo-who">
-          Usted es: <span aria-hidden="true">{ROLE_EMOJI[user.role]} </span>{user.displayName} ({user.role === 'FAMILY' ? 'familia' : 'cuidadora'})
+          {t('Usted es', 'You are')}: <span aria-hidden="true">{ROLE_EMOJI[user.role]} </span>{user.displayName} ({user.role === 'FAMILY' ? t('familia', 'family') : t('cuidadora', 'caregiver')})
         </span>
       </p>
       <div className="demo-actions">
         {phoneEnabled && phoneMock && (
           <button type="button" className="demo-btn" onClick={simulateCall}>
-            Simular llamada de Alejandro
+            {t('Simular llamada de Alejandro', 'Simulate a call from Alejandro')}
           </button>
         )}
         <button type="button" className="demo-btn" onClick={onSwitch}>
-          Cambiar de persona
+          {t('Cambiar de persona', 'Switch person')}
         </button>
         <button type="button" className="demo-btn" onClick={resetDemo}>
-          Reiniciar demo
+          {t('Reiniciar demo', 'Reset demo')}
         </button>
+        <LangSwitch className="demo-btn" />
       </div>
     </div>
   );
 }
 
-const PEOPLE: { key: DemoUserKey; face: string; who: string; sees: string }[] = [
-  { key: 'ALEJANDRO', face: '👨🏻', who: 'Hijo, vive lejos', sees: 'Alertas, análisis y configuración' },
-  { key: 'GABY', face: '👩🏻', who: 'Hija', sees: 'Alertas, voces y libros' },
-  { key: 'PACO', face: '👨🏽', who: 'Hijo', sees: 'Alertas y medicinas' },
-];
-
 function RolePicker({ onPick, onTablet }: { onPick: (r: DemoUserKey) => void; onTablet: () => void }) {
+  const { t } = useT();
+  const PEOPLE: { key: DemoUserKey; face: string; who: string; sees: string }[] = [
+    { key: 'ALEJANDRO', face: '👨🏻', who: t('Hijo, vive lejos', 'Son, lives far away'), sees: t('Alertas, análisis y configuración', 'Alerts, insights and settings') },
+    { key: 'GABY', face: '👩🏻', who: t('Hija', 'Daughter'), sees: t('Alertas, voces y libros', 'Alerts, voice messages and books') },
+    { key: 'PACO', face: '👨🏽', who: t('Hijo', 'Son'), sees: t('Alertas y medicinas', 'Alerts and medications') },
+  ];
   const card = (key: DemoUserKey, face: string, who: string, sees: string) => (
     <li key={key}>
       <button type="button" className="demo-card" onClick={() => onPick(key)}>
@@ -143,35 +147,38 @@ function RolePicker({ onPick, onTablet }: { onPick: (r: DemoUserKey) => void; on
         <span className="demo-name">{DEMO_USERS[key].displayName}</span>
         <span className="demo-who-line">{who}</span>
         <span className="demo-sees">{sees}</span>
-        <span className="demo-go">Entrar <span aria-hidden="true">→</span></span>
+        <span className="demo-go">{t('Entrar', 'Enter')} <span aria-hidden="true">→</span></span>
       </button>
     </li>
   );
   return (
     <main className="demo-picker" aria-labelledby="t-demo">
+      <div className="demo-top"><LangSwitch className="demo-btn" /></div>
       <img className="demo-logo" src="/logo.svg" alt="" />
       <h1 id="t-demo" className="sr-only">Zulemom Care</h1>
-      <p className="demo-tagline">Cuidar juntos a quien nos cuidó.</p>
-      <p className="demo-pill">MODO DEMO · datos de ejemplo, nada sale de este navegador</p>
+      <p className="demo-tagline">{t('Cuidar juntos a quien nos cuidó.', 'Caring together for those who cared for us.')}</p>
+      <p className="demo-pill">{t('MODO DEMO · datos de ejemplo, nada sale de este navegador', 'DEMO MODE · sample data, nothing leaves this browser')}</p>
 
-      <h2 className="demo-group"><span aria-hidden="true">{ROLE_EMOJI.FAMILY}</span> Familia</h2>
+      <h2 className="demo-group"><span aria-hidden="true">{ROLE_EMOJI.FAMILY}</span> {t('Familia', 'Family')}</h2>
       <ul className="demo-cards">{PEOPLE.map((p) => card(p.key, p.face, p.who, p.sees))}</ul>
 
-      <h2 className="demo-group"><span aria-hidden="true">{ROLE_EMOJI.CAREGIVER}</span> Cuidadora</h2>
+      <h2 className="demo-group"><span aria-hidden="true">{ROLE_EMOJI.CAREGIVER}</span> {t('Cuidadora', 'Caregiver')}</h2>
       <ul className="demo-cards">
-        {card('ROSA', '👩‍⚕️', 'Cuida a Zulemom en casa', 'Tomas, presión, postura y registro del día')}
+        {card('ROSA', '👩‍⚕️', t('Cuida a Zulemom en casa', 'Cares for Zulemom at home'), t('Tomas, presión, postura y registro del día', 'Doses, blood pressure, repositioning and daily log'))}
         <li>
           <button type="button" className="demo-card demo-card-tablet" onClick={onTablet}>
             <span className="demo-face" aria-hidden="true">👵🏻</span>
-            <span className="demo-name">Modo Zulemom</span>
-            <span className="demo-who-line">Tableta junto a su cama</span>
-            <span className="demo-sees">Botones gigantes, voz y botón de urgencia</span>
-            <span className="demo-go">Abrir <span aria-hidden="true">→</span></span>
+            <span className="demo-name">{t('Modo Zulemom', "Zulemom's tablet")}</span>
+            <span className="demo-who-line">{t('Tableta junto a su cama', 'Tablet by her bed')}</span>
+            <span className="demo-sees">{t('Botones gigantes, voz y botón de urgencia', 'Giant buttons, voice and an emergency button')}</span>
+            <span className="demo-go">{t('Abrir', 'Open')} <span aria-hidden="true">→</span></span>
           </button>
         </li>
       </ul>
 
-      <p className="demo-credit">Aplicación desarrollada con mucho <span role="img" aria-label="amor">❤️</span> por Alejandro Mercado · mercadoalex[at]gmail.com</p>
+      <p className="demo-credit">
+        {t('Aplicación desarrollada con mucho', 'Built with lots of')} <span role="img" aria-label={t('amor', 'love')}>❤️</span> {t('por', 'by')} Alejandro Mercado · mercadoalex[at]gmail.com
+      </p>
     </main>
   );
 }
