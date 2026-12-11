@@ -175,16 +175,17 @@ main label input:not([type='checkbox']), main label select, .cfg input, .cfg tex
 @media (max-width: 34rem) { .role-text { display: none; } }
 
 /* ---------- Inicio de sesión ---------- */
-.auth-page { min-height: 100vh; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); background: var(--cream); }
-.auth-brand { display: flex; flex-direction: column; justify-content: center; gap: var(--sp-5); padding: var(--sp-8) clamp(1.5rem, 6vw, 5rem); background: var(--navy); color: var(--cream); border-right: 8px solid var(--coral); }
+/* Panel de marca en crema (como el logo); el lado del formulario en un crema más oscuro para separar las dos mitades. */
+.auth-page { min-height: 100vh; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); background: var(--surface-2); }
+.auth-brand { display: flex; flex-direction: column; justify-content: center; gap: var(--sp-5); padding: var(--sp-8) clamp(1.5rem, 6vw, 5rem); background: var(--cream); color: var(--navy); border-right: 8px solid var(--coral); }
 .auth-logo { width: min(100%, 300px); height: auto; }
-.auth-lead { margin: 0; font-size: var(--fs-2xl); font-weight: 700; line-height: 1.25; color: #fff; max-width: 22ch; }
+.auth-lead { margin: 0; font-size: var(--fs-2xl); font-weight: 700; line-height: 1.25; color: var(--navy); max-width: 22ch; }
 .auth-points { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-4); max-width: 30rem; }
 .auth-points li { display: flex; gap: var(--sp-3); align-items: flex-start; }
-.auth-points .icon { color: #f4a68e; margin-top: 0.1rem; }
-.auth-points strong { display: block; color: #fff; }
-.auth-points span { color: #e3dccf; font-size: var(--fs-md); line-height: 1.45; }
-.auth-credit { margin: var(--sp-5) 0 0; font-size: var(--fs-sm); color: #cfc6b8; }
+.auth-points .icon { color: var(--coral-ink); margin-top: 0.1rem; }
+.auth-points strong { display: block; color: var(--navy); }
+.auth-points span { color: var(--ink-2); font-size: var(--fs-md); line-height: 1.45; }
+.auth-credit { margin: var(--sp-5) 0 0; font-size: var(--fs-sm); color: var(--ink-2); }
 .auth-main { display: flex; align-items: center; justify-content: center; padding: var(--sp-6) var(--sp-4); }
 .auth-form-head { padding: var(--sp-6) var(--sp-6) 0; }
 .auth-form-head h1 { margin: 0 0 var(--sp-1); font-size: var(--fs-2xl); }
@@ -196,7 +197,7 @@ main label input:not([type='checkbox']), main label select, .cfg input, .cfg tex
   .auth-logo { width: 200px; }
   .auth-lead { font-size: var(--fs-xl); }
   .auth-points, .auth-credit { display: none; }
-  .auth-main { align-items: flex-start; }
+  .auth-main { align-items: flex-start; padding-top: 4.5rem; } /* espacio para ES · EN arriba, sin tapar el formulario */
 }
 /* Formulario de Amplify con la marca (variables de Amplify UI). */
 .auth-main [data-amplify-authenticator] {
