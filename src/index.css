@@ -236,3 +236,7 @@ h3 { font-size: 1.25rem; margin: 1.5rem 0 0.5rem; }
 .chart-data summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-weight: 700; }
 .chart-data table { border-collapse: collapse; width: 100%; font-size: 0.9rem; }
 .chart-data th, .chart-data td { border-bottom: 1px solid #e3dccf; padding: 0.25rem 0.5rem; text-align: left; }
+
+/* Inicio de sesión real (Authenticator de Amplify): logo arriba del formulario. */
+.auth-header { display: flex; justify-content: center; padding: 2rem 0 1rem; }
+.auth-header img { width: min(70vw, 260px); height: auto; }

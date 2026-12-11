@@ -1,5 +1,5 @@
 import { NavLink, Outlet } from 'react-router-dom';
-import { useRole } from '../lib/roles';
+import { ROLE_EMOJI, useRole } from '../lib/roles';
 import { useSession } from '../lib/session';
 import { elderName } from '../lib/types';
 import { useElder } from '../lib/useElder';
@@ -41,7 +41,12 @@ export default function Layout() {
           </ul>
         </nav>
         <div className="session">
-          {role && <span className="role">{roleLabel[role]}</span>}
+          {role && (
+            <span className="role">
+              {ROLE_EMOJI[role] && <span aria-hidden="true">{ROLE_EMOJI[role]} </span>}
+              {roleLabel[role]}
+            </span>
+          )}
           {displayName && <span className="email">Hola, {displayName}</span>}
           {signOut && (
             <button type="button" className="btn btn-secondary" onClick={signOut}>
