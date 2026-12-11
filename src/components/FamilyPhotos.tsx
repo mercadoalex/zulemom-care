@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { getClient } from '../lib/client';
 import { useT } from '../lib/i18n';
 import { myIdentity } from '../lib/identity';
-import { preparePhoto } from '../lib/photo';
+import { PhotoError, preparePhoto } from '../lib/photo';
 import { useSession } from '../lib/session';
 import { uploadUserFile } from '../lib/storage';
 import { elderName, membersOf, type ElderLite } from '../lib/types';
@@ -48,7 +48,7 @@ export default function FamilyPhotos({ elder, canEdit }: { elder: ElderLite; can
   function pick(f: File | undefined) {
     setStatus('');
     if (!f) return;
-    if (!f.type.startsWith('image/')) return setStatus(t('Ese archivo no es una foto.', 'That file is not a photo.'));
+    if (!f.type.startsWith('image/') && !/\.(heic|heif)$/i.test(f.name)) return setStatus(t('Ese archivo no es una foto.', 'That file is not a photo.'));
     setFile(f);
     setPreview(URL.createObjectURL(f));
   }
@@ -84,7 +84,17 @@ export default function FamilyPhotos({ elder, canEdit }: { elder: ElderLite; can
       setStatus(t(`Listo. ${who} la verá en su tableta.`, `Done. ${who} will see it on the tablet.`));
       void load();
     } catch (err) {
-      setStatus(`${t('No se pudo subir la foto', 'Could not upload the photo')}: ${err instanceof Error ? err.message : String(err)}`);
+      const code = err instanceof PhotoError ? err.code : null;
+      const msg =
+        code === 'unsupported-format'
+          ? t('Este navegador no puede leer ese formato (las fotos HEIC del iPhone solo se abren en Safari). Ábrala en Safari, o en el iPhone elija Ajustes › Cámara › Formatos › "Más compatible" para que se guarden como JPG.', "This browser can't read that format (iPhone HEIC photos only open in Safari). Use Safari, or on the iPhone choose Settings › Camera › Formats › \"Most Compatible\" to save them as JPG.")
+          : code === 'too-big'
+            ? t('La foto pesa más de 40 MB. Elija otra o recórtela.', 'The photo is larger than 40 MB. Pick another or crop it.')
+            : code === 'not-an-image'
+              ? t('Ese archivo no es una foto.', 'That file is not a photo.')
+              : `${t('No se pudo subir la foto', 'Could not upload the photo')}: ${err instanceof Error ? err.message : String(err)}`;
+      console.error('FamilyPhotos: no se pudo subir', err);
+      setStatus(msg);
     } finally {
       setBusy(false);
     }
@@ -107,12 +117,15 @@ export default function FamilyPhotos({ elder, canEdit }: { elder: ElderLite; can
         )}
       </p>
 
+      {!canEdit && (
+        <p className="cfg-hint">{t('Las fotos las sube la familia. Con esta cuenta solo se ven.', 'Photos are uploaded by family members. With this account you can only view them.')}</p>
+      )}
       {canEdit && (
         <form className="photo-add" onSubmit={save} aria-label={t('Subir una foto', 'Upload a photo')}>
           <label className="photo-drop">
             {preview ? <img src={preview} alt="" /> : <Icon name="image" size={40} />}
             <span>{file ? t('Cambiar la foto', 'Change photo') : t('Elegir una foto', 'Choose a photo')}</span>
-            <input ref={input} type="file" accept="image/*" onChange={(e) => pick(e.target.files?.[0])} />
+            <input ref={input} type="file" accept="image/*,.heic,.heif" onChange={(e) => pick(e.target.files?.[0])} />
           </label>
           <div className="photo-add-fields">
             <label>
