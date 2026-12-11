@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext } from 'react';
 
 /**
- * Idiomas de la interfaz: español (el de la casa) e inglés (para quien no habla español, p. ej. el jurado).
+ * Idiomas de la interfaz: español (el de la casa) e inglés (para quien no habla español, p. ej. quien evalúa el proyecto).
  * El idioma sale del navegador la primera vez y luego se recuerda. Los textos van en línea, en pares:
  * t('Hoy', 'Today'). Las etiquetas que vienen de la lógica compartida (amplify/functions/shared, en español porque
  * también las usan las Lambdas, los SMS y el correo) se traducen con l(), con el diccionario EN de abajo.
