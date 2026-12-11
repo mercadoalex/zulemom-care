@@ -153,15 +153,20 @@ def scan_region(region):
         token = r.get('NextToken')
         if not token:
             break
-    for name in names:
+    def table(name):
         t = (aws('dynamodb', 'describe-table', '--table-name', name, region=region) or {}).get('Table', {})
         mode = (t.get('BillingModeSummary') or {}).get('BillingMode', 'PROVISIONED')
         reads = metric_sum(region, 'AWS/DynamoDB', 'ConsumedReadCapacityUnits', {'TableName': name})
         writes = metric_sum(region, 'AWS/DynamoDB', 'ConsumedWriteCapacityUnits', {'TableName': name})
         tg = (aws('dynamodb', 'list-tags-of-resource', '--resource-arn', t.get('TableArn', ''), region=region) or {}).get('Tags') if t.get('TableArn') else None
         used = (reads or 0) + (writes or 0)
-        add('dynamodb', 'table', name, project(tg), f"{mode}, {t.get('ItemCount', 0)} ítems, {mb(t.get('TableSizeBytes'))}, creada hace {age_days(t.get('CreationDateTime'))} d, {int(used)} unidades usadas en {DAYS} d",
+        return ('dynamodb', 'table', name, project(tg), f"{mode}, {t.get('ItemCount', 0)} ítems, {mb(t.get('TableSizeBytes'))}, creada hace {age_days(t.get('CreationDateTime'))} d, {int(used)} unidades usadas en {DAYS} d",
             'SIN_USO' if used == 0 else 'OK')
+    if names:
+        print(f'  {region}: revisando {len(names)} tablas de DynamoDB...', flush=True)
+    with cf.ThreadPoolExecutor(max_workers=10) as ex:
+        for row in ex.map(table, names):
+            add(*row)
 
     # --- Lambda: invocaciones de los últimos 30 días
     fns, token = [], None
@@ -171,11 +176,14 @@ def scan_region(region):
         token = r.get('NextMarker') or r.get('NextToken')
         if not token:
             break
-    for f in fns:
+    def function(f):
         inv = metric_sum(region, 'AWS/Lambda', 'Invocations', {'FunctionName': f['FunctionName']})
         tg = (aws('lambda', 'list-tags', '--resource', f['FunctionArn'], region=region) or {}).get('Tags')
-        add('lambda', 'function', f['FunctionName'], project(tg), f"{f.get('Runtime', 'contenedor')}, modificada hace {age_days(f.get('LastModified'))} d, {int(inv or 0)} invocaciones en {DAYS} d",
+        return ('lambda', 'function', f['FunctionName'], project(tg), f"{f.get('Runtime', 'contenedor')}, modificada hace {age_days(f.get('LastModified'))} d, {int(inv or 0)} invocaciones en {DAYS} d",
             'SIN_USO' if not inv else 'OK')
+    with cf.ThreadPoolExecutor(max_workers=10) as ex:
+        for row in ex.map(function, fns):
+            add(*row)
 
     # --- Logs: tamaño y vencimiento
     groups, token = [], None
