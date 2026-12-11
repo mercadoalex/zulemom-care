@@ -5,6 +5,7 @@ import { elderDisplayName } from '../shared/elder';
 import { ESCALATE_MIN, escalationAction, escalationReason, joinNames } from '../shared/dose-confirm';
 import { hhmmMx, minutesOf, mxDayBounds, mxLocalToUtc, mxNow } from '../shared/time';
 import { spokenTime } from '../shared/tv';
+import { postureAlert, repositionHours, type BedCareIn } from '../shared/bedcare';
 
 export type DataClient = ReturnType<typeof generateClient<Schema>>;
 
@@ -27,13 +28,54 @@ type Dose = {
  * 2. A los 30 min sin confirmar avisa a la familia (una alerta); a los 60 min marca MISSED (sin repetir la alerta).
  * Las horas se interpretan SIEMPRE en America/Mexico_City (shared/time.ts); la comparación de instantes es en UTC.
  */
-export async function runCheckDoses(client: DataClient, now: Date = new Date()): Promise<{ created: number; missed: number; escalated: number }> {
+export async function runCheckDoses(client: DataClient, now: Date = new Date()): Promise<{ created: number; missed: number; escalated: number; posture: number }> {
   const { ymd } = mxNow(now);
   console.log(`check-doses: ${now.toISOString()} (día local ${ymd})`);
   const created = await generateTodaysDoses(client, ymd);
   const { missed, escalated } = await markMissed(client, now);
-  console.log(`check-doses: ${created} dosis creadas, ${escalated} alertas, ${missed} marcadas MISSED`);
-  return { created, missed, escalated };
+  const posture = await checkPosture(client, now);
+  console.log(`check-doses: ${created} dosis creadas, ${escalated} alertas, ${missed} marcadas MISSED, ${posture} avisos de postura`);
+  return { created, missed, escalated, posture };
+}
+
+/**
+ * 3. Cambio de postura atrasado (shared/bedcare.ts postureAlert): una alerta DECISION por atraso. Si ya hay una
+ * alerta de postura creada después del último cambio, no se repite. Va en esta Lambda (cada 15 min) para no
+ * agregar otra programación.
+ */
+async function checkPosture(client: DataClient, now: Date): Promise<number> {
+  let alerts = 0;
+  let nextToken: string | null | undefined;
+  do {
+    const page = must(await client.models.Elder.list({ nextToken }), 'Elder.list');
+    nextToken = page.nextToken;
+    for (const elder of page.data) {
+      const since = new Date(now.getTime() - 24 * 3_600_000).toISOString();
+      const { data: events } = must(
+        await client.models.BedCareEvent.listBedCareEventByElderIdAndDoneAt({ elderId: elder.id, doneAt: { ge: since } }, { filter: { kind: { eq: 'POSTURA' } } }),
+        'BedCareEvent by elder',
+      );
+      const alert = postureAlert(elderDisplayName(elder), events as BedCareIn[], now, repositionHours(elder));
+      if (!alert) continue;
+      const { data: already } = must(
+        await client.models.Alert.listAlertByElderId({ elderId: elder.id }, { filter: { createdAt: { ge: alert.since }, reason: { contains: 'sin cambio de postura' } } }),
+        'Alert by elder',
+      );
+      if (already.length) continue;
+      const { errors } = await client.models.Alert.create({
+        careCircleId: elder.careCircleId,
+        elderId: elder.id,
+        severity: alert.severity,
+        reason: alert.reason,
+        resolved: false,
+        familyMembers: elder.familyMembers,
+        caregiverMembers: elder.caregiverMembers,
+      });
+      if (errors?.length) console.error('No se pudo crear la alerta de postura', errors[0].message);
+      else alerts++;
+    }
+  } while (nextToken);
+  return alerts;
 }
 
 async function generateTodaysDoses(client: DataClient, ymd: string): Promise<number> {

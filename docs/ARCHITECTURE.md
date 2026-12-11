@@ -19,7 +19,7 @@ flowchart LR
   C --> W
   F --> W
 
-  W -->|AppSync, JWT Cognito| D[("Data: DynamoDB<br/>CareCircle, Elder, Medication,<br/>DoseEvent, CareLog, Alert,<br/>DailySummary, AlexaLink,<br/>FamilyVoice, ListeningSession,<br/>BookSuggestion, BookProgress,<br/>TvRoutine,<br/>PhoneContact, CallLog")]
+  W -->|AppSync, JWT Cognito| D[("Data: DynamoDB<br/>CareCircle, Elder, Medication,<br/>DoseEvent, CareLog, VitalReading,<br/>BedCareEvent, Alert,<br/>DailySummary, AlexaLink,<br/>FamilyVoice, ListeningSession,<br/>BookSuggestion, BookProgress,<br/>TvRoutine,<br/>PhoneContact, CallLog")]
   W -->|mutation voiceBrain| VB["Lambda voice-brain<br/>cerebro compartido"]
   W -->|query speak| SP["Lambda speak"]
   W -->|mutation parsePrescription| PP["Lambda parse-prescription"]
@@ -84,6 +84,8 @@ Solución elegida: cada registro lleva dos listas de identidades de Cognito (`su
 |---|---|
 | DoseEvent | create, read, update |
 | CareLog | create, read |
+| VitalReading | create, read |
+| BedCareEvent | create, read |
 | Alert | create, read |
 | PhoneContact, CallLog, TvRoutine | read |
 | FamilyVoice | read, update (hoy sin limitar a playCount) |
@@ -121,7 +123,7 @@ Decisión: **autorización a nivel de campo (field-level)** de Amplify Data, no 
 | Campos operativos de `DoseEvent`: `status`, `recordedBy`, `note` | todo | leer, crear y actualizar |
 | `FamilyVoice`: `playCount`, `lastPlayedAt` | todo | leer y actualizar |
 | `FamilyVoice`: resto (`title`, `s3Key`, `recordedByName`, `message`, ids...) | todo | solo leer |
-| `CareLog`, `Alert`, `ListeningSession` | todo | crear y leer (nunca actualizar ni borrar) |
+| `CareLog`, `VitalReading`, `BedCareEvent`, `Alert`, `ListeningSession` | todo | crear y leer (nunca actualizar ni borrar) |
 | Resto de modelos | todo | solo leer |
 
 Otras correcciones de la misma revisión:
@@ -220,3 +222,46 @@ Regla: **se guarda en UTC y se calcula y muestra en `America/Mexico_City`.** El 
 | Sandbox real | `scripts/smoke-sandbox.sh` | Usuarios, autorización por campo, IAM de las Lambdas, Polly, Bedrock |
 
 Las funciones `check-doses` y `voice-brain` tienen la lógica en `logic.ts` (recibe el cliente de Data por parámetro) y el arranque en `handler.ts`, para poder probarlas sin AWS.
+
+## Signos vitales (presión, pulso y peso)
+
+- Modelo `VitalReading` (índice `elderId` + `measuredAt`). La cuidadora crea y lee; nunca actualiza ni borra, igual que `CareLog`.
+- Lógica pura en `amplify/functions/shared/vitals.ts`: límites, clasificación, validación de captura, tendencia del peso y texto de la alerta. Pruebas en `scripts/vitals-tests.ts`.
+- Límites por persona en `Elder.bpHighSystolic`, `bpHighDiastolic`, `bpLowSystolic`, `bpLowDiastolic` (los indica su médico; vacío = 140/90 y 90/60). Siempre urgente: >= 180 o >= 120 de diastólica, o < 80 de sistólica. Objetivo general de la guía AHA/ACC 2025: < 130/80, con metas individuales en personas mayores frágiles.
+- Una lectura fuera de rango crea una `Alert` (DECISION o URGENT) desde `/hoy`. El SMS usa el tipo `PRESION` o `PESO` de `shared/sms-alert.ts` ("presion arterial muy alta 186/96").
+- Peso: aviso si baja 5 % o más en ~30 días o sube 2 kg o más en una semana.
+- `/hoy` marca la presión del día como pendiente hasta las 12:00 (CDMX) y como olvidada (rojo) después. El reporte diario incluye la sección "Presión y peso" y dice si no se tomó.
+- La app no diagnostica: compara con los límites y avisa.
+
+## Cuidados en cama y compañía
+
+- Modelo `BedCareEvent` (índice `elderId` + `doneAt`), con `kind` = `POSTURA | PIEL | MOVILIZACION | COMPANIA`. La cuidadora crea y lee.
+- Lógica pura en `amplify/functions/shared/bedcare.ts`; pruebas en `scripts/bedcare-tests.ts`.
+- **Postura:** rotación lado derecho → boca arriba → lado izquierdo, cada `Elder.repositionHours` (2 o 3; vacío = 2), de 7:00 a 22:00 CDMX.
+  - En `/hoy`: "toca" (ámbar) a la hora y "atrasado" (rojo) a los 30 min.
+  - `check-doses` (cada 15 min, sin Lambda nueva) crea **una** alerta DECISION por atraso cuando pasan 60 min. No la repite hasta el siguiente cambio, y no avisa si nadie registró postura en 24 h.
+- **Piel y cama** (diario): zonas de apoyo, crema, sábanas secas y sin arrugas. "Enrojecida que no se quita al presionar" o "herida" crea una alerta DECISION.
+- **Movilización** (diario): partes movilizadas. Los ejercicios los indica su médico o fisioterapeuta.
+- **Comer incorporada:** recordatorio fijo en `/hoy` y en el registro de comida (45° o más; seguir así 30 min).
+- **Compañía:** actividades que anota la cuidadora, más las llamadas contestadas y los minutos escuchados del día.
+- Lo diario sin registrar pasa a rojo a las 18:00. El reporte diario incluye "Cuidados en cama" y "Compañía".
+
+## Análisis de hábitos (`/analisis`)
+
+- `CareLog.type` suma `SLEEP | BOWEL | URINE | SIGN` con los campos `sleepHours`, `sleepQuality`, `bowelType` (Bristol), `blood`, `strain`, `urine` y `sign`. Las opciones y avisos están en `shared/quicklog.ts` (`logAlert`, `logAdvice`).
+- `shared/insights.ts`: `daySeries` (una fila por día para las gráficas) e `insights` (observaciones por reglas, ordenadas rojo → ámbar → verde). Es puro y no tiene IA.
+- Gráficas: `src/components/Chart.tsx`, SVG sin dependencias (líneas y barras). Se dibujan al ancho real con `ResizeObserver` para que el texto no se encoja en el celular. Incluyen la tabla de datos en `<details>`.
+- Reglas, umbrales y fuentes: `docs/ANALISIS.md`.
+
+## Separar y borrar el proyecto
+
+- **Etiqueta:** todo recurso de las pilas lleva `project=zulemom-care` (`amplify/backend.ts`). Así se ve en Tag Editor y en Cost Explorer (activar la etiqueta en Billing → Cost allocation tags).
+- **Nada se retiene:** tablas, Cognito y buckets tienen `DeletionPolicy: Delete`, y los buckets se vacían solos. Ningún recurso tiene protección contra borrado.
+- **Logs:** cada Lambda declara `logging: { retention: '1 month' }`, que crea su log group dentro de la pila. Sin eso, Lambda lo crea por fuera, sin vencimiento, y queda huérfano al borrar.
+- **Borrar:**
+  - Una rama desplegada se borra desde la consola de Amplify (la app o la rama).
+  - Un sandbox se borra con `npx ampx sandbox delete`.
+  - Después, `scripts/aws-leftovers.sh` (solo lectura) lista lo que haya quedado con la etiqueta o con nombres del proyecto.
+- **Auditoría de etiquetas (después de desplegar):** `python3 scripts/aws_tag_audit.py --app-id <id>` revisa cada recurso de las pilas (incluidas las anidadas) más la app de Amplify, el remitente de SES y el Sender ID de SMS. Con `--apply` agrega la etiqueta a lo que falte. Las tablas de DynamoDB reciben la etiqueta del administrador de tablas de Amplify, que copia las etiquetas de su Lambda.
+- **Inventario de toda la cuenta:** `python3 scripts/aws_account_inventory.py` (solo lectura, todas las regiones) marca huérfanos, pilas rotas, recursos sin uso en 30 días y los que cobran fijo, y suma el costo por servicio y región.
+- **Queda fuera de las pilas (se borra a mano si ya no se usa):** remitente de SES, Sender ID y números verificados de SMS, acceso a modelos de Bedrock, la skill de Alexa y el bootstrap de CDK (compartido por todos los proyectos de la cuenta).

@@ -14,6 +14,7 @@ import AppRoutes from '../AppRoutes';
 import { setClientOverride } from '../lib/client';
 import { phoneEnabled, phoneMock } from '../lib/phone';
 import { SessionContext } from '../lib/session';
+import { ROLE_EMOJI } from '../lib/roles';
 import { setUploadOverride } from '../lib/storage';
 import alejandro1 from './audio/alejandro-1.mp3';
 import sofi1 from './audio/sofi-1.mp3';
@@ -55,7 +56,7 @@ const store = createMemoryModels({
   initial: usable?.tables,
   onChange: (tables) => {
     window.clearTimeout(saveTimer);
-    saveTimer = window.setTimeout(() => localStorage.setItem(STATE_KEY, JSON.stringify({ version: 1, tables })), 150);
+    saveTimer = window.setTimeout(() => localStorage.setItem(STATE_KEY, JSON.stringify({ version: 2, tables })), 150);
   },
 });
 
@@ -107,7 +108,9 @@ function DemoBanner({ current, onSwitch }: { current: DemoUserKey; onSwitch: () 
     <div className="demo-banner" role="region" aria-label="Modo demo">
       <p>
         <strong>MODO DEMO</strong> <span>Datos de ejemplo guardados en este navegador. Sin AWS.</span>{' '}
-        <span className="demo-who">Usted es: {user.displayName} ({user.role === 'FAMILY' ? 'familia' : 'cuidadora'})</span>
+        <span className="demo-who">
+          Usted es: <span aria-hidden="true">{ROLE_EMOJI[user.role]} </span>{user.displayName} ({user.role === 'FAMILY' ? 'familia' : 'cuidadora'})
+        </span>
       </p>
       <div className="demo-actions">
         {phoneEnabled && phoneMock && (
@@ -126,25 +129,49 @@ function DemoBanner({ current, onSwitch }: { current: DemoUserKey; onSwitch: () 
   );
 }
 
-function RolePicker({ onPick }: { onPick: (r: DemoUserKey) => void }) {
+const PEOPLE: { key: DemoUserKey; face: string; who: string; sees: string }[] = [
+  { key: 'ALEJANDRO', face: '👨🏻', who: 'Hijo, vive lejos', sees: 'Alertas, análisis y configuración' },
+  { key: 'GABY', face: '👩🏻', who: 'Hija', sees: 'Alertas, voces y libros' },
+  { key: 'PACO', face: '👨🏽', who: 'Hijo', sees: 'Alertas y medicinas' },
+];
+
+function RolePicker({ onPick, onTablet }: { onPick: (r: DemoUserKey) => void; onTablet: () => void }) {
+  const card = (key: DemoUserKey, face: string, who: string, sees: string) => (
+    <li key={key}>
+      <button type="button" className="demo-card" onClick={() => onPick(key)}>
+        <span className="demo-face" aria-hidden="true">{face}</span>
+        <span className="demo-name">{DEMO_USERS[key].displayName}</span>
+        <span className="demo-who-line">{who}</span>
+        <span className="demo-sees">{sees}</span>
+        <span className="demo-go">Entrar <span aria-hidden="true">→</span></span>
+      </button>
+    </li>
+  );
   return (
     <main className="demo-picker" aria-labelledby="t-demo">
-      <p className="demo-pill">MODO DEMO</p>
-      <h1 id="t-demo">zulemom-care</h1>
-      <p>Pruebe la app con datos de ejemplo. Nada se envía a internet.</p>
-      <button type="button" className="demo-choice" onClick={() => onPick('ALEJANDRO')}>
-        Entrar como Alejandro (familia)
-      </button>
-      <button type="button" className="demo-choice" onClick={() => onPick('GABY')}>
-        Entrar como Gaby (familia)
-      </button>
-      <button type="button" className="demo-choice" onClick={() => onPick('PACO')}>
-        Entrar como Paco (familia)
-      </button>
-      <button type="button" className="demo-choice" onClick={() => onPick('ROSA')}>
-        Entrar como Rosa (cuidadora)
-      </button>
-      <p className="help">La familia (Alejandro, Gaby y Paco) ve alertas, configuración y administra medicinas. Rosa registra tomas y cuidados.</p>
+      <img className="demo-logo" src="/logo.svg" alt="" />
+      <h1 id="t-demo" className="sr-only">Zulemom Care</h1>
+      <p className="demo-tagline">Cuidar juntos a quien nos cuidó, aunque estemos lejos.</p>
+      <p className="demo-pill">MODO DEMO · datos de ejemplo, nada sale de este navegador</p>
+
+      <h2 className="demo-group"><span aria-hidden="true">{ROLE_EMOJI.FAMILY}</span> Familia</h2>
+      <ul className="demo-cards">{PEOPLE.map((p) => card(p.key, p.face, p.who, p.sees))}</ul>
+
+      <h2 className="demo-group"><span aria-hidden="true">{ROLE_EMOJI.CAREGIVER}</span> Cuidadora</h2>
+      <ul className="demo-cards">
+        {card('ROSA', '👩‍⚕️', 'Cuida a Zulemom en casa', 'Tomas, presión, postura y registro del día')}
+        <li>
+          <button type="button" className="demo-card demo-card-tablet" onClick={onTablet}>
+            <span className="demo-face" aria-hidden="true">👵🏻</span>
+            <span className="demo-name">Modo Zulemom</span>
+            <span className="demo-who-line">Tableta junto a su cama</span>
+            <span className="demo-sees">Botones gigantes, voz y botón de urgencia</span>
+            <span className="demo-go">Abrir <span aria-hidden="true">→</span></span>
+          </button>
+        </li>
+      </ul>
+
+      <p className="demo-credit">Aplicación desarrollada por Alejandro Mercado</p>
     </main>
   );
 }
@@ -179,7 +206,7 @@ export default function DemoRoot() {
  */
 function DemoScreens({ current, pick }: { current: DemoUserKey | undefined; pick: (r: DemoUserKey | undefined) => void }) {
   const navigate = useNavigate();
-  if (!current) return <RolePicker onPick={(r) => { pick(r); navigate('/hoy'); }} />;
+  if (!current) return <RolePicker onPick={(r) => { pick(r); navigate('/hoy'); }} onTablet={() => { pick('ROSA'); navigate('/zulemom'); }} />;
   const user = DEMO_USERS[current];
   return (
     // key: remount the screens when the persona changes, so they reload with the new identity.

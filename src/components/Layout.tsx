@@ -1,5 +1,5 @@
 import { NavLink, Outlet } from 'react-router-dom';
-import { useRole } from '../lib/roles';
+import { ROLE_EMOJI, useRole } from '../lib/roles';
 import { useSession } from '../lib/session';
 import { elderName } from '../lib/types';
 import { useElder } from '../lib/useElder';
@@ -16,6 +16,7 @@ export default function Layout() {
     { to: '/hoy', label: 'Hoy' },
     { to: '/familia', label: 'Familia' },
     { to: '/medicinas', label: 'Medicinas' },
+    { to: '/analisis', label: 'Análisis' },
     { to: '/zulemom', label: tabletMode },
   ];
   return (
@@ -24,7 +25,10 @@ export default function Layout() {
         Saltar al contenido
       </a>
       <header className="app-header">
-        <p className="brand">zulemom-care</p>
+        <p className="brand">
+          <img className="app-logo" src="/logo-mark.svg" alt="" />
+          Zulemom Care
+        </p>
         <nav aria-label="Principal">
           <ul>
             {links.map((l) => (
@@ -37,7 +41,12 @@ export default function Layout() {
           </ul>
         </nav>
         <div className="session">
-          {role && <span className="role">{roleLabel[role]}</span>}
+          {role && (
+            <span className="role">
+              {ROLE_EMOJI[role] && <span aria-hidden="true">{ROLE_EMOJI[role]} </span>}
+              {roleLabel[role]}
+            </span>
+          )}
           {displayName && <span className="email">Hola, {displayName}</span>}
           {signOut && (
             <button type="button" className="btn btn-secondary" onClick={signOut}>
@@ -49,6 +58,18 @@ export default function Layout() {
       <main id="contenido" tabIndex={-1}>
         <Outlet />
       </main>
+      <footer className="app-footer">
+        <div>
+          <p className="credit">Zulemom Care · Aplicación desarrollada por Alejandro Mercado</p>
+          <p>Hecha para:</p>
+          <ul>
+            <li>Cuidadores familiares que atienden a un padre, madre, cónyuge o ser querido en el hogar</li>
+            <li>Familiares que viven lejos y no siempre pueden estar presentes en persona</li>
+            <li>Hermanos adultos que coordinan entre sí las responsabilidades de cuidado</li>
+            <li>Cónyuges y parejas que gestionan la salud de un ser querido en el día a día</li>
+          </ul>
+        </div>
+      </footer>
     </>
   );
 }

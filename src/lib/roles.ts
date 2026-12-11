@@ -23,3 +23,6 @@ export function useRole(): Role | undefined {
   }, [fixed]);
   return fixed ?? role;
 }
+
+/** Emoji por rol: decorativo (aria-hidden); el rol siempre va también en texto. */
+export const ROLE_EMOJI = { FAMILY: '👨‍👩‍👧', CAREGIVER: '👩‍⚕️', NONE: '' } as const;

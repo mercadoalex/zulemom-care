@@ -9,6 +9,9 @@ import { composeReport, runDailyReport } from '../amplify/functions/daily-report
 import { mxNow } from '../amplify/functions/shared/time';
 import { findDoseToAsk } from '../amplify/functions/shared/dose-ask';
 import { snoozeLabel } from '../amplify/functions/shared/dose-confirm';
+import { bpLimits, bpToday, vitalsAlert } from '../amplify/functions/shared/vitals';
+import { postureStatus, skinAlert } from '../amplify/functions/shared/bedcare';
+import { insights } from '../amplify/functions/shared/insights';
 
 let pass = 0, fail = 0;
 const check = (name: string, ok: boolean, detail = '') => { ok ? pass++ : fail++; console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${detail ? `: ${detail}` : ''}`); };
@@ -82,6 +85,41 @@ who = 'ALEJANDRO';
 const search = await client.queries.searchFreeBooks({ query: 'platero' });
 const add = await client.mutations.addFreeBook({ elderId: elder.id, librivoxId: '9920' });
 check('searchFreeBooks and addFreeBook use the bundled LibriVox catalog', (search.data as unknown as unknown[]).length === 1 && !add.errors && store.rows('BookProgress').length === 2);
+// Presión y peso: 35 días sembrados, la de hoy falta; una lectura muy alta avisa a la familia por SMS.
+const vit = store.rows('VitalReading');
+const todayYmd = mxNow(now).ymd;
+check('Seed: 35 days of blood pressure (none today) and 5 weekly weights by Rosa', vit.length === 35 && vit.filter((v) => v.weightKg != null).length === 5 && !vit.some((v) => mxNow(new Date(v.measuredAt as string)).ymd === todayYmd) && vit.every((v) => v.recordedBy === String(members.find((m) => m.displayName === 'Rosa')!.id)));
+check('Seed: /hoy shows today\'s blood pressure as pending or missed', bpToday(vit as never, now).state !== 'DONE');
+who = 'ROSA';
+const reading = { measuredAt: new Date().toISOString(), systolic: 186, diastolic: 96, pulse: 88 };
+const vr = await client.models.VitalReading.create({ careCircleId: String(elder.careCircleId), elderId: String(elder.id), familyMembers: elder.familyMembers as string[], caregiverMembers: elder.caregiverMembers as string[], ...reading });
+const va = vitalsAlert('Zulemom', reading, bpLimits(elder as never), vit as never);
+await client.models.Alert.create({ careCircleId: String(elder.careCircleId), elderId: String(elder.id), familyMembers: elder.familyMembers as string[], caregiverMembers: elder.caregiverMembers as string[], severity: va!.severity, reason: va!.reason, resolved: false });
+await new Promise((r) => setTimeout(r, 200));
+const bpSms = store.rows('NotificationLog').filter((l) => l.channel === 'SMS' && /presion arterial muy alta 186\/96/.test(String(l.text)));
+check('Demo: Rosa records 186/96 -> URGENT alert -> simulated SMS "presion arterial muy alta 186/96" to Alejandro and Gaby', !vr.errors && va?.severity === 'URGENT' && bpSms.filter((l) => l.status === 'SIMULATED').map((l) => l.memberName).sort().join() === 'Alejandro,Gaby', JSON.stringify(bpSms.map((l) => [l.memberName, l.status, l.text])));
+check('Demo: today\'s blood pressure now counts as done', bpToday(store.rows('VitalReading') as never, new Date()).state === 'DONE');
+
+// Cuidados en cama: postura al día (último cambio hace 80 min), piel bien, compañía; check-doses no avisa.
+const care = store.rows('BedCareEvent');
+const postureNow = postureStatus(care as never, new Date(), 2);
+check('Seed: bed care today (skin OK, 2 company activities) and posture never overdue, so check-doses creates no posture alert',
+  care.filter((x) => x.kind === 'PIEL' && x.skinFinding === 'BIEN').length === 1 && care.filter((x) => x.kind === 'COMPANIA').length === 2 &&
+  (postureNow.state === 'AL_DIA' || postureNow.state === 'SIN_REGISTRO' || postureNow.state === 'NOCHE') && !store.rows('Alert').some((x) => /sin cambio de postura/.test(String(x.reason))), postureNow.state);
+const skinRow = { kind: 'PIEL' as const, doneAt: new Date().toISOString(), areas: ['TALONES'], skinFinding: 'ENROJECIDA' };
+await client.models.BedCareEvent.create({ careCircleId: String(elder.careCircleId), elderId: String(elder.id), familyMembers: elder.familyMembers as string[], caregiverMembers: elder.caregiverMembers as string[], ...skinRow });
+const sa = skinAlert('Zulemom', skinRow);
+await client.models.Alert.create({ careCircleId: String(elder.careCircleId), elderId: String(elder.id), familyMembers: elder.familyMembers as string[], caregiverMembers: elder.caregiverMembers as string[], severity: sa!.severity, reason: sa!.reason, resolved: false });
+await new Promise((r) => setTimeout(r, 200));
+const skinSms = store.rows('NotificationLog').filter((l) => l.channel === 'SMS' && /piel enrojecida, revisar/.test(String(l.text)));
+check('Demo: reddened skin on the heels -> DECISION alert -> SMS "piel enrojecida, revisar" (Gaby may be in quiet hours)', skinSms.some((l) => l.memberName === 'Alejandro' && l.status === 'SIMULATED'), JSON.stringify(skinSms.map((l) => [l.memberName, l.status, l.text])));
+
+// Análisis (/analisis) sobre los 30 días sembrados.
+const found = insights({ logs: store.rows('CareLog') as never, vitals: store.rows('VitalReading') as never, bedcare: store.rows('BedCareEvent') as never, limits: bpLimits(elder as never), repositionHours: 2, days: 14, now });
+const got = found.map((i) => `${i.id}:${i.tone}`);
+check('Demo analysis: 3 days without a bowel movement, red blood, signs that may relate to anemia, low fluids, poor eating, sad days, posture gaps; blood pressure mostly in range',
+  ['sin-evacuar:red', 'sangre-roja:red', 'anemia:red', 'liquidos:red', 'comida:yellow', 'animo:yellow', 'postura:yellow'].every((x) => got.includes(x)) && found[0].tone === 'red', got.join(', '));
+
 const json = JSON.stringify(store.snapshot());
 check('The whole state serializes for localStorage', JSON.parse(json).Elder.length === 1, `${(json.length / 1024).toFixed(1)} KB`);
 console.log(`\n${pass} PASS, ${fail} FAIL`);

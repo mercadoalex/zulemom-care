@@ -6,6 +6,8 @@ import { defineFunction } from '@aws-amplify/backend';
  * y directamente desde alexa-handler.
  */
 export const voiceBrain = defineFunction({
+  // Log group dentro de la pila (se borra con ella, sin huérfanos) y con vencimiento: ver docs/ARCHITECTURE.md.
+  logging: { retention: '1 month' },
   name: 'voice-brain',
   entry: './handler.ts',
   timeoutSeconds: 30,

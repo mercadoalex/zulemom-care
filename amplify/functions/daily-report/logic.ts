@@ -4,8 +4,9 @@ import { listAll, writeLog, type DataClient } from '../shared/notify-log';
 import { aiEvents, buildReport, fallbackSummary, type DayReport, type ReportInput } from '../shared/report';
 import { renderEmail, type EmailContent } from '../shared/report-email';
 import { mxDayBounds, mxNow } from '../shared/time';
+import type { BpConfig } from '../shared/vitals';
 
-type ElderRow = { id: string; name: string; displayName?: string | null; careCircleId: string; familyMembers?: (string | null)[] | null };
+type ElderRow = { id: string; name: string; displayName?: string | null; careCircleId: string; familyMembers?: (string | null)[] | null } & BpConfig;
 
 export type EmailMessage = EmailContent & { to: string };
 export type DailyReportDeps = {
@@ -26,7 +27,9 @@ export type DailyReportResult = { elders: number; emailsSent: number; emailsFail
 export async function gatherReportInput(client: DataClient, elder: ElderRow, ymd: string): Promise<ReportInput> {
   const { start, end } = mxDayBounds(ymd);
   const between = { between: [start.toISOString(), end.toISOString()] as [string, string] };
-  const [members, meds, contacts, doses, logs, alerts, listening, calls, tv] = await Promise.all([
+  // Peso: ~45 días hacia atrás para la tendencia de un mes (shared/vitals.ts weightTrend).
+  const vitalsSince = new Date(start.getTime() - 45 * 86_400_000).toISOString();
+  const [members, meds, contacts, doses, logs, alerts, listening, calls, tv, vitals, bedcare] = await Promise.all([
     listAll((nextToken) => client.models.CareMember.listCareMemberByCareCircleId({ careCircleId: elder.careCircleId }, { nextToken }), 'CareMember'),
     listAll((nextToken) => client.models.Medication.listMedicationByElderId({ elderId: elder.id }, { nextToken }), 'Medication'),
     listAll((nextToken) => client.models.PhoneContact.listPhoneContactByElderId({ elderId: elder.id }, { nextToken }), 'PhoneContact'),
@@ -36,6 +39,8 @@ export async function gatherReportInput(client: DataClient, elder: ElderRow, ymd
     listAll((nextToken) => client.models.ListeningSession.listListeningSessionByElderIdAndStartedAt({ elderId: elder.id, startedAt: between }, { nextToken }), 'ListeningSession'),
     listAll((nextToken) => client.models.CallLog.listCallLogByElderIdAndStartedAt({ elderId: elder.id, startedAt: between }, { nextToken }), 'CallLog'),
     listAll((nextToken) => client.models.TvRoutine.listTvRoutineByElderId({ elderId: elder.id }, { nextToken }), 'TvRoutine'),
+    listAll((nextToken) => client.models.VitalReading.listVitalReadingByElderIdAndMeasuredAt({ elderId: elder.id, measuredAt: { between: [vitalsSince, end.toISOString()] } }, { nextToken }), 'VitalReading'),
+    listAll((nextToken) => client.models.BedCareEvent.listBedCareEventByElderIdAndDoneAt({ elderId: elder.id, doneAt: between }, { nextToken }), 'BedCareEvent'),
   ]);
   return {
     elder,
@@ -49,6 +54,11 @@ export async function gatherReportInput(client: DataClient, elder: ElderRow, ymd
     listening: listening as ReportInput['listening'],
     calls: calls as ReportInput['calls'],
     tvRoutines: tv as ReportInput['tvRoutines'],
+    vitals: vitals as ReportInput['vitals'],
+    bpConfig: elder,
+    bedcare: bedcare as ReportInput['bedcare'],
+    // Los huecos de postura se cuentan hasta ahora (el correo sale a las 20:00, antes del fin del día).
+    now: new Date(),
   };
 }
 

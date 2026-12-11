@@ -14,10 +14,10 @@ AWS Amplify Gen 2 (us-east-1):
 
 - **Frontend**: React + Vite + TypeScript, Amplify UI (`Authenticator`), Amplify Hosting.
 - **Auth**: Cognito con email, grupos `FAMILY` y `CAREGIVER`.
-- **Data**: AppSync + DynamoDB. Modelos: CareCircle, Elder, Medication, DoseEvent, CareLog, Alert, DailySummary, AlexaLink, FamilyVoice, ListeningSession, BookSuggestion, BookProgress, TvRoutine, PhoneContact, CallLog.
+- **Data**: AppSync + DynamoDB. Modelos: CareCircle, Elder, Medication, DoseEvent, CareLog, VitalReading, BedCareEvent, Alert, DailySummary, AlexaLink, FamilyVoice, ListeningSession, BookSuggestion, BookProgress, TvRoutine, PhoneContact, CallLog.
 - **Storage**: S3, `prescriptions/{entity_id}/*` y `family-voices/{entity_id}/*` (MP3).
 - **Funciones**: `check-doses` (cada 15 min), `parse-prescription` (Bedrock Nova), `voice-brain` (cerebro de voz), `speak` (Polly), `alexa-handler` (con AudioPlayer), `media-url`, `free-books` (LibriVox), `phone-bridge` y `phone-authorizer` (telefonía).
-- **IA**: AI Kit `dailySummary` (Bedrock Claude) y Nova.
+- **IA**: Bedrock Nova Lite (resumen del correo diario, recetas) y AI Kit `dailySummary` (Claude Haiku 4.5).
 
 Diagrama y modelo de autorización: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Skill de Alexa: [docs/ALEXA.md](docs/ALEXA.md). Entretenimiento: [docs/ENTERTAINMENT.md](docs/ENTERTAINMENT.md). Telefonía: [docs/TELEPHONY.md](docs/TELEPHONY.md). Tele: [docs/TV.md](docs/TV.md). Prueba del Amplify skill: [docs/AGENT_TOOLKIT_PROOF.md](docs/AGENT_TOOLKIT_PROOF.md).
 
@@ -25,10 +25,11 @@ Diagrama y modelo de autorización: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 
 | Ruta | Para quién | Qué es |
 |---|---|---|
-| `/hoy` | Ambos roles (pantalla de inicio tras iniciar sesión) | Botones grandes, alto contraste, fecha del día en hora de CDMX |
+| `/hoy` | Ambos roles (pantalla de inicio tras iniciar sesión) | Tomas, cuidados en cama (postura, piel, movilización), presión y peso, compañía, registro rápido (comida, líquidos, sueño, baño, señales) |
 | `/familia` | Familia | Voces de la familia, estante de libros, libros libres, minutos escuchados, vinculación de Alexa |
 | `/medicinas` | Familia | Medicinas y recetas |
-| `/zulemom` | Zulemom (tableta) | Botones gigantes "Hablar" y "Escuchar a mi familia" |
+| `/analisis` | Ambos roles | Análisis de hábitos con gráficas SVG y observaciones por reglas (no es diagnóstico; ver `docs/ANALISIS.md`) |
+| `/zulemom` | Zulemom (tableta) | Botones gigantes "Hablar" y "Escuchar a mi familia", y el botón rojo URGENCIA |
 
 ## Requisitos
 
@@ -110,7 +111,7 @@ Bedrock y Polly no tienen free tier equivalente a los demás servicios: ponles u
 
 1. Instalar el Amplify skill en el AWS Agent Toolkit y capturar la prueba (ver `docs/AGENT_TOOLKIT_PROOF.md`).
 2. Credenciales AWS y región `us-east-1`; en una cuenta nueva, bootstrap de CDK desde la consola de Amplify.
-3. Bedrock > **Model access / Model catalog**: probar Nova Lite y Claude 3.5 Haiku (o el modelo que elijas) una vez en el playground. Algunos Claude piden un formulario de uso.
+3. Bedrock > **Model catalog** (us-east-1): probar **Nova Lite** y **Claude Haiku 4.5** una vez en el playground. Claude pide aceptar el acuerdo de Anthropic la primera vez.
 4. Polly: comprobar que la voz neural es-MX (`Mia`) está disponible en la región.
 5. Conectar el repo de GitHub en Amplify Hosting (sección anterior).
 6. Alexa: crear la skill en developer.amazon.com, copiar su Skill ID a `ALEXA_SKILL_ID`, redeploy ([docs/ALEXA.md](docs/ALEXA.md)).
@@ -122,6 +123,15 @@ Bedrock y Polly no tienen free tier equivalente a los demás servicios: ponles u
 12. Revisar la licencia de cada libro libre antes de usarlo fuera de EE. UU.
 13. Telefonía (opcional): comprar el HT813, preparar la Pi con `telephony/`, crear el token en SSM y activar `VITE_ENABLE_PHONE=true`. Ver `docs/TELEPHONY.md` (incluye la lista de compras y el plan de pruebas).
 14. Tele: activar HDMI-CEC en la tele y en el Fire TV, crear las Rutinas en la app de Alexa y registrarlas en `/familia > Tele` con la misma frase (guía en `docs/TV.md`). Si la tele usa cable o Izzi con caja propia, probablemente no se pueda controlar.
+
+## Créditos
+
+Aplicación desarrollada por **Alejandro Mercado** para:
+
+- Cuidadores familiares que atienden a un padre, madre, cónyuge o ser querido en el hogar
+- Familiares que viven lejos y no siempre pueden estar presentes en persona
+- Hermanos adultos que coordinan entre sí las responsabilidades de cuidado
+- Cónyuges y parejas que gestionan la salud de un ser querido en el día a día
 
 ## Licencia
 

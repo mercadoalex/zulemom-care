@@ -8,6 +8,8 @@ import { defineFunction } from '@aws-amplify/backend';
  * despliegue base no falle cuando la telefonía no está configurada.
  */
 export const phoneAuthorizer = defineFunction({
+  // Log group dentro de la pila (se borra con ella, sin huérfanos) y con vencimiento: ver docs/ARCHITECTURE.md.
+  logging: { retention: '1 month' },
   name: 'phone-authorizer',
   entry: './handler.ts',
   timeoutSeconds: 5,

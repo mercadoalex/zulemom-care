@@ -32,7 +32,15 @@ export default function App() {
   if (!backendConfigured) return <SetupNotice />;
 
   return (
-    <Authenticator>
+    <Authenticator
+      components={{
+        Header: () => (
+          <div className="auth-header">
+            <img src="/logo.svg" alt="Zulemom Care" />
+          </div>
+        ),
+      }}
+    >
       {({ signOut, user }) => (
         <SessionContext.Provider value={{ displayName: user?.signInDetails?.loginId?.split('@')[0], sub: user?.userId, signOut }}>
           <BrowserRouter>

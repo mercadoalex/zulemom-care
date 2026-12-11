@@ -6,9 +6,11 @@
  * generación con Bedrock falla, así el reporte siempre llega); aiEvents arma el JSON que recibe dailySummary.
  */
 import { elderDisplayName, type ElderNameLike } from './elder';
-import { LIQUID_AMOUNTS, LIQUID_TYPES, MEAL_MOMENTS, MEAL_RATINGS, MOODS, PAIN_INTENSITIES, PAIN_LOCATIONS } from './quicklog';
+import { LIQUID_AMOUNTS, LIQUID_TYPES, MEAL_MOMENTS, MEAL_RATINGS, MOODS, PAIN_INTENSITIES, PAIN_LOCATIONS, logLabel, type QuickLogFields } from './quicklog';
 import { appliesOn, type RoutineLike } from './tv';
 import { hhmmMx, minutesOf, mxDayBounds, mxNow } from './time';
+import { bedCareLabel, dayCare, duration, type BedCareIn } from './bedcare';
+import { bpLimits, classifyBp, classifyPulse, vitalsLabel, weightTrend, type BpConfig, type VitalIn, type WeightTrend } from './vitals';
 
 export type DoseIn = { medicationId: string; scheduledAt: string; status?: string | null; recordedBy?: string | null; snoozeCount?: number | null };
 export type LogIn = {
@@ -23,6 +25,13 @@ export type LogIn = {
   painLocation?: string | null;
   painIntensity?: string | null;
   text?: string | null;
+  sleepHours?: number | null;
+  sleepQuality?: string | null;
+  bowelType?: number | null;
+  blood?: string | null;
+  strain?: boolean | null;
+  urine?: string | null;
+  sign?: string | null;
   recordedBy?: string | null;
   recordedAt?: string | null;
   createdAt: string;
@@ -46,6 +55,14 @@ export type ReportInput = {
   listening: ListeningIn[];
   calls: CallIn[];
   tvRoutines: (RoutineLike & { id?: string })[];
+  /** Signos vitales de los últimos ~45 días (para la tendencia del peso). Opcional: reportes viejos no lo traen. */
+  vitals?: VitalIn[];
+  /** Límites de presión de la persona (Elder.bp*). */
+  bpConfig?: BpConfig | null;
+  /** Cuidados en cama y compañía del día. Opcional: reportes viejos no lo traen. */
+  bedcare?: BedCareIn[];
+  /** Fin del periodo que cuenta para los huecos de postura (por defecto, el final del día). */
+  now?: Date;
 };
 
 export type DoseLine = { time: string; med: string; by?: string; snoozes: number };
@@ -62,6 +79,9 @@ export type DayReport = {
   listening: { totalMin: number; familyVoiceMin: number; bookMin: number; otherMin: number; items: { title: string; min: number; kind: string }[] };
   calls: { total: number; answered: number; missed: number; declined: number; unknown: number; lines: { time: string; who: string; status: string; min: number }[] };
   tv: { time: string; description: string }[];
+  vitals: { lines: { time: string; label: string; bp?: string; flag?: string; by?: string }[]; bpTaken: boolean; weight: WeightTrend };
+  body: { lines: { time: string; label: string; flag: boolean; by?: string }[]; bowels: number };
+  care: { postureChanges: number; longestGapMin: number; skin?: string; skinAlert: boolean; mobility: number; company: { time: string; label: string; by?: string }[]; lines: { time: string; label: string; by?: string }[] };
 };
 
 const label = <T extends string>(table: [T, string][], key?: string | null): string | undefined => table.find(([k]) => k === key)?.[1];
@@ -137,6 +157,20 @@ export function buildReport(input: ReportInput): DayReport {
       by: who(l.recordedBy),
     }));
 
+  // --- Sueño, baño y señales
+  const BODY = new Set(['SLEEP', 'BOWEL', 'URINE', 'SIGN']);
+  const body = {
+    lines: logs
+      .filter(({ l }) => BODY.has(l.type ?? ''))
+      .map(({ l, at }) => ({
+        time: clock(at),
+        label: logLabel(l as QuickLogFields),
+        flag: (l.type === 'BOWEL' && (l.blood === 'ROJA' || l.blood === 'NEGRA')) || (l.type === 'URINE' && l.urine === 'ARDOR') || l.type === 'SIGN',
+        by: who(l.recordedBy),
+      })),
+    bowels: logs.filter(({ l }) => l.type === 'BOWEL').length,
+  };
+
   // --- Alertas: las del día y las anteriores sin resolver
   const alerts: ReportAlert[] = input.alerts
     .filter((a) => inDay(a.createdAt) || (new Date(a.createdAt) < start && a.resolved !== true))
@@ -185,7 +219,37 @@ export function buildReport(input: ReportInput): DayReport {
     .sort((a, b) => minutesOf(a.scheduledTime!) - minutesOf(b.scheduledTime!))
     .map((r) => ({ time: (r.scheduledTime ?? '').replace(/^0/, ''), description: r.description || r.phrase }));
 
-  return { ymd: input.ymd, name, doses, meals, liquids, moods, pains, alerts, listening, calls, tv };
+  // --- Presión y peso: las mediciones del día, y la tendencia del peso hasta el final del día.
+  const limits = bpLimits(input.bpConfig);
+  const allVitals = (input.vitals ?? []).filter((v) => new Date(v.measuredAt) < end);
+  const dayVitals = allVitals.filter((v) => inDay(v.measuredAt)).sort((a, b) => a.measuredAt.localeCompare(b.measuredAt));
+  const vitals = {
+    lines: dayVitals.map((v) => {
+      const flags = [
+        v.systolic != null && v.diastolic != null && classifyBp(v.systolic, v.diastolic, limits).severity ? `presión ${classifyBp(v.systolic, v.diastolic, limits).label.toLowerCase()}` : '',
+        v.pulse != null && classifyPulse(v.pulse).severity ? classifyPulse(v.pulse).label.toLowerCase() : '',
+      ].filter(Boolean);
+      const bp = v.systolic != null && v.diastolic != null ? `${v.systolic}/${v.diastolic}${v.pulse != null ? `, pulso ${v.pulse}` : ''}` : undefined;
+      return { time: clock(v.measuredAt), label: vitalsLabel(v), bp, flag: flags.length ? flags.join(', ') : undefined, by: who(v.recordedBy) };
+    }),
+    bpTaken: dayVitals.some((v) => v.systolic != null),
+    weight: weightTrend(allVitals),
+  };
+
+  // --- Cuidados en cama y compañía
+  const careEvents = (input.bedcare ?? []).filter((e) => inDay(e.doneAt)).sort((a, b) => a.doneAt.localeCompare(b.doneAt));
+  const dc = dayCare(careEvents, input.ymd, input.now ?? end);
+  const care = {
+    postureChanges: dc.postureChanges,
+    longestGapMin: dc.longestGapMin,
+    skin: dc.skin ? bedCareLabel(dc.skin).replace(/^Piel: /, '') : undefined,
+    skinAlert: !!dc.skin && dc.skin.skinFinding !== 'BIEN',
+    mobility: dc.mobility,
+    company: careEvents.filter((e) => e.kind === 'COMPANIA').map((e) => ({ time: clock(e.doneAt), label: bedCareLabel(e).replace(/^Compañía: /, '') + (e.note ? `: ${e.note}` : ''), by: who(e.recordedBy) })),
+    lines: careEvents.filter((e) => e.kind !== 'COMPANIA').map((e) => ({ time: clock(e.doneAt), label: bedCareLabel(e) + (e.note ? ` — ${e.note}` : ''), by: who(e.recordedBy) })),
+  };
+
+  return { ymd: input.ymd, name, doses, meals, liquids, moods, pains, alerts, listening, calls, tv, vitals, body, care };
 }
 
 // ---- Texto -------------------------------------------------------------------------------------------
@@ -215,12 +279,33 @@ export function fallbackSummary(r: DayReport): string {
     parts.push(`${s}${issues.length ? `; ${issues.join('; ')}` : ''}.`);
   }
 
+  if (r.vitals) {
+    const bps = r.vitals.lines.filter((l) => l.bp);
+    if (!r.vitals.bpTaken) parts.push('No se registró la presión arterial hoy.');
+    else parts.push(`Presión: ${list(bps.map((l) => `${l.bp}${l.flag ? ` (${l.flag})` : ''}`))}.`);
+    if (r.vitals.weight.finding) parts.push(`Peso: ${r.vitals.weight.finding.label.toLowerCase()}; conviene comentarlo con su médico.`);
+  }
+
+  if (r.care && (r.care.postureChanges || r.care.lines.length || r.care.company.length)) {
+    const c = r.care;
+    const care: string[] = [`${plural(c.postureChanges, 'cambio de postura', 'cambios de postura')}${c.longestGapMin >= 180 ? ` (el mayor tiempo sin cambio fue de ${duration(c.longestGapMin)})` : ''}`];
+    care.push(c.skin ? `piel: ${c.skin.toLowerCase()}` : 'no se registró la revisión de piel');
+    care.push(c.mobility ? 'movilización hecha' : 'no se registró la movilización');
+    parts.push(`Cuidados en cama: ${list(care)}.`);
+    if (c.company.length) parts.push(`Compañía: ${list(uniq(c.company.map((x) => x.label.replace(/ \(.*$/, '').replace(/:.*$/, '').toLowerCase())))}.`);
+  }
+
   if (r.meals.length === 0) parts.push('No se registró ninguna comida.');
   else parts.push(`Comidas registradas: ${list(r.meals.map((m) => `${m.moment.toLowerCase()} (${m.rating.toLowerCase()})`))}.`);
 
   if (r.liquids.total === 0) parts.push('No se registraron líquidos.');
   else parts.push(`Líquidos registrados: ${r.liquids.total}${r.liquids.glucerna ? `, ${r.liquids.glucerna === 1 ? 'una' : r.liquids.glucerna} de ellas Glucerna` : ''}.`);
 
+  if (r.body?.lines.length) {
+    const flagged = r.body.lines.filter((l) => l.flag).map((l) => l.label.toLowerCase());
+    if (flagged.length) parts.push(`Para comentar con su médico: ${list(uniq(flagged))}.`);
+  }
+  if (r.body && r.body.lines.length && !r.body.bowels) parts.push('Hoy no se registró evacuación.');
   if (r.pains.length) parts.push(`Se registró dolor: ${list(uniq(r.pains.map((p) => `${p.where}${p.intensity ? ` (${p.intensity})` : ''}`)))}.`);
   if (r.moods.length) parts.push(`Ánimo registrado: ${list(uniq(r.moods.map((m) => m.label.toLowerCase())))}.`);
 
@@ -243,5 +328,8 @@ export function aiEvents(r: DayReport): string {
     escucha_min: { total: r.listening.totalMin, voces: r.listening.familyVoiceMin, libros: r.listening.bookMin },
     llamadas: { total: r.calls.total, perdidas: r.calls.missed, desconocidas: r.calls.unknown },
     tele_programada: r.tv.map((x) => `${x.time} ${x.description}`),
+    cuidados_cama: r.care ? { cambios_postura: r.care.postureChanges, mayor_hueco_min: r.care.longestGapMin, piel: r.care.skin ?? null, movilizacion: r.care.mobility, compania: r.care.company.map((x) => x.label) } : undefined,
+    sueno_bano_senales: r.body ? r.body.lines.map((l) => `${l.time} ${l.label}`) : undefined,
+    signos_vitales: r.vitals ? { mediciones: r.vitals.lines.map((l) => `${l.time} ${l.label}${l.flag ? ` [${l.flag}]` : ''}`), presion_tomada: r.vitals.bpTaken, peso: r.vitals.weight.finding?.label ?? null } : undefined,
   });
 }

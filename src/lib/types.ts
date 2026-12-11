@@ -19,6 +19,11 @@ export type ElderLite = {
   familyMembers?: string[] | null;
   caregiverMembers?: string[] | null;
   phoneAllowlistOnly?: boolean | null;
+  bpHighSystolic?: number | null;
+  bpHighDiastolic?: number | null;
+  bpLowSystolic?: number | null;
+  bpLowDiastolic?: number | null;
+  repositionHours?: number | null;
 };
 
 /** Miembros que se copian a cada registro hijo (ver docs/ARCHITECTURE.md). */

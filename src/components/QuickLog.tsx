@@ -1,11 +1,17 @@
 import { useRef, useState } from 'react';
 import { mxNow } from '../../amplify/functions/shared/time';
 import {
-  LIQUID_AMOUNTS, LIQUID_TYPES, MEAL_MOMENTS, MEAL_RATINGS, MOODS, PAIN_INTENSITIES, PAIN_LOCATIONS, mealMomentFor,
+  BLOOD, BRISTOL, LIQUID_AMOUNTS, LIQUID_TYPES, MEAL_MOMENTS, MEAL_RATINGS, MOODS, PAIN_INTENSITIES, PAIN_LOCATIONS, SIGNS, SLEEP_HOURS, SLEEP_QUALITY, URINE, mealMomentFor,
   type QuickLogFields,
 } from '../../amplify/functions/shared/quicklog';
 
-type Panel = { kind: 'MEAL'; rating: string } | { kind: 'LIQUID'; liquidType: string } | { kind: 'MOOD'; moodValue: string } | null;
+type Panel =
+  | { kind: 'MEAL'; rating: string }
+  | { kind: 'LIQUID'; liquidType: string }
+  | { kind: 'MOOD'; moodValue: string }
+  | { kind: 'SLEEP'; hours: string }
+  | { kind: 'BOWEL'; bristol: string }
+  | null;
 
 type Recognition = { lang: string; interimResults: boolean; onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null; onend: (() => void) | null; onerror: (() => void) | null; start(): void; stop(): void };
 const speechCtor = (): (new () => Recognition) | undefined => {
@@ -21,6 +27,9 @@ export default function QuickLog({ disabled, onSave }: { disabled: boolean; onSa
   const [place, setPlace] = useState('');
   const [intensity, setIntensity] = useState('');
   const [text, setText] = useState('');
+  const [quality, setQuality] = useState('');
+  const [blood, setBlood] = useState('NO');
+  const [strain, setStrain] = useState(false);
   const [listening, setListening] = useState(false);
   const rec = useRef<Recognition | null>(null);
   const canDictate = typeof window !== 'undefined' && !!speechCtor();
@@ -32,6 +41,9 @@ export default function QuickLog({ disabled, onSave }: { disabled: boolean; onSa
     setPlace('');
     setIntensity('');
     setText('');
+    setQuality('');
+    setBlood('NO');
+    setStrain(false);
   };
 
   const dictate = () => {
@@ -95,6 +107,7 @@ export default function QuickLog({ disabled, onSave }: { disabled: boolean; onSa
         {pick(MEAL_RATINGS, panel?.kind === 'MEAL' ? panel.rating : undefined, (rating) => open({ kind: 'MEAL', rating }), 'Cómo comió')}
         {panel?.kind === 'MEAL' && (
           <div className="quick-panel">
+            <p className="quick-reminder">Antes de darle de comer: incorporada a 45° o más.</p>
             {chips(MEAL_MOMENTS, moment, (v) => v && setMoment(v as typeof moment), 'Momento')}
             {textField('¿Qué comió?')}
             <button type="button" className="big-btn" disabled={disabled} onClick={() => void save({ type: 'MEAL', value: panel.rating === 'NO_COMIO' ? 'no' : 'yes', rating: panel.rating, mealMoment: moment, text })}>
@@ -116,6 +129,42 @@ export default function QuickLog({ disabled, onSave }: { disabled: boolean; onSa
             </button>
           </div>
         )}
+      </fieldset>
+
+      <fieldset>
+        <legend>Sueño (anoche)</legend>
+        {pick(SLEEP_HOURS.map(([k, l]) => [k, l] as [string, string]), panel?.kind === 'SLEEP' ? panel.hours : undefined, (hours) => open({ kind: 'SLEEP', hours }), 'Cuántas horas durmió')}
+        {panel?.kind === 'SLEEP' && (
+          <div className="quick-panel">
+            {chips(SLEEP_QUALITY, quality, setQuality, 'Cómo durmió (opcional)')}
+            <button type="button" className="big-btn" disabled={disabled} onClick={() => void save({ type: 'SLEEP', value: panel.hours, sleepHours: SLEEP_HOURS.find(([k]) => k === panel.hours)?.[2] ?? null, sleepQuality: quality || null })}>
+              Guardar
+            </button>
+          </div>
+        )}
+      </fieldset>
+
+      <fieldset>
+        <legend>Baño</legend>
+        <p className="quick-sub">Evacuación: ¿cómo fue?</p>
+        {pick(BRISTOL, panel?.kind === 'BOWEL' ? panel.bristol : undefined, (bristol) => open({ kind: 'BOWEL', bristol }), 'Cómo fue la evacuación')}
+        {panel?.kind === 'BOWEL' && (
+          <div className="quick-panel">
+            {chips(BLOOD, blood, (v) => setBlood(v || 'NO'), '¿Tenía sangre?')}
+            {chips([['SI', 'Con esfuerzo o dolor']], strain ? 'SI' : '', (v) => setStrain(v === 'SI'), 'Esfuerzo')}
+            <button type="button" className="big-btn" disabled={disabled} onClick={() => void save({ type: 'BOWEL', value: panel.bristol, bowelType: Number(panel.bristol), blood, strain })}>
+              Guardar
+            </button>
+          </div>
+        )}
+        <p className="quick-sub">Orina (un toque guarda)</p>
+        {pick(URINE, undefined, (urine) => void save({ type: 'URINE', value: urine.toLowerCase(), urine }), 'Cómo fue la orina')}
+      </fieldset>
+
+      <fieldset>
+        <legend>Señales que notó (un toque guarda)</legend>
+        {pick(SIGNS, undefined, (sign) => void save({ type: 'SIGN', value: sign.toLowerCase(), sign }), 'Señales')}
+        <p className="help">No son diagnósticos. Se guardan para verlas en Análisis y comentarlas con su médico.</p>
       </fieldset>
 
       <fieldset className="mood">

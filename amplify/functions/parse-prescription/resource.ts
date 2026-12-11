@@ -5,6 +5,8 @@ import { defineFunction } from '@aws-amplify/backend';
  * para extraer los medicamentos. Se expone como mutation `parsePrescription`.
  */
 export const parsePrescription = defineFunction({
+  // Log group dentro de la pila (se borra con ella, sin huérfanos) y con vencimiento: ver docs/ARCHITECTURE.md.
+  logging: { retention: '1 month' },
   name: 'parse-prescription',
   entry: './handler.ts',
   timeoutSeconds: 60,

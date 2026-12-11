@@ -5,6 +5,8 @@ import { defineFunction } from '@aws-amplify/backend';
  * y creará una Alert para la familia.
  */
 export const checkDoses = defineFunction({
+  // Log group dentro de la pila (se borra con ella, sin huérfanos) y con vencimiento: ver docs/ARCHITECTURE.md.
+  logging: { retention: '1 month' },
   name: 'check-doses',
   entry: './handler.ts',
   schedule: 'every 15m',

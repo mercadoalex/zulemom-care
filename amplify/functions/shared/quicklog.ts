@@ -18,10 +18,20 @@ export const MOODS: [MoodValue, string][] = [['CONTENTA', 'Contenta'], ['TRANQUI
 export const PAIN_LOCATIONS: [PainLocation, string][] = [['CABEZA', 'Cabeza'], ['PECHO', 'Pecho'], ['ESTOMAGO', 'Estómago'], ['ESPALDA', 'Espalda'], ['PIERNAS', 'Piernas'], ['OTRO', 'Otro']];
 export const PAIN_INTENSITIES: [PainIntensity, string][] = [['POCO', 'Poco'], ['REGULAR', 'Regular'], ['MUCHO', 'Mucho']];
 
+/** Sueño de anoche: rango de horas (se guarda el punto medio en sleepHours) y cómo durmió. */
+export const SLEEP_HOURS: [string, string, number][] = [['MENOS_4', 'Menos de 4 h', 3], ['4_6', '4 a 6 h', 5], ['6_8', '6 a 8 h', 7], ['MAS_8', 'Más de 8 h', 9]];
+export const SLEEP_QUALITY: [string, string][] = [['BIEN', 'Durmió bien'], ['INQUIETA', 'Despertó varias veces'], ['MAL', 'Casi no durmió']];
+/** Evacuación con la escala de Bristol en palabras sencillas: 1-2 duras (estreñimiento), 3-4 normales, 6-7 diarrea. */
+export const BRISTOL: [string, string][] = [['1', 'Bolitas duras'], ['2', 'Dura, con grumos'], ['4', 'Normal, suave'], ['5', 'Pastosa'], ['6', 'Muy blanda'], ['7', 'Líquida']];
+export const BLOOD: [string, string][] = [['NO', 'Sin sangre'], ['ROJA', 'Sangre roja'], ['NEGRA', 'Negra, como chapopote']];
+export const URINE: [string, string][] = [['NORMAL', 'Normal'], ['OSCURA', 'Poca u oscura'], ['ARDOR', 'Con ardor o mal olor']];
+/** Señales que la cuidadora puede notar. No son diagnósticos: se comentan con el médico. */
+export const SIGNS: [string, string][] = [['CANSANCIO', 'Muy cansada'], ['PALIDEZ', 'Pálida'], ['MAREO', 'Mareada'], ['FALTA_AIRE', 'Le falta el aire'], ['CONFUSION', 'Confundida'], ['FIEBRE', 'Con fiebre']];
+
 const lbl = <T extends string>(table: [T, string][], key?: string | null): string | undefined => table.find(([k]) => k === key)?.[1];
 
 export type QuickLogFields = {
-  type: 'MEAL' | 'LIQUID' | 'MOOD' | 'WATER' | 'SYMPTOM' | 'NOTE';
+  type: 'MEAL' | 'LIQUID' | 'MOOD' | 'WATER' | 'SYMPTOM' | 'NOTE' | 'SLEEP' | 'BOWEL' | 'URINE' | 'SIGN';
   value?: string | null;
   note?: string | null;
   rating?: string | null;
@@ -32,6 +42,13 @@ export type QuickLogFields = {
   painLocation?: string | null;
   painIntensity?: string | null;
   text?: string | null;
+  sleepHours?: number | null;
+  sleepQuality?: string | null;
+  bowelType?: number | null;
+  blood?: string | null;
+  strain?: boolean | null;
+  urine?: string | null;
+  sign?: string | null;
 };
 
 /** Momento de comida según la hora de CDMX (minutos desde medianoche): 5-11 desayuno, 11-17 comida, 17-21 cena, resto colación. */
@@ -47,6 +64,32 @@ export function mealMomentFor(minutes: number = mxNow().minutes): MealMoment {
 export function painSeverity(p: { location?: string | null; intensity?: string | null; text?: string | null }): 'URGENT' | 'DECISION' {
   if (p.location === 'PECHO' || p.intensity === 'MUCHO') return 'URGENT';
   return ALARM.test(normalize(`me duele ${p.text ?? ''}`)) ? 'URGENT' : 'DECISION';
+}
+
+/**
+ * Aviso a la familia por un registro de baño o una señal (el dolor sigue en painSeverity). Orientación, no diagnóstico:
+ *  - Evacuación negra (posible sangrado digestivo; también la causan el hierro o el subsalicilato de bismuto): URGENT.
+ *  - Sangre roja al evacuar, orina con ardor, confusión nueva o fiebre: DECISION.
+ *  - Le falta el aire: URGENT.
+ */
+export function logAlert(name: string, f: QuickLogFields): { severity: 'URGENT' | 'DECISION'; reason: string } | null {
+  if (f.type === 'BOWEL' && f.blood === 'NEGRA') return { severity: 'URGENT', reason: `${name}: evacuación negra, como chapopote (posible sangrado).` };
+  if (f.type === 'BOWEL' && f.blood === 'ROJA') return { severity: 'DECISION', reason: `${name}: sangre roja al evacuar${f.strain ? ', con esfuerzo' : ''}.` };
+  if (f.type === 'URINE' && f.urine === 'ARDOR') return { severity: 'DECISION', reason: `${name}: orina con ardor o mal olor.` };
+  if (f.type === 'SIGN' && f.sign === 'FALTA_AIRE') return { severity: 'URGENT', reason: `${name}: dificultad para respirar (le falta el aire).` };
+  if (f.type === 'SIGN' && f.sign === 'CONFUSION') return { severity: 'DECISION', reason: `${name}: está confundida, más de lo habitual.` };
+  if (f.type === 'SIGN' && f.sign === 'FIEBRE') return { severity: 'DECISION', reason: `${name}: tiene fiebre.` };
+  return null;
+}
+
+/** Qué decirle a la cuidadora al guardar. */
+export function logAdvice(f: QuickLogFields): string | null {
+  if (f.type === 'BOWEL' && f.blood === 'NEGRA') return 'Se avisó a la familia como urgente. Si toma hierro o Pepto-Bismol puede ser por eso, pero debe saberlo su médico hoy. Si está mareada, pálida, confundida o vomita sangre, llame al 911.';
+  if (f.type === 'BOWEL' && f.blood === 'ROJA') return 'Se avisó a la familia. Puede deberse a hemorroides o a una fisura por el esfuerzo, pero el sangrado siempre lo debe revisar su médico.';
+  if (f.type === 'SIGN' && f.sign === 'FALTA_AIRE') return 'Se avisó a la familia como urgente. Incorpórela. Si tiene los labios morados, dolor de pecho o no puede hablar, llame al 911.';
+  if (f.type === 'SIGN' && f.sign === 'CONFUSION') return 'Se avisó a la familia. Una confusión nueva en una persona mayor puede venir de una infección o de falta de líquidos: coméntelo hoy con su médico.';
+  if (f.type === 'URINE' && f.urine === 'OSCURA') return 'Ofrézcale líquidos más seguido, a sorbos pequeños.';
+  return null;
 }
 
 const LEGACY: Record<string, string> = { MEAL: 'Comida', WATER: 'Agua', LIQUID: 'Líquido', MOOD: 'Ánimo', SYMPTOM: 'Síntoma', NOTE: 'Nota' };
@@ -72,6 +115,18 @@ export function logLabel(l: QuickLogFields): string {
     }
     return `Ánimo: ${tail(lbl(MOODS, l.moodValue)?.replace(' (explica)', '') ?? l.moodValue)}`;
   }
+  if (l.type === 'SLEEP') {
+    const hours = SLEEP_HOURS.find(([, , h]) => h === l.sleepHours)?.[1] ?? (l.sleepHours != null ? `${l.sleepHours} h` : '');
+    return `Sueño: ${tail([hours, lbl(SLEEP_QUALITY, l.sleepQuality)?.toLowerCase()].filter(Boolean).join(', ') || 'registrado')}`;
+  }
+  if (l.type === 'BOWEL') {
+    const parts = [lbl(BRISTOL, l.bowelType != null ? String(l.bowelType) : null) ?? 'Evacuó'];
+    if (l.blood && l.blood !== 'NO') parts.push(lbl(BLOOD, l.blood)!.toLowerCase());
+    if (l.strain) parts.push('con esfuerzo');
+    return `Evacuación: ${tail(parts.join(', '))}`;
+  }
+  if (l.type === 'URINE') return `Orina: ${tail((lbl(URINE, l.urine) ?? 'registrada').toLowerCase())}`;
+  if (l.type === 'SIGN') return `Señal: ${tail(lbl(SIGNS, l.sign) ?? 'registrada')}`;
   return `${LEGACY[l.type] ?? 'Nota'}: ${l.note ?? l.value ?? ''}`.trim();
 }
 

@@ -89,6 +89,13 @@ const schema = a
         notes: a.string(),
         // true: solo suena la tableta para contactos con allowlisted; el resto se desvía al teléfono normal o buzón.
         phoneAllowlistOnly: a.boolean().default(false),
+        // Límites de presión para avisar (los indica su médico). Vacíos = valores por defecto de shared/vitals.ts.
+        bpHighSystolic: a.integer(),
+        bpHighDiastolic: a.integer(),
+        bpLowSystolic: a.integer(),
+        bpLowDiastolic: a.integer(),
+        // Cambio de postura cada 2 o 3 horas (lo indica su médico). Vacío = 2. Ver shared/bedcare.ts.
+        repositionHours: a.integer(),
         ...members,
       })
       .secondaryIndexes((i) => [i('careCircleId')])
@@ -222,7 +229,7 @@ const schema = a
         careCircleId: a.id().required(),
         elderId: a.id().required(),
         // WATER queda por compatibilidad con registros viejos; LIQUID lo reemplaza.
-        type: a.enum(['MEAL', 'WATER', 'LIQUID', 'MOOD', 'SYMPTOM', 'NOTE']),
+        type: a.enum(['MEAL', 'WATER', 'LIQUID', 'MOOD', 'SYMPTOM', 'NOTE', 'SLEEP', 'BOWEL', 'URINE', 'SIGN']),
         value: a.string(),
         note: a.string(),
         // Registro rápido estructurado (todos opcionales). Valores: ver amplify/functions/shared/quicklog.ts.
@@ -233,6 +240,14 @@ const schema = a
         moodValue: a.string(), // CONTENTA | TRANQUILA | TRISTE | INQUIETA | DOLOR | OTRO
         painLocation: a.string(), // CABEZA | PECHO | ESTOMAGO | ESPALDA | PIERNAS | OTRO
         painIntensity: a.string(), // POCO | REGULAR | MUCHO
+        // Sueño, baño y señales (análisis de hábitos, ver shared/insights.ts).
+        sleepHours: a.float(), // horas de sueño de anoche (punto medio del rango elegido)
+        sleepQuality: a.string(), // BIEN | INQUIETA | MAL
+        bowelType: a.integer(), // escala de Bristol 1-7
+        blood: a.string(), // NO | ROJA | NEGRA
+        strain: a.boolean(), // evacuó con esfuerzo
+        urine: a.string(), // NORMAL | OSCURA | ARDOR
+        sign: a.string(), // CANSANCIO | PALIDEZ | MAREO | FALTA_AIRE | CONFUSION | FIEBRE
         text: a.string(),
         recordedBy: a.string(),
         recordedAt: a.datetime(),
@@ -240,6 +255,60 @@ const schema = a
         ...membersCreate,
       })
       .secondaryIndexes((i) => [i('elderId')])
+      .authorization((allow) => [
+        allow.ownersDefinedIn('familyMembers'),
+        allow.ownersDefinedIn('caregiverMembers').to(['create', 'read']),
+      ]),
+
+    /**
+     * Signos vitales: presión arterial (diaria), pulso y peso. Una fila por medición; los campos son opcionales
+     * para poder anotar solo el peso o solo la presión. Clasificación y avisos: shared/vitals.ts.
+     */
+    VitalReading: a
+      .model({
+        careCircleId: a.id().required(),
+        elderId: a.id().required(),
+        measuredAt: a.datetime().required(),
+        systolic: a.integer(), // mmHg, número de arriba
+        diastolic: a.integer(), // mmHg, número de abajo
+        pulse: a.integer(), // latidos por minuto
+        weightKg: a.float(),
+        position: a.string(), // ACOSTADA | SENTADA
+        arm: a.string(), // IZQUIERDO | DERECHO
+        note: a.string(),
+        recordedBy: a.string(),
+        recordedAt: a.datetime(),
+        ...membersCreate,
+      })
+      .secondaryIndexes((i) => [i('elderId').sortKeys(['measuredAt'])])
+      .authorization((allow) => [
+        allow.ownersDefinedIn('familyMembers'),
+        allow.ownersDefinedIn('caregiverMembers').to(['create', 'read']),
+      ]),
+
+    /**
+     * Cuidados en cama y compañía: cambio de postura, piel y sábanas, movilización y actividades de compañía.
+     * Un registro por cuidado hecho. Lógica y avisos: shared/bedcare.ts.
+     */
+    BedCareEvent: a
+      .model({
+        careCircleId: a.id().required(),
+        elderId: a.id().required(),
+        kind: a.enum(['POSTURA', 'PIEL', 'MOVILIZACION', 'COMPANIA']),
+        doneAt: a.datetime().required(),
+        position: a.string(), // DERECHO | BOCA_ARRIBA | IZQUIERDO | SEMISENTADA
+        areas: a.string().array(), // zonas de piel revisadas o partes movilizadas
+        creamApplied: a.boolean(),
+        linensOk: a.boolean(),
+        skinFinding: a.string(), // BIEN | ENROJECIDA | HERIDA
+        activity: a.string(), // PLATICA | MUSICA | LECTURA | LLAMADA | VISITA | FOTOS | ORACION | VENTANA | OTRO
+        minutes: a.integer(),
+        note: a.string(),
+        recordedBy: a.string(),
+        recordedAt: a.datetime(),
+        ...membersCreate,
+      })
+      .secondaryIndexes((i) => [i('elderId').sortKeys(['doneAt'])])
       .authorization((allow) => [
         allow.ownersDefinedIn('familyMembers'),
         allow.ownersDefinedIn('caregiverMembers').to(['create', 'read']),
@@ -605,7 +674,9 @@ const schema = a
      */
     dailySummary: a
       .generation({
-        aiModel: a.ai.model('Claude 3.5 Haiku'),
+        // a.generation solo acepta Claude. Claude 3.5 Haiku ya no está vigente en Bedrock; Haiku 4.5 usa un perfil global y
+        // pide aceptar una vez el acuerdo de Anthropic en la consola de Bedrock (ver README, pasos manuales).
+        aiModel: a.ai.model('Claude Haiku 4.5'),
         // Mismo prompt que usa daily-report al llamar a Bedrock directamente (una Lambda no puede invocar
         // una a.generation: las operaciones personalizadas no admiten allow.resource).
         systemPrompt: DAILY_SUMMARY_PROMPT,

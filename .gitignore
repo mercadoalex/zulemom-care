@@ -39,3 +39,7 @@ amplifyconfiguration*
 # salidas de la prueba de humo (MP3 de Polly, etc.)
 smoke-output/
 dist-demo
+
+# Salidas de los scripts de inventario de AWS (incluyen el número de cuenta)
+aws-inventory-*.tsv
+inventario*.txt

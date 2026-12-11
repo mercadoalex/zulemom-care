@@ -1,5 +1,5 @@
 import { defineBackend } from '@aws-amplify/backend';
-import { Duration } from 'aws-cdk-lib';
+import { Duration, Tags } from 'aws-cdk-lib';
 import { PolicyStatement, Role, ServicePrincipal } from 'aws-cdk-lib/aws-iam';
 import { StartingPosition, FilterCriteria, FilterRule } from 'aws-cdk-lib/aws-lambda';
 import { DynamoEventSource } from 'aws-cdk-lib/aws-lambda-event-sources';
@@ -39,6 +39,10 @@ const backend = defineBackend({
   notificationPrefs,
   alertNotifier,
 });
+
+// Etiqueta en TODOS los recursos (todas las pilas): permite encontrarlos, ver su costo y comprobar que no quede nada al borrar.
+// AWS Resource Groups / Tag Editor y Cost Explorer filtran por project=zulemom-care.
+Tags.of(backend.stack.node.root).add('project', 'zulemom-care');
 
 // parsePrescription: leer recetas de S3 e invocar Nova en Bedrock (mínimo privilegio).
 const parseFn = backend.parsePrescription.resources.lambda;
@@ -116,13 +120,13 @@ for (const [key, value] of [['SES_SENDER_EMAIL', process.env.SES_SENDER_EMAIL], 
 dailyReportFn.addToRolePolicy(
   new PolicyStatement({ actions: ['ses:SendEmail', 'ses:SendRawEmail'], resources: [`arn:aws:ses:${dailyReportFn.stack.region}:${dailyReportFn.stack.account}:identity/*`] }),
 );
-// Texto con IA: Bedrock Converse con Claude 3.5 Haiku (el modelo de dailySummary). Si no está disponible, plantilla.
+// Texto con IA: Bedrock Converse con Nova Lite (DEFAULT_SUMMARY_MODEL_ID). Si no está disponible, plantilla.
 dailyReportFn.addToRolePolicy(
   new PolicyStatement({
     actions: ['bedrock:InvokeModel'],
     resources: [
-      'arn:aws:bedrock:*::foundation-model/anthropic.claude-3-5-haiku-20241022-v1:0',
-      'arn:aws:bedrock:*:*:inference-profile/us.anthropic.claude-3-5-haiku-20241022-v1:0',
+      'arn:aws:bedrock:*::foundation-model/amazon.nova-lite-v1:0',
+      'arn:aws:bedrock:*:*:inference-profile/us.amazon.nova-lite-v1:0',
     ],
   }),
 );

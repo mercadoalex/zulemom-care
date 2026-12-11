@@ -70,7 +70,9 @@ export async function runIamPath(outputs: { data: { url: string } }, record: Rec
   // --- Infrastructure that LocalStack can show --------------------------------------------
   const tables = (await new DynamoDBClient({}).send(new ListTablesCommand({}))).TableNames ?? [];
   const appTables = tables.filter((t) => t.endsWith(`-${apiId}-NONE`));
-  check('[infra] One DynamoDB table per model (15)', appTables.length === 15, `${appTables.length} tables`);
+  // One table per model in amplify/data/resource.ts (20 as of the VitalReading and BedCareEvent models). Update with new models.
+  const EXPECTED_TABLES = 20;
+  check(`[infra] One DynamoDB table per model (${EXPECTED_TABLES})`, appTables.length === EXPECTED_TABLES, `${appTables.length} tables`);
   const appFns = ['checkdoses', 'parseprescription', 'voicebrain', 'speak', 'alexahandler', 'mediaurl', 'freebooks', 'phonebridge', 'phoneauthorizer'];
   const missing = appFns.filter((p) => !fn(p));
   check('[infra] The app Lambdas are deployed', missing.length === 0, missing.length ? `missing: ${missing.join(', ')}` : `${appFns.length} found`);

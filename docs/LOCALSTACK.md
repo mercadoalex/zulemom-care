@@ -197,7 +197,7 @@ LocalStack's Bedrock catalog (77 models) has **no Amazon Nova**. It rejects both
 | Test | Result |
 |---|---|
 | FAMILY and CAREGIVER users created; Cognito sign-in with tokens from LocalStack | PASS |
-| 15 DynamoDB tables, app Lambdas deployed, `check-doses` schedule every 15 min | PASS (3) |
+| One DynamoDB table per model (15 then; 20 now), app Lambdas deployed, `check-doses` schedule every 15 min | PASS (3) |
 | Seed CareCircle, Elder "Zulemom" and Medication in DynamoDB | PASS |
 | `check-doses` reports the Data error instead of "0 doses" (fix) | PASS |
 | FAMILY creates the circle, Elder and Medication through AppSync | SKIP (divergence) |

@@ -7,8 +7,11 @@ import { alexaPhrase, appliesOn, mxNow, startingText, type RoutineLike } from '.
 import { hhmm } from '../lib/time';
 import { findDoseToAsk } from '../../amplify/functions/shared/dose-ask';
 import { createRecognition, playUrl, speakText, stopAudio } from '../lib/voice';
+import { elderName, membersOf, type ElderLite } from '../lib/types';
 
-type Elder = { id: string; name: string; displayName?: string | null };
+type Elder = ElderLite;
+/** Segundos de espera antes de avisar, para poder cancelar un toque sin querer. */
+const SOS_SECONDS = 5;
 type DoseAsk = { doseIds: string[]; question: string; unclear: number };
 type Phase = 'idle' | 'listening' | 'thinking' | 'playing';
 type Suggestion = { id: string; title: string; suggestedByName: string; suggestedForTime?: string | null };
@@ -32,6 +35,9 @@ export default function Zulemom() {
   const askRef = useRef<DoseAsk | null>(null);
   askRef.current = ask;
   const hasSpeech = useRef(createRecognition() !== null);
+  // Botón de Urgencias: cuenta regresiva (cancelable) y luego una Alert URGENT, que dispara el SMS a la familia.
+  const [sos, setSos] = useState<number | null>(null);
+  const [sosSent, setSosSent] = useState(false);
 
   useEffect(() => {
     client.models.Elder.list().then(({ data }) => {
@@ -166,6 +172,45 @@ export default function Zulemom() {
     void send('quiero oír a mi familia');
   };
 
+  const sendSos = useCallback(async () => {
+    const elder = elders.find((e) => e.id === elderId);
+    if (!elder) return;
+    try {
+      const { errors } = await client.models.Alert.create({
+        ...membersOf(elder),
+        severity: 'URGENT',
+        reason: `${elderName(elder)} pidió ayuda con el botón de Urgencias.`,
+        resolved: false,
+      });
+      if (errors?.length) throw new Error('Alert.create falló');
+      setSosSent(true);
+      setTimeout(() => setSosSent(false), 30_000); // evita avisos repetidos por toques seguidos
+      await say('Ya avisé a su familia. Quédese tranquila, alguien se comunicará pronto.');
+    } catch {
+      await say('No pude avisar a su familia. Pida ayuda en voz alta o llame a emergencias.');
+    } finally {
+      setSos(null);
+    }
+  }, [client, elders, elderId, say]);
+
+  useEffect(() => {
+    if (sos === null) return;
+    // Cuenta SOS_SECONDS..1; al terminar el último segundo se envía el aviso.
+    const t = setTimeout(() => (sos <= 1 ? void sendSos() : setSos(sos - 1)), 1000);
+    return () => clearTimeout(t);
+  }, [sos, sendSos]);
+
+  const onSos = () => {
+    unlock();
+    stopAudio();
+    setSos(SOS_SECONDS);
+  };
+
+  const onSosCancel = () => {
+    setSos(null);
+    setMessage('Listo, no avisé a nadie. Aquí estoy.');
+  };
+
   const onStop = () => {
     stopAudio();
     setPhase('idle');
@@ -275,6 +320,19 @@ export default function Zulemom() {
           </form>
         )}
       </div>
+
+      {sos !== null ? (
+        <div className="z-sos-confirm" role="alert">
+          <p className="z-sos-count">Avisando a su familia en {sos}…</p>
+          <button type="button" className="z-wide z-sos-cancel" onClick={onSosCancel}>
+            Cancelar
+          </button>
+        </div>
+      ) : (
+        <button type="button" className="z-sos" onClick={onSos} disabled={busy || sosSent}>
+          {sosSent ? 'Su familia ya fue avisada' : 'URGENCIA'}
+        </button>
+      )}
 
       {elders.length > 1 && (
         <label className="z-select">

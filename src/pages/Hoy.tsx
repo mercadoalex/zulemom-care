@@ -9,7 +9,10 @@ import { snoozeLabel } from '../../amplify/functions/shared/dose-confirm';
 import { elderAge, elderName, membersOf } from '../lib/types';
 import { useElder } from '../lib/useElder';
 import QuickLog from '../components/QuickLog';
-import { PAIN_INTENSITIES, PAIN_LOCATIONS, logLabel, painSeverity, type QuickLogFields } from '../../amplify/functions/shared/quicklog';
+import Vitals from '../components/Vitals';
+import BedCare from '../components/BedCare';
+import Company from '../components/Company';
+import { PAIN_INTENSITIES, PAIN_LOCATIONS, logAdvice, logAlert, logLabel, painSeverity, type QuickLogFields } from '../../amplify/functions/shared/quicklog';
 
 type Dose = { id: string; medicationId: string; scheduledAt: string; status?: string | null; recordedBy?: string | null; recordedAt?: string | null; snoozeCount?: number | null };
 type Med = { id: string; name: string; dose?: string | null };
@@ -127,8 +130,11 @@ export default function Hoy() {
           resolved: false,
         });
       }
+      // Baño y señales (shared/quicklog.ts logAlert): evacuación negra o con sangre, ardor, confusión, fiebre, falta de aire.
+      const extra = !res.errors?.length && elder ? logAlert(eName, f) : null;
+      if (extra) await client.models.Alert.create({ ...membersOf(elder!), severity: extra.severity, reason: `${extra.reason.replace(/\.$/, '')} (registró ${who}).`, resolved: false });
       return res;
-    }, f.moodValue === 'DOLOR' ? 'Anotado. Se avisó a la familia.' : 'Anotado.');
+    }, logAdvice(f) ?? (f.moodValue === 'DOLOR' || logAlert(eName, f) ? 'Anotado. Se avisó a la familia.' : 'Anotado.'));
 
   if (loaded && !elder) {
     return (
@@ -223,8 +229,19 @@ export default function Hoy() {
       )}
       {pending.length > 0 && <p>{pending.length === 1 ? 'Queda 1 toma pendiente.' : `Quedan ${pending.length} tomas pendientes.`}</p>}
 
+      <h2>Cuidados en cama</h2>
+      {elder && <BedCare key={`bed-${elder.id}`} elder={elder} recorder={recorder} names={names} disabled={busy} />}
+
+      <h2>Presión y peso</h2>
+      {elder && <Vitals key={`vitals-${elder.id}`} elder={elder} recorder={recorder} names={names} disabled={busy} />}
+
+      <h2>Compañía y ánimo</h2>
+      {elder && <Company key={`company-${elder.id}`} elder={elder} recorder={recorder} names={names} disabled={busy} />}
+
       <h2>Registro rápido</h2>
       <QuickLog disabled={busy || !elder} onSave={saveQuick} />
+      {/* Copia visible junto al registro (el aviso de arriba queda fuera de la pantalla); el lector de pantalla ya lo anunció. */}
+      {status && <p className="hoy-status quick-result" aria-hidden="true">{status}</p>}
 
       <h2>Registros de hoy</h2>
       {logs.length === 0 && <p className="empty">Todavía no hay registros hoy.</p>}

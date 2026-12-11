@@ -16,10 +16,10 @@ AWS Amplify Gen 2 (us-east-1):
 
 - **Frontend**: React + Vite + TypeScript, Amplify UI (`Authenticator`), Amplify Hosting.
 - **Auth**: Cognito with email, groups `FAMILY` and `CAREGIVER`.
-- **Data**: AppSync + DynamoDB. Models: CareCircle, Elder, Medication, DoseEvent, CareLog, Alert, DailySummary, AlexaLink, FamilyVoice, ListeningSession, BookSuggestion, BookProgress, TvRoutine, PhoneContact, CallLog.
+- **Data**: AppSync + DynamoDB. Models: CareCircle, Elder, Medication, DoseEvent, CareLog, VitalReading, BedCareEvent, Alert, DailySummary, AlexaLink, FamilyVoice, ListeningSession, BookSuggestion, BookProgress, TvRoutine, PhoneContact, CallLog.
 - **Storage**: S3, `prescriptions/{entity_id}/*` and `family-voices/{entity_id}/*` (MP3).
 - **Functions**: `check-doses` (every 15 min), `parse-prescription` (Bedrock Nova), `voice-brain` (voice brain), `speak` (Polly), `alexa-handler` (with AudioPlayer), `media-url`, `free-books` (LibriVox), `phone-bridge` and `phone-authorizer` (telephony).
-- **AI**: AI Kit `dailySummary` (Bedrock Claude) and Nova.
+- **AI**: Bedrock Nova Lite (daily email summary, prescriptions) and AI Kit `dailySummary` (Claude Haiku 4.5).
 
 Diagram and authorization model: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Alexa skill: [docs/ALEXA.md](docs/ALEXA.md). Entertainment: [docs/ENTERTAINMENT.md](docs/ENTERTAINMENT.md). Telephony: [docs/TELEPHONY.md](docs/TELEPHONY.md). TV: [docs/TV.md](docs/TV.md). Family notifications (daily email via SES, SMS alerts): [docs/NOTIFICATIONS.md](docs/NOTIFICATIONS.md). Amplify skill test: [docs/AGENT_TOOLKIT_PROOF.md](docs/AGENT_TOOLKIT_PROOF.md).
 
@@ -27,10 +27,11 @@ Diagram and authorization model: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). A
 
 | Route | Who | What |
 |---|---|---|
-| `/hoy` | Both roles (landing screen after login) | Big buttons, high contrast, today's date in Mexico City time |
+| `/hoy` | Both roles (landing screen after login) | Doses, bed care (repositioning, skin, mobility), blood pressure and weight, company, quick log (meals, liquids, sleep, bathroom, signs) |
 | `/familia` | Family | Family voices, bookshelf, free books, minutes listened, Alexa linking |
 | `/medicinas` | Family | Medications and prescriptions |
-| `/zulemom` | Zulemom (tablet) | Giant "Hablar" and "Escuchar a mi familia" buttons |
+| `/analisis` | Both roles | Habit analysis with SVG charts and rule-based observations (not a diagnosis; see `docs/ANALISIS.md`) |
+| `/zulemom` | Zulemom (tablet) | Giant "Hablar" and "Escuchar a mi familia" buttons, and a red URGENCIA button |
 
 ## Requirements
 
@@ -112,7 +113,7 @@ Bedrock and Polly have no free tier like the other services: set a budget in AWS
 
 1. Install the Amplify skill in the AWS Agent Toolkit and capture the proof (see `docs/AGENT_TOOLKIT_PROOF.md`).
 2. AWS credentials and region `us-east-1`; on a new account, bootstrap CDK from the Amplify console.
-3. Bedrock > **Model access / Model catalog**: try Nova Lite and Claude 3.5 Haiku (or your chosen model) once in the playground. Some Claude models require a use form.
+3. Bedrock > **Model catalog** (us-east-1): try **Nova Lite** and **Claude Haiku 4.5** once in the playground. Claude asks you to accept Anthropic's agreement the first time.
 4. Polly: check that the es-MX neural voice (`Mia`) is available in the region.
 5. Connect the GitHub repo in Amplify Hosting (previous section).
 6. Alexa: create the skill at developer.amazon.com, copy its Skill ID into `ALEXA_SKILL_ID`, redeploy ([docs/ALEXA.md](docs/ALEXA.md)).
@@ -125,6 +126,15 @@ Bedrock and Polly have no free tier like the other services: set a budget in AWS
 13. Telephony (optional): buy the HT813, prepare the Pi with `telephony/`, create the token in SSM and enable `VITE_ENABLE_PHONE=true`. See `docs/TELEPHONY.md` (includes the shopping list and test plan).
 14. TV: enable HDMI-CEC on the TV and Fire TV, create the Routines in the Alexa app and register them in `/familia > Tele` with the same phrase (guide in `docs/TV.md`). If the TV uses cable or Izzi with its own box, it probably cannot be controlled.
 15. Notifications: verify the SES sender and recipients, request SES production access, create an SMS Sender ID in End User Messaging SMS, verify destination numbers, set a monthly SMS spend limit, and set `SES_SENDER_EMAIL`, `APP_URL` and `SMS_ORIGINATION_IDENTITY` (see `docs/NOTIFICATIONS.md`).
+
+## Credits
+
+Built by **Alejandro Mercado** for:
+
+- Family caregivers caring for a parent, spouse, or loved one at home
+- Long-distance family members who can't always be there in person
+- Adult siblings coordinating care responsibilities together
+- Spouses and partners managing a loved one's health day to day
 
 ## License
 

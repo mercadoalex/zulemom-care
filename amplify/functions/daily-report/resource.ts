@@ -9,6 +9,8 @@ import { defineFunction } from '@aws-amplify/backend';
  * Ver docs/NOTIFICATIONS.md.
  */
 export const dailyReport = defineFunction({
+  // Log group dentro de la pila (se borra con ella, sin huérfanos) y con vencimiento: ver docs/ARCHITECTURE.md.
+  logging: { retention: '1 month' },
   name: 'daily-report',
   entry: './handler.ts',
   timeoutSeconds: 300,
