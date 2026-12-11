@@ -10,6 +10,8 @@ import { elderAge, elderName, membersOf } from '../lib/types';
 import { useElder } from '../lib/useElder';
 import QuickLog from '../components/QuickLog';
 import Vitals from '../components/Vitals';
+import BedCare from '../components/BedCare';
+import Company from '../components/Company';
 import { PAIN_INTENSITIES, PAIN_LOCATIONS, logLabel, painSeverity, type QuickLogFields } from '../../amplify/functions/shared/quicklog';
 
 type Dose = { id: string; medicationId: string; scheduledAt: string; status?: string | null; recordedBy?: string | null; recordedAt?: string | null; snoozeCount?: number | null };
@@ -224,8 +226,14 @@ export default function Hoy() {
       )}
       {pending.length > 0 && <p>{pending.length === 1 ? 'Queda 1 toma pendiente.' : `Quedan ${pending.length} tomas pendientes.`}</p>}
 
+      <h2>Cuidados en cama</h2>
+      {elder && <BedCare key={`bed-${elder.id}`} elder={elder} recorder={recorder} names={names} disabled={busy} />}
+
       <h2>Presión y peso</h2>
-      {elder && <Vitals key={elder.id} elder={elder} recorder={recorder} names={names} disabled={busy} />}
+      {elder && <Vitals key={`vitals-${elder.id}`} elder={elder} recorder={recorder} names={names} disabled={busy} />}
+
+      <h2>Compañía y ánimo</h2>
+      {elder && <Company key={`company-${elder.id}`} elder={elder} recorder={recorder} names={names} disabled={busy} />}
 
       <h2>Registro rápido</h2>
       <QuickLog disabled={busy || !elder} onSave={saveQuick} />

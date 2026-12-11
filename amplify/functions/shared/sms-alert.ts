@@ -14,7 +14,7 @@ export const shouldSms = (severity?: string | null): severity is 'URGENT' | 'DEC
 /** Como máximo 1 SMS por tipo de alerta y persona mayor cada 10 minutos. */
 export const RATE_LIMIT_MIN = 10;
 
-export type AlertKind = 'DOLOR' | 'AYUDA' | 'CAIDA' | 'RESPIRAR' | 'PRESION' | 'PESO' | 'DOSIS' | 'LLAMADA' | 'OTRO';
+export type AlertKind = 'DOLOR' | 'AYUDA' | 'CAIDA' | 'RESPIRAR' | 'PRESION' | 'PESO' | 'POSTURA' | 'PIEL' | 'DOSIS' | 'LLAMADA' | 'OTRO';
 
 const plain = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
@@ -30,6 +30,9 @@ export function alertKind(reason: string): AlertKind {
   // Signos vitales (shared/vitals.ts): "presión arterial ..." y "pulso alto/bajo" (no confunde "opresión en el pecho").
   if (/presion arterial|\bpulso (muy )?(alto|bajo)/.test(t)) return 'PRESION';
   if (/bajo de peso|subio de peso/.test(t)) return 'PESO';
+  // Cuidados en cama (shared/bedcare.ts).
+  if (/sin cambio de postura/.test(t)) return 'POSTURA';
+  if (/piel enrojecida|herida o ampolla en la piel/.test(t)) return 'PIEL';
   if (/dolor|duele|duelen|opresion/.test(t)) return 'DOLOR';
   if (/pastilla|medicin|medicament|tomar|la toma de|vitamina/.test(t)) return 'DOSIS';
   if (/llamada/.test(t)) return 'LLAMADA';
@@ -84,6 +87,11 @@ export function smsPhrase(reason: string): string {
       return /\bpulso (muy )?bajo/.test(t) ? 'pulso bajo' : 'pulso alto';
     }
     case 'PESO': return /bajo de peso/.test(t) ? 'bajo de peso' : 'subio de peso';
+    case 'POSTURA': {
+      const h = /lleva (\d+ h(?: \d+ min)?)/.exec(t)?.[1];
+      return `sin cambio de postura${h ? ` hace ${h}` : ''}`;
+    }
+    case 'PIEL': return /herida/.test(t) ? 'herida en la piel, revisar' : 'piel enrojecida, revisar';
     case 'DOSIS': return /no quiso/.test(t) ? 'no quiso tomar una medicina' : 'no ha confirmado una medicina';
     case 'LLAMADA': return 'llamada de un número desconocido';
     default: return 'necesita su atención';

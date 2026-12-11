@@ -95,6 +95,7 @@ export default function QuickLog({ disabled, onSave }: { disabled: boolean; onSa
         {pick(MEAL_RATINGS, panel?.kind === 'MEAL' ? panel.rating : undefined, (rating) => open({ kind: 'MEAL', rating }), 'Cómo comió')}
         {panel?.kind === 'MEAL' && (
           <div className="quick-panel">
+            <p className="quick-reminder">Antes de darle de comer: incorporada a 45° o más.</p>
             {chips(MEAL_MOMENTS, moment, (v) => v && setMoment(v as typeof moment), 'Momento')}
             {textField('¿Qué comió?')}
             <button type="button" className="big-btn" disabled={disabled} onClick={() => void save({ type: 'MEAL', value: panel.rating === 'NO_COMIO' ? 'no' : 'yes', rating: panel.rating, mealMoment: moment, text })}>

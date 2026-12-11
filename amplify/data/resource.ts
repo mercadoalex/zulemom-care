@@ -94,6 +94,8 @@ const schema = a
         bpHighDiastolic: a.integer(),
         bpLowSystolic: a.integer(),
         bpLowDiastolic: a.integer(),
+        // Cambio de postura cada 2 o 3 horas (lo indica su médico). Vacío = 2. Ver shared/bedcare.ts.
+        repositionHours: a.integer(),
         ...members,
       })
       .secondaryIndexes((i) => [i('careCircleId')])
@@ -271,6 +273,34 @@ const schema = a
         ...membersCreate,
       })
       .secondaryIndexes((i) => [i('elderId').sortKeys(['measuredAt'])])
+      .authorization((allow) => [
+        allow.ownersDefinedIn('familyMembers'),
+        allow.ownersDefinedIn('caregiverMembers').to(['create', 'read']),
+      ]),
+
+    /**
+     * Cuidados en cama y compañía: cambio de postura, piel y sábanas, movilización y actividades de compañía.
+     * Un registro por cuidado hecho. Lógica y avisos: shared/bedcare.ts.
+     */
+    BedCareEvent: a
+      .model({
+        careCircleId: a.id().required(),
+        elderId: a.id().required(),
+        kind: a.enum(['POSTURA', 'PIEL', 'MOVILIZACION', 'COMPANIA']),
+        doneAt: a.datetime().required(),
+        position: a.string(), // DERECHO | BOCA_ARRIBA | IZQUIERDO | SEMISENTADA
+        areas: a.string().array(), // zonas de piel revisadas o partes movilizadas
+        creamApplied: a.boolean(),
+        linensOk: a.boolean(),
+        skinFinding: a.string(), // BIEN | ENROJECIDA | HERIDA
+        activity: a.string(), // PLATICA | MUSICA | LECTURA | LLAMADA | VISITA | FOTOS | ORACION | VENTANA | OTRO
+        minutes: a.integer(),
+        note: a.string(),
+        recordedBy: a.string(),
+        recordedAt: a.datetime(),
+        ...membersCreate,
+      })
+      .secondaryIndexes((i) => [i('elderId').sortKeys(['doneAt'])])
       .authorization((allow) => [
         allow.ownersDefinedIn('familyMembers'),
         allow.ownersDefinedIn('caregiverMembers').to(['create', 'read']),

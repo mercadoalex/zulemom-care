@@ -19,7 +19,7 @@ flowchart LR
   C --> W
   F --> W
 
-  W -->|AppSync, JWT Cognito| D[("Data: DynamoDB<br/>CareCircle, Elder, Medication,<br/>DoseEvent, CareLog, VitalReading, Alert,<br/>DailySummary, AlexaLink,<br/>FamilyVoice, ListeningSession,<br/>BookSuggestion, BookProgress,<br/>TvRoutine,<br/>PhoneContact, CallLog")]
+  W -->|AppSync, JWT Cognito| D[("Data: DynamoDB<br/>CareCircle, Elder, Medication,<br/>DoseEvent, CareLog, VitalReading,<br/>BedCareEvent, Alert,<br/>DailySummary, AlexaLink,<br/>FamilyVoice, ListeningSession,<br/>BookSuggestion, BookProgress,<br/>TvRoutine,<br/>PhoneContact, CallLog")]
   W -->|mutation voiceBrain| VB["Lambda voice-brain<br/>cerebro compartido"]
   W -->|query speak| SP["Lambda speak"]
   W -->|mutation parsePrescription| PP["Lambda parse-prescription"]
@@ -85,6 +85,7 @@ Solución elegida: cada registro lleva dos listas de identidades de Cognito (`su
 | DoseEvent | create, read, update |
 | CareLog | create, read |
 | VitalReading | create, read |
+| BedCareEvent | create, read |
 | Alert | create, read |
 | PhoneContact, CallLog, TvRoutine | read |
 | FamilyVoice | read, update (hoy sin limitar a playCount) |
@@ -122,7 +123,7 @@ Decisión: **autorización a nivel de campo (field-level)** de Amplify Data, no 
 | Campos operativos de `DoseEvent`: `status`, `recordedBy`, `note` | todo | leer, crear y actualizar |
 | `FamilyVoice`: `playCount`, `lastPlayedAt` | todo | leer y actualizar |
 | `FamilyVoice`: resto (`title`, `s3Key`, `recordedByName`, `message`, ids...) | todo | solo leer |
-| `CareLog`, `VitalReading`, `Alert`, `ListeningSession` | todo | crear y leer (nunca actualizar ni borrar) |
+| `CareLog`, `VitalReading`, `BedCareEvent`, `Alert`, `ListeningSession` | todo | crear y leer (nunca actualizar ni borrar) |
 | Resto de modelos | todo | solo leer |
 
 Otras correcciones de la misma revisión:
@@ -231,3 +232,16 @@ Las funciones `check-doses` y `voice-brain` tienen la lógica en `logic.ts` (rec
 - Peso: aviso si baja 5 % o más en ~30 días o sube 2 kg o más en una semana.
 - `/hoy` marca la presión del día como pendiente hasta las 12:00 (CDMX) y como olvidada (rojo) después. El reporte diario incluye la sección "Presión y peso" y dice si no se tomó.
 - La app no diagnostica: compara con los límites y avisa.
+
+## Cuidados en cama y compañía
+
+- Modelo `BedCareEvent` (índice `elderId` + `doneAt`), con `kind` = `POSTURA | PIEL | MOVILIZACION | COMPANIA`. La cuidadora crea y lee.
+- Lógica pura en `amplify/functions/shared/bedcare.ts`; pruebas en `scripts/bedcare-tests.ts`.
+- **Postura:** rotación lado derecho → boca arriba → lado izquierdo, cada `Elder.repositionHours` (2 o 3; vacío = 2), de 7:00 a 22:00 CDMX.
+  - En `/hoy`: "toca" (ámbar) a la hora y "atrasado" (rojo) a los 30 min.
+  - `check-doses` (cada 15 min, sin Lambda nueva) crea **una** alerta DECISION por atraso cuando pasan 60 min. No la repite hasta el siguiente cambio, y no avisa si nadie registró postura en 24 h.
+- **Piel y cama** (diario): zonas de apoyo, crema, sábanas secas y sin arrugas. "Enrojecida que no se quita al presionar" o "herida" crea una alerta DECISION.
+- **Movilización** (diario): partes movilizadas. Los ejercicios los indica su médico o fisioterapeuta.
+- **Comer incorporada:** recordatorio fijo en `/hoy` y en el registro de comida (45° o más; seguir así 30 min).
+- **Compañía:** actividades que anota la cuidadora, más las llamadas contestadas y los minutos escuchados del día.
+- Lo diario sin registrar pasa a rojo a las 18:00. El reporte diario incluye "Cuidados en cama" y "Compañía".

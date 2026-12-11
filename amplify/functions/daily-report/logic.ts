@@ -29,7 +29,7 @@ export async function gatherReportInput(client: DataClient, elder: ElderRow, ymd
   const between = { between: [start.toISOString(), end.toISOString()] as [string, string] };
   // Peso: ~45 días hacia atrás para la tendencia de un mes (shared/vitals.ts weightTrend).
   const vitalsSince = new Date(start.getTime() - 45 * 86_400_000).toISOString();
-  const [members, meds, contacts, doses, logs, alerts, listening, calls, tv, vitals] = await Promise.all([
+  const [members, meds, contacts, doses, logs, alerts, listening, calls, tv, vitals, bedcare] = await Promise.all([
     listAll((nextToken) => client.models.CareMember.listCareMemberByCareCircleId({ careCircleId: elder.careCircleId }, { nextToken }), 'CareMember'),
     listAll((nextToken) => client.models.Medication.listMedicationByElderId({ elderId: elder.id }, { nextToken }), 'Medication'),
     listAll((nextToken) => client.models.PhoneContact.listPhoneContactByElderId({ elderId: elder.id }, { nextToken }), 'PhoneContact'),
@@ -40,6 +40,7 @@ export async function gatherReportInput(client: DataClient, elder: ElderRow, ymd
     listAll((nextToken) => client.models.CallLog.listCallLogByElderIdAndStartedAt({ elderId: elder.id, startedAt: between }, { nextToken }), 'CallLog'),
     listAll((nextToken) => client.models.TvRoutine.listTvRoutineByElderId({ elderId: elder.id }, { nextToken }), 'TvRoutine'),
     listAll((nextToken) => client.models.VitalReading.listVitalReadingByElderIdAndMeasuredAt({ elderId: elder.id, measuredAt: { between: [vitalsSince, end.toISOString()] } }, { nextToken }), 'VitalReading'),
+    listAll((nextToken) => client.models.BedCareEvent.listBedCareEventByElderIdAndDoneAt({ elderId: elder.id, doneAt: between }, { nextToken }), 'BedCareEvent'),
   ]);
   return {
     elder,
@@ -55,6 +56,9 @@ export async function gatherReportInput(client: DataClient, elder: ElderRow, ymd
     tvRoutines: tv as ReportInput['tvRoutines'],
     vitals: vitals as ReportInput['vitals'],
     bpConfig: elder,
+    bedcare: bedcare as ReportInput['bedcare'],
+    // Los huecos de postura se cuentan hasta ahora (el correo sale a las 20:00, antes del fin del día).
+    now: new Date(),
   };
 }
 

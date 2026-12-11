@@ -16,7 +16,7 @@ AWS Amplify Gen 2 (us-east-1):
 
 - **Frontend**: React + Vite + TypeScript, Amplify UI (`Authenticator`), Amplify Hosting.
 - **Auth**: Cognito with email, groups `FAMILY` and `CAREGIVER`.
-- **Data**: AppSync + DynamoDB. Models: CareCircle, Elder, Medication, DoseEvent, CareLog, VitalReading, Alert, DailySummary, AlexaLink, FamilyVoice, ListeningSession, BookSuggestion, BookProgress, TvRoutine, PhoneContact, CallLog.
+- **Data**: AppSync + DynamoDB. Models: CareCircle, Elder, Medication, DoseEvent, CareLog, VitalReading, BedCareEvent, Alert, DailySummary, AlexaLink, FamilyVoice, ListeningSession, BookSuggestion, BookProgress, TvRoutine, PhoneContact, CallLog.
 - **Storage**: S3, `prescriptions/{entity_id}/*` and `family-voices/{entity_id}/*` (MP3).
 - **Functions**: `check-doses` (every 15 min), `parse-prescription` (Bedrock Nova), `voice-brain` (voice brain), `speak` (Polly), `alexa-handler` (with AudioPlayer), `media-url`, `free-books` (LibriVox), `phone-bridge` and `phone-authorizer` (telephony).
 - **AI**: AI Kit `dailySummary` (Bedrock Claude) and Nova.

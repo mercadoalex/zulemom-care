@@ -23,6 +23,7 @@ export type ElderLite = {
   bpHighDiastolic?: number | null;
   bpLowSystolic?: number | null;
   bpLowDiastolic?: number | null;
+  repositionHours?: number | null;
 };
 
 /** Miembros que se copian a cada registro hijo (ver docs/ARCHITECTURE.md). */

@@ -9,6 +9,7 @@ import { elderDisplayName, type ElderNameLike } from './elder';
 import { LIQUID_AMOUNTS, LIQUID_TYPES, MEAL_MOMENTS, MEAL_RATINGS, MOODS, PAIN_INTENSITIES, PAIN_LOCATIONS } from './quicklog';
 import { appliesOn, type RoutineLike } from './tv';
 import { hhmmMx, minutesOf, mxDayBounds, mxNow } from './time';
+import { bedCareLabel, dayCare, duration, type BedCareIn } from './bedcare';
 import { bpLimits, classifyBp, classifyPulse, vitalsLabel, weightTrend, type BpConfig, type VitalIn, type WeightTrend } from './vitals';
 
 export type DoseIn = { medicationId: string; scheduledAt: string; status?: string | null; recordedBy?: string | null; snoozeCount?: number | null };
@@ -51,6 +52,10 @@ export type ReportInput = {
   vitals?: VitalIn[];
   /** Límites de presión de la persona (Elder.bp*). */
   bpConfig?: BpConfig | null;
+  /** Cuidados en cama y compañía del día. Opcional: reportes viejos no lo traen. */
+  bedcare?: BedCareIn[];
+  /** Fin del periodo que cuenta para los huecos de postura (por defecto, el final del día). */
+  now?: Date;
 };
 
 export type DoseLine = { time: string; med: string; by?: string; snoozes: number };
@@ -68,6 +73,7 @@ export type DayReport = {
   calls: { total: number; answered: number; missed: number; declined: number; unknown: number; lines: { time: string; who: string; status: string; min: number }[] };
   tv: { time: string; description: string }[];
   vitals: { lines: { time: string; label: string; bp?: string; flag?: string; by?: string }[]; bpTaken: boolean; weight: WeightTrend };
+  care: { postureChanges: number; longestGapMin: number; skin?: string; skinAlert: boolean; mobility: number; company: { time: string; label: string; by?: string }[]; lines: { time: string; label: string; by?: string }[] };
 };
 
 const label = <T extends string>(table: [T, string][], key?: string | null): string | undefined => table.find(([k]) => k === key)?.[1];
@@ -208,7 +214,20 @@ export function buildReport(input: ReportInput): DayReport {
     weight: weightTrend(allVitals),
   };
 
-  return { ymd: input.ymd, name, doses, meals, liquids, moods, pains, alerts, listening, calls, tv, vitals };
+  // --- Cuidados en cama y compañía
+  const careEvents = (input.bedcare ?? []).filter((e) => inDay(e.doneAt)).sort((a, b) => a.doneAt.localeCompare(b.doneAt));
+  const dc = dayCare(careEvents, input.ymd, input.now ?? end);
+  const care = {
+    postureChanges: dc.postureChanges,
+    longestGapMin: dc.longestGapMin,
+    skin: dc.skin ? bedCareLabel(dc.skin).replace(/^Piel: /, '') : undefined,
+    skinAlert: !!dc.skin && dc.skin.skinFinding !== 'BIEN',
+    mobility: dc.mobility,
+    company: careEvents.filter((e) => e.kind === 'COMPANIA').map((e) => ({ time: clock(e.doneAt), label: bedCareLabel(e).replace(/^Compañía: /, '') + (e.note ? `: ${e.note}` : ''), by: who(e.recordedBy) })),
+    lines: careEvents.filter((e) => e.kind !== 'COMPANIA').map((e) => ({ time: clock(e.doneAt), label: bedCareLabel(e) + (e.note ? ` — ${e.note}` : ''), by: who(e.recordedBy) })),
+  };
+
+  return { ymd: input.ymd, name, doses, meals, liquids, moods, pains, alerts, listening, calls, tv, vitals, care };
 }
 
 // ---- Texto -------------------------------------------------------------------------------------------
@@ -245,6 +264,15 @@ export function fallbackSummary(r: DayReport): string {
     if (r.vitals.weight.finding) parts.push(`Peso: ${r.vitals.weight.finding.label.toLowerCase()}; conviene comentarlo con su médico.`);
   }
 
+  if (r.care && (r.care.postureChanges || r.care.lines.length || r.care.company.length)) {
+    const c = r.care;
+    const care: string[] = [`${plural(c.postureChanges, 'cambio de postura', 'cambios de postura')}${c.longestGapMin >= 180 ? ` (el mayor tiempo sin cambio fue de ${duration(c.longestGapMin)})` : ''}`];
+    care.push(c.skin ? `piel: ${c.skin.toLowerCase()}` : 'no se registró la revisión de piel');
+    care.push(c.mobility ? 'movilización hecha' : 'no se registró la movilización');
+    parts.push(`Cuidados en cama: ${list(care)}.`);
+    if (c.company.length) parts.push(`Compañía: ${list(uniq(c.company.map((x) => x.label.replace(/ \(.*$/, '').replace(/:.*$/, '').toLowerCase())))}.`);
+  }
+
   if (r.meals.length === 0) parts.push('No se registró ninguna comida.');
   else parts.push(`Comidas registradas: ${list(r.meals.map((m) => `${m.moment.toLowerCase()} (${m.rating.toLowerCase()})`))}.`);
 
@@ -273,6 +301,7 @@ export function aiEvents(r: DayReport): string {
     escucha_min: { total: r.listening.totalMin, voces: r.listening.familyVoiceMin, libros: r.listening.bookMin },
     llamadas: { total: r.calls.total, perdidas: r.calls.missed, desconocidas: r.calls.unknown },
     tele_programada: r.tv.map((x) => `${x.time} ${x.description}`),
+    cuidados_cama: r.care ? { cambios_postura: r.care.postureChanges, mayor_hueco_min: r.care.longestGapMin, piel: r.care.skin ?? null, movilizacion: r.care.mobility, compania: r.care.company.map((x) => x.label) } : undefined,
     signos_vitales: r.vitals ? { mediciones: r.vitals.lines.map((l) => `${l.time} ${l.label}${l.flag ? ` [${l.flag}]` : ''}`), presion_tomada: r.vitals.bpTaken, peso: r.vitals.weight.finding?.label ?? null } : undefined,
   });
 }

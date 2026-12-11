@@ -118,6 +118,22 @@ export async function seedDemo(store: Store, client: DataClient, now = new Date(
     put('VitalReading', { ...e, measuredAt: at, systolic: sys, diastolic: dia, pulse, weightKg: weekly, position: 'ACOSTADA', arm: 'IZQUIERDO', note: sys >= 150 ? 'Estaba inquieta; a los 5 min bajó a 138/82.' : null, recordedBy: memberIds[DEMO_USERS.ROSA.displayName], recordedAt: at, createdAt: at });
   }
 
+  // Cuidados en cama de hoy: cambios de postura cada ~2 h desde las 7:00 (el último hace 80 min: "al día"),
+  // piel revisada y bien, sin movilización todavía (pendiente), y dos ratos de compañía.
+  const rosaId = memberIds[DEMO_USERS.ROSA.displayName];
+  const turns = ['IZQUIERDO', 'BOCA_ARRIBA', 'DERECHO', 'IZQUIERDO', 'BOCA_ARRIBA', 'DERECHO', 'IZQUIERDO'];
+  const sevenAm = dayStart + 7 * 3_600_000;
+  for (let k = 0; k < turns.length; k++) {
+    const t = now.getTime() - (80 + k * 120) * 60_000;
+    if (t < sevenAm) break;
+    const at = new Date(t).toISOString();
+    put('BedCareEvent', { ...e, kind: 'POSTURA', position: turns[k], doneAt: at, recordedBy: rosaId, recordedAt: at });
+  }
+  const careAt = (min: number) => { const at = ago(min); return { doneAt: at, recordedBy: rosaId, recordedAt: at }; };
+  put('BedCareEvent', { ...e, kind: 'PIEL', areas: ['TALONES', 'CADERAS', 'ESPALDA_BAJA', 'CODOS'], creamApplied: true, linensOk: true, skinFinding: 'BIEN', ...careAt(150) });
+  put('BedCareEvent', { ...e, kind: 'COMPANIA', activity: 'PLATICA', minutes: 20, note: 'Le contó de cuando vivía en Guanajuato.', ...careAt(100) });
+  put('BedCareEvent', { ...e, kind: 'COMPANIA', activity: 'MUSICA', minutes: 30, note: 'Cantó con Javier Solís.', ...careAt(55) });
+
   put('Alert', { ...e, severity: 'DECISION', reason: `${nm} no quiso tomar su vitamina ayer en la noche. ¿Le preguntamos al médico si se puede cambiar de horario?`, resolved: false, createdAt: ago(240) });
   put('Alert', { ...e, severity: 'INFO', reason: `A ${nm} le gustó "Como agua para chocolate". Quizá quieran sugerirle otro libro de Laura Esquivel.`, resolved: false, createdAt: ago(30) });
 

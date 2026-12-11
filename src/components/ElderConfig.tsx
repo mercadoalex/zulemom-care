@@ -19,6 +19,7 @@ type Form = {
   bpHighDiastolic: string;
   bpLowSystolic: string;
   bpLowDiastolic: string;
+  repositionHours: string;
 };
 
 const YEAR = new Date().getFullYear() - 130;
@@ -37,6 +38,7 @@ const fromElder = (e?: ElderLite | null): Form => ({
   bpHighDiastolic: e?.bpHighDiastolic != null ? String(e.bpHighDiastolic) : '',
   bpLowSystolic: e?.bpLowSystolic != null ? String(e.bpLowSystolic) : '',
   bpLowDiastolic: e?.bpLowDiastolic != null ? String(e.bpLowDiastolic) : '',
+  repositionHours: e?.repositionHours === 3 ? '3' : '2',
   contacts: (e?.emergencyContacts ?? []).filter((c): c is EmergencyContact => !!c).map((c) => ({ name: c.name, relationship: c.relationship ?? '', phone: c.phone })),
 });
 
@@ -97,6 +99,7 @@ export default function ElderConfig({ elder }: { elder?: ElderLite | null }) {
         notes: form.notes.trim() || null,
         emergencyContacts: contacts,
         ...limits,
+        repositionHours: Number(form.repositionHours),
       };
       const res = await client.models.Elder.update({ id: elder!.id, ...fields });
       setStatus(res.errors?.length ? `No se pudo guardar: ${res.errors[0].message}` : 'Guardado.');
@@ -129,6 +132,18 @@ export default function ElderConfig({ elder }: { elder?: ElderLite | null }) {
         <span className="cfg-label">Notas</span>
         <textarea rows={3} value={form.notes} onChange={(e) => set({ notes: e.target.value })} />
       </label>
+
+      <fieldset className="cfg-contacts">
+        <legend>Cambio de postura en cama</legend>
+        <p className="cfg-hint">Cada cuántas horas, de día (7:00 a 22:00). Si se atrasa más de una hora, la familia recibe un aviso.</p>
+        <div className="quick-grid" role="group" aria-label="Cada cuántas horas">
+          {(['2', '3'] as const).map((h) => (
+            <button key={h} type="button" className={`btn${form.repositionHours === h ? ' cfg-on' : ''}`} aria-pressed={form.repositionHours === h} onClick={() => set({ repositionHours: h })}>
+              Cada {h} horas
+            </button>
+          ))}
+        </div>
+      </fieldset>
 
       <fieldset className="cfg-contacts">
         <legend>Límites de presión para avisar</legend>

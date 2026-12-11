@@ -5,6 +5,7 @@
  */
 import { longDateMx, mxLocalToUtc } from './time';
 import type { DayReport, DoseLine } from './report';
+import { duration } from './bedcare';
 
 export type EmailContent = { subject: string; text: string; html: string };
 
@@ -51,6 +52,19 @@ function sections(r: DayReport): Section[] {
         ...(w.finding ? [`Peso: ${w.finding.label}. Conviene comentarlo con su médico.`] : []),
       ],
     });
+  }
+  if (r.care && (r.care.lines.length || r.care.company.length)) {
+    const c = r.care;
+    out.push({
+      title: 'Cuidados en cama',
+      empty: 'No se registraron cuidados en cama.',
+      lines: [
+        `Cambios de postura: ${c.postureChanges}.${c.longestGapMin ? ` Mayor tiempo sin cambio: ${duration(c.longestGapMin)}${c.longestGapMin >= 180 ? ' (MÁS DE 3 HORAS)' : ''}.` : ''}`,
+        ...(c.skinAlert ? [`PIEL: ${c.skin}. Conviene revisarla con su médico o enfermera.`] : []),
+        ...c.lines.map((x) => `${x.time}: ${x.label}${by(x.by)}`),
+      ],
+    });
+    out.push({ title: 'Compañía', empty: 'No se registró compañía.', lines: c.company.map((x) => `${x.time}: ${x.label}${by(x.by)}`) });
   }
   out.push({ title: 'Comidas', empty: 'No se registró ninguna comida.', lines: r.meals.map((m) => `${m.time}: ${m.moment}, ${m.rating.toLowerCase()}${m.text ? ` — ${m.text}` : ''}${by(m.by)}`) });
   const l = r.liquids;

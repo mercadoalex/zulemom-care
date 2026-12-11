@@ -198,3 +198,15 @@ h2 { margin-top: 2rem; }
 .vitals-flag { font-weight: 800; }
 h3 { font-size: 1.25rem; margin: 1.5rem 0 0.5rem; }
 .vitals .big-btn-alt[aria-pressed="true"] { background: var(--primary); color: #fff; }
+
+/* Cuidados en cama y compañía (/hoy). */
+.bedcare .dose, .company .dose { margin: 0 0 1rem; }
+.bedcare fieldset, .company fieldset { border: 2px solid var(--muted); border-radius: 12px; margin: 1rem 0; display: grid; gap: 0.75rem; }
+.bedcare .big-btn-alt[aria-pressed="true"], .company .big-btn-alt[aria-pressed="true"] { background: var(--primary); color: #fff; }
+.bedcare .bedcare-warn:not([aria-pressed="true"]) { border-color: var(--st-red); color: var(--st-red); }
+.bedcare .bedcare-warn[aria-pressed="true"] { background: var(--st-red); border-color: var(--st-red); color: #fff; }
+.bedcare-next { font-size: 1rem; font-weight: 700; }
+.bedcare .quick-text input, .company .quick-text input { font: inherit; min-height: 48px; padding: 0.25rem 0.75rem; border: 2px solid var(--fg); border-radius: 8px; }
+.company-list { margin: 0.25rem 0 0; padding-left: 1.25rem; }
+.quick-reminder { margin: 0; padding: 0.5rem 0.75rem; border-left: 6px solid var(--st-yellow-line); background: var(--st-yellow-bg); color: var(--st-yellow); font-weight: 800; border-radius: 6px; }
+.cfg-on { background: var(--primary); color: #fff; }
