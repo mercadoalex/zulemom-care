@@ -5,7 +5,7 @@ que vaya a usar (o los dos). Lo que está entre `[corchetes]` se ajusta a la his
 
 Sugerencias para publicarlo:
 - **Imagen de portada:** `docs/screenshots/tablet-photos.png` (la tableta con una foto de la familia).
-- **Dentro del texto:** `docs/screenshots/tablet-pill.png` en "Su tableta" y `docs/screenshots/today.png` en "La familia".
+- **Dentro del texto:** `docs/screenshots/tablet-pill.png` en "Su tableta y su Alexa" y `docs/screenshots/today.png` en "La familia".
 - **Enlaces:** la app (https://main.d146fhslf32hq0.amplifyapp.com), el repositorio
   (https://github.com/mercadoalex/zulemom-care) y el video.
 - **Etiquetas:** #social-good, #amplify, #kiro, #aws-agent-toolkit.
