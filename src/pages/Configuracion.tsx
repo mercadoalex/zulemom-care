@@ -1,116 +1,286 @@
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import CareTeam from '../components/CareTeam';
 import ElderConfig from '../components/ElderConfig';
+import Icon, { type IconName } from '../components/Icon';
 import NotificationPrefs from '../components/NotificationPrefs';
 import NotificationsSent from '../components/NotificationsSent';
 import RegisterElder from '../components/RegisterElder';
-import { ROLE_EMOJI, useRole } from '../lib/roles';
+import { getClient } from '../lib/client';
+import { useT } from '../lib/i18n';
+import { myIdentity } from '../lib/identity';
 import { useSession } from '../lib/session';
-import { elderName } from '../lib/types';
+import { elderName, type ElderLite } from '../lib/types';
+import { ADMIN_CHANGED, useAdmin } from '../lib/useAdmin';
 import { notifyEldersChanged, useElder } from '../lib/useElder';
 
-const ROLE_TEXT = { FAMILY: 'Familia', CAREGIVER: 'Cuidador/a', NONE: 'Sin rol asignado' } as const;
+type SectionId = 'persona' | 'equipo' | 'avisos' | 'personas' | 'admin';
+type Member = { id: string; displayName: string; role?: string | null; active?: boolean | null; cognitoSub?: string | null };
 
 /**
- * Configuración (enlace "⚙ Configuración" del encabezado): alta de la persona que se cuida si todavía no hay ninguna,
- * sus datos, el equipo de cuidado, los avisos y la cuenta. Solo la familia edita; la cuidadora ve y edita sus avisos.
+ * Configuración: solo el administrador del círculo (quien registró a la persona). Antes era una página larga con todo
+ * junto; ahora es un tablero de secciones con ícono, para ir directo a la tarea:
+ *   /configuracion            -> las secciones, con un resumen de cada una
+ *   /configuracion/<sección>  -> una sola sección, con el menú de secciones arriba para cambiar sin regresar
+ * Lo de cada quien (sus datos y sus avisos) está en Mi cuenta (/cuenta), para todos.
  */
 export default function Configuracion() {
-  const role = useRole();
-  const { displayName, email, signOut } = useSession();
-  const { elders, elder, setElderId, loaded } = useElder();
-  const canEdit = role === 'FAMILY';
-  const [adding, setAdding] = useState(false);
-  const added = (id: string) => {
-    setAdding(false);
+  const { t } = useT();
+  const { seccion } = useParams();
+  const { elders, elder, elderId, setElderId } = useElder();
+  const { isAdmin, canSetup, loaded } = useAdmin();
+  const [members, setMembers] = useState<Member[]>([]);
+  const client = getClient();
+
+  const circleId = elder?.careCircleId;
+  useEffect(() => {
+    if (!circleId || !isAdmin) return;
+    let alive = true;
+    client.models.CareMember.listCareMemberByCareCircleId({ careCircleId: circleId }).then(({ data }) => alive && setMembers(data));
+    return () => {
+      alive = false;
+    };
+  }, [client, circleId, isAdmin, seccion]);
+
+  const registered = (id: string) => {
     setElderId(id);
     notifyEldersChanged();
+    window.dispatchEvent(new Event(ADMIN_CHANGED));
   };
 
-  return (
-    <section className="config" aria-labelledby="t-config">
-      <h1 id="t-config">Configuración</h1>
-
-      {/* El evento actualiza esta página y el encabezado ("Modo Zulemom"), que leen la lista por separado. */}
-      {loaded && !elder && role === 'FAMILY' && <RegisterElder onDone={added} />}
-      {loaded && !elder && role && role !== 'FAMILY' && (
+  if (!loaded) return <p className="empty">{t('Cargando…', 'Loading…')}</p>;
+  if (canSetup) {
+    return (
+      <section className="config" aria-labelledby="t-config">
+        <h1 id="t-config">{t('Configuración', 'Settings')}</h1>
+        <p className="cfg-intro">{t('Empiece por registrar a la persona que cuidan. Usted quedará como administrador del círculo.', 'Start by registering the person you care for. You will be the circle admin.')}</p>
+        <RegisterElder onDone={registered} />
+      </section>
+    );
+  }
+  if (!isAdmin || !elder) {
+    return (
+      <section className="config" aria-labelledby="t-config">
+        <h1 id="t-config">{t('Configuración', 'Settings')}</h1>
         <p className="empty">
-          Todavía no tiene acceso a ninguna persona. Pida a la familia que la registre y que lo agregue a usted en "Equipo de cuidado".
+          {t('Solo el administrador del círculo (quien registró a la persona) entra aquí. Sus datos y sus avisos están en ', 'Only the circle admin (whoever registered the person) can open this. Your details and notifications are in ')}
+          <Link to="/cuenta">{t('Mi cuenta', 'My account')}</Link>.
         </p>
-      )}
+      </section>
+    );
+  }
 
-      {elders.length > 1 && (
-        <p>
-          <label>
-            Persona{' '}
-            <select value={elder?.id ?? ''} onChange={(e) => setElderId(e.target.value)}>
-              {elders.map((e) => <option key={e.id} value={e.id}>{elderName(e)}</option>)}
-            </select>
-          </label>
-        </p>
-      )}
+  const name = elderName(elder);
+  const active = members.filter((m) => m.active !== false);
+  const pending = active.filter((m) => !m.cognitoSub).length;
+  const sections: { id: SectionId; icon: IconName; title: string; short: string; desc: string; badge?: string }[] = [
+    { id: 'persona', icon: 'user', title: t(`Datos de ${name}`, `${name}'s details`), short: t('Datos', 'Details'), desc: t('Nombre, edad, padecimientos, alergias, doctor, contactos de emergencia y límites de presión.', 'Name, age, conditions, allergies, doctor, emergency contacts and blood pressure limits.') },
+    {
+      id: 'equipo', icon: 'users', title: t('Equipo e invitaciones', 'Team and invitations'), short: t('Equipo', 'Team'),
+      desc: t('Quién ayuda a cuidar, con qué papel, y sus invitaciones a la app.', 'Who helps with care, in what role, and their app invitations.'),
+      badge: members.length ? t(`${active.length} miembros${pending ? ` · ${pending} sin invitar` : ''}`, `${active.length} members${pending ? ` · ${pending} not invited` : ''}`) : undefined,
+    },
+    { id: 'avisos', icon: 'bell', title: t('Avisos de la familia', 'Family notifications'), short: t('Avisos', 'Notifications'), desc: t('Quién recibe el correo diario y los SMS de alerta, y qué se ha enviado.', 'Who gets the daily email and alert texts, and what has been sent.') },
+    {
+      id: 'personas', icon: 'family', title: t('Personas que cuidamos', 'People we care for'), short: t('Personas', 'People'),
+      desc: t('Agregue a otra persona del mismo círculo, por ejemplo al abuelo.', 'Add another person to the same circle, for example grandpa.'),
+      badge: elders.map((e) => elderName(e)).join(', '),
+    },
+    { id: 'admin', icon: 'shield', title: t('Administrador', 'Admin'), short: t('Administrador', 'Admin'), desc: t('Usted administra este círculo. Aquí puede ceder el papel a alguien de la familia.', 'You manage this circle. Here you can hand the role to a family member.') },
+  ];
+  const elsewhere: { to: string; icon: IconName; title: string; desc: string }[] = [
+    { to: '/medicinas', icon: 'pill', title: t('Medicinas y horarios', 'Medications and schedules'), desc: t('Agregar, cambiar o suspender medicinas.', 'Add, change or stop medications.') },
+    { to: '/familia#fotos', icon: 'image', title: t('Fotos y voces', 'Photos and voices'), desc: t('Lo que ve y escucha en su tableta.', 'What they see and hear on the tablet.') },
+    { to: '/familia', icon: 'tablet', title: t('Tele, libros, teléfono y Alexa', 'TV, books, phone and Alexa'), desc: t('Entretenimiento, contactos y vinculación de Alexa.', 'Entertainment, contacts and Alexa linking.') },
+  ];
+  const current = sections.find((s) => s.id === seccion);
 
-      {elder && canEdit && (
-        <p className="cfg-people">
-          {elders.length > 1 ? `Personas que cuidan: ${elders.map((e) => elderName(e)).join(', ')}.` : `Cuidan a ${elderName(elder)}.`}{' '}
-          {!adding && (
-            <button type="button" className="btn" onClick={() => setAdding(true)}>
-              Agregar otra persona
-            </button>
-          )}
-        </p>
-      )}
-      {elder && adding && <RegisterElder circleOf={elder} onDone={added} onCancel={() => setAdding(false)} />}
+  const personPicker = elders.length > 1 && (
+    <label className="cfg-person">
+      {t('Persona', 'Person')}{' '}
+      <select value={elderId} onChange={(e) => setElderId(e.target.value)}>
+        {elders.map((e) => <option key={e.id} value={e.id}>{elderName(e)}</option>)}
+      </select>
+    </label>
+  );
 
-      {elder && (
+  if (!current) {
+    return (
+      <section className="config" aria-labelledby="t-config">
+        <div className="cfg-head">
+          <h1 id="t-config">{t('Configuración', 'Settings')}</h1>
+          {personPicker}
+        </div>
+        <p className="cfg-intro">{t(`¿Qué quiere hacer? Elija una sección. Lo que cambie aquí aplica a ${name} y a su equipo.`, `What do you want to do? Pick a section. Changes here apply to ${name} and their team.`)}</p>
+        <ul className="cfg-hub">
+          {sections.map((s) => (
+            <li key={s.id}>
+              <Link className="cfg-tile" to={`/configuracion/${s.id}`}>
+                <span className="cfg-tile-ico" aria-hidden="true"><Icon name={s.icon} size={28} /></span>
+                <span className="cfg-tile-text">
+                  <strong>{s.title}</strong>
+                  <span>{s.desc}</span>
+                  {s.badge && <span className="cfg-badge">{s.badge}</span>}
+                </span>
+                <Icon name="chevron" size={22} className="cfg-tile-go" />
+              </Link>
+            </li>
+          ))}
+        </ul>
+        <h2 className="cfg-h2">{t('En otras pantallas', 'On other screens')}</h2>
+        <ul className="cfg-hub cfg-hub-small">
+          {elsewhere.map((s) => (
+            <li key={s.to}>
+              <Link className="cfg-tile" to={s.to}>
+                <span className="cfg-tile-ico" aria-hidden="true"><Icon name={s.icon} size={24} /></span>
+                <span className="cfg-tile-text">
+                  <strong>{s.title}</strong>
+                  <span>{s.desc}</span>
+                </span>
+                <Icon name="chevron" size={20} className="cfg-tile-go" />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </section>
+    );
+  }
+
+  return (
+    <section className="config cfg-section" aria-labelledby="t-section">
+      <nav className="cfg-crumbs" aria-label={t('Secciones de Configuración', 'Settings sections')}>
+        <Link to="/configuracion" className="cfg-back">
+          <Icon name="chevron" size={18} className="cfg-back-ico" /> {t('Configuración', 'Settings')}
+        </Link>
+        <ul className="cfg-tabs">
+          {sections.map((s) => (
+            <li key={s.id}>
+              <Link to={`/configuracion/${s.id}`} aria-current={s.id === current.id ? 'page' : undefined} title={s.title}>
+                <Icon name={s.icon} size={20} /> <span>{s.short}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </nav>
+      <div className="cfg-head">
+        <h1 id="t-section">
+          <span className="cfg-h1-ico" aria-hidden="true"><Icon name={current.icon} size={28} /></span> {current.title}
+        </h1>
+        {current.id !== 'personas' && current.id !== 'admin' && personPicker}
+      </div>
+      <p className="cfg-intro">{current.desc}</p>
+
+      {current.id === 'persona' && <ElderConfig key={elder.id} elder={elder} />}
+      {current.id === 'equipo' && <CareTeam elder={elder} canEdit />}
+      {current.id === 'avisos' && (
         <>
-          {canEdit ? (
-            <ElderConfig key={elder.id} elder={elder} />
-          ) : (
-            <>
-              <h2>Datos de {elderName(elder)}</h2>
-              <p className="empty">Solo la familia puede editarlos (nombre, edad, padecimientos, alergias, doctor, contactos de emergencia y límites de presión).</p>
-            </>
-          )}
-
-          <h2>Equipo de cuidado</h2>
-          <CareTeam elder={elder} canEdit={canEdit} />
-
-          <h2>Avisos</h2>
-          <NotificationPrefs key={elder.id} elder={elder} canEdit={canEdit} />
-
-          {canEdit && (
-            <>
-              <h2>Notificaciones enviadas</h2>
-              <NotificationsSent key={elder.id} elder={elder} />
-            </>
-          )}
+          <NotificationPrefs key={elder.id} elder={elder} canEdit />
+          <h2 className="cfg-h2"><Icon name="list" size={24} /> {t('Notificaciones enviadas', 'Notifications sent')}</h2>
+          <NotificationsSent key={`sent-${elder.id}`} elder={elder} />
         </>
       )}
+      {current.id === 'personas' && <People elders={elders} elder={elder} onAdded={registered} />}
+      {current.id === 'admin' && <AdminSection elder={elder} members={active} />}
+    </section>
+  );
+}
 
-      <h2>Mi cuenta</h2>
-      <dl className="cfg-account">
-        <dt>Nombre</dt>
-        <dd>{displayName ?? '—'}</dd>
-        {email && (
-          <>
-            <dt>Correo</dt>
-            <dd>{email}</dd>
-          </>
-        )}
-        <dt>Rol</dt>
-        <dd>
-          {role && ROLE_EMOJI[role] && <span aria-hidden="true">{ROLE_EMOJI[role]} </span>}
-          {role ? ROLE_TEXT[role] : '…'}
-        </dd>
-      </dl>
-      {signOut && (
+function People({ elders, elder, onAdded }: { elders: ElderLite[]; elder: ElderLite; onAdded: (id: string) => void }) {
+  const { t } = useT();
+  const { setElderId } = useElder();
+  const [adding, setAdding] = useState(false);
+  return (
+    <>
+      <ul className="cfg-people-list">
+        {elders.map((e) => (
+          <li key={e.id} className={e.id === elder.id ? 'is-current' : undefined}>
+            <Icon name="user" size={24} />
+            <strong>{elderName(e)}</strong>
+            {e.id === elder.id ? (
+              <span className="tag">{t('Elegida', 'Selected')}</span>
+            ) : (
+              <button type="button" className="ui-btn ui-btn-ghost" onClick={() => setElderId(e.id)}>{t('Elegir', 'Select')}</button>
+            )}
+          </li>
+        ))}
+      </ul>
+      {adding ? (
+        <RegisterElder
+          circleOf={elder}
+          onDone={(id) => {
+            setAdding(false);
+            onAdded(id);
+          }}
+          onCancel={() => setAdding(false)}
+        />
+      ) : (
         <p>
-          <button type="button" className="btn" onClick={signOut}>Cerrar sesión</button>
+          <button type="button" className="ui-btn ui-btn-primary" onClick={() => setAdding(true)}>
+            <Icon name="plus" size={20} /> {t('Agregar otra persona', 'Add another person')}
+          </button>
         </p>
       )}
-      {elder && <p className="help">Medicinas y horarios: <Link to="/medicinas">Medicinas</Link>. Alertas, voces, libros y tele: <Link to="/familia">Familia</Link>.</p>}
-    </section>
+    </>
+  );
+}
+
+/**
+ * Ceder el papel de administrador a alguien de la familia que ya tiene acceso. La regla de campo de
+ * CareCircle.adminIdentity solo deja que el administrador actual lo cambie.
+ */
+function AdminSection({ elder, members }: { elder: ElderLite; members: Member[] }) {
+  const { t } = useT();
+  const client = getClient();
+  const session = useSession();
+  const navigate = useNavigate();
+  const [target, setTarget] = useState('');
+  const [status, setStatus] = useState('');
+  const [me, setMe] = useState<string | null>(null);
+  useEffect(() => {
+    void myIdentity(session).then((x) => setMe(x ?? null));
+  }, [session]);
+
+  // Candidatos: familia activa, ya con cuenta, que esté en las listas del círculo (y no sea usted).
+  const identityOf = (m: Member) => (elder.familyMembers ?? []).find((x) => !!m.cognitoSub && x.startsWith(`${m.cognitoSub}::`)) ?? null;
+  const candidates = members.filter((m) => m.role === 'FAMILY' && identityOf(m) && identityOf(m) !== me);
+
+  async function cede() {
+    const m = candidates.find((c) => c.id === target);
+    const id = m && identityOf(m);
+    if (!m || !id) return;
+    if (!window.confirm(t(`¿Ceder la administración a ${m.displayName}? Usted seguirá en la familia, pero ya no entrará a Configuración.`, `Hand the admin role to ${m.displayName}? You'll stay in the family but will no longer open Settings.`))) return;
+    const { errors } = await client.models.CareCircle.update({ id: elder.careCircleId, adminIdentity: id });
+    if (errors?.length) return setStatus(`${t('No se pudo ceder', 'Could not hand it over')}: ${errors[0].message}`);
+    window.dispatchEvent(new Event(ADMIN_CHANGED));
+    navigate('/cuenta');
+  }
+
+  return (
+    <div className="ui-card cfg-admin">
+      <p>
+        <strong>{t('Usted es el administrador.', 'You are the admin.')}</strong>{' '}
+        {t(
+          'Solo usted cambia los datos de la persona, el equipo, las invitaciones y los avisos de todos. El resto de la familia hace todo lo del día a día: tomas, cuidados, fotos y voces.',
+          "Only you change the person's details, the team, invitations and everyone's notifications. The rest of the family does everything day to day: doses, care, photos and voices.",
+        )}
+      </p>
+      {candidates.length ? (
+        <p className="cfg-admin-cede">
+          <label>
+            {t('Ceder el papel a', 'Hand the role to')}{' '}
+            <select value={target} onChange={(e) => setTarget(e.target.value)}>
+              <option value="">{t('Elija a alguien de la familia', 'Choose a family member')}</option>
+              {candidates.map((m) => <option key={m.id} value={m.id}>{m.displayName}</option>)}
+            </select>
+          </label>{' '}
+          <button type="button" className="ui-btn ui-btn-secondary" disabled={!target} onClick={() => void cede()}>
+            {t('Ceder administración', 'Hand over admin')}
+          </button>
+        </p>
+      ) : (
+        <p className="cfg-hint">{t('Para ceder el papel, primero invite a alguien de la familia en "Equipo e invitaciones".', 'To hand over the role, first invite a family member in "Team and invitations".')}</p>
+      )}
+      <p role="status" aria-live="polite">{status}</p>
+    </div>
   );
 }

@@ -257,3 +257,41 @@ main label input:not([type='checkbox']), main label select, .cfg input, .cfg tex
 .photo-del { position: absolute; top: var(--sp-2); right: var(--sp-2); display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 50%; background: rgba(255, 255, 255, 0.92); color: var(--bad); box-shadow: var(--shadow-sm); cursor: pointer; }
 .photo-del:hover, .photo-del:focus-visible { background: var(--bad); color: #fff; }
 @media (max-width: 640px) { .photo-add { grid-template-columns: 1fr; } }
+
+/* ---- Configuración: tablero de secciones (solo el administrador) y Mi cuenta ------------------------------ */
+.cfg-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-3) var(--sp-5); }
+.cfg-head h1 { display: flex; align-items: center; gap: var(--sp-3); margin-bottom: 0; }
+.cfg-h1-ico, .cfg-tile-ico, .cfg-me-ico { display: grid; place-items: center; flex: none; width: 52px; height: 52px; border-radius: 14px; background: #fbe3da; color: var(--coral-ink); }
+.cfg-person select { min-height: 44px; font: inherit; }
+.cfg-intro { color: var(--ink-2); max-width: 62ch; }
+.cfg-hub { list-style: none; margin: var(--sp-4) 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 440px), 1fr)); gap: var(--sp-4); }
+.cfg-tile { display: flex; align-items: flex-start; gap: var(--sp-4); height: 100%; padding: var(--sp-5); background: #fff; border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow-sm); color: var(--navy); text-decoration: none; transition: border-color 0.15s, box-shadow 0.15s, transform 0.15s; }
+.cfg-tile:hover, .cfg-tile:focus-visible { border-color: var(--coral); box-shadow: var(--shadow); transform: translateY(-1px); }
+.cfg-tile-text { display: grid; gap: var(--sp-1); flex: 1; }
+.cfg-tile-text strong { font-size: var(--fs-lg); }
+.cfg-tile-text > span { color: var(--ink-2); font-size: var(--fs-sm); line-height: 1.45; }
+.cfg-tile-text .cfg-badge { justify-self: start; margin-top: var(--sp-2); padding: 2px 10px; border-radius: 999px; background: var(--surface-2); color: var(--navy); font-weight: 700; }
+.cfg-tile-go { align-self: center; color: var(--coral-ink); }
+.cfg-hub-small .cfg-tile { padding: var(--sp-4); }
+.cfg-hub-small .cfg-tile-ico { width: 42px; height: 42px; background: var(--surface-2); color: var(--navy); }
+.cfg-hub-small .cfg-tile-text strong { font-size: var(--fs-md); }
+.cfg-h2 { display: flex; align-items: center; gap: var(--sp-2); }
+.cfg-crumbs { display: grid; gap: var(--sp-3); margin-bottom: var(--sp-5); }
+.cfg-back { display: inline-flex; align-items: center; gap: var(--sp-1); justify-self: start; font-weight: 700; color: var(--coral-ink); }
+.cfg-back-ico { transform: rotate(180deg); }
+.cfg-tabs { list-style: none; margin: 0; padding: 0 0 var(--sp-2); display: flex; gap: var(--sp-2); overflow-x: auto; border-bottom: 1px solid var(--line); }
+.cfg-tabs a { display: inline-flex; align-items: center; gap: var(--sp-2); min-height: 44px; padding: 0 var(--sp-4); border-radius: 999px; color: var(--navy); font-weight: 700; text-decoration: none; white-space: nowrap; }
+.cfg-tabs a:hover { background: var(--surface-2); }
+.cfg-tabs a[aria-current='page'] { background: var(--navy); color: #fff; }
+@media (max-width: 40rem) { .cfg-tabs a span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); } .cfg-tabs a { padding: 0 var(--sp-3); } }
+/* La sección ya tiene su título con ícono: el título interno del formulario de datos solo queda para lectores de pantalla. */
+.cfg-section #t-cfg { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.cfg-people-list { list-style: none; margin: var(--sp-4) 0; padding: 0; display: grid; gap: var(--sp-3); max-width: 40rem; }
+.cfg-people-list li { display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-3) var(--sp-4); background: #fff; border: 1px solid var(--line); border-radius: var(--radius); }
+.cfg-people-list li.is-current { border-color: var(--coral); }
+.cfg-people-list strong { flex: 1; font-size: var(--fs-lg); }
+.cfg-admin { max-width: 46rem; padding: var(--sp-5); }
+.cfg-admin-cede select { min-height: 44px; font: inherit; }
+.cfg-me { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-5); max-width: 46rem; padding: var(--sp-5); }
+.cfg-me .cfg-account { flex: 1; margin: 0; }
+.tag-admin { margin-left: var(--sp-2); background: #fbe3da; color: var(--coral-ink); }

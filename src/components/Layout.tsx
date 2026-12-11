@@ -6,12 +6,14 @@ import { elderName } from '../lib/types';
 import { useElder } from '../lib/useElder';
 import { useT } from '../lib/i18n';
 import { LangSwitch } from './LangProvider';
+import { useAdmin } from '../lib/useAdmin';
 
 
 export default function Layout() {
   const role = useRole();
   const { displayName, signOut } = useSession();
   const { elder } = useElder();
+  const { isAdmin, canSetup } = useAdmin();
   const { t } = useT();
   const roleLabel = { FAMILY: t('Familia', 'Family'), CAREGIVER: t('Cuidador/a', 'Caregiver'), NONE: t('Sin rol asignado', 'No role assigned') } as const;
   // La ruta sigue siendo /zulemom (nombre del producto), pero la etiqueta usa el nombre configurado.
@@ -45,14 +47,22 @@ export default function Layout() {
           </ul>
         </nav>
         <div className="session">
-          {role && (
+          {/* Configuración: solo el administrador del círculo (o quien todavía tiene que registrar a la primera persona). */}
+          {(isAdmin || canSetup) && (
             <NavLink to="/configuracion" className={({ isActive }) => `role${isActive ? ' active' : ''}`}>
               <Icon name="settings" size={20} /> {t('Configuración', 'Settings')}
-              <span className="role-text"><span className="role-sep" aria-hidden="true">·</span> {roleLabel[role]}</span>
             </NavLink>
           )}
           <LangSwitch />
-          {displayName && <span className="email">{t('Hola', 'Hi')}, {displayName}</span>}
+          {/* Mi cuenta: los datos y los avisos de cada quien, también de quien no administra. */}
+          <NavLink to="/cuenta" className={({ isActive }) => `role account-link${isActive ? ' active' : ''}`} title={t('Mi cuenta', 'My account')}>
+            <Icon name="user" size={20} /> {displayName ? `${t('Hola', 'Hi')}, ${displayName}` : t('Mi cuenta', 'My account')}
+            {role && (
+              <span className="role-text">
+                <span className="role-sep" aria-hidden="true">·</span> {isAdmin ? t('Administrador', 'Admin') : roleLabel[role]}
+              </span>
+            )}
+          </NavLink>
           {signOut && (
             <button type="button" className="btn btn-secondary" onClick={signOut}>
               <Icon name="logout" size={20} /> {t('Salir', 'Sign out')}

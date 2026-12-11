@@ -119,6 +119,18 @@ export async function inviteTests(check: Check) {
     check('si el correo falla: EMAIL_FAILED pero con acceso', typeof r === 'object' && r.status === 'EMAIL_FAILED' && (w.db.rows('CareCircle')[0].caregiverMembers as string[]).includes('new-sub-1::user-1'));
   }
 
+  {
+    // Solo el administrador invita: familia que no administra recibe un error.
+    const db = createFakeClient();
+    const Fam = ['ale-sub::ale', 'gaby-sub::gaby'];
+    const circle = db.seed('CareCircle', { name: 'Casa', adminIdentity: 'gaby-sub::gaby', familyMembers: Fam, caregiverMembers: [] });
+    const m = db.seed('CareMember', { careCircleId: circle.id, familyMembers: Fam, caregiverMembers: [], displayName: 'Rosa', role: 'CAREGIVER', email: 'rosa@casa.mx', active: true });
+    const cg = fakeCognito();
+    check('invitar: familia que no administra no puede (aunque sea familyMembers[0])', /Solo el administrador/.test(String(await run(db, cg.port, m.id, { sub: 'ale-sub', username: 'ale' }))) && cg.users.size === 0);
+    const ok = await run(db, cg.port, m.id, { sub: 'gaby-sub', username: 'gaby' });
+    check('invitar: el administrador (adminIdentity) sí puede', typeof ok === 'object' && ok.status === 'INVITED');
+  }
+
   // syncCircleMembership solo: quitar a alguien de todo (lo usará "Desactivar" con el administrador).
   {
     const w = setup();

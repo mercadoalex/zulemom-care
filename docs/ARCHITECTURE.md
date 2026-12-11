@@ -166,6 +166,15 @@ Consecuencias y TODO:
 
 Uno solo: quien registró a la persona. Se guarda en `CareCircle.adminIdentity` ("sub::username"). La regla de campo `ownerDefinedIn('adminIdentity')` hace que solo él pueda cambiarlo (y así ceder el papel); al crear el círculo exige que sea la identidad de quien lo crea. Los círculos anteriores no lo tienen: entonces es `familyMembers[0]`, que es quien los registró (`circleAdmin` en `amplify/functions/shared/membership.ts`).
 
+Qué hace el administrador hoy:
+- **Configuración** (`/configuracion`) solo aparece y solo abre para él (`src/lib/useAdmin.ts`). La excepción es alguien de la familia que todavía no ha registrado a nadie: entra para registrar a la primera persona y queda como administrador. Configuración es un tablero de secciones con ícono (Datos de la persona, Equipo e invitaciones, Avisos de la familia, Personas que cuidamos, Administrador), cada una en `/configuracion/<sección>` con el menú de secciones arriba, más accesos a lo que vive en otras pantallas (medicinas, fotos y voces, tele y Alexa).
+- **Invitar** (`inviteCareMember`): solo él; lo comprueba la Lambda.
+- **Borrar cualquier foto** (`removeFamilyPhoto`); los demás, solo las suyas.
+- **Ceder el papel** (Configuración › Administrador) a alguien de la familia que ya tiene acceso.
+- **Mi cuenta** (`/cuenta`, el enlace "Hola, …" del encabezado) es para todos: datos, papel y sus propios avisos.
+
+Límite actual: editar los datos de la persona, el equipo y los avisos de otros sigue permitido en AppSync a toda la familia (la interfaz solo se lo muestra al administrador). Llevarlo al servidor necesita la identidad del administrador en esos registros; va con el historial de cambios.
+
 ## Funciones
 
 | Función | Disparador | Estado |
