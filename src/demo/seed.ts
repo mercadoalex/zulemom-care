@@ -125,7 +125,8 @@ export async function seedDemo(store: Store, client: DataClient, now = new Date(
   const sevenAm = dayStart + 7 * 3_600_000;
   for (let k = 0; k < turns.length; k++) {
     const t = now.getTime() - (80 + k * 120) * 60_000;
-    if (t < sevenAm) break;
+    // El más reciente (hace 80 min) va siempre, a cualquier hora: si no, entre 7:00 y 8:20 el demo arranca "atrasado".
+    if (k > 0 && t < sevenAm) break;
     const at = new Date(t).toISOString();
     put('BedCareEvent', { ...e, kind: 'POSTURA', position: turns[k], doneAt: at, recordedBy: rosaId, recordedAt: at });
   }
