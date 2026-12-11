@@ -6,7 +6,7 @@ Dos versiones con la misma estructura y los mismos tiempos: **español** (la del
 para una segunda toma). Cada escena tiene **PANTALLA** (qué grabar) y **VOZ** (qué decir). Lo que está entre corchetes
 `[así]` se ajusta a la historia real antes de grabar.
 
-Duración meta: **2:45**. Unas 400 palabras habladas, a ritmo tranquilo.
+Duración meta: **2:50**. Unas 280 palabras habladas (unos 2 minutos de voz a ritmo tranquilo); el resto son pausas para que se vean las pantallas.
 
 ---
 
