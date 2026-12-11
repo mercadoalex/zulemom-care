@@ -133,7 +133,7 @@ Bedrock and Polly have no free tier like the other services: set a budget in AWS
 
 ## Credits
 
-Built by **Alejandro Mercado** for:
+Built with lots of ❤️ by **Alejandro Mercado** (mercadoalex[at]gmail.com) for:
 
 - Family caregivers caring for a parent, spouse, or loved one at home
 - Long-distance family members who can't always be there in person

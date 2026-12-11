@@ -151,7 +151,7 @@ function RolePicker({ onPick, onTablet }: { onPick: (r: DemoUserKey) => void; on
     <main className="demo-picker" aria-labelledby="t-demo">
       <img className="demo-logo" src="/logo.svg" alt="" />
       <h1 id="t-demo" className="sr-only">Zulemom Care</h1>
-      <p className="demo-tagline">Cuidar juntos a quien nos cuidó, aunque estemos lejos.</p>
+      <p className="demo-tagline">Cuidar juntos a quien nos cuidó.</p>
       <p className="demo-pill">MODO DEMO · datos de ejemplo, nada sale de este navegador</p>
 
       <h2 className="demo-group"><span aria-hidden="true">{ROLE_EMOJI.FAMILY}</span> Familia</h2>
@@ -171,7 +171,7 @@ function RolePicker({ onPick, onTablet }: { onPick: (r: DemoUserKey) => void; on
         </li>
       </ul>
 
-      <p className="demo-credit">Aplicación desarrollada por Alejandro Mercado</p>
+      <p className="demo-credit">Aplicación desarrollada con mucho <span role="img" aria-label="amor">❤️</span> por Alejandro Mercado · mercadoalex[at]gmail.com</p>
     </main>
   );
 }

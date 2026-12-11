@@ -61,7 +61,7 @@ export default function Layout() {
       </main>
       <footer className="app-footer">
         <div>
-          <p className="credit">Zulemom Care · Aplicación desarrollada por Alejandro Mercado</p>
+          <p className="credit">Zulemom Care · Aplicación desarrollada con mucho <span role="img" aria-label="amor">❤️</span> por Alejandro Mercado · mercadoalex[at]gmail.com</p>
           <p>Hecha para:</p>
           <ul>
             <li>Cuidadores familiares que atienden a un padre, madre, cónyuge o ser querido en el hogar</li>
