@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { mxDayBounds, mxNow } from '../../amplify/functions/shared/time';
 import { attributionLabel, canUndo } from '../lib/attribution';
 import { getClient } from '../lib/client';
@@ -140,7 +141,7 @@ export default function Hoy() {
     return (
       <section className="hoy" aria-labelledby="t-hoy">
         <h1 id="t-hoy">Hoy</h1>
-        <p className="empty">Todavía no hay una persona registrada.</p>
+        <p className="empty">Todavía no hay una persona registrada. La familia la registra en <Link to="/configuracion">Configuración</Link>.</p>
       </section>
     );
   }

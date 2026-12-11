@@ -135,7 +135,9 @@ export function insights(input: InsightInput): Insight[] {
   const loggingBowel = last14.some((d) => d.bowels > 0);
   if (loggingBowel) {
     const lastAt = new Date(bowelLogs[0].recordedAt ?? bowelLogs[0].createdAt);
-    const daysWithout = Math.floor((input.now.getTime() - lastAt.getTime()) / 86_400_000);
+    // Días del calendario (CDMX), no bloques de 24 h: evacuó el lunes y hoy es jueves = 3 días, sin importar la hora.
+    const dayNum = (d: Date) => Date.parse(`${mxNow(d).ymd}T00:00:00Z`) / 86_400_000;
+    const daysWithout = dayNum(input.now) - dayNum(lastAt);
     if (daysWithout >= 3)
       out.push({
         id: 'sin-evacuar', tone: 'red',

@@ -1,0 +1,96 @@
+import { useState } from 'react';
+import { getClient } from '../lib/client';
+import { myIdentity } from '../lib/identity';
+import { useSession } from '../lib/session';
+
+const YEAR = new Date().getFullYear();
+
+/**
+ * Alta de la persona que se cuida (/configuracion, solo FAMILY, cuando todavía no hay ninguna). Crea el círculo de
+ * cuidado con quien la registra como familia, la persona mayor y su registro en el equipo (CareMember ligado a su
+ * cuenta). La cuidadora y el resto de la familia se agregan después en "Equipo de cuidado".
+ */
+export default function RegisterElder({ onDone }: { onDone: () => void }) {
+  const client = getClient();
+  const session = useSession();
+  const [name, setName] = useState('');
+  const [displayName, setDisplayName] = useState('');
+  const [birthYear, setBirthYear] = useState('');
+  const [me, setMe] = useState(session.displayName ?? '');
+  const [relationship, setRelationship] = useState('');
+  const [status, setStatus] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    if (!name.trim()) return setStatus('Escriba el nombre de la persona.');
+    if (!me.trim()) return setStatus('Escriba su nombre.');
+    const year = birthYear ? Number(birthYear) : null;
+    if (year !== null && (!Number.isInteger(year) || year < YEAR - 120 || year > YEAR)) return setStatus('Revise el año de nacimiento.');
+    setBusy(true);
+    try {
+      const identity = await myIdentity(session);
+      if (!identity) return setStatus('No se pudo leer su sesión. Cierre sesión y vuelva a entrar.');
+      const familyMembers = [identity];
+      const caregiverMembers: string[] = [];
+      const shown = displayName.trim() || name.trim();
+      const circle = await client.models.CareCircle.create({ name: `Familia de ${shown}`, familyMembers, caregiverMembers });
+      if (circle.errors?.length || !circle.data) return setStatus(`No se pudo crear el círculo: ${circle.errors?.[0]?.message ?? 'sin respuesta'}`);
+      const base = { careCircleId: circle.data.id, familyMembers, caregiverMembers };
+      const elder = await client.models.Elder.create({ ...base, name: name.trim(), displayName: shown, birthYear: year });
+      if (elder.errors?.length || !elder.data) return setStatus(`No se pudo registrar a la persona: ${elder.errors?.[0]?.message ?? 'sin respuesta'}`);
+      const member = await client.models.CareMember.create({
+        ...base,
+        displayName: me.trim(),
+        role: 'FAMILY',
+        relationship: relationship.trim() || null,
+        email: session.email ?? null,
+        cognitoSub: session.sub ?? null,
+        active: true,
+      });
+      if (member.errors?.length) return setStatus(`Se registró a ${shown}, pero no se pudo agregarlo a usted al equipo: ${member.errors[0].message}`);
+      onDone();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const field = (label: string, value: string, set: (v: string) => void, hint?: string, mode?: 'numeric') => (
+    <label className="cfg-field">
+      <span className="cfg-label">{label}</span>
+      <input value={value} onChange={(e) => set(mode ? e.target.value.replace(/\D/g, '').slice(0, 4) : e.target.value)} inputMode={mode} disabled={busy} />
+      {hint && <span className="cfg-hint">{hint}</span>}
+    </label>
+  );
+
+  return (
+    <form className="cfg register" onSubmit={save} aria-labelledby="t-reg">
+      <h2 id="t-reg">Registrar a la persona que cuidamos</h2>
+      <p className="cfg-intro">
+        Es el primer paso. Después podrá agregar a la cuidadora y al resto de la familia en "Equipo de cuidado", y sus
+        medicinas en "Medicinas".
+      </p>
+      <fieldset className="cfg-contacts">
+        <legend>La persona</legend>
+        <div className="cfg-grid">
+          {field('Nombre', name, setName, 'Ejemplo: María de la Luz Mercado')}
+          {field('Cómo la llamamos', displayName, setDisplayName, 'Aparece en saludos y avisos. Ejemplo: Zulemom o Doña Lupe.')}
+          {field('Año de nacimiento (opcional)', birthYear, setBirthYear, 'Ejemplo: 1940', 'numeric')}
+        </div>
+      </fieldset>
+      <fieldset className="cfg-contacts">
+        <legend>Usted</legend>
+        <div className="cfg-grid">
+          {field('Su nombre', me, setMe)}
+          {field('Parentesco (opcional)', relationship, setRelationship, 'Ejemplo: hijo, hija, esposo')}
+        </div>
+      </fieldset>
+      <p>
+        <button type="submit" className="btn" disabled={busy}>
+          {busy ? 'Registrando…' : 'Registrar'}
+        </button>{' '}
+        <span role="status" aria-live="polite">{status}</span>
+      </p>
+    </form>
+  );
+}

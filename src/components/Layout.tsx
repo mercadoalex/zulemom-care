@@ -42,10 +42,10 @@ export default function Layout() {
         </nav>
         <div className="session">
           {role && (
-            <span className="role">
+            <NavLink to="/configuracion" className={({ isActive }) => `role${isActive ? ' active' : ''}`}>
               {ROLE_EMOJI[role] && <span aria-hidden="true">{ROLE_EMOJI[role]} </span>}
-              {roleLabel[role]}
-            </span>
+              {roleLabel[role]} <span className="role-sep" aria-hidden="true">·</span> <span aria-hidden="true">⚙</span> Configuración
+            </NavLink>
           )}
           {displayName && <span className="email">Hola, {displayName}</span>}
           {signOut && (

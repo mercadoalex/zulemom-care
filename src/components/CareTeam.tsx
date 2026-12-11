@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { getClient } from '../lib/client';
-import { membersOf, type ElderLite } from '../lib/types';
+import { type ElderLite } from '../lib/types';
 
 type Member = {
   id: string;
@@ -53,7 +53,8 @@ export default function CareTeam({ elder, canEdit = true }: { elder: ElderLite; 
     };
     const res = form.id
       ? await client.models.CareMember.update({ id: form.id, ...fields })
-      : await client.models.CareMember.create({ ...membersOf(elder), ...fields });
+      // CareMember no tiene elderId (es del círculo): solo el círculo y las listas de miembros.
+      : await client.models.CareMember.create({ careCircleId: elder.careCircleId, familyMembers: elder.familyMembers, caregiverMembers: elder.caregiverMembers, ...fields });
     if (res.errors?.length) return setStatus(`No se pudo guardar: ${res.errors[0].message}`);
     setStatus('Guardado.');
     setForm(null);
