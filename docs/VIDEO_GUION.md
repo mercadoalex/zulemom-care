@@ -31,13 +31,13 @@ Duración meta: **2:50**. Unas 280 palabras habladas (unos 2 minutos de voz a ri
 **PANTALLA:** negro. Aparece una foto real de su mamá (o sus manos). Luego, el logo.
 
 **VOZ:**
-> Mi mamá tiene 86 años. Casi no ve. Ya no se levanta de la cama.
+> Mi mamá tiene 86 años. Por el glaucoma, casi no ve. Tiene diabetes. Ya no se levanta de la cama.
 > Y la cuidamos entre varios, [desde tres casas distintas].
 
 ### 2. El problema · 0:15 – 0:35
 
-**PANTALLA:** un chat familiar lleno de mensajes encimados (puede ser una recreación): "¿ya le dieron la pastilla?",
-"¿quién la cambió de lado?", "nadie me avisó".
+**PANTALLA:** el chat familiar con mensajes reales (o una recreación), apareciendo uno tras otro: "¿Saben si comió
+algo?", "¿Quién la cambió de postura?", "Hace rato que fui a verla le di Glucerna, pero vi que no había desayunado".
 
 **VOZ:**
 > ¿Ya se tomó la pastilla? ¿Quién la cambió de postura? ¿Comió?
@@ -118,13 +118,13 @@ de presión y sueño. Por último, el correo del reporte de las 8 de la noche.
 **SCREEN:** black. A real photo of your mom (or her hands) fades in. Then the logo.
 
 **VOICE:**
-> My mom is 86. She can barely see. She no longer gets out of bed.
+> My mom is 86. Glaucoma has taken most of her sight. She has diabetes. She no longer gets out of bed.
 > And several of us take care of her, [from three different homes].
 
 ### 2. The problem · 0:15 – 0:35
 
-**SCREEN:** a family chat full of overlapping messages (a recreation is fine): "did she get her pill?",
-"who turned her?", "nobody told me".
+**SCREEN:** the family chat with real messages (or a recreation), appearing one by one: "Does anyone know if she ate
+anything?", "Who turned her?", "I stopped by a while ago and gave her a Glucerna, but I saw she hadn't had breakfast".
 
 **VOICE:**
 > Did she take her pill? Who turned her? Did she eat?

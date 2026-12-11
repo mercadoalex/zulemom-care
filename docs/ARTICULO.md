@@ -16,20 +16,26 @@ Sugerencias para publicarlo:
 
 ## Cuidar juntos a quien nos cuidó: cómo construí una app para mi mamá con AWS Amplify y Kiro
 
-Mi mamá tiene 86 años. Casi no ve y ya no se levanta de la cama. La cuidamos entre varios: [mis hermanos, yo y una
-cuidadora que está con ella en el día]. No vivimos en la misma casa.
+Mi mamá tiene 86 años. Por el glaucoma casi no ve, y tiene diabetes. Tiene una prótesis en una rodilla; la operación
+de la otra se canceló por la pandemia de COVID-19, y hoy ya no quiere hacérsela. Ya no se levanta de la cama. La
+cuidamos entre varios: [mis hermanos, yo y una cuidadora que está con ella en el día]. No vivimos en la misma casa.
 
-Durante meses, la coordinación fue un chat familiar. *¿Ya se tomó la pastilla de la presión? ¿Quién la cambió de
-postura? ¿Comió?* Las preguntas llegaban a cualquier hora y las respuestas, tarde. Lo que más pesaba no era el trabajo:
-era no saber.
+Durante meses, la coordinación fue un chat familiar, con mensajes como estos:
+
+> ¿Saben si comió algo?
+> ¿Quién la cambió de postura?
+> Hace rato que fui a verla le di Glucerna, pero vi que no había desayunado.
+
+Las preguntas llegaban a cualquier hora y las respuestas, tarde. Con diabetes, saber si comió no es un detalle. Lo que
+más pesaba no era el trabajo: era no saber.
 
 Por eso construí **Zulemom Care** para el hackathon "Amplify Your Ideas". La premisa es simple: cada persona del círculo
 de cuidado ve lo que necesita, y nadie tiene que preguntar.
 
 ### Tres pantallas para tres personas
 
-**Su tableta.** Mi mamá no puede usar una app normal. Su pantalla tiene letra enorme, amarillo sobre negro y botones
-gigantes. A la hora de cada medicina le pregunta en voz alta si ya se la tomó, y ella contesta con la voz o con un
+**Su tableta.** Con glaucoma, mi mamá no puede usar una app normal. Su pantalla tiene letra enorme, amarillo sobre
+negro y botones gigantes. A la hora de cada medicina le pregunta en voz alta si ya se la tomó, y ella contesta con la voz o con un
 botón. Abajo hay un botón rojo de URGENCIA: cinco segundos para arrepentirse y luego la familia recibe un SMS.
 
 Lo que más me importaba es lo que pasa cuando nadie la usa. La tableta se llena de fotos de la familia, a pantalla
@@ -95,18 +101,27 @@ a alguien, me encantaría saber qué te haría falta.
 
 ## Caring together for those who cared for us: how I built an app for my mom with AWS Amplify and Kiro
 
-My mom is 86. She can barely see and no longer gets out of bed. Several of us take care of her: [my siblings, me, and
-a caregiver who is with her during the day]. We don't live in the same house.
+My mom is 86. Glaucoma has taken most of her sight, and she has diabetes. She has a replacement in one knee; surgery
+on the other was cancelled during the COVID-19 pandemic, and now she doesn't want it anymore. She no longer gets out
+of bed. Several of us take care of her: [my siblings, me, and a caregiver who is with her during the day]. We don't
+live in the same house.
 
-For months, coordination happened in a family chat. *Did she take her blood pressure pill? Who turned her? Did she
-eat?* The questions came at any hour, and the answers came late. The hardest part wasn't the work. It was not knowing.
+For months, coordination happened in a family chat, with messages like these:
+
+> Does anyone know if she ate anything?
+> Who turned her?
+> I stopped by a while ago and gave her a Glucerna, but I saw she hadn't had breakfast.
+
+The questions came at any hour, and the answers came late. With diabetes, knowing whether she ate isn't a detail. The
+hardest part wasn't the work. It was not knowing.
 
 So I built **Zulemom Care** for the "Amplify Your Ideas" hackathon. The idea is simple: everyone in the care circle
 sees what they need, and nobody has to ask.
 
 ### Three screens for three people
 
-**Her tablet.** My mom can't use a regular app. Her screen has huge type, yellow on black, and giant buttons. At each
+**Her tablet.** With glaucoma, my mom can't use a regular app. Her screen has huge type, yellow on black, and giant
+buttons. At each
 medication time it asks her out loud whether she took her pill, and she answers by voice or with one button. At the
 bottom there is a red URGENCY button: five seconds to cancel, then the family gets a text message.
 
