@@ -5,7 +5,7 @@ que vaya a usar (o los dos). Lo que está entre `[corchetes]` se ajusta a la his
 
 Sugerencias para publicarlo:
 - **Imagen de portada:** `docs/screenshots/tablet-photos.png` (la tableta con una foto de la familia).
-- **Dentro del texto:** `docs/screenshots/tablet-pill.png` en "Su tableta" y `docs/screenshots/today.png` en "La familia".
+- **Dentro del texto:** `docs/screenshots/tablet-pill.png` en "Su tableta y su Alexa" y `docs/screenshots/today.png` en "La familia".
 - **Enlaces:** la app (https://main.d146fhslf32hq0.amplifyapp.com), el repositorio
   (https://github.com/mercadoalex/zulemom-care) y el video.
 - **Etiquetas:** #social-good, #amplify, #kiro, #aws-agent-toolkit.
@@ -16,23 +16,41 @@ Sugerencias para publicarlo:
 
 ## Cuidar juntos a quien nos cuidó: cómo construí una app para mi mamá con AWS Amplify y Kiro
 
-Mi mamá tiene 86 años. Casi no ve y ya no se levanta de la cama. La cuidamos entre varios: [mis hermanos, yo y una
-cuidadora que está con ella en el día]. No vivimos en la misma casa.
+Mi mamá tiene 86 años. Por el glaucoma casi no ve, y tiene diabetes. Tiene una prótesis en una rodilla; la operación
+de la otra se canceló por la pandemia de COVID-19, y hoy ya no quiere hacérsela. Ya no se levanta de la cama. La
+cuidamos entre varios: [mis hermanos, yo y una cuidadora que está con ella en el día]. No vivimos en la misma casa.
 
-Durante meses, la coordinación fue un chat familiar. *¿Ya se tomó la pastilla de la presión? ¿Quién la cambió de
-postura? ¿Comió?* Las preguntas llegaban a cualquier hora y las respuestas, tarde. Lo que más pesaba no era el trabajo:
-era no saber.
+Durante años, hemos estado al pendiente de ella por WhatsApp, con mensajes como estos:
+
+> ¿Saben si comió algo?
+> ¿Quién la cambió de postura?
+> Hace rato que fui a verla le di Glucerna, pero vi que no había desayunado.
+
+Las preguntas llegaban a cualquier hora y las respuestas, tarde. Con diabetes, saber si comió no es un detalle. Lo que
+más pesaba no era el trabajo: era no saber.
 
 Por eso construí **Zulemom Care** para el hackathon "Amplify Your Ideas". La premisa es simple: cada persona del círculo
 de cuidado ve lo que necesita, y nadie tiene que preguntar.
 
-### Tres pantallas para tres personas
+### Una experiencia para cada persona
 
-**Su tableta.** Mi mamá no puede usar una app normal. Su pantalla tiene letra enorme, amarillo sobre negro y botones
-gigantes. A la hora de cada medicina le pregunta en voz alta si ya se la tomó, y ella contesta con la voz o con un
-botón. Abajo hay un botón rojo de URGENCIA: cinco segundos para arrepentirse y luego la familia recibe un SMS.
+**Su tableta y su Alexa.** Con glaucoma y sin poder levantarse, mi mamá no puede usar una app normal. Para una persona
+mayor con poca vista y poca movilidad, la voz es el medio más natural: no hay que ver la pantalla ni alcanzarla. Por eso
+Zulemom Care le llega por dos caminos que comparten el mismo "cerebro":
 
-Lo que más me importaba es lo que pasa cuando nadie la usa. La tableta se llena de fotos de la familia, a pantalla
+- **Con la voz, en su Alexa.** Mi mamá ya le habla a Alexa todos los días, y le pusimos recordatorios como "Mamá,
+  tómate las medicinas". Pero un recordatorio no sabe si se las tomó, y la familia tampoco. Zulemom Care cierra ese
+  hueco con una skill propia: ella dice "Alexa, abre mi cuidadora" y luego "ya tomé mi pastilla", "ya comí", "me siento
+  mal", "quiero oír a mi familia" o "necesito ayuda". La app lo anota, le pone los mensajes de voz de sus nietas o le
+  avisa a la familia. La skill ya está hecha; el siguiente paso es probarla en su Echo.
+- **Con los ojos y un toque, en su tableta.** Letra enorme, amarillo sobre negro y botones gigantes. A la hora de cada
+  medicina le pregunta en voz alta si ya se la tomó, y ella contesta con la voz o con un botón. Abajo hay un botón rojo
+  de URGENCIA: cinco segundos para arrepentirse y luego la familia recibe un SMS.
+
+La combinación es lo que cambia su día: la voz cuando no puede ver o no alcanza la tableta, y la pantalla para lo que se
+entiende mejor viendo.
+
+Lo que más me importaba es lo que pasa cuando nadie usa la tableta. La tableta se llena de fotos de la familia, a pantalla
 completa, con la hora, el día y un pie en letra grande: "Sofi, tu nieta". Cada quien sube sus fotos desde su celular.
 Un toque las quita, y nunca tapan una pregunta de pastilla, una llamada ni el botón de urgencia.
 
@@ -82,7 +100,8 @@ continuo. Las dos quedaron corregidas, y la revisión completa está en el repos
 
 ### Lo que sigue
 
-Un reporte en PDF para llevar a la consulta del médico, un historial de quién cambió qué y un dominio propio. Si cuidas
+Probar la skill de Alexa en el Echo de mi mamá, un reporte en PDF para llevar a la consulta del médico, un historial de
+quién cambió qué y un dominio propio. Si cuidas
 a alguien, me encantaría saber qué te haría falta.
 
 **Pruébala:** [enlace a la app] · **Código:** [enlace al repositorio] · **Video:** [enlace]
@@ -95,22 +114,42 @@ a alguien, me encantaría saber qué te haría falta.
 
 ## Caring together for those who cared for us: how I built an app for my mom with AWS Amplify and Kiro
 
-My mom is 86. She can barely see and no longer gets out of bed. Several of us take care of her: [my siblings, me, and
-a caregiver who is with her during the day]. We don't live in the same house.
+My mom is 86. Glaucoma has taken most of her sight, and she has diabetes. She has a replacement in one knee; surgery
+on the other was cancelled during the COVID-19 pandemic, and now she doesn't want it anymore. She no longer gets out
+of bed. Several of us take care of her: [my siblings, me, and a caregiver who is with her during the day]. We don't
+live in the same house.
 
-For months, coordination happened in a family chat. *Did she take her blood pressure pill? Who turned her? Did she
-eat?* The questions came at any hour, and the answers came late. The hardest part wasn't the work. It was not knowing.
+For years, we've kept an eye on her through WhatsApp, with messages like these:
+
+> Does anyone know if she ate anything?
+> Who turned her?
+> I stopped by a while ago and gave her a Glucerna, but I saw she hadn't had breakfast.
+
+The questions came at any hour, and the answers came late. With diabetes, knowing whether she ate isn't a detail. The
+hardest part wasn't the work. It was not knowing.
 
 So I built **Zulemom Care** for the "Amplify Your Ideas" hackathon. The idea is simple: everyone in the care circle
 sees what they need, and nobody has to ask.
 
-### Three screens for three people
+### One experience for each person
 
-**Her tablet.** My mom can't use a regular app. Her screen has huge type, yellow on black, and giant buttons. At each
-medication time it asks her out loud whether she took her pill, and she answers by voice or with one button. At the
-bottom there is a red URGENCY button: five seconds to cancel, then the family gets a text message.
+**Her tablet and her Alexa.** With glaucoma and unable to get up, my mom can't use a regular app. For an older person
+with little sight and limited mobility, voice is the most natural way in: no need to see the screen or reach it. So
+Zulemom Care reaches her two ways, sharing the same "brain":
 
-What mattered most to me is what happens when nobody is using it. The tablet fills with family photos, full screen,
+- **By voice, on her Alexa.** My mom already talks to Alexa every day, and we set reminders like "Mom, take your
+  medicine". But a reminder doesn't know whether she took it, and neither does the family. Zulemom Care closes that gap
+  with its own skill: she says, in Spanish, "Alexa, open my caregiver" and then "I took my pill", "I ate", "I feel sick",
+  "I want to hear my family" or "I need help". The app logs it, plays her granddaughters' voice messages or alerts the
+  family. The skill is built; the next step is testing it on her Echo.
+- **By sight and a tap, on her tablet.** Huge type, yellow on black, and giant buttons. At each medication time it asks
+  her out loud whether she took her pill, and she answers by voice or with one button. At the bottom there is a red
+  URGENCY button: five seconds to cancel, then the family gets a text message.
+
+The combination is what changes her day: voice when she can't see or can't reach the tablet, and the screen for what is
+easier to understand by looking.
+
+What mattered most to me is what happens when nobody is using the tablet. The tablet fills with family photos, full screen,
 with the time, the day and a large caption: "Sofi, your granddaughter". Everyone uploads photos from their phone. One
 tap dismisses them, and they never cover a pill question, a call or the urgency button.
 
@@ -159,7 +198,8 @@ and the full review is in the repository.
 
 ### What's next
 
-A PDF report to bring to doctor's visits, a history of who changed what, and a domain of its own. If you care for
+Testing the Alexa skill on my mom's Echo, a PDF report to bring to doctor's visits, a history of who changed what, and
+a domain of its own. If you care for
 someone, I'd love to hear what you would need.
 
 **Try it:** [link to the app] · **Code:** [link to the repository] · **Video:** [link]
