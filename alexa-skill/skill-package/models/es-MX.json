@@ -228,6 +228,42 @@
           ]
         },
         {
+          "name": "AskDoseTakenIntent",
+          "slots": [
+            {
+              "name": "med",
+              "type": "MEDICINE"
+            },
+            {
+              "name": "time",
+              "type": "AMAZON.TIME"
+            }
+          ],
+          "samples": [
+            "si ya me tomé la {med}",
+            "si ya me tomé el {med}",
+            "si me tomé la {med}",
+            "si me tomé el {med}",
+            "si ya me tomé la {med} de las {time}",
+            "si ya me tomé el {med} de las {time}",
+            "me tomé la {med} de las {time}",
+            "me tomé el {med} de las {time}",
+            "ya me tomé la {med} de las {time}",
+            "ya me tomé el {med} de las {time}",
+            "ya me tomé la {med} o no",
+            "me tomé la {med} o no",
+            "dime si ya me tomé la {med}",
+            "no me acuerdo si me tomé la {med}",
+            "no me acuerdo si ya me tomé la {med}",
+            "si ya me tomé mis pastillas",
+            "si ya me tomé mis medicinas",
+            "qué pastillas me he tomado",
+            "qué pastillas me he tomado hoy",
+            "qué medicinas me he tomado hoy",
+            "no me acuerdo si me tomé mis pastillas"
+          ]
+        },
+        {
           "name": "NeedChangeIntent",
           "slots": [],
           "samples": [
@@ -247,7 +283,113 @@
           ]
         }
       ],
-      "types": []
+      "types": [
+        {
+          "name": "MEDICINE",
+          "values": [
+            {
+              "name": {
+                "value": "diosmina"
+              }
+            },
+            {
+              "name": {
+                "value": "losartán"
+              }
+            },
+            {
+              "name": {
+                "value": "metformina"
+              }
+            },
+            {
+              "name": {
+                "value": "insulina"
+              }
+            },
+            {
+              "name": {
+                "value": "aspirina"
+              }
+            },
+            {
+              "name": {
+                "value": "omeprazol"
+              }
+            },
+            {
+              "name": {
+                "value": "atorvastatina"
+              }
+            },
+            {
+              "name": {
+                "value": "amlodipino"
+              }
+            },
+            {
+              "name": {
+                "value": "vitamina"
+              }
+            },
+            {
+              "name": {
+                "value": "paracetamol"
+              }
+            },
+            {
+              "name": {
+                "value": "levotiroxina"
+              }
+            },
+            {
+              "name": {
+                "value": "enalapril"
+              }
+            },
+            {
+              "name": {
+                "value": "glibenclamida"
+              }
+            },
+            {
+              "name": {
+                "value": "sitagliptina"
+              }
+            },
+            {
+              "name": {
+                "value": "timolol"
+              }
+            },
+            {
+              "name": {
+                "value": "latanoprost"
+              }
+            },
+            {
+              "name": {
+                "value": "calcio"
+              }
+            },
+            {
+              "name": {
+                "value": "furosemida"
+              }
+            },
+            {
+              "name": {
+                "value": "clopidogrel"
+              }
+            },
+            {
+              "name": {
+                "value": "pregabalina"
+              }
+            }
+          ]
+        }
+      ]
     }
   }
 }

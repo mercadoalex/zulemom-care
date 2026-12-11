@@ -17,6 +17,12 @@ const CONFIRM = /(ya (me )?(la )?tome|tome mi (pastilla|medicina)|ya (me )?tome 
 const MEAL = /(ya )?(comi|desayune|almorce|cene|merende)\b|acabo de comer/;
 /** Pide que la cambien (pañal). "Cámbienme de lado" es de postura, no de pañal. */
 const CHANGE = /necesito que me cambien|(quiero|necesito|tienen que) (que me cambien|cambiarme)|\b(cambienme|cambiame|me cambien|me cambian)\b|me (hice|ensucie|orine|moje)\b|estoy (toda )?(mojada|sucia)|(cambiar|cambien|cambiame|cambienme) (el |mi )?panal/;
+/**
+ * "¿Ya me tomé la Diosmina?": pregunta por una toma (se le olvida si ya se la tomó). Sin signos de interrogación (el
+ * reconocimiento de voz no siempre los pone) solo cuenta si la frase lo deja claro: "si ya me tomé", "me tomé o no".
+ */
+const TOOK = /\b(ya )?me (la |lo |las |los )?tome\b|\bya (la |lo )?tome\b/;
+const ASK_TOOK = /\b(si|sabes si|no se si|no me acuerdo si|recuerdas si) (ya )?me (la |lo |las |los )?tome|me (la |lo )?tome [a-z ]*o no\b|que (pastillas|medicinas) me (he )?tomado|que me he tomado/;
 const ASK = /^¿|\?$|que (pastilla|medicina) me toca|cuando me toca|me toca|como voy|que me falta/;
 const DISLIKE = /no me (gusto|gusta|gustaron|encanto|agrado)|me aburrio|no quiero (ese|este) libro|ya no quiero (ese|este) libro/;
 const LIKE = /me (gusto|encanto|fascino|gusta|gustaron)|estuvo (muy )?bonito|muy bonito|muy bueno/;
@@ -50,6 +56,7 @@ export function classify(utterance: string): Intent {
   if (RESUME_BOOK.test(t)) return 'RESUME_BOOK';
   if (ASK_BOOK.test(t)) return 'ASK_BOOK_SUGGESTION';
   if (PLAY_VOICE.test(t) && !WATER.test(t)) return 'PLAY_FAMILY_VOICE';
+  if (ASK_TOOK.test(t) || ((/^¿|\?$/.test(raw)) && TOOK.test(t))) return 'ASK_DOSE_TAKEN';
   if (ASK.test(raw) || ASK.test(t)) return 'ASK_STATUS';
   if (WATER.test(t)) return 'LOG_WATER';
   if (CONFIRM.test(t) && !MEAL.test(t)) return 'CONFIRM_DOSE';
