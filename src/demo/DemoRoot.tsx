@@ -55,7 +55,7 @@ const store = createMemoryModels({
   initial: usable?.tables,
   onChange: (tables) => {
     window.clearTimeout(saveTimer);
-    saveTimer = window.setTimeout(() => localStorage.setItem(STATE_KEY, JSON.stringify({ version: 1, tables })), 150);
+    saveTimer = window.setTimeout(() => localStorage.setItem(STATE_KEY, JSON.stringify({ version: 2, tables })), 150);
   },
 });
 
