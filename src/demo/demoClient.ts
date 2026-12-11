@@ -5,6 +5,8 @@
  *   - resolveCaller,
  *     logCall         -> amplify/functions/phone-bridge/logic.ts (phoneBridge)
  *   - saveNotificationPrefs -> amplify/functions/notification-prefs/logic.ts
+ *   - inviteCareMember -> amplify/functions/invite-member/logic.ts, with Cognito in memory (the demo people already
+ *                        have accounts) and the email not sent
  *   - every new Alert -> amplify/functions/alert-notifier/logic.ts, with the SMS simulated (the Alert DynamoDB stream)
  * and are mocked where they need an AWS service:
  *   - speak           -> error, so the UI falls back to the browser's speechSynthesis (es-MX)
@@ -18,9 +20,11 @@ import { phoneBridge } from '../../amplify/functions/phone-bridge/logic';
 import { notifyAlert } from '../../amplify/functions/alert-notifier/logic';
 import { saveNotificationPrefs } from '../../amplify/functions/notification-prefs/logic';
 import { respond } from '../../amplify/functions/voice-brain/logic';
+import { inviteCareMember, makeTempPassword, type CognitoPort } from '../../amplify/functions/invite-member/logic';
 import type { DataClient } from '../lib/client';
 import { LIBRIVOX_DEMO } from './librivox';
 import type { createMemoryModels } from './memoryModels';
+import { DEMO_USERS } from './seed';
 
 type Store = ReturnType<typeof createMemoryModels>;
 type Identity = { sub: string; username: string };
@@ -36,6 +40,24 @@ async function wrap<T>(work: () => Promise<T>) {
     return fail(e instanceof Error ? e.message : String(e));
   }
 }
+
+/** Cognito in memory for demo mode: the demo people already have accounts; anyone else gets a new one. */
+function createDemoCognito(): CognitoPort {
+  const users = new Map<string, { username: string; sub: string; status: string }>(
+    Object.values(DEMO_USERS).map((u) => [u.email, { username: u.username, sub: u.sub, status: 'CONFIRMED' }]),
+  );
+  return {
+    findByEmail: async (email) => users.get(email) ?? null,
+    create: async (email) => {
+      const u = { username: email.split('@')[0], sub: `demo-${crypto.randomUUID()}`, status: 'FORCE_CHANGE_PASSWORD' };
+      users.set(email, u);
+      return u;
+    },
+    setTempPassword: async () => {},
+    addToGroup: async () => {},
+  };
+}
+const demoCognito = createDemoCognito();
 
 export function createDemoClient(store: Store, deps: { identity: () => Identity; audioUrl: (s3Key: string) => Promise<string>; appUrl?: string }): DataClient {
   // `self` is the full client, passed to the real logic so it reads and writes the same store.
@@ -86,17 +108,8 @@ export function createDemoClient(store: Store, deps: { identity: () => Identity;
         return { id: data?.id, title: book.title, chapters: book.chapters.length };
       }),
     parsePrescription: async () => fail('Leer recetas requiere AWS (Bedrock); no está disponible en modo demo.'),
-    // STUB: en AWS crearía el usuario de Cognito y lo agregaría al círculo (ver el TODO del handler real).
-    inviteCareMember: async (args: Args<M['inviteCareMember']>) =>
-      wrap(async () => {
-        const { data: member } = await self.models.CareMember.get({ id: args.memberId });
-        if (!member) throw new Error('Miembro no encontrado');
-        return {
-          status: 'STUB',
-          memberId: args.memberId,
-          message: `Invitación simulada para ${member.displayName}. El flujo real con Cognito (AdminCreateUser, AdminAddUserToGroup y agregar el sub a las listas de miembros) está pendiente.`,
-        };
-      }),
+    inviteCareMember: (args: Args<M['inviteCareMember']>) =>
+      wrap(() => inviteCareMember(self, { cognito: demoCognito, tempPassword: () => makeTempPassword((n) => Math.floor(Math.random() * n)), appUrl: deps.appUrl, sendEmail: async () => {} }, event('inviteCareMember', args))),
   };
 
   const generations = {

@@ -48,7 +48,7 @@ Created when the demo first opens, and again on *Reiniciar demo*. Times are rela
 | `voiceUrl`, uploads (S3) | **Mocked:** bundled clips, and recordings kept in `localStorage` (memory only if they don't fit) |
 | `searchFreeBooks`, `addFreeBook` | **Mocked:** bundled catalog of 3 real LibriVox books (`src/demo/librivox.ts`), first 3 chapters each |
 | `parsePrescription`, `dailySummary` | Not available (need Bedrock) |
-| `inviteCareMember` | **Mocked:** returns the same `{ status: 'STUB' }` the real stub returns; no Cognito user is created |
+| `inviteCareMember` | **Real logic** (`amplify/functions/invite-member/logic.ts`) with Cognito in memory: the demo people already have accounts; a new email gets a simulated one. No email is sent |
 | Login | **Mocked:** persona picker (Alejandro, Gaby, Paco, Rosa) |
 
 ## Limitations

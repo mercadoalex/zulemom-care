@@ -118,8 +118,10 @@ const schema = a
         email: a.string(),
         phoneE164: a.string(),
         active: a.boolean().default(true),
-        /** Sub de Cognito cuando la invitación ya se completó; lo liga a la identidad "sub::username". */
+        /** Sub de Cognito del usuario que se le dio con la invitación; lo liga a la identidad "sub::username". */
         cognitoSub: a.string(),
+        /** Cuándo se mandó la última invitación (inviteCareMember). */
+        invitedAt: a.datetime(),
         ...members,
       })
       .secondaryIndexes((i) => [i('careCircleId')])
@@ -534,13 +536,9 @@ const schema = a
     }),
 
     /**
-     * Invita a un miembro del equipo de cuidado. STUB: hoy no toca AWS.
-     *
-     * TODO (AWS real): crear el usuario en el user pool (AdminCreateUser con el email del
-     * CareMember), agregarlo al grupo de Cognito de su rol (FAMILY o CAREGIVER) y, con el sub
-     * resultante, agregar la identidad "sub::username" a familyMembers/caregiverMembers del
-     * CareCircle y de los registros existentes. Finalmente guardar el sub en CareMember.cognitoSub.
-     * Documentado en docs/ARCHITECTURE.md ("Equipo de cuidado y Cognito").
+     * Da acceso real a un miembro del equipo: usuario de Cognito, grupo de su rol, su identidad en las listas de miembros
+     * del círculo y de todos sus registros, y correo de invitación. Solo la familia del círculo (se comprueba en la
+     * Lambda). Ver docs/ARCHITECTURE.md ("Equipo de cuidado y Cognito").
      */
     inviteCareMember: a
       .mutation()
@@ -700,6 +698,7 @@ const schema = a
     allow.resource(dailyReport),
     allow.resource(notificationPrefs),
     allow.resource(alertNotifier),
+    allow.resource(inviteMember),
   ]); // acceso por IAM a toda la API; voiceBrain verifica pertenencia a mano
 
 export type Schema = ClientSchema<typeof schema>;
