@@ -7,7 +7,7 @@ import { formatTime, startOfTodayIso } from '../lib/time';
 import { elderName, type ElderLite } from '../lib/types';
 import { useBedCare } from '../lib/useBedCare';
 
-type Props = { elder: ElderLite; recorder: string; names: ReadonlyMap<string, string>; disabled?: boolean };
+type Props = { elder: ElderLite; recorder: string; names: ReadonlyMap<string, string>; disabled?: boolean; /** Se llama después de guardar (p. ej. para actualizar "Ahora toca"). */ onSaved?: () => void };
 
 const ICON: Record<Tone, string> = { green: '✔', yellow: '⏰', red: '⚠', gray: '○' };
 const MINUTES: [string, string][] = [['10', '10 min'], ['20', '20 min'], ['30', '30 min'], ['60', '1 hora o más']];
@@ -16,7 +16,7 @@ const MINUTES: [string, string][] = [['10', '10 min'], ['20', '20 min'], ['30', 
  * Compañía y bienestar emocional en /hoy. Junta lo que ya registra la app (llamadas contestadas, voces de la
  * familia y libros escuchados) con lo que anota la cuidadora (plática, música, visita...).
  */
-export default function Company({ elder, recorder, names, disabled }: Props) {
+export default function Company({ elder, recorder, names, disabled, onSaved }: Props) {
   const client = getClient();
   const { events, save } = useBedCare(elder, recorder);
   const [calls, setCalls] = useState(0);
@@ -57,6 +57,7 @@ export default function Company({ elder, recorder, names, disabled }: Props) {
       setStatus(error ? `No se pudo guardar: ${error}` : 'Anotado. Gracias por acompañarla.');
       setNow(new Date());
       if (!error) {
+        onSaved?.();
         setActivity('');
         setMinutes('');
         setNote('');

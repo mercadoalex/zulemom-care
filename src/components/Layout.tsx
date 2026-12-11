@@ -1,5 +1,6 @@
 import { NavLink, Outlet } from 'react-router-dom';
-import { ROLE_EMOJI, useRole } from '../lib/roles';
+import { useRole } from '../lib/roles';
+import Icon, { type IconName } from './Icon';
 import { useSession } from '../lib/session';
 import { elderName } from '../lib/types';
 import { useElder } from '../lib/useElder';
@@ -12,12 +13,12 @@ export default function Layout() {
   const { elder } = useElder();
   // La ruta sigue siendo /zulemom (nombre del producto), pero la etiqueta usa el nombre configurado.
   const tabletMode = `Modo ${elder ? elderName(elder) : 'de la persona'}`;
-  const links = [
-    { to: '/hoy', label: 'Hoy' },
-    { to: '/familia', label: 'Familia' },
-    { to: '/medicinas', label: 'Medicinas' },
-    { to: '/analisis', label: 'Análisis' },
-    { to: '/zulemom', label: tabletMode },
+  const links: { to: string; label: string; icon: IconName }[] = [
+    { to: '/hoy', label: 'Hoy', icon: 'home' },
+    { to: '/familia', label: 'Familia', icon: 'family' },
+    { to: '/medicinas', label: 'Medicinas', icon: 'pill' },
+    { to: '/analisis', label: 'Análisis', icon: 'chart' },
+    { to: '/zulemom', label: tabletMode, icon: 'tablet' },
   ];
   return (
     <>
@@ -34,7 +35,7 @@ export default function Layout() {
             {links.map((l) => (
               <li key={l.to}>
                 <NavLink to={l.to} className={({ isActive }) => (isActive ? 'active' : undefined)}>
-                  {l.label}
+                  <Icon name={l.icon} size={20} /> {l.label}
                 </NavLink>
               </li>
             ))}
@@ -43,14 +44,14 @@ export default function Layout() {
         <div className="session">
           {role && (
             <NavLink to="/configuracion" className={({ isActive }) => `role${isActive ? ' active' : ''}`}>
-              {ROLE_EMOJI[role] && <span aria-hidden="true">{ROLE_EMOJI[role]} </span>}
-              {roleLabel[role]} <span className="role-sep" aria-hidden="true">·</span> <span aria-hidden="true">⚙</span> Configuración
+              <Icon name="settings" size={20} /> Configuración
+              <span className="role-text"><span className="role-sep" aria-hidden="true">·</span> {roleLabel[role]}</span>
             </NavLink>
           )}
           {displayName && <span className="email">Hola, {displayName}</span>}
           {signOut && (
             <button type="button" className="btn btn-secondary" onClick={signOut}>
-              Salir
+              <Icon name="logout" size={20} /> Salir
             </button>
           )}
         </div>

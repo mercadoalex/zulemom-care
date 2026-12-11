@@ -6,6 +6,7 @@ import '@aws-amplify/ui-react/styles.css';
 import './lib/amplify';
 import App from './App';
 import './index.css';
+import './design.css';
 
 I18n.putVocabularies(translations);
 I18n.setLanguage('es');
