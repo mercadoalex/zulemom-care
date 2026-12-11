@@ -19,9 +19,10 @@ npx skills add aws/agent-toolkit-for-aws/skills     # instala en ~/.kiro/skills/
 
 ## Cómo se construyó (la historia real)
 
-1. **La idea, en Quick.** El plan, las especificaciones y la documentación inicial se trabajaron en una sesión de
-   Quick conectada a Kiro. Desde ahí también se escribió el primer código.
-2. **El arranque del código (9 de diciembre de 2026).** Los primeros commits muestran el orden que indica el skill
+1. **La idea, en Quick.** La idea, el plan, los diagramas y las especificaciones se maduraron con Amazon Quick, para
+   generar la documentación. No se escribió código ahí.
+2. **El primer código, con Kiro Crew.** Kiro Crew escribió el código inicial con Alejandro.
+3. **El arranque del código (9 de diciembre de 2026).** Los primeros commits muestran el orden que indica el skill
    (`npm create vite` y luego `npm create amplify`) y el skill copiado al proyecto **antes** del backend:
 
    | Commit | Qué |
@@ -30,7 +31,7 @@ npx skills add aws/agent-toolkit-for-aws/skills     # instala en ~/.kiro/skills/
    | `e87d697` | Se copia el skill `aws-amplify` del Agent Toolkit a `.kiro/skills/` |
    | `b8071ad` | Backend de Amplify Gen 2: auth, data, storage y funciones |
 
-3. **El desarrollo, en Kiro Web** (del 10 de diciembre en adelante): todas las funciones, el despliegue en Amplify
+4. **El desarrollo, en Kiro Web** (del 10 de diciembre en adelante): todas las funciones, el despliegue en Amplify
    Hosting y la revisión de abajo, en PRs de este repositorio.
 
 **Lo que no se puede comprobar:** de la sesión de arranque no se conserva el registro de qué guías del skill se

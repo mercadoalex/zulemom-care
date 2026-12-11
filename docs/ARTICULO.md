@@ -65,8 +65,8 @@ inicio de sesión, AppSync y DynamoDB para los datos, S3 para fotos y voces, Lam
 cada 15 minutos, el reporte diario, las invitaciones), Bedrock Nova Lite para el resumen, Polly para la voz de la
 tableta y SES para los correos. Todo se cobra por uso; para una familia, el costo es [de unos pocos dólares al mes].
 
-La construí con **Kiro**: la idea, el plan y las especificaciones los maduré primero, y luego Kiro escribió el código
-conmigo, PR por PR. El proyecto incluye el **skill de Amplify del AWS Agent Toolkit**, las guías oficiales que le dicen
+La idea, el plan, los diagramas y las especificaciones los maduré primero con **Amazon Quick**, para generar la
+documentación. Luego **Kiro** escribió el código conmigo: primero con Kiro Crew y después en Kiro Web, PR por PR. El proyecto incluye el **skill de Amplify del AWS Agent Toolkit**, las guías oficiales que le dicen
 al agente cómo trabajar con Amplify Gen 2. Antes de entregar, revisé el backend contra esas guías. Encontré dos cosas
 que se me habían pasado: las identidades de invitado venían encendidas sin necesidad, y las tablas no tenían respaldo
 continuo. Las dos quedaron corregidas, y la revisión completa está en el repositorio.
@@ -143,8 +143,8 @@ sign-in, AppSync and DynamoDB for data, S3 for photos and voices, Lambda for the
 the daily report, invitations), Bedrock Nova Lite for the summary, Polly for the tablet's voice and SES for email.
 Everything is pay-per-use; for one family the cost is [a few dollars a month].
 
-I built it with **Kiro**. I shaped the idea, the plan and the specs first, and then Kiro wrote the code with me, one pull
-request at a time. The project includes the **Amplify skill from the AWS Agent Toolkit**, the official guides that tell
+I shaped the idea, the plan, the diagrams and the specs first with **Amazon Quick**, to produce the documentation. Then
+**Kiro** wrote the code with me: first with Kiro Crew, then in Kiro Web, one pull request at a time. The project includes the **Amplify skill from the AWS Agent Toolkit**, the official guides that tell
 the agent how to work with Amplify Gen 2. Before submitting, I reviewed the backend against those guides. It caught two
 things I had missed: guest identities were on for no reason, and the tables had no continuous backup. Both are fixed,
 and the full review is in the repository.
