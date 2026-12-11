@@ -130,7 +130,7 @@ Bedrock y Polly no tienen free tier equivalente a los demás servicios: ponles u
 
 ## Créditos
 
-Aplicación desarrollada por **Alejandro Mercado** para:
+Aplicación desarrollada con mucho ❤️ por **Alejandro Mercado** (mercadoalex[at]gmail.com) para:
 
 - Cuidadores familiares que atienden a un padre, madre, cónyuge o ser querido en el hogar
 - Familiares que viven lejos y no siempre pueden estar presentes en persona

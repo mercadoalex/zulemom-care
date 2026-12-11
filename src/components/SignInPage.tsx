@@ -17,7 +17,7 @@ export default function SignInPage() {
     <div className="auth-page">
       <aside className="auth-brand" aria-label="Zulemom Care">
         <img className="auth-logo" src="/logo-dark.svg" alt="Zulemom Care" />
-        <p className="auth-lead">Cuidar juntos a quien nos cuidó, aunque estemos lejos.</p>
+        <p className="auth-lead">Cuidar juntos a quien nos cuidó.</p>
         <ul className="auth-points">
           {POINTS.map(([icon, title, text]) => (
             <li key={title}>
@@ -29,7 +29,7 @@ export default function SignInPage() {
             </li>
           ))}
         </ul>
-        <p className="auth-credit">Desarrollada por Alejandro Mercado para familias que cuidan a un ser querido en casa.</p>
+        <p className="auth-credit">Aplicación desarrollada con mucho <span role="img" aria-label="amor">❤️</span> por Alejandro Mercado · mercadoalex[at]gmail.com</p>
       </aside>
       <main className="auth-main">
         <Authenticator
