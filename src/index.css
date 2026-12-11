@@ -1,15 +1,20 @@
 /* Accesibilidad (WCAG 2.2 AA): base de 20 px, contraste >= 7:1 en texto, foco visible, objetivos >= 48 px. */
 :root {
-  --fg: #14212b;
-  --bg: #f5f7f4; /* fondo calmado; texto --fg 14:1 */
+  /* Marca "abrazo cálido": coral #D95D39, azul marino #1B2A4A, crema #FAF4EC.
+     El coral (3.5:1 sobre crema) solo va en formas grandes, bordes e íconos; el texto va en azul marino (13:1). */
+  --coral: #D95D39;
+  --navy: #1B2A4A;
+  --cream: #FAF4EC;
+  --fg: #1B2A4A;
+  --bg: #FAF4EC; /* texto --fg 13:1 */
   --card: #ffffff;
-  --st-gray: #4b5863; --st-gray-bg: #eceff1;
+  --st-gray: #4a5568; --st-gray-bg: #efe9df;
   --st-yellow: #5c4300; --st-yellow-bg: #fff3c4; --st-yellow-line: #b88a00;
   --st-green: #14532d; --st-green-bg: #e1f3e5; --st-green-line: #2e7d32;
-  --st-red: #8b0000; --st-red-bg: #fde7e7; --st-red-line: #c62828;
-  --muted: #3d4b57; /* 8.6:1 sobre blanco */
-  --primary: #0b4f6c; /* 9.2:1 sobre blanco */
-  --surface: #e8eef2;
+  --st-red: #9b1c1c; --st-red-bg: #fde7e3; --st-red-line: #b3261e; /* rojo = urgente, olvidado o vencido (7.5:1 sobre crema) */
+  --muted: #3f4a63; /* 8.1:1 sobre crema */
+  --primary: #1b2a4a; /* 14:1 sobre blanco */
+  --surface: #f1e8da;
   --focus: #ffbf47;
   font-size: 125%; /* 20 px */
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
@@ -26,15 +31,15 @@ body { margin: 0; min-height: 100vh; }
 .skip-link { position: absolute; left: -999px; top: 0; background: #000; color: #fff; padding: 0.75rem 1rem; z-index: 10; }
 .skip-link:focus { left: 0; }
 
-.app-header { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.5rem; padding: 0.75rem 1rem; background: var(--primary); color: #fff; }
+.app-header { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.5rem; padding: 0.75rem 1rem; background: var(--navy); color: var(--cream); border-bottom: 6px solid var(--coral); }
 .brand { margin: 0; font-weight: 700; font-size: 1.2rem; }
 .app-header nav { flex: 1 1 auto; }
 .app-header ul { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
-.app-header a { display: inline-flex; align-items: center; min-height: 48px; padding: 0 1rem; color: #fff; text-decoration: none; border-radius: 8px; border: 2px solid transparent; font-weight: 600; }
-.app-header a:hover { border-color: #fff; }
-.app-header a.active { background: #fff; color: var(--primary); }
+.app-header a { display: inline-flex; align-items: center; min-height: 48px; padding: 0 1rem; color: var(--cream); text-decoration: none; border-radius: 8px; border: 2px solid transparent; font-weight: 600; }
+.app-header a:hover { border-color: var(--cream); }
+.app-header a.active { background: var(--cream); color: var(--navy); }
 .session { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; font-size: 0.85rem; }
-.role { background: #fff; color: var(--primary); padding: 0.1rem 0.6rem; border-radius: 999px; font-weight: 700; }
+.role { background: var(--cream); color: var(--navy); padding: 0.1rem 0.6rem; border-radius: 999px; font-weight: 700; }
 
 main { max-width: 60rem; background: var(--bg); margin: 0 auto; padding: 1.5rem 1rem 3rem; }
 main:focus { outline: none; }
@@ -42,7 +47,7 @@ h1 { font-size: 2rem; line-height: 1.2; margin: 0 0 0.5rem; }
 .empty { padding: 1rem 1.25rem; background: var(--surface); border-radius: 12px; color: var(--muted); }
 
 .btn { min-height: 48px; padding: 0 1.25rem; font: inherit; font-weight: 700; border-radius: 10px; border: 2px solid currentColor; cursor: pointer; background: #fff; color: var(--primary); }
-.btn-secondary { background: transparent; color: #fff; }
+.btn-secondary { background: transparent; color: var(--cream); }
 
 /* Familia y cuidadora: tema claro (variables de :root). El amarillo sobre negro vive solo en .zulemom y .call-screen. */
 .hoy .empty { background: var(--card); color: var(--muted); border: 2px solid var(--muted); }
@@ -130,10 +135,10 @@ h2 { margin-top: 2rem; }
 .btn:disabled { opacity: 0.55; cursor: not-allowed; }
 .help { color: var(--muted); font-size: 0.9rem; }
 .alert { border-left: 8px solid var(--primary); background: var(--surface); border-radius: 8px; padding: 0.75rem 1rem; margin: 0 0 1rem; }
-.alert-urgent { border-left-color: #8b0000; }
+.alert-urgent { border-left-color: var(--st-red); }
 .alert-tag { display: inline-block; padding: 0.1rem 0.6rem; border-radius: 6px; font-weight: 800; color: #fff; background: var(--primary); }
-.alert-urgent .alert-tag { background: #8b0000; }
-.alert-info .alert-tag { background: #3d4b57; }
+.alert-urgent .alert-tag { background: var(--st-red); }
+.alert-info .alert-tag { background: var(--muted); }
 .alert-time { color: var(--muted); }
 .alert-reason { margin: 0.25rem 0 0.5rem; }
 
@@ -159,3 +164,18 @@ h2 { margin-top: 2rem; }
 .quick-text-row input { flex: 1; min-height: 44px; font-size: 1rem; }
 .quicklog .big-btn.selected { outline: 3px solid currentColor; }
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+/* Pie con crédito y público al que va dirigida la app. */
+.app-footer { border-top: 4px solid var(--coral); background: var(--surface); color: var(--fg); padding: 1.5rem 1rem 2rem; }
+.app-footer > div { max-width: 60rem; margin: 0 auto; }
+.app-footer p { margin: 0 0 0.5rem; }
+.app-footer .credit { font-weight: 800; }
+.app-footer ul { margin: 0; padding-left: 1.25rem; color: var(--muted); font-size: 0.95rem; }
+.app-logo { height: 40px; width: auto; }
+
+/* Botón de Urgencias del modo Zulemom: rojo con texto blanco y borde grueso sobre fondo negro. */
+.z-sos { width: min(90vw, 44rem); min-height: 9rem; padding: 1rem 2rem; border-radius: 28px; border: 8px solid #fff; background: #d50000; color: #fff; font: inherit; font-size: clamp(2.2rem, 6vw, 4rem); font-weight: 900; cursor: pointer; }
+.z-sos:disabled { opacity: 0.6; cursor: not-allowed; }
+.z-sos-confirm { display: flex; flex-direction: column; align-items: center; gap: 1.5rem; width: 100%; padding: 1.5rem; border: 8px solid #d50000; border-radius: 28px; }
+.z-sos-count { margin: 0; font-size: clamp(2rem, 6vw, 3.5rem); font-weight: 800; }
+.z-sos-cancel { min-width: min(90vw, 28rem); }

@@ -49,6 +49,18 @@ export default function Layout() {
       <main id="contenido" tabIndex={-1}>
         <Outlet />
       </main>
+      <footer className="app-footer">
+        <div>
+          <p className="credit">Zulemom Care · Aplicación desarrollada por Alejandro Mercado</p>
+          <p>Hecha para:</p>
+          <ul>
+            <li>Cuidadores familiares que atienden a un padre, madre, cónyuge o ser querido en el hogar</li>
+            <li>Familiares que viven lejos y no siempre pueden estar presentes en persona</li>
+            <li>Hermanos adultos que coordinan entre sí las responsabilidades de cuidado</li>
+            <li>Cónyuges y parejas que gestionan la salud de un ser querido en el día a día</li>
+          </ul>
+        </div>
+      </footer>
     </>
   );
 }
