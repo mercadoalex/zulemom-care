@@ -47,6 +47,16 @@ const backend = defineBackend({
 // AWS Resource Groups / Tag Editor y Cost Explorer filtran por project=zulemom-care.
 Tags.of(backend.stack.node.root).add('project', 'zulemom-care');
 
+// Revisión con el skill de Amplify (docs/AGENT_TOOLKIT_PROOF.md):
+// - gen2-auth-backend: el identity pool da identidades de invitado por defecto. La app no las usa (no hay reglas
+//   allow.guest() en Data ni en Storage), así que se apagan.
+backend.auth.resources.cfnResources.cfnIdentityPool.allowUnauthenticatedIdentities = false;
+// - gen2-cdk-geo-pubsub: respaldo continuo (PITR, 35 días) en todas las tablas. Son datos de salud de una persona;
+//   con unos MB de datos cuesta centavos al mes.
+for (const table of Object.values(backend.data.resources.cfnResources.amplifyDynamoDbTables)) {
+  table.pointInTimeRecoveryEnabled = true;
+}
+
 // ---- Correos de Cognito desde SES (amplify/auth/emails.ts) -------------------------------------------------
 // Con SES_SENDER_EMAIL, Cognito manda sus correos (código para cambiar la contraseña, invitación por la terminal) desde
 // esa dirección, con la identidad de SES del DOMINIO (verificado en esta cuenta y región). Sin el límite de 50 al día

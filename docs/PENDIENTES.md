@@ -23,6 +23,9 @@ Lista viva de lo que falta, por prioridad. Al terminar algo, se borra de aquí y
 
 ## Operación
 
+- **Seguridad, después del hackathon** (de la revisión con el skill de Amplify, ver docs/AGENT_TOOLKIT_PROOF.md): valorar
+  MFA opcional, una política de contraseñas más larga y cifrado KMS propio en los logs.
+
 - **Dominio propio (después del hackathon).** Los correos (Cognito, invitaciones y reporte diario) salen de
   `zulemom@aroundk8s.com`, un dominio de otro proyecto que se usa temporalmente. Con un dominio propio: verificarlo en SES
   (DKIM), cambiar `SES_SENDER_EMAIL` en Amplify y volver a desplegar; no hay que tocar código.
