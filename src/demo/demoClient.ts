@@ -5,6 +5,7 @@
  *   - resolveCaller,
  *     logCall         -> amplify/functions/phone-bridge/logic.ts (phoneBridge)
  *   - saveNotificationPrefs -> amplify/functions/notification-prefs/logic.ts
+ *   - familyPhotos, removeFamilyPhoto -> amplify/functions/media-url/logic.ts, with photos kept in the browser
  *   - inviteCareMember -> amplify/functions/invite-member/logic.ts, with Cognito in memory (the demo people already
  *                        have accounts) and the email not sent
  *   - every new Alert -> amplify/functions/alert-notifier/logic.ts, with the SMS simulated (the Alert DynamoDB stream)
@@ -21,6 +22,7 @@ import { notifyAlert } from '../../amplify/functions/alert-notifier/logic';
 import { saveNotificationPrefs } from '../../amplify/functions/notification-prefs/logic';
 import { respond } from '../../amplify/functions/voice-brain/logic';
 import { inviteCareMember, makeTempPassword, type CognitoPort } from '../../amplify/functions/invite-member/logic';
+import { mediaUrl } from '../../amplify/functions/media-url/logic';
 import type { DataClient } from '../lib/client';
 import { LIBRIVOX_DEMO } from './librivox';
 import type { createMemoryModels } from './memoryModels';
@@ -62,6 +64,8 @@ const demoCognito = createDemoCognito();
 export function createDemoClient(store: Store, deps: { identity: () => Identity; audioUrl: (s3Key: string) => Promise<string>; appUrl?: string }): DataClient {
   // `self` is the full client, passed to the real logic so it reads and writes the same store.
   const self = {} as DataClient;
+  // The browser keeps the files (see DemoRoot): signing is a lookup and deleting is a no-op.
+  const media = { signUrl: deps.audioUrl, deleteObject: async () => {} };
   const event = <A>(fieldName: string, args: A) => ({ arguments: args, identity: deps.identity(), info: { fieldName } }) as never;
 
   const queries = {
@@ -73,6 +77,7 @@ export function createDemoClient(store: Store, deps: { identity: () => Identity;
         return deps.audioUrl(voice.s3Key);
       }),
     resolveCaller: (args: Args<Q['resolveCaller']>) => wrap(() => phoneBridge(self, event('resolveCaller', args))),
+    familyPhotos: (args: Args<Q['familyPhotos']>) => wrap(() => mediaUrl(self, media, event('familyPhotos', args))),
     searchFreeBooks: (args: Args<Q['searchFreeBooks']>) =>
       wrap(async () => {
         const q = args.query.trim().toLowerCase();
@@ -84,6 +89,7 @@ export function createDemoClient(store: Store, deps: { identity: () => Identity;
     voiceBrain: (args: Args<M['voiceBrain']>) =>
       wrap(() => respond(self, event('voiceBrain', args), { signAudioUrl: deps.audioUrl })),
     saveNotificationPrefs: (args: Args<M['saveNotificationPrefs']>) => wrap(() => saveNotificationPrefs(self, event('saveNotificationPrefs', args))),
+    removeFamilyPhoto: (args: Args<M['removeFamilyPhoto']>) => wrap(() => mediaUrl(self, media, event('removeFamilyPhoto', args))),
     logCall: (args: Args<M['logCall']>) => wrap(() => phoneBridge(self, event('logCall', args))),
     addFreeBook: (args: Args<M['addFreeBook']>) =>
       wrap(async () => {

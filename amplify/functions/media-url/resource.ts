@@ -1,6 +1,6 @@
 import { defineFunction } from '@aws-amplify/backend';
 
-/** Devuelve una URL prefirmada para escuchar una FamilyVoice (solo miembros del círculo). */
+/** URLs prefirmadas de voces y fotos de la familia, y borrado de fotos (solo miembros del círculo; ver logic.ts). */
 export const mediaUrl = defineFunction({
   // Log group dentro de la pila (se borra con ella, sin huérfanos) y con vencimiento: ver docs/ARCHITECTURE.md.
   logging: { retention: '1 month' },

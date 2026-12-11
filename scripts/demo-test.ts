@@ -41,6 +41,11 @@ who = 'ROSA';
 const inv = invite.data as { status?: string; updated?: number } | null;
 check('inviteCareMember (real logic, Cognito in memory): Gaby already has an account -> GRANTED, nothing to change', !invite.errors && inv?.status === 'GRANTED' && inv.updated === 0, JSON.stringify(invite));
 
+who = 'GABY';
+const photos = (await client.queries.familyPhotos({ elderId: elder.id })).data as { caption: string; url: string; canDelete: boolean }[] | null;
+who = 'ROSA';
+check('Seed: 4 family photos for the screensaver; Gaby can delete only her 2', photos?.length === 4 && photos.filter((p) => p.canDelete).length === 2 && photos.every((p) => !!p.url), JSON.stringify(photos?.map((p) => [p.caption, p.canDelete])));
+
 const say = async (utterance: string) => {
   const r = await client.mutations.voiceBrain({ elderId: elder.id, utterance, channel: 'web', locale: 'es-MX' });
   if (r.errors?.length) throw new Error(r.errors[0].message);

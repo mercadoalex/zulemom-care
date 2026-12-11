@@ -39,7 +39,7 @@ const CAREGIVER_EMAIL = process.env.CAREGIVER_EMAIL ?? `jurado.cuidadora@${DOMAI
 const PASSWORD = process.env.SEED_PASSWORD ?? (DRY ? 'Dry-run-1!' : '');
 
 /** Modelos que no se cargan en cuentas reales (ver arriba). */
-const SKIP = new Set(['FamilyVoice', 'NotificationLog']);
+const SKIP = new Set(['FamilyVoice', 'FamilyPhoto', 'NotificationLog']);
 type Row = Record<string, unknown>;
 type DataClient = ReturnType<typeof generateClient<Schema>>;
 
@@ -72,6 +72,7 @@ function queueStore(ids: { F: string; C: string; familySub: string; caregiverSub
       delete out.updatedAt;
       if ('familyMembers' in out) out.familyMembers = [ids.F];
       if ('caregiverMembers' in out) out.caregiverMembers = [ids.C];
+      if ('adminIdentity' in out) out.adminIdentity = ids.F; // la cuenta de familia del jurado administra el círculo
       if (model === 'CareMember') {
         if (typeof out.cognitoSub === 'string') out.cognitoSub = realSub[out.cognitoSub] ?? null;
         if (typeof out.email === 'string') out.email = realEmail[out.email] ?? null;

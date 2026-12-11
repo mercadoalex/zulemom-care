@@ -251,3 +251,25 @@ h3 { font-size: 1.25rem; margin: 1.5rem 0 0.5rem; }
 .cfg-account dd { margin: 0; }
 .register { background: var(--card); border: 3px solid var(--coral); border-radius: 16px; padding: 0.5rem 1.25rem 1rem; }
 .cfg-people { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; font-weight: 700; }
+
+/* ---- Salvapantallas de fotos (modo Zulemom) ----------------------------------------------------------------
+   z-index 38: debajo de URGENCIA (40), de su cuenta regresiva (45) y de la llamada (50). Nunca los tapa. */
+.z-photos { border-color: #fff; color: #fff; }
+.z-saver { position: fixed; inset: 0; z-index: 38; overflow: hidden; background: #000; color: #fff; cursor: pointer; outline: none; }
+.z-saver-slide { position: absolute; inset: 0; animation: z-fade 1.6s ease both; }
+.z-saver-bg { position: absolute; inset: -8%; width: 116%; height: 116%; object-fit: cover; filter: blur(40px) brightness(0.55) saturate(1.2); }
+.z-saver-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; animation: z-kenburns 10s ease-out both; }
+.z-saver-img.is-left { transform-origin: 30% 40%; }
+.z-saver-img.is-right { transform-origin: 70% 60%; }
+.z-saver-clock { position: absolute; top: 1.5rem; left: 2rem; margin: 0; display: grid; text-align: left; text-shadow: 0 2px 12px rgba(0, 0, 0, 0.7); }
+.z-saver-time { font-size: clamp(3rem, 9vw, 6rem); font-weight: 900; line-height: 1; }
+.z-saver-date { font-size: clamp(1.4rem, 3.5vw, 2.2rem); font-weight: 700; }
+/* El pie queda arriba del botón de URGENCIA (abajo, ~9rem de alto). */
+.z-saver-caption { position: absolute; left: 50%; bottom: 10.5rem; transform: translateX(-50%); width: fit-content; max-width: min(92vw, 56rem); margin: 0; padding: 0.6rem 1.8rem; border-radius: 20px; background: rgba(0, 0, 0, 0.6); font-size: clamp(1.7rem, 4.2vw, 2.8rem); font-weight: 900; line-height: 1.2; text-align: center; animation: z-rise 1.2s 0.4s ease both; }
+.z-saver-hint { position: absolute; top: 1.8rem; right: 2rem; margin: 0; padding: 0.5rem 1rem; border-radius: 999px; background: rgba(0, 0, 0, 0.5); font-size: 1.2rem; font-weight: 700; }
+@keyframes z-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes z-kenburns { from { transform: scale(1); } to { transform: scale(1.08); } }
+@keyframes z-rise { from { opacity: 0; transform: translate(-50%, 1.5rem); } to { opacity: 1; transform: translate(-50%, 0); } }
+@media (prefers-reduced-motion: reduce) {
+  .z-saver-slide, .z-saver-img, .z-saver-caption { animation: none; }
+}

@@ -123,3 +123,11 @@ export async function syncCircleMembership(client: unknown, careCircleId: string
   });
   return todo.length;
 }
+
+/**
+ * La identidad del administrador del círculo (uno solo). Los círculos creados antes de que existiera el campo no lo
+ * tienen: entonces es familyMembers[0], que es quien registró a la persona (RegisterElder crea el círculo con él solo).
+ */
+export function circleAdmin(circle: { adminIdentity?: string | null } & Lists): string | null {
+  return circle.adminIdentity || clean(circle.familyMembers)[0] || null;
+}

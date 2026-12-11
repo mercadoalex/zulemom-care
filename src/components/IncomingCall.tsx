@@ -34,7 +34,8 @@ function listenOnce(ms: number): Promise<string | null> {
  * Llamada entrante en la tableta. NO contesta sola: anuncia quién llama y espera "contesta" por voz
  * (o el botón gigante). Sin respuesta, se rechaza y Asterisk la desvía (teléfono normal o buzón).
  */
-export default function IncomingCall({ elderId }: { elderId: string }) {
+/** `onActiveChange`: avisa cuando suena o hay una llamada en curso (el modo Zulemom quita las fotos). */
+export default function IncomingCall({ elderId, onActiveChange }: { elderId: string; onActiveChange?: (active: boolean) => void }) {
   const client = getClient();
   const phone = useRef<PhoneClient | null>(null);
   const flow = useRef(0); // invalida escuchas de llamadas anteriores
@@ -42,6 +43,9 @@ export default function IncomingCall({ elderId }: { elderId: string }) {
   const answered = useRef(false);
   const who = useRef<Who>({ name: '', known: false, number: '' });
   const [stage, setStage] = useState<Stage>('off');
+  useEffect(() => {
+    onActiveChange?.(stage === 'asking' || stage === 'connected');
+  }, [stage, onActiveChange]);
   const [text, setText] = useState('');
   const [error, setError] = useState('');
   const [seconds, setSeconds] = useState(0);

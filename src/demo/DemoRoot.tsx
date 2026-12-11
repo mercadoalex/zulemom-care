@@ -23,7 +23,11 @@ import sofi1 from './audio/sofi-1.mp3';
 import sofi2 from './audio/sofi-2.mp3';
 import { createDemoClient } from './demoClient';
 import { createMemoryModels, type Tables } from './memoryModels';
-import { DEMO_AUDIO_KEYS, DEMO_USERS, seedDemo } from './seed';
+import jardin from './photos/jardin.svg';
+import navidad from './photos/navidad.svg';
+import pastel from './photos/pastel.svg';
+import playa from './photos/playa.svg';
+import { DEMO_AUDIO_KEYS, DEMO_PHOTO_KEYS, DEMO_USERS, seedDemo } from './seed';
 import './demo.css';
 
 type DemoUserKey = keyof typeof DEMO_USERS;
@@ -35,6 +39,10 @@ const BUNDLED_AUDIO: { [key: string]: string } = {
   [DEMO_AUDIO_KEYS.sofi1]: sofi1,
   [DEMO_AUDIO_KEYS.sofi2]: sofi2,
   [DEMO_AUDIO_KEYS.alejandro1]: alejandro1,
+  [DEMO_PHOTO_KEYS.jardin]: jardin,
+  [DEMO_PHOTO_KEYS.navidad]: navidad,
+  [DEMO_PHOTO_KEYS.pastel]: pastel,
+  [DEMO_PHOTO_KEYS.playa]: playa,
 };
 
 function readJson<T>(key: string): T | undefined {
@@ -62,10 +70,10 @@ const store = createMemoryModels({
   },
 });
 
-/** Recordings made during the demo: localStorage when they fit, memory otherwise (lost on reload). */
+/** Recordings and photos made during the demo: localStorage when they fit, memory otherwise (lost on reload). */
 const memoryAudio = new Map<string, string>();
 const audioUrl = async (s3Key: string) =>
-  BUNDLED_AUDIO[s3Key] ?? readJson<{ [k: string]: string }>(AUDIO_KEY)?.[s3Key] ?? memoryAudio.get(s3Key) ?? sofi1;
+  BUNDLED_AUDIO[s3Key] ?? readJson<{ [k: string]: string }>(AUDIO_KEY)?.[s3Key] ?? memoryAudio.get(s3Key) ?? (s3Key.startsWith('family-photos/') ? jardin : sofi1);
 
 const client = createDemoClient(store, { identity: () => DEMO_USERS[persona ?? 'ROSA'], audioUrl, appUrl: window.location.origin });
 setClientOverride(client);

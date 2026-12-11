@@ -42,7 +42,8 @@ export default function RegisterElder({ onDone, circleOf, onCancel }: { onDone: 
       if (!identity) return setStatus('No se pudo leer su sesión. Cierre sesión y vuelva a entrar.');
       const familyMembers = [identity];
       const caregiverMembers: string[] = [];
-      const circle = await client.models.CareCircle.create({ name: `Familia de ${shown}`, familyMembers, caregiverMembers });
+      // Quien registra a la persona es el administrador del círculo (uno solo; ver docs/ARCHITECTURE.md).
+      const circle = await client.models.CareCircle.create({ name: `Familia de ${shown}`, adminIdentity: identity, familyMembers, caregiverMembers });
       if (circle.errors?.length || !circle.data) return setStatus(`No se pudo crear el círculo: ${circle.errors?.[0]?.message ?? 'sin respuesta'}`);
       const base = { careCircleId: circle.data.id, familyMembers, caregiverMembers };
       const elder = await client.models.Elder.create({ ...base, name: name.trim(), displayName: shown, birthYear: year });

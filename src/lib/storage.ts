@@ -1,7 +1,7 @@
 import { uploadData } from 'aws-amplify/storage';
 
 /** Saves a file in the signed-in user's folder (`<folder>/<identityId>/<fileName>`) and returns its key. */
-export type UploadFn = (folder: 'family-voices' | 'prescriptions', fileName: string, data: Blob, contentType: string) => Promise<string>;
+export type UploadFn = (folder: 'family-voices' | 'family-photos' | 'prescriptions', fileName: string, data: Blob, contentType: string) => Promise<string>;
 
 let override: UploadFn | undefined;
 
