@@ -1,11 +1,7 @@
 import { Authenticator } from '@aws-amplify/ui-react';
 import Icon, { type IconName } from './Icon';
-
-const POINTS: [IconName, string, string][] = [
-  ['checkCircle', 'La cuidadora anota en segundos', 'Tomas, presión, cambios de postura y comidas, con botones grandes.'],
-  ['alert', 'La familia se entera cuando importa', 'Avisos por SMS solo si hay que decidir o es urgente, y un resumen cada noche.'],
-  ['shield', 'Privado y responsable', 'Solo el círculo de cuidado ve los datos. Orienta, no diagnostica.'],
-];
+import { LangSwitch } from './LangProvider';
+import { useT } from '../lib/i18n';
 
 /**
  * Inicio de sesión de la app real: panel de marca a la izquierda y el formulario de Amplify a la derecha, con los
@@ -13,13 +9,19 @@ const POINTS: [IconName, string, string][] = [
  * no tiene rol ni acceso a ninguna persona; las cuentas se crean por invitación de la familia.
  */
 export default function SignInPage() {
+  const { t } = useT();
+  const points: [IconName, string, string][] = [
+    ['checkCircle', t('La cuidadora anota en segundos', 'The caregiver logs in seconds'), t('Tomas, presión, cambios de postura y comidas, con botones grandes.', 'Doses, blood pressure, repositioning and meals, with big buttons.')],
+    ['alert', t('La familia se entera cuando importa', 'The family hears when it matters'), t('Avisos por SMS solo si hay que decidir o es urgente, y un resumen cada noche.', 'Text alerts only when a decision is needed or it is urgent, plus a summary every night.')],
+    ['shield', t('Privado y responsable', 'Private and responsible'), t('Solo el círculo de cuidado ve los datos. Orienta, no diagnostica.', 'Only the care circle sees the data. It guides; it does not diagnose.')],
+  ];
   return (
     <div className="auth-page">
       <aside className="auth-brand" aria-label="Zulemom Care">
         <img className="auth-logo" src="/logo-dark.svg" alt="Zulemom Care" />
-        <p className="auth-lead">Cuidar juntos a quien nos cuidó.</p>
+        <p className="auth-lead">{t('Cuidar juntos a quien nos cuidó.', 'Caring together for those who cared for us.')}</p>
         <ul className="auth-points">
-          {POINTS.map(([icon, title, text]) => (
+          {points.map(([icon, title, text]) => (
             <li key={title}>
               <Icon name={icon} size={28} />
               <span>
@@ -29,22 +31,26 @@ export default function SignInPage() {
             </li>
           ))}
         </ul>
-        <p className="auth-credit">Aplicación desarrollada con mucho <span role="img" aria-label="amor">❤️</span> por Alejandro Mercado · mercadoalex[at]gmail.com</p>
+        <p className="auth-credit">
+          {t('Aplicación desarrollada con mucho', 'Built with lots of')} <span role="img" aria-label={t('amor', 'love')}>❤️</span> {t('por', 'by')} Alejandro Mercado · mercadoalex[at]gmail.com
+        </p>
       </aside>
       <main className="auth-main">
+        <LangSwitch className="auth-lang" />
         <Authenticator
           hideSignUp
           components={{
             SignIn: {
               Header: () => (
                 <div className="auth-form-head">
-                  <h1>Entrar</h1>
-                  <p>Con el correo con el que la familia lo invitó.</p>
+                  <h1>{t('Entrar', 'Sign in')}</h1>
+                  <p>{t('Con el correo con el que la familia lo invitó.', 'With the email address the family invited you with.')}</p>
                 </div>
               ),
               Footer: () => (
                 <p className="auth-form-foot">
-                  ¿Todavía no tiene cuenta? Pídale a la familia que lo invite desde <strong>Configuración › Equipo de cuidado</strong>.
+                  {t('¿Todavía no tiene cuenta? Pídale a la familia que lo invite desde', "Don't have an account yet? Ask the family to invite you from")}{' '}
+                  <strong>{t('Configuración › Equipo de cuidado', 'Settings › Care team')}</strong>.
                 </p>
               ),
             },

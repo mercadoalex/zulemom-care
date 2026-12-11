@@ -4,33 +4,36 @@ import Icon, { type IconName } from './Icon';
 import { useSession } from '../lib/session';
 import { elderName } from '../lib/types';
 import { useElder } from '../lib/useElder';
+import { useT } from '../lib/i18n';
+import { LangSwitch } from './LangProvider';
 
-const roleLabel = { FAMILY: 'Familia', CAREGIVER: 'Cuidador/a', NONE: 'Sin rol asignado' } as const;
 
 export default function Layout() {
   const role = useRole();
   const { displayName, signOut } = useSession();
   const { elder } = useElder();
+  const { t } = useT();
+  const roleLabel = { FAMILY: t('Familia', 'Family'), CAREGIVER: t('Cuidador/a', 'Caregiver'), NONE: t('Sin rol asignado', 'No role assigned') } as const;
   // La ruta sigue siendo /zulemom (nombre del producto), pero la etiqueta usa el nombre configurado.
-  const tabletMode = `Modo ${elder ? elderName(elder) : 'de la persona'}`;
+  const tabletMode = elder ? t(`Modo ${elderName(elder)}`, `${elderName(elder)}'s tablet`) : t('Modo de la persona', 'Tablet mode');
   const links: { to: string; label: string; icon: IconName }[] = [
-    { to: '/hoy', label: 'Hoy', icon: 'home' },
-    { to: '/familia', label: 'Familia', icon: 'family' },
-    { to: '/medicinas', label: 'Medicinas', icon: 'pill' },
-    { to: '/analisis', label: 'Análisis', icon: 'chart' },
+    { to: '/hoy', label: t('Hoy', 'Today'), icon: 'home' },
+    { to: '/familia', label: t('Familia', 'Family'), icon: 'family' },
+    { to: '/medicinas', label: t('Medicinas', 'Medications'), icon: 'pill' },
+    { to: '/analisis', label: t('Análisis', 'Insights'), icon: 'chart' },
     { to: '/zulemom', label: tabletMode, icon: 'tablet' },
   ];
   return (
     <>
       <a className="skip-link" href="#contenido">
-        Saltar al contenido
+        {t('Saltar al contenido', 'Skip to content')}
       </a>
       <header className="app-header">
         <p className="brand">
           <img className="app-logo" src="/logo-mark.svg" alt="" />
           Zulemom Care
         </p>
-        <nav aria-label="Principal">
+        <nav aria-label={t('Principal', 'Main')}>
           <ul>
             {links.map((l) => (
               <li key={l.to}>
@@ -44,14 +47,15 @@ export default function Layout() {
         <div className="session">
           {role && (
             <NavLink to="/configuracion" className={({ isActive }) => `role${isActive ? ' active' : ''}`}>
-              <Icon name="settings" size={20} /> Configuración
+              <Icon name="settings" size={20} /> {t('Configuración', 'Settings')}
               <span className="role-text"><span className="role-sep" aria-hidden="true">·</span> {roleLabel[role]}</span>
             </NavLink>
           )}
-          {displayName && <span className="email">Hola, {displayName}</span>}
+          <LangSwitch />
+          {displayName && <span className="email">{t('Hola', 'Hi')}, {displayName}</span>}
           {signOut && (
             <button type="button" className="btn btn-secondary" onClick={signOut}>
-              <Icon name="logout" size={20} /> Salir
+              <Icon name="logout" size={20} /> {t('Salir', 'Sign out')}
             </button>
           )}
         </div>
@@ -61,13 +65,16 @@ export default function Layout() {
       </main>
       <footer className="app-footer">
         <div>
-          <p className="credit">Zulemom Care · Aplicación desarrollada con mucho <span role="img" aria-label="amor">❤️</span> por Alejandro Mercado · mercadoalex[at]gmail.com</p>
-          <p>Hecha para:</p>
+          <p className="credit">
+            Zulemom Care · {t('Aplicación desarrollada con mucho', 'Built with lots of')} <span role="img" aria-label={t('amor', 'love')}>❤️</span>{' '}
+            {t('por', 'by')} Alejandro Mercado · mercadoalex[at]gmail.com
+          </p>
+          <p>{t('Hecha para:', 'Made for:')}</p>
           <ul>
-            <li>Cuidadores familiares que atienden a un padre, madre, cónyuge o ser querido en el hogar</li>
-            <li>Familiares que viven lejos y no siempre pueden estar presentes en persona</li>
-            <li>Hermanos adultos que coordinan entre sí las responsabilidades de cuidado</li>
-            <li>Cónyuges y parejas que gestionan la salud de un ser querido en el día a día</li>
+            <li>{t('Cuidadores familiares que atienden a un padre, madre, cónyuge o ser querido en el hogar', 'Family caregivers caring for a parent, spouse, or loved one at home')}</li>
+            <li>{t('Familiares que viven lejos y no siempre pueden estar presentes en persona', "Long-distance family members who can't always be there in person")}</li>
+            <li>{t('Hermanos adultos que coordinan entre sí las responsabilidades de cuidado', 'Adult siblings coordinating care responsibilities together')}</li>
+            <li>{t('Cónyuges y parejas que gestionan la salud de un ser querido en el día a día', "Spouses and partners managing a loved one's health day to day")}</li>
           </ul>
         </div>
       </footer>

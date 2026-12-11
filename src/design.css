@@ -226,3 +226,12 @@ main label input:not([type='checkbox']), main label select, .cfg input, .cfg tex
 .auth-main [data-amplify-authenticator] .amplify-input, .auth-main [data-amplify-authenticator] .amplify-button { min-height: 52px; font-size: var(--fs-md); }
 .auth-main [data-amplify-authenticator] .amplify-button--primary { font-weight: 700; }
 .auth-main [data-amplify-authenticator] .amplify-label { font-weight: 700; color: var(--navy); }
+
+/* Selector de idioma ES / EN */
+.lang-switch { display: inline-flex; align-items: center; gap: 0.3rem; min-height: 44px; padding: 0 0.9rem; font: inherit; font-size: var(--fs-sm); font-weight: 700; border-radius: 999px; cursor: pointer; background: transparent; color: var(--cream); border: 2px solid rgba(250, 244, 236, 0.6); }
+.lang-switch:hover { border-color: var(--cream); }
+.lang-switch .lang-other, .lang-switch .lang-sep { opacity: 0.6; }
+.auth-main { position: relative; }
+.auth-lang { position: absolute; top: var(--sp-4); right: var(--sp-4); color: var(--navy); border-color: var(--navy); }
+.demo-top { display: flex; justify-content: flex-end; }
+.lang-switch.demo-btn { color: #000; border: 3px solid #000; border-radius: 10px; }

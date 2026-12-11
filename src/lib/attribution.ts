@@ -12,11 +12,12 @@ export function recorderName(recordedBy: string, members: ReadonlyMap<string, st
 }
 
 /** "Registrado por Gaby, 9:15" (hora de America/Mexico_City). Sin hora, solo el nombre. */
-export function attributionLabel(recordedBy: string, atIso: string | null | undefined, members: ReadonlyMap<string, string>, elderName: string): string {
-  const name = recorderName(recordedBy, members, elderName);
-  if (!atIso) return `Registrado por ${name}`;
+export function attributionLabel(recordedBy: string, atIso: string | null | undefined, members: ReadonlyMap<string, string>, elderName: string, lang: 'es' | 'en' = 'es'): string {
+  const name = recorderName(recordedBy, members, elderName).replace(' (por voz)', lang === 'en' ? ' (by voice)' : ' (por voz)');
+  const by = lang === 'en' ? 'Logged by' : 'Registrado por';
+  if (!atIso) return `${by} ${name}`;
   const [h, m] = hhmmMx(new Date(atIso)).split(':');
-  return `Registrado por ${name}, ${Number(h)}:${m}`;
+  return `${by} ${name}, ${Number(h)}:${m}`;
 }
 
 /** Solo quien lo registró puede deshacerlo, y solo durante los primeros 10 minutos. */
