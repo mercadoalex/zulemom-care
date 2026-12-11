@@ -155,6 +155,17 @@ Consecuencias y TODO:
 - `parse-prescription` lee `prescriptions/*` con permiso propio y valida el prefijo de la clave.
 - `voice-brain` y `media-url` leen `family-voices/*` con permiso propio y emiten URLs prefirmadas tras comprobar la pertenencia al círculo.
 
+## Fotos de la familia (salvapantallas del modo Zulemom)
+
+- **Subir** (`/familia › Fotos de la familia`, `src/components/FamilyPhotos.tsx`): cualquiera de la familia elige una foto y escribe el pie ("Sofi, tu nieta"). Antes de subirla, `src/lib/photo.ts` la endereza, la reduce a 1600 px por el lado largo y la guarda como JPEG: pesa unos 200-400 KB y pierde los metadatos EXIF, incluida la ubicación GPS. Va a `family-photos/<identityId>/` en S3 y se crea un `FamilyPhoto` con quién la subió (`uploaderIdentity`).
+- **Ver** (query `familyPhotos(elderId)`, Lambda `media-url`): comprueba que quien llama sea del círculo y devuelve las fotos con URL prefirmada de 1 h y `canDelete`. Solo firma claves de `family-photos/`, aunque el cliente haya escrito otra.
+- **Quitar** (mutación `removeFamilyPhoto`): solo quien la subió o el administrador del círculo. Borra primero el archivo y luego el registro; si S3 falla, el registro se queda para reintentar. Nadie puede borrar un `FamilyPhoto` directo desde el cliente.
+- **Salvapantallas** (`src/components/PhotoScreensaver.tsx`): tras 2 minutos sin tocar la tableta (20 s en el demo), o con el botón "Ver fotos de mi familia", las fotos salen a pantalla completa, una cada 9 s, con la hora, el día y el pie en letra grande. Un toque las quita; ese toque no llega a los botones de abajo. Va en la capa 38: debajo de URGENCIA (40), de su cuenta regresiva (45) y de la llamada (50). Además se quita sola, y la espera vuelve a empezar, si hay una pregunta de pastilla, una llamada, una voz o audio. Respeta "reducir movimiento" del sistema.
+
+## Administrador del círculo
+
+Uno solo: quien registró a la persona. Se guarda en `CareCircle.adminIdentity` ("sub::username"). La regla de campo `ownerDefinedIn('adminIdentity')` hace que solo él pueda cambiarlo (y así ceder el papel); al crear el círculo exige que sea la identidad de quien lo crea. Los círculos anteriores no lo tienen: entonces es `familyMembers[0]`, que es quien los registró (`circleAdmin` en `amplify/functions/shared/membership.ts`).
+
 ## Funciones
 
 | Función | Disparador | Estado |

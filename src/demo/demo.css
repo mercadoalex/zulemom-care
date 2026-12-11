@@ -32,3 +32,6 @@
   .demo-sees { display: none; }
   .demo-go { margin: 0; padding: 0; }
 }
+
+/* El salvapantallas de fotos ocupa toda la pantalla: la barra del demo no debe tapar la hora. */
+.zc-saver-on .demo-banner { display: none; }

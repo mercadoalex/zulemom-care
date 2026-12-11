@@ -4,6 +4,7 @@ import AlertsList from '../components/AlertsList';
 import BookShelf from '../components/BookShelf';
 import FreeBooks from '../components/FreeBooks';
 import CallsToday from '../components/CallsToday';
+import FamilyPhotos from '../components/FamilyPhotos';
 import ListeningToday from '../components/ListeningToday';
 import PhoneContacts from '../components/PhoneContacts';
 import TvSection from '../components/TvSection';
@@ -88,6 +89,9 @@ export default function Familia() {
           <h2>Entretenimiento de hoy</h2>
           <ListeningToday elder={elder} />
           {/* TODO: DailySummary del día (client.generations.dailySummary) con los minutos escuchados en `events`. */}
+
+          <h2 id="fotos">Fotos de la familia</h2>
+          <FamilyPhotos elder={elder} canEdit={canEdit} />
 
           <h2>Voces de la familia</h2>
           <VoiceRecorder elder={elder} />

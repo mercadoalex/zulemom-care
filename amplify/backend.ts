@@ -98,6 +98,9 @@ for (const fn of [backend.voiceBrain, backend.mediaUrl]) {
   backend.storage.resources.bucket.grantRead(fn.resources.lambda, 'family-voices/*');
   fn.addEnvironment('STORAGE_BUCKET_NAME', backend.storage.resources.bucket.bucketName);
 }
+// Fotos de la familia: media-url las firma (familyPhotos) y las borra (deleteFamilyPhoto). Solo ese prefijo.
+backend.storage.resources.bucket.grantRead(backend.mediaUrl.resources.lambda, 'family-photos/*');
+backend.storage.resources.bucket.grantDelete(backend.mediaUrl.resources.lambda, 'family-photos/*');
 
 // phoneAuthorizer: lee el token del puente telefónico de SSM (SecureString).
 backend.phoneAuthorizer.resources.lambda.addToRolePolicy(

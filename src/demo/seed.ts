@@ -29,6 +29,8 @@ const F = [
 const C = [`${DEMO_USERS.ROSA.sub}::${DEMO_USERS.ROSA.username}`];
 
 /** Bundled placeholder clips, keyed by the s3Key used in the seed. */
+/** Illustrated placeholder photos (bundled in src/demo/photos); photos uploaded in /familia are added to them. */
+export const DEMO_PHOTO_KEYS = { jardin: 'family-photos/demo/jardin.svg', playa: 'family-photos/demo/playa.svg', pastel: 'family-photos/demo/pastel.svg', navidad: 'family-photos/demo/navidad.svg' } as const;
 export const DEMO_AUDIO_KEYS = { sofi1: 'demo/sofi-1.mp3', sofi2: 'demo/sofi-2.mp3', alejandro1: 'demo/alejandro-1.mp3' } as const;
 
 export async function seedDemo(store: Store, client: DataClient, now = new Date()) {
@@ -41,7 +43,8 @@ export async function seedDemo(store: Store, client: DataClient, now = new Date(
   const ago = (min: number) => new Date(Math.max(dayStart + 60_000, now.getTime() - min * 60_000)).toISOString();
   const yesterday = new Date(now.getTime() - 24 * 3_600_000).toISOString();
 
-  const circle = put('CareCircle', { name: 'Familia Mercado', familyMembers: F, caregiverMembers: C });
+  // Alejandro registró a Zulemom: es el administrador del círculo.
+  const circle = put('CareCircle', { name: 'Familia Mercado', adminIdentity: F[0], familyMembers: F, caregiverMembers: C });
   const base = { careCircleId: circle.id, familyMembers: F, caregiverMembers: C };
   const elder = put('Elder', {
     ...base,
@@ -178,6 +181,15 @@ export async function seedDemo(store: Store, client: DataClient, now = new Date(
   put('FamilyVoice', { ...e, title: 'Mensaje de Sofi', recordedByName: 'Sofi', relationship: 'nieta', durationSec: 3, s3Key: DEMO_AUDIO_KEYS.sofi1, message: 'Buenos días, abuelita. Te quiero mucho.', playCount: 0, createdAt: ago(20) });
   put('FamilyVoice', { ...e, title: 'Mensaje de Alejandro', recordedByName: 'Alejandro', relationship: 'hijo', durationSec: 3, s3Key: DEMO_AUDIO_KEYS.alejandro1, message: 'Mamá, el domingo vamos a verte.', playCount: 2, lastPlayedAt: ago(200), createdAt: yesterday });
   put('FamilyVoice', { ...e, title: 'Canción de Sofi', recordedByName: 'Sofi', relationship: 'nieta', durationSec: 3, s3Key: DEMO_AUDIO_KEYS.sofi2, message: 'Una canción para ti.', playCount: 1, lastPlayedAt: yesterday, createdAt: yesterday });
+
+  // Family photos for the Zulemom-mode screensaver. Gaby, Alejandro and Paco uploaded them.
+  const idOf = (u: DemoUser) => `${u.sub}::${u.username}`;
+  const photo = (s3Key: string, caption: string, by: DemoUser, minutesAgo: number) =>
+    put('FamilyPhoto', { ...e, s3Key, caption, uploadedByName: by.displayName, uploaderIdentity: idOf(by), width: 1500, height: 1000, createdAt: ago(minutesAgo) });
+  photo(DEMO_PHOTO_KEYS.navidad, 'Navidad del año pasado: toda la familia', DEMO_USERS.GABY, 60);
+  photo(DEMO_PHOTO_KEYS.pastel, 'Tus 86 años, mamá', DEMO_USERS.PACO, 600);
+  photo(DEMO_PHOTO_KEYS.playa, 'Tú y papá en Acapulco', DEMO_USERS.ALEJANDRO, 1500);
+  photo(DEMO_PHOTO_KEYS.jardin, 'El jardín de la casa, en primavera', DEMO_USERS.GABY, 3000);
 
   put('BookSuggestion', { ...e, title: 'Cien años de soledad', author: 'Gabriel García Márquez', suggestedByName: 'Alejandro', note: 'Mamá, este te va a encantar', source: 'AUDIBLE', status: 'SUGGESTED', suggestedForTime: later, alexaPhrase: 'Alexa, lee Cien años de soledad', createdAt: ago(120) });
   put('BookSuggestion', { ...e, title: 'Como agua para chocolate', author: 'Laura Esquivel', suggestedByName: 'Sofi', note: 'Abuelita, es de recetas y de amor', source: 'AUDIBLE', status: 'LIKED', alexaPhrase: 'Alexa, lee Como agua para chocolate', createdAt: yesterday });

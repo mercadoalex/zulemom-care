@@ -236,3 +236,24 @@ main label input:not([type='checkbox']), main label select, .cfg input, .cfg tex
 .auth-lang { position: absolute; top: var(--sp-4); right: var(--sp-4); color: var(--navy); border-color: var(--navy); }
 .demo-top { display: flex; justify-content: flex-end; }
 .lang-switch.demo-btn { color: #000; border: 3px solid #000; border-radius: 10px; }
+
+/* ---- Fotos de la familia (/familia) ---------------------------------------------------------------------- */
+.photos-intro { max-width: 60ch; color: var(--ink-2); }
+.photo-add { display: grid; grid-template-columns: minmax(180px, 260px) 1fr; gap: var(--sp-5); align-items: start; padding: var(--sp-5); margin: var(--sp-4) 0; background: #fff; border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow-sm); }
+.photo-drop { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--sp-2); aspect-ratio: 4 / 3; overflow: hidden; border: 2px dashed var(--coral); border-radius: var(--radius); background: var(--surface-2); color: var(--coral-ink); font-weight: 700; cursor: pointer; text-align: center; }
+.photo-drop:focus-within { outline: 3px solid var(--navy); outline-offset: 2px; }
+.photo-drop img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.photo-drop img + span { position: absolute; bottom: var(--sp-2); padding: var(--sp-1) var(--sp-3); border-radius: 999px; background: rgba(27, 42, 74, 0.85); color: #fff; font-size: var(--fs-sm); }
+.photo-drop input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.photo-add-fields label { display: grid; gap: var(--sp-2); font-weight: 700; }
+.photo-add-fields input { min-height: 48px; padding: 0 var(--sp-4); font: inherit; border: 1px solid var(--line); border-radius: var(--radius-sm); }
+.photo-add .ui-btn .icon { vertical-align: -4px; }
+.photo-grid { list-style: none; margin: var(--sp-4) 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: var(--sp-4); }
+.photo-grid li { position: relative; }
+.photo-grid figure { margin: 0; overflow: hidden; background: #fff; border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow-sm); }
+.photo-grid img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: var(--surface-2); }
+.photo-grid figcaption { display: grid; gap: 2px; padding: var(--sp-3) var(--sp-4); }
+.photo-grid figcaption span { color: var(--ink-2); font-size: var(--fs-sm); }
+.photo-del { position: absolute; top: var(--sp-2); right: var(--sp-2); display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 50%; background: rgba(255, 255, 255, 0.92); color: var(--bad); box-shadow: var(--shadow-sm); cursor: pointer; }
+.photo-del:hover, .photo-del:focus-visible { background: var(--bad); color: #fff; }
+@media (max-width: 640px) { .photo-add { grid-template-columns: 1fr; } }

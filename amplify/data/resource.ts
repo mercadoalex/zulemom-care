@@ -59,11 +59,25 @@ const membersCreate = {
   caregiverMembers: a.string().array().authorization(careCreate),
 };
 
+/**
+ * Administrador del círculo (uno solo: quien lo registró). Solo él puede cambiar este campo (y así ceder el papel); la
+ * familia y la cuidadora lo leen. Al crear el círculo, la regla exige que sea la identidad de quien lo crea.
+ */
+const adminField = (allow: FieldAllow) => [
+  allow.ownerDefinedIn('adminIdentity'),
+  allow.ownersDefinedIn('familyMembers').to(['read']),
+  allow.ownersDefinedIn('caregiverMembers').to(['read']),
+];
+
 const schema = a
   .schema({
     CareCircle: a
       .model({
-        name: a.string().required(),
+        // Con una regla de campo en el modelo, Amplify exige reglas en los campos requeridos: las mismas del modelo.
+        name: a.string().required().authorization((allow) => [...careRead(allow), allow.ownerDefinedIn('adminIdentity').to(['read'])]),
+        // "sub::username" del administrador. Los círculos viejos no lo tienen: entonces es familyMembers[0], quien lo
+        // registró (ver circleAdmin en amplify/functions/shared/membership.ts).
+        adminIdentity: a.string().authorization(adminField),
         ...members,
       })
       .authorization((allow) => [
@@ -396,6 +410,29 @@ const schema = a
         allow.ownersDefinedIn('caregiverMembers').to(['read', 'update']),
       ]),
 
+    /**
+     * Foto de la familia para el salvapantallas del modo Zulemom. La imagen vive en S3 (family-photos/), ya reducida y
+     * sin metadatos (ver src/lib/photo.ts). Cualquiera de la familia sube; la cuidadora solo ve. Nadie borra desde el
+     * cliente: removeFamilyPhoto comprueba que sea quien la subió o el administrador, y borra también el archivo.
+     */
+    FamilyPhoto: a
+      .model({
+        careCircleId: a.id().required(),
+        elderId: a.id().required(),
+        s3Key: a.string().required(),
+        caption: a.string(), // "Sofi, tu nieta, en su graduación"
+        uploadedByName: a.string().required(),
+        uploaderIdentity: a.string().required(), // "sub::username" de quien la subió
+        width: a.integer(),
+        height: a.integer(),
+        ...members,
+      })
+      .secondaryIndexes((i) => [i('elderId')])
+      .authorization((allow) => [
+        allow.ownersDefinedIn('familyMembers').to(['create', 'read']),
+        allow.ownersDefinedIn('caregiverMembers').to(['read']),
+      ]),
+
     /** Registro de lo que Zulemom escuchó (voces de la familia y libros). */
     ListeningSession: a
       .model({
@@ -640,6 +677,22 @@ const schema = a
       .returns(a.string())
       .handler(a.handler.function(mediaUrl))
       .authorization((allow) => [allow.group('FAMILY'), allow.group('CAREGIVER')]),
+
+    /** Fotos de la familia de una persona, con URL prefirmada (1 h). Solo miembros del círculo. */
+    familyPhotos: a
+      .query()
+      .arguments({ elderId: a.id().required() })
+      .returns(a.json())
+      .handler(a.handler.function(mediaUrl))
+      .authorization((allow) => [allow.group('FAMILY'), allow.group('CAREGIVER')]),
+
+    /** Borra una foto (registro y archivo). Solo quien la subió o el administrador del círculo. */
+    removeFamilyPhoto: a
+      .mutation()
+      .arguments({ photoId: a.id().required() })
+      .returns(a.json())
+      .handler(a.handler.function(mediaUrl))
+      .authorization((allow) => [allow.group('FAMILY')]),
 
     /** Busca audiolibros en español de dominio público en LibriVox. */
     searchFreeBooks: a

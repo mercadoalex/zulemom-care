@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { getClient } from '../lib/client';
 import IncomingCall from '../components/IncomingCall';
+import PhotoScreensaver from '../components/PhotoScreensaver';
+import type { PhotoView } from '../../amplify/functions/media-url/logic';
 import { phoneEnabled } from '../lib/phone';
 import { alexaPhrase, appliesOn, mxNow, startingText, type RoutineLike } from '../../amplify/functions/shared/tv';
 import { hhmm } from '../lib/time';
@@ -12,6 +14,10 @@ import { useElder } from '../lib/useElder';
 
 /** Segundos de espera antes de avisar, para poder cancelar un toque sin querer. */
 const SOS_SECONDS = 5;
+/** Sin tocar la tableta este tiempo, salen las fotos de la familia (en el demo, antes, para mostrarlo). */
+const IDLE_MS = __DEMO__ ? 20_000 : 2 * 60_000;
+/** Las URLs de las fotos vencen en 1 h: se piden de nuevo cada 30 min. */
+const PHOTOS_REFRESH_MS = 30 * 60_000;
 type DoseAsk = { doseIds: string[]; question: string; unclear: number };
 type Phase = 'idle' | 'listening' | 'thinking' | 'playing';
 type Suggestion = { id: string; title: string; suggestedByName: string; suggestedForTime?: string | null };
@@ -37,6 +43,17 @@ export default function Zulemom() {
   // Botón de Urgencias: cuenta regresiva (cancelable) y luego una Alert URGENT, que dispara el SMS a la familia.
   const [sos, setSos] = useState<number | null>(null);
   const [sosSent, setSosSent] = useState(false);
+  // Fotos de la familia como salvapantallas.
+  const [photos, setPhotos] = useState<PhotoView[]>([]);
+  const [saver, setSaver] = useState(false);
+  const [callActive, setCallActive] = useState(false);
+  const lastTouch = useRef(0);
+  // Lo que nunca debe quedar tapado: pregunta de pastilla, cuenta regresiva de URGENCIA, llamada, voz o audio.
+  const important = ask !== null || sos !== null || callActive || phase !== 'idle';
+  const importantRef = useRef(important);
+  useEffect(() => {
+    importantRef.current = important;
+  }, [important]);
 
   // Al abrir: avisar (en texto) si hay un mensaje nuevo de la familia.
   useEffect(() => {
@@ -46,6 +63,45 @@ export default function Zulemom() {
       if (v) setMessage(`${v.recordedByName} le mandó un mensaje. Toque “Escuchar a mi familia”.`);
     });
   }, [client, elderId]);
+
+  useEffect(() => {
+    if (!elderId) return;
+    const load = () =>
+      client.queries.familyPhotos({ elderId }).then(({ data }) => setPhotos(((typeof data === 'string' ? JSON.parse(data) : data) as PhotoView[] | null) ?? []));
+    void load();
+    const t = setInterval(() => void load(), PHOTOS_REFRESH_MS);
+    return () => clearInterval(t);
+  }, [client, elderId]);
+
+  // Cualquier toque o tecla reinicia la espera. Cada 5 s se revisa si ya pasó el tiempo y no hay nada importante.
+  // Si hay algo importante (la pregunta de la pastilla, una llamada...), las fotos se quitan y la espera vuelve a empezar
+  // cuando termina, para no taparle la respuesta en cuanto acaba. Mientras tanto, el render ya no las muestra.
+  useEffect(() => {
+    const touch = () => {
+      lastTouch.current = Date.now();
+    };
+    touch();
+    const opts = { capture: true, passive: true } as const;
+    window.addEventListener('pointerdown', touch, opts);
+    window.addEventListener('keydown', touch, opts);
+    const t = setInterval(() => {
+      if (importantRef.current) {
+        touch();
+        setSaver(false);
+      } else if (Date.now() - lastTouch.current >= IDLE_MS) setSaver(true);
+    }, 5_000);
+    return () => {
+      window.removeEventListener('pointerdown', touch, opts);
+      window.removeEventListener('keydown', touch, opts);
+      clearInterval(t);
+    };
+  }, []);
+
+
+  const dismissSaver = () => {
+    lastTouch.current = Date.now();
+    setSaver(false);
+  };
 
   const say = useCallback(async (text: string) => {
     setMessage(text);
@@ -282,6 +338,11 @@ export default function Zulemom() {
       )}
 
       <div className="z-buttons">
+        {photos.length > 0 && (
+          <button type="button" className="z-wide z-photos" onClick={() => setSaver(true)} disabled={busy}>
+            Ver fotos de mi familia
+          </button>
+        )}
         {phase === 'playing' ? (
           <button type="button" className="z-wide" onClick={onStop}>
             Parar
@@ -339,7 +400,8 @@ export default function Zulemom() {
         </label>
       )}
       {elders.length === 0 && <p className="z-small">Aún no hay una persona registrada. Pida ayuda a su familia.</p>}
-      {phoneEnabled && elderId && <IncomingCall elderId={elderId} />}
+      {phoneEnabled && elderId && <IncomingCall elderId={elderId} onActiveChange={setCallActive} />}
+      {saver && !important && photos.length > 0 && <PhotoScreensaver photos={photos} onDismiss={dismissSaver} />}
       {__DEMO__ && hasSpeech.current && (
         <button type="button" className="z-small z-toggle" onClick={() => setTyping((t) => !t)}>
           {typing ? 'Usar la voz' : 'Escribir una frase'}
