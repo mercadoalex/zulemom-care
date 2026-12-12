@@ -19,6 +19,7 @@ export type Intent =
   | 'ASK_TV_SCHEDULE'
   | 'ASK_NEWS'
   | 'ASK_CAREGIVER'
+  | 'HELP_REPLY'
   | 'NEWS_TODAY'
   | 'ANSWER_CALL'
   | 'DECLINE_CALL'
@@ -45,6 +46,7 @@ export const INTENTS: readonly Intent[] = [
   'ASK_TV_SCHEDULE',
   'ASK_NEWS',
   'ASK_CAREGIVER',
+  'HELP_REPLY',
   'NEWS_TODAY',
   'ANSWER_CALL',
   'DECLINE_CALL',
@@ -74,10 +76,12 @@ export type VoiceBrainInput = {
   doseIds?: string[];
   /** Veces seguidas que no se entendió la respuesta (la primera vez, 0). */
   unclearCount?: number;
+  /** Respuesta a "¿qué necesitas?" (después de "necesito ayuda"). */
+  helpPending?: boolean;
 };
 
 export type VoiceAction = {
-  type: 'DOSE_RECORDED' | 'CARELOG_CREATED' | 'BEDCARE_CREATED' | 'ALERT_CREATED' | 'PLAY_AUDIO' | 'BOOK_RATED' | 'CALL_ANSWER' | 'CALL_DECLINE' | 'CALL_HANGUP' | 'DOSE_SNOOZED' | 'DOSE_REASK' | 'DOSE_CLOSED' | 'NEWS_TOLD';
+  type: 'DOSE_RECORDED' | 'CARELOG_CREATED' | 'BEDCARE_CREATED' | 'ALERT_CREATED' | 'PLAY_AUDIO' | 'BOOK_RATED' | 'CALL_ANSWER' | 'CALL_DECLINE' | 'CALL_HANGUP' | 'DOSE_SNOOZED' | 'DOSE_REASK' | 'DOSE_CLOSED' | 'NEWS_TOLD' | 'HELP_ASK';
   id?: string;
   detail?: string;
   /** PLAY_AUDIO: URL HTTPS del MP3. */

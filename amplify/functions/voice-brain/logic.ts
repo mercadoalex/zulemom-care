@@ -10,7 +10,8 @@ import { PIDE_CAMBIO } from '../shared/bedcare';
 import { hhmmMx, mxDayBounds, mxNow } from '../shared/time';
 import { recallReply } from '../shared/dose-recall';
 import { newsOn, newsSpeech, newsTime } from '../shared/news';
-import { addDays, caregiverReply } from '../shared/coverage';
+import { addDays, caregiverReply, onDuty, type Shift } from '../shared/coverage';
+import { HELP_QUESTION, helpAnswer, helpReason, helpReply, isPlainHelp, type Need } from '../shared/help';
 import { parseQuickLog, type QuickLogFields } from '../shared/quicklog';
 import { alexaPhrase, programLabel, spokenTime, todaysProgram, upcoming } from '../shared/tv';
 import { must } from '../shared/data';
@@ -58,7 +59,9 @@ export const respond = async (
   const classified = input.doseIds?.length ? classify(utterance) : undefined;
   // Desde la web (AppSync) solo se acepta la pista de noticias; Alexa (invocación directa) puede mandar cualquiera.
   const hint = input.intentHint && INTENTS.includes(input.intentHint) && (!fromAppSync || WEB_HINTS.includes(input.intentHint)) ? input.intentHint : undefined;
-  const intent: Intent = input.doseIds?.length
+  const intent: Intent = input.helpPending
+    ? 'HELP_REPLY'
+    : input.doseIds?.length
     ? classified === 'CALL_FAMILY' || classified === 'REPORT_SYMPTOM'
       ? classified
       : 'DOSE_REPLY'
@@ -95,13 +98,14 @@ export const respond = async (
     });
     actions.push({ type: 'CARELOG_CREATED', id: data?.id, detail: `${type}:${value}` });
   };
-  const alert = async (severity: 'INFO' | 'DECISION' | 'URGENT', reason: string) => {
+  const alert = async (severity: 'INFO' | 'DECISION' | 'URGENT', reason: string, help?: { need: Need; routeTo: 'TURNO' | 'TODOS' }) => {
     const { data } = await client.models.Alert.create({
       careCircleId: elder.careCircleId,
       elderId: elder.id,
       severity,
       reason,
       resolved: false,
+      ...(help ?? {}),
       familyMembers: elder.familyMembers,
       caregiverMembers: elder.caregiverMembers,
     });
@@ -217,16 +221,45 @@ export const respond = async (
     case 'REPORT_SYMPTOM': {
       const urgent = ALARM.test(normalize(utterance));
       await logCare('SYMPTOM', utterance);
-      await alert(urgent ? 'URGENT' : 'DECISION', `${shown} dice: "${utterance}"`);
+      await alert(urgent ? 'URGENT' : 'DECISION', `${shown} dice: "${utterance}"`, urgent ? { need: 'URGENTE', routeTo: 'TODOS' } : undefined);
       replyText = urgent
         ? 'Ya avisé a su familia ahora mismo. Quédese tranquila y no se levante. Si se siente muy mal, llame al 911.'
         : `Lo siento, ${first}. Ya le avisé a su familia.`;
       break;
     }
     case 'CALL_FAMILY':
-      await alert('URGENT', `${shown} pidió ayuda: "${utterance}"`);
-      replyText = 'Ya avisé a su familia. Quédese tranquila, alguien va a comunicarse pronto.';
+      // "Necesito ayuda" sin más: primero se le pregunta qué necesita (shared/help.ts). "Auxilio", "llama a mi familia"
+      // o una señal de alarma: urgente de inmediato, a la familia y a la cuidadora de turno.
+      if (isPlainHelp(utterance)) {
+        replyText = HELP_QUESTION;
+        actions.push({ type: 'HELP_ASK' });
+        break;
+      }
+      await alert('URGENT', `${shown} pidió ayuda: "${utterance}"`, { need: 'URGENTE', routeTo: 'TODOS' });
+      replyText = helpReply('URGENTE', []);
       break;
+    case 'HELP_REPLY': {
+      const answer = helpAnswer(utterance);
+      if (answer === 'NADA') {
+        replyText = helpReply('NADA', []);
+        break;
+      }
+      // Quién está de turno ahora (horario de la cuidadora y descansos de hoy), para decirle a quién se avisó.
+      const now = deps.now?.() ?? new Date();
+      const today = mxNow(now).ymd;
+      const [team, cov] = await Promise.all([
+        client.models.CareMember.listCareMemberByCareCircleId({ careCircleId: elder.careCircleId }),
+        client.models.CareCoverage.listCareCoverageByElderIdAndDate({ elderId: elder.id, date: { eq: today } }),
+      ]);
+      const onDutyNames = team.data
+        .filter((m) => m.role === 'CAREGIVER' && m.active !== false && !!m.phoneE164)
+        .map((m): Shift => ({ name: m.displayName, workDays: m.workDays, workFrom: m.workFrom, workTo: m.workTo }))
+        .filter((sh) => onDuty(sh, cov.data, now))
+        .map((sh) => sh.name.split(' ')[0]);
+      await alert(answer === 'ALGO' ? 'DECISION' : 'URGENT', helpReason(shown, answer, utterance), { need: answer, routeTo: answer === 'ALGO' ? 'TURNO' : 'TODOS' });
+      replyText = helpReply(answer, onDutyNames);
+      break;
+    }
     case 'ASK_STATUS': {
       const [next] = await pendingDoses(-3 * HOUR, 12 * HOUR);
       const since = iso(Date.now() - 18 * HOUR);

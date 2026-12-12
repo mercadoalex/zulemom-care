@@ -18,7 +18,7 @@ const check = (name: string, ok: boolean, detail = '') => { ok ? pass++ : fail++
 
 const store = createMemoryModels();
 let who: keyof typeof DEMO_USERS = 'ROSA';
-const client = createDemoClient(store, { identity: () => DEMO_USERS[who], audioUrl: async (k) => `demo-audio:${k}` });
+const client = createDemoClient(store, { identity: () => DEMO_USERS[who], audioUrl: async (k) => `demo-audio:${k}`, appUrl: 'https://demo.test' });
 const now = new Date();
 await seedDemo(store, client, now);
 
@@ -66,8 +66,8 @@ const pain = await say('me duele mucho el pecho');
 check('"me duele mucho el pecho" -> URGENT alert', pain.intent === 'REPORT_SYMPTOM' && store.rows('Alert').some((a) => a.severity === 'URGENT'), pain.replyText);
 await new Promise((r) => setTimeout(r, 200)); // the simulated Alert stream runs after the create returns
 const sms = store.rows('NotificationLog').filter((l) => l.channel === 'SMS');
-check('Demo: the URGENT chest-pain alert "sends" simulated SMS to Alejandro and Gaby (Gaby has quiet hours, URGENT overrides), text with displayName',
-  sms.filter((l) => l.status === 'SIMULATED').map((l) => l.memberName).sort().join() === 'Alejandro,Gaby' && sms.every((l) => String(l.text).startsWith('Zulemom: dolor de pecho reportado ') && /Abra la app/.test(String(l.text))), JSON.stringify(sms.map((l) => [l.memberName, l.status, l.text])));
+check('Demo: the URGENT chest-pain alert "sends" simulated SMS to Alejandro and Gaby (quiet hours, URGENT overrides) and to Rosa on duty, with a "Ya voy" link',
+  sms.filter((l) => l.status === 'SIMULATED').map((l) => l.memberName).sort().join() === 'Alejandro,Gaby,Rosa' && sms.every((l) => /^Zulemom pide ayuda URGENTE /.test(String(l.text)) && /\/voy\/[A-Za-z0-9_-]{20}$/.test(String(l.text)) && String(l.text).length <= 160), JSON.stringify(sms.map((l) => [l.memberName, l.status, l.text])));
 const smsBefore = sms.length;
 await client.models.Alert.create({ careCircleId: String(elder.careCircleId), elderId: String(elder.id), severity: 'INFO', reason: 'Aviso informativo', resolved: false, familyMembers: elder.familyMembers as string[], caregiverMembers: elder.caregiverMembers as string[] });
 await new Promise((r) => setTimeout(r, 100));
@@ -75,7 +75,7 @@ check('Demo: INFO alerts never go by SMS', store.rows('NotificationLog').filter(
 const again = await say('me duele mucho el pecho');
 await new Promise((r) => setTimeout(r, 200));
 const limited = store.rows('NotificationLog').filter((l) => l.channel === 'SMS' && l.status === 'SKIPPED');
-check('Demo: a second chest-pain alert within 10 minutes is rate limited and logged as skipped', again.intent === 'REPORT_SYMPTOM' && limited.length === 2 && store.rows('NotificationLog').filter((l) => l.channel === 'SMS' && l.status === 'SIMULATED').length === 2);
+check('Demo: a second chest-pain alert is NOT rate limited (a call for help is never silenced)', again.intent === 'REPORT_SYMPTOM' && limited.length === 0 && store.rows('NotificationLog').filter((l) => l.channel === 'SMS' && l.status === 'SIMULATED').length === 6);
 const prefsSave = await client.mutations.saveNotificationPrefs({ memberId: String(members.find((m) => m.displayName === 'Rosa')!.id), dailyEmail: true, smsAlerts: false, quietStart: null, quietEnd: null });
 check('Demo: Rosa (caregiver) can save her own notification preferences', !prefsSave.errors);
 const denied = await client.mutations.saveNotificationPrefs({ memberId: String(members.find((m) => m.displayName === 'Gaby')!.id), dailyEmail: false, smsAlerts: false, quietStart: null, quietEnd: null });
