@@ -295,3 +295,43 @@ main label input:not([type='checkbox']), main label select, .cfg input, .cfg tex
 .cfg-me { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-5); max-width: 46rem; padding: var(--sp-5); }
 .cfg-me .cfg-account { flex: 1; margin: 0; }
 .tag-admin { margin-left: var(--sp-2); background: #fbe3da; color: var(--coral-ink); }
+
+/* ---- Reporte para el médico (/reporte): se ve como una hoja y se imprime o guarda como PDF ----------------- */
+.rep-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3) var(--sp-5); margin-bottom: var(--sp-5); }
+.rep-row .an-periods { margin: 0; }
+.rep-doc { max-width: 52rem; margin: 0 auto; padding: 2.2rem 2.4rem; background: #fff; color: #111; border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); font-size: 0.95rem; line-height: 1.45; }
+.rep-head { display: flex; align-items: center; gap: 1.2rem; padding-bottom: 0.9rem; margin-bottom: 0.4rem; border-bottom: 3px solid var(--coral); }
+.rep-logo { width: 74px; height: auto; flex: none; }
+.rep-kicker { margin: 0; font-size: 0.8rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--coral-ink); }
+.rep-name { margin: 0.1rem 0; font-size: 1.6rem; color: var(--navy); }
+.rep-period { margin: 0; color: #444; }
+.rep-doc h3 { margin: 1.3rem 0 0.4rem; font-size: 1.05rem; color: var(--navy); border-bottom: 1px solid #ddd; padding-bottom: 0.2rem; }
+.rep-patient { display: grid; grid-template-columns: repeat(auto-fit, minmax(21rem, 1fr)); gap: 0.3rem 1.5rem; margin: 0; }
+.rep-patient div { display: grid; grid-template-columns: 7.5rem 1fr; gap: 0.5rem; }
+.rep-patient dt { font-weight: 700; color: #444; }
+.rep-patient dd { margin: 0; }
+.rep-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+.rep-table th, .rep-table td { padding: 0.35rem 0.5rem; border-bottom: 1px solid #e2e2e2; text-align: left; vertical-align: top; }
+.rep-table thead th { font-size: 0.8rem; color: #444; border-bottom: 2px solid #ccc; }
+.rep-table td { white-space: nowrap; }
+.rep-sub { display: block; font-weight: 400; font-size: 0.8rem; color: #555; }
+.rep-charts { display: grid; grid-template-columns: 1fr 1fr; gap: 0.8rem; margin-top: 1rem; }
+.rep-charts .chart { padding: 0.5rem 0.6rem; border-width: 1px; }
+.rep-charts .chart-title { font-size: 0.95rem; }
+.rep-charts details { display: none; }
+.rep-section ul { margin: 0; padding-left: 1.1rem; }
+.rep-section li { margin-bottom: 0.2rem; }
+.rep-when { color: #555; font-variant-numeric: tabular-nums; }
+.rep-lines span { display: block; height: 1.9rem; border-bottom: 1px solid #bbb; }
+.rep-foot { margin-top: 1.4rem; padding-top: 0.6rem; border-top: 1px solid #ccc; font-size: 0.78rem; color: #555; }
+.rep-foot p { margin: 0 0 0.2rem; }
+@media (max-width: 40rem) { .rep-doc { padding: 1.2rem; } .rep-charts { grid-template-columns: 1fr; } .rep-table td { white-space: normal; } }
+@media print {
+  @page { size: letter; margin: 14mm 12mm; }
+  body { background: #fff !important; }
+  .app-header, .app-footer, .demo-banner, .skip-link, .no-print { display: none !important; }
+  main, #contenido { padding: 0 !important; margin: 0 !important; max-width: none !important; }
+  .rep-doc { max-width: none; padding: 0; border: 0; box-shadow: none; border-radius: 0; font-size: 10.5pt; }
+  .rep-section, .rep-table tr, .chart, .rep-patient div { break-inside: avoid; }
+  .rep-doc h3 { break-after: avoid; }
+}

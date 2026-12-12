@@ -3,6 +3,7 @@ import { repositionHours, type BedCareIn } from '../../amplify/functions/shared/
 import { daySeries, insights, LIQUID_GOAL_ML, SLEEP_REF_H, type Insight } from '../../amplify/functions/shared/insights';
 import type { LogIn } from '../../amplify/functions/shared/report';
 import { bpLevel, bpLimits, weightTrend, type VitalIn } from '../../amplify/functions/shared/vitals';
+import { Link } from 'react-router-dom';
 import Chart from '../components/Chart';
 import { getClient } from '../lib/client';
 import { elderName } from '../lib/types';
@@ -84,6 +85,9 @@ export default function Analisis() {
           </select>
         </label>
       )}
+      <p>
+        <Link className="ui-btn ui-btn-primary" to={`/reporte?dias=${days}`}>Reporte para el médico (PDF)</Link>
+      </p>
       <div className="an-periods" role="group" aria-label="Periodo">
         {PERIODS.map((p) => (
           <button key={p} type="button" className={`btn${days === p ? ' cfg-on' : ''}`} aria-pressed={days === p} onClick={() => setDays(p)}>

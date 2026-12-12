@@ -23,6 +23,7 @@ import { inviteTests } from './invite-tests';
 import { photoTests } from './photo-tests';
 import { removeTests } from './remove-tests';
 import { hygieneTests } from './hygiene-tests';
+import { medicalReportTests } from './medical-report-tests';
 import { doseRecallTests } from './dose-recall-tests';
 
 // Firmar es un cálculo local con credenciales ficticias: sirve para comprobar la forma de la URL.
@@ -309,6 +310,7 @@ async function main() {
   await photoTests(check);
   await removeTests(check);
   await hygieneTests(check);
+  medicalReportTests(check);
   await doseRecallTests(check);
 
   // Presión, pulso y peso

@@ -90,6 +90,7 @@ export default function Configuracion() {
   ];
   const elsewhere: { to: string; icon: IconName; title: string; desc: string }[] = [
     { to: '/medicinas', icon: 'pill', title: t('Medicinas y horarios', 'Medications and schedules'), desc: t('Agregar, cambiar o suspender medicinas.', 'Add, change or stop medications.') },
+    { to: '/reporte', icon: 'list', title: t('Reporte para el médico (PDF)', 'Report for the doctor (PDF)'), desc: t('Lo registrado del día o de un periodo, para llevar a la consulta.', "What was logged today or over a period, to bring to the doctor.") },
     { to: '/familia#fotos', icon: 'image', title: t('Fotos y voces', 'Photos and voices'), desc: t('Lo que ve y escucha en su tableta.', 'What they see and hear on the tablet.') },
     { to: '/familia', icon: 'tablet', title: t('Tele, libros, teléfono y Alexa', 'TV, books, phone and Alexa'), desc: t('Entretenimiento, contactos y vinculación de Alexa.', 'Entertainment, contacts and Alexa linking.') },
   ];
