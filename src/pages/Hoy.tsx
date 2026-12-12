@@ -19,6 +19,7 @@ import Icon, { type IconName } from '../components/Icon';
 import { bpLimits, bpToday, classifyBp, type VitalIn } from '../../amplify/functions/shared/vitals';
 import { POSITIONS, dayCare, duration, postureStatus, repositionHours, type BedCareIn } from '../../amplify/functions/shared/bedcare';
 import { bathEveryDays, dayHygiene, daysSince, diaperHours, diaperStatus, lastTask } from '../../amplify/functions/shared/hygiene';
+import { dayCoverage, nextDays, type CoverageIn } from '../../amplify/functions/shared/coverage';
 import { ML, ML_DEFAULT, LIQUID_GOAL_ML } from '../../amplify/functions/shared/insights';
 import { MEAL_RATINGS, MOODS, PAIN_INTENSITIES, PAIN_LOCATIONS, logAdvice, logAlert, logLabel, painSeverity, type QuickLogFields } from '../../amplify/functions/shared/quicklog';
 
@@ -63,6 +64,8 @@ export default function Hoy() {
   const [bedcare, setBedcare] = useState<BedCareIn[]>([]);
   // Aseo de 14 días: el baño, el cabello y las uñas no son diarios (shared/hygiene.ts).
   const [aseo, setAseo] = useState<BedCareIn[]>([]);
+  // Plan de respaldo: hoy y mañana (shared/coverage.ts).
+  const [coverage, setCoverage] = useState<CoverageIn[]>([]);
   const [tab, setTab] = useState<Tab>('programa');
   /** Cambia después de registrar desde "Ahora toca": los paneles de detalle se vuelven a montar y releen sus datos. */
   const [rev, setRev] = useState(0);
@@ -80,7 +83,8 @@ export default function Hoy() {
     const { start, end } = mxDayBounds(mxNow().ymd);
     const since24 = new Date(Date.now() - 24 * 3_600_000).toISOString();
     const aseoSince = new Date(Date.now() - 14 * 86_400_000).toISOString();
-    const [d, m, t, l, cm, v, b, a] = await Promise.all([
+    const [today, tomorrow] = nextDays(new Date(), 2);
+    const [d, m, t, l, cm, v, b, a, cv] = await Promise.all([
       client.models.DoseEvent.listDoseEventByElderIdAndScheduledAt({ elderId: elder.id, scheduledAt: { between: [start.toISOString(), end.toISOString()] } }),
       client.models.Medication.listMedicationByElderId({ elderId: elder.id }),
       client.models.TvRoutine.listTvRoutineByElderId({ elderId: elder.id }),
@@ -89,7 +93,9 @@ export default function Hoy() {
       client.models.VitalReading.listVitalReadingByElderIdAndMeasuredAt({ elderId: elder.id, measuredAt: { ge: start.toISOString() } }),
       client.models.BedCareEvent.listBedCareEventByElderIdAndDoneAt({ elderId: elder.id, doneAt: { ge: since24 } }),
       client.models.BedCareEvent.listBedCareEventByElderIdAndDoneAt({ elderId: elder.id, doneAt: { ge: aseoSince } }, { filter: { kind: { eq: 'ASEO' } }, limit: 1000 }),
+      client.models.CareCoverage.listCareCoverageByElderIdAndDate({ elderId: elder.id, date: { between: [today, tomorrow] } }),
     ]);
+    setCoverage(cv.data as CoverageIn[]);
     setVitals(v.data as VitalIn[]);
     setBedcare(b.data as BedCareIn[]);
     setAseo(a.data as BedCareIn[]);
@@ -315,6 +321,17 @@ export default function Hoy() {
     nowItems.push({ key: 'pies', icon: 'clean', what: t('Revisar los pies (diabetes)', 'Check her feet (diabetes)'), when: t('Olvidado: es una vez al día', 'Missed: once a day'), late: true, order: 6, actions: <button type="button" className="ui-btn ui-btn-secondary" onClick={() => openTab('aseo')}>{t('Revisar', 'Check')}</button> });
   if (bathDue && hyg.dailyDue)
     nowItems.push({ key: 'bano', icon: 'clean', what: t('Baño completo', 'Full bath'), when: lastBath ? t(`Último: hace ${daysSince(lastBath.doneAt, now)} días`, `Last: ${daysSince(lastBath.doneAt, now)} days ago`) : t('Sin baño anotado en 2 semanas', 'No bath logged in 2 weeks'), late: false, order: 7, actions: <button type="button" className="ui-btn ui-btn-secondary" onClick={() => openTab('aseo')}>{t('Anotar', 'Log')}</button> });
+  // Plan de respaldo: hoy o mañana sin cuidadora.
+  nextDays(now, 2).forEach((d, i) => {
+    const c = dayCoverage(coverage, d);
+    if (!c.uncovered) return;
+    nowItems.push({
+      key: `cobertura-${d}`, icon: 'users', late: i === 0, order: i === 0 ? -2 : 8,
+      what: i === 0 ? t('Hoy no hay quien la cuide', 'No caregiver today') : t('Mañana no hay quien la cuide', 'No caregiver tomorrow'),
+      when: t(`Descansa ${c.resting.join(' y ')} y nadie la cubre`, `${c.resting.join(' and ')} is off and nobody covers`),
+      actions: <Link className="ui-btn ui-btn-primary" to="/familia#cobertura">{t('Pedir reemplazo', 'Request a replacement')}</Link>,
+    });
+  });
   nowItems.sort((a, b) => Number(b.late) - Number(a.late) || a.order - b.order);
 
   // Lo siguiente, para cuando no hay nada pendiente.

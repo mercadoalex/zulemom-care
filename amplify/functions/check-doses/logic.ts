@@ -7,6 +7,7 @@ import { hhmmMx, minutesOf, mxDayBounds, mxLocalToUtc, mxNow } from '../shared/t
 import { spokenTime } from '../shared/tv';
 import { postureAlert, repositionHours, type BedCareIn } from '../shared/bedcare';
 import { diaperAlert, diaperHours } from '../shared/hygiene';
+import { coverageAlerts, nextDays } from '../shared/coverage';
 
 export type DataClient = ReturnType<typeof generateClient<Schema>>;
 
@@ -29,15 +30,48 @@ type Dose = {
  * 2. A los 30 min sin confirmar avisa a la familia (una alerta); a los 60 min marca MISSED (sin repetir la alerta).
  * Las horas se interpretan SIEMPRE en America/Mexico_City (shared/time.ts); la comparación de instantes es en UTC.
  */
-export async function runCheckDoses(client: DataClient, now: Date = new Date()): Promise<{ created: number; missed: number; escalated: number; posture: number; diaper: number }> {
+export async function runCheckDoses(client: DataClient, now: Date = new Date()): Promise<{ created: number; missed: number; escalated: number; posture: number; diaper: number; coverage: number }> {
   const { ymd } = mxNow(now);
   console.log(`check-doses: ${now.toISOString()} (día local ${ymd})`);
   const created = await generateTodaysDoses(client, ymd);
   const { missed, escalated } = await markMissed(client, now);
   const posture = await checkPosture(client, now);
   const diaper = await checkDiaper(client, now);
-  console.log(`check-doses: ${created} dosis creadas, ${escalated} alertas, ${missed} marcadas MISSED, ${posture} avisos de postura, ${diaper} de pañal`);
-  return { created, missed, escalated, posture, diaper };
+  const coverage = await checkCoverage(client, now);
+  console.log(`check-doses: ${created} dosis creadas, ${escalated} alertas, ${missed} marcadas MISSED, ${posture} avisos de postura, ${diaper} de pañal, ${coverage} de cuidadora`);
+  return { created, missed, escalated, posture, diaper, coverage };
+}
+
+/**
+ * 5. Día sin cuidadora (shared/coverage.ts): hoy o mañana alguien descansa y nadie lo cubre. Un aviso por fecha.
+ */
+async function checkCoverage(client: DataClient, now: Date): Promise<number> {
+  let alerts = 0;
+  let nextToken: string | null | undefined;
+  const [today, tomorrow] = nextDays(now, 2);
+  do {
+    const page = must(await client.models.Elder.list({ nextToken }), 'Elder.list');
+    nextToken = page.nextToken;
+    for (const elder of page.data) {
+      const { data: entries } = must(await client.models.CareCoverage.listCareCoverageByElderIdAndDate({ elderId: elder.id, date: { between: [today, tomorrow] } }), 'CareCoverage by elder');
+      for (const alert of coverageAlerts(elderDisplayName(elder), entries, now)) {
+        const { data: already } = must(await client.models.Alert.listAlertByElderId({ elderId: elder.id }, { filter: { reason: { contains: alert.key } } }), 'Alert by elder');
+        if (already.length) continue;
+        const { errors } = await client.models.Alert.create({
+          careCircleId: elder.careCircleId,
+          elderId: elder.id,
+          severity: alert.severity,
+          reason: alert.reason,
+          resolved: false,
+          familyMembers: elder.familyMembers,
+          caregiverMembers: elder.caregiverMembers,
+        });
+        if (errors?.length) console.error('No se pudo crear la alerta de cuidadora', errors[0].message);
+        else alerts++;
+      }
+    }
+  } while (nextToken);
+  return alerts;
 }
 
 /**

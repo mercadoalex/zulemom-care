@@ -281,6 +281,14 @@ Pestaña **Aseo** en `/hoy` (`src/components/Hygiene.tsx`), con la lógica en `a
 - **Avisos:** herida en los pies, llagas o sangrado en la boca y orina con olor fuerte avisan a la familia ("conviene comentarlo con su médico"). La piel irritada solo da el consejo a la cuidadora.
 - **Reporte diario:** frase "Aseo: …" en el resumen y sección "Aseo" en el correo, solo si hubo registros de aseo ese día.
 
+## Plan de respaldo (cuidadora)
+
+Para cuando la cuidadora de planta descansa o falta (`amplify/functions/shared/coverage.ts`):
+- **Familia › Cuidadora y respaldo** (`src/components/Coverage.tsx`): los próximos 14 días. Se marca quién descansa y quién cubre cada día (`CareCoverage`). Un día con descanso y sin cobertura sale en rojo.
+- **Aviso:** desde las 8:00, `check-doses` avisa a la familia si hoy o mañana no hay quien la cuide (DECISION, uno por fecha). También aparece en "Ahora toca".
+- **Pedir reemplazo:** un mensaje ya escrito, que la familia revisa, para las agencias o suplentes de confianza (`BackupContact`, en Configuración › Respaldo), por WhatsApp (`wa.me`), llamada o correo. La app no recomienda agencias ni envía mensajes por su cuenta. El mensaje no lleva padecimientos: la familia agrega lo que quiera.
+- **Ficha para la cuidadora de reemplazo** (`/ficha`): medicinas por hora, alergias, padecimientos, rutina (pañal, postura, comer, dentadura, pies, baño, piel), qué hacer si algo pasa y contactos. Se imprime o se guarda como PDF, igual que el reporte para el médico.
+
 ## Reporte para el médico (PDF)
 
 `/reporte?dias=1|7|14|30` (`src/pages/Reporte.tsx`), con el contenido armado en `amplify/functions/shared/medical-report.ts`. Se abre desde Análisis y desde Configuración. Trae:

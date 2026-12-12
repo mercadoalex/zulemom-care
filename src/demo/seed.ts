@@ -183,6 +183,15 @@ export async function seedDemo(store: Store, client: DataClient, now = new Date(
     });
   }
 
+  // Plan de respaldo: Rosa descansa en 2 días (la cubre Gaby) y en 5 días (nadie la cubre todavía: sale en rojo en
+  // Familia). Una agencia y una suplente de ejemplo, con datos ficticios.
+  const ymdIn = (n: number) => mxNow(new Date(now.getTime() + n * 86_400_000)).ymd;
+  put('CareCoverage', { ...e, date: ymdIn(2), kind: 'DESCANSO', who: 'Rosa', memberId: rosaId });
+  put('CareCoverage', { ...e, date: ymdIn(2), kind: 'CUBRE', who: 'Gaby', memberId: memberIds[DEMO_USERS.GABY.displayName] });
+  put('CareCoverage', { ...e, date: ymdIn(5), kind: 'DESCANSO', who: 'Rosa', memberId: rosaId });
+  put('BackupContact', { ...base, name: 'Agencia Cuidados del Valle (ejemplo)', kind: 'AGENCIA', phoneE164: '+525555550101', email: 'contacto@ejemplo.mx', notes: 'Avisar con 24 horas. Cobran por día.', active: true });
+  put('BackupContact', { ...base, name: 'Doña Mary (ejemplo)', kind: 'PERSONA', phoneE164: '+525555550202', notes: 'Ya conoce a Zulemom. Solo fines de semana.', active: true });
+
   // Aseo de días anteriores: baño cada 2 días (el último, ayer), cabello hace 4 días y uñas hace 9 (las corta Gaby).
   for (const d of [1, 3, 5, 7, 9, 11, 13]) { const t = at(d, '11:00'); put('BedCareEvent', { ...e, kind: 'ASEO', areas: ['BANO', 'ROPA'], doneAt: t, recordedBy: rosaId, recordedAt: t }); }
   { const t = at(4, '11:30'); put('BedCareEvent', { ...e, kind: 'ASEO', areas: ['CABELLO'], doneAt: t, recordedBy: rosaId, recordedAt: t }); }
