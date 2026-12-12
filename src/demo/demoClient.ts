@@ -22,7 +22,7 @@ import { phoneBridge } from '../../amplify/functions/phone-bridge/logic';
 import { notifyAlert } from '../../amplify/functions/alert-notifier/logic';
 import { saveNotificationPrefs } from '../../amplify/functions/notification-prefs/logic';
 import { respond } from '../../amplify/functions/voice-brain/logic';
-import { inviteCareMember, makeTempPassword, type CognitoPort } from '../../amplify/functions/invite-member/logic';
+import { deactivateCareMember, inviteCareMember, makeTempPassword, type CognitoPort } from '../../amplify/functions/invite-member/logic';
 import { mediaUrl } from '../../amplify/functions/media-url/logic';
 import { removeElderFromCircle } from '../../amplify/functions/remove-elder/logic';
 import type { DataClient } from '../lib/client';
@@ -117,6 +117,7 @@ export function createDemoClient(store: Store, deps: { identity: () => Identity;
         return { id: data?.id, title: book.title, chapters: book.chapters.length };
       }),
     parsePrescription: async () => fail('Leer recetas requiere AWS (Bedrock); no está disponible en modo demo.'),
+    deactivateCareMember: (args: Args<M['deactivateCareMember']>) => wrap(() => deactivateCareMember(self, event('deactivateCareMember', args))),
     inviteCareMember: (args: Args<M['inviteCareMember']>) =>
       wrap(() => inviteCareMember(self, { cognito: demoCognito, tempPassword: () => makeTempPassword((n) => Math.floor(Math.random() * n)), appUrl: deps.appUrl, sendEmail: async () => {} }, event('inviteCareMember', args))),
   };

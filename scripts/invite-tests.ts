@@ -2,7 +2,7 @@
  * Pruebas de la invitación al equipo (inviteCareMember) y del cambio de membresía en todo el círculo
  * (shared/membership.ts). Cognito y el correo van en memoria. Se llama desde logic-test.ts.
  */
-import { inviteCareMember, inviteEmail, makeTempPassword, type CognitoPort } from '../amplify/functions/invite-member/logic';
+import { deactivateCareMember, inviteCareMember, inviteEmail, makeTempPassword, type CognitoPort } from '../amplify/functions/invite-member/logic';
 import { applyMembership, syncCircleMembership } from '../amplify/functions/shared/membership';
 import { createFakeClient } from './fake-data-client';
 
@@ -129,6 +129,26 @@ export async function inviteTests(check: Check) {
     check('invitar: familia que no administra no puede (aunque sea familyMembers[0])', /Solo el administrador/.test(String(await run(db, cg.port, m.id, { sub: 'ale-sub', username: 'ale' }))) && cg.users.size === 0);
     const ok = await run(db, cg.port, m.id, { sub: 'gaby-sub', username: 'gaby' });
     check('invitar: el administrador (adminIdentity) sí puede', typeof ok === 'object' && ok.status === 'INVITED');
+  }
+
+  {
+    // Desactivar: quita el acceso en todo el círculo; solo el administrador; el administrador no se desactiva.
+    const w = setup();
+    const cg = fakeCognito();
+    await run(w.db, cg.port, w.rosa.id, asFam); // Rosa entra (new-sub-1::user-1)
+    const id = 'new-sub-1::user-1';
+    const off = (memberId: string, who: unknown) => deactivateCareMember(w.db.client, { arguments: { memberId }, identity: who, info: { fieldName: 'deactivateCareMember' } } as never).then((r) => r, (e: Error) => e.message);
+    check('desactivar: la cuidadora no puede desactivar a nadie', (await off(w.rosa.id, asCare)) === 'No autorizado');
+    const me = w.db.seed('CareMember', { careCircleId: w.circle.id, familyMembers: F, caregiverMembers: C, displayName: 'Yo', role: 'FAMILY', email: 'yo@casa.mx', active: true, cognitoSub: 'fam-sub' });
+    check('desactivar: el administrador no se puede desactivar', /no se puede desactivar/.test(String(await off(me.id, asFam))));
+    const r = await off(w.rosa.id, asFam);
+    const anywhere = ['CareCircle', 'Elder', 'CareMember', 'Medication', 'DoseEvent', 'CareLog'].some((m) => w.db.rows(m).some((x) => [...((x.familyMembers as string[]) ?? []), ...((x.caregiverMembers as string[]) ?? [])].includes(id)));
+    const rosaRow = w.db.rows('CareMember').find((x) => x.id === w.rosa.id)!;
+    check('desactivar: sale de todas las listas del círculo, queda inactiva y sin cuenta ligada', typeof r === 'object' && r.hadAccess && r.updated > 0 && !anywhere && rosaRow.active === false && !rosaRow.cognitoSub, JSON.stringify(r));
+    check('desactivar: inactiva no se puede invitar hasta reactivarla', /desactivado/.test(String(await run(w.db, cg.port, w.rosa.id, asFam))));
+    await (w.db.client as { models: { CareMember: { update: (x: object) => Promise<unknown> } } }).models.CareMember.update({ id: w.rosa.id, active: true });
+    const back = await run(w.db, cg.port, w.rosa.id, asFam);
+    check('reactivar y volver a invitar: recupera el acceso', typeof back === 'object' && back.status === 'RESENT' && (w.db.rows('Elder')[0].caregiverMembers as string[]).includes(id));
   }
 
   // syncCircleMembership solo: quitar a alguien de todo (lo usará "Desactivar" con el administrador).
