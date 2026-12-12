@@ -66,6 +66,13 @@ la app lo marca en rojo.
 resumen escrito con Amazon Bedrock. Solo recibe un SMS cuando algo es urgente o pide una decisión. Y una sección de
 análisis muestra tendencias de presión, sueño, comidas y baño.
 
+**El plan B.** La cuidadora también necesita descansar, y a veces se enferma. La familia marca en la app sus días de
+descanso, y si un día queda sin nadie, el tablero avisa con tiempo. Ahí mismo está la lista de suplentes y agencias de
+confianza que la propia familia guarda. Con un toque en "Pedir reemplazo" se arma el mensaje con las fechas y lo que
+se necesita, y se manda por WhatsApp, llamada o correo. La app nunca contacta a nadie por su cuenta: solo deja el
+mensaje listo. Para quien llega a cubrir, hay una ficha imprimible con sus medicinas, horarios y cuidados, para que
+el primer día no dependa de la memoria de nadie.
+
 ### Responsable antes que llamativa
 
 Es una app con datos de salud de una persona real, así que cada decisión pasó por la misma pregunta: ¿esto la cuida o
@@ -105,7 +112,14 @@ continuo. Las dos quedaron corregidas, y la revisión completa está en el repos
 
 ### Lo que sigue
 
-Conectar su casa. Con Alexa ya en su cuarto, el siguiente paso son dispositivos que le den independencia desde la cama:
+Encontrar quién cubra, más rápido. Hoy "Pedir reemplazo" abre WhatsApp y el mensaje se manda a una agencia a la vez.
+Quiero que sea más parecido a pedir un viaje: con
+[AWS End User Messaging Social](https://aws.amazon.com/end-user-messaging/whatsapp/), que conecta la API de WhatsApp
+Business con AWS ([guía](https://docs.aws.amazon.com/end-user-messaging/latest/userguide/nx-whatsapp.html)), la app
+podría mandar la solicitud a varias agencias al mismo tiempo y recibir sus cotizaciones y confirmaciones directo en el
+tablero de la familia. La decisión y el trato seguirían siendo de la familia con la agencia.
+
+Y conectar su casa. Con Alexa ya en su cuarto, el siguiente paso son dispositivos que le den independencia desde la cama:
 apagar y prender la luz, prender el calentador, un portero automático con cámara para saber quién toca, y cualquier otro
 que le mejore la calidad de vida. Si cuidas a alguien, me encantaría saber qué te haría falta.
 
@@ -171,6 +185,13 @@ flags it in red.
 a summary written with Amazon Bedrock. They only get a text when something is urgent or needs a decision. An insights
 page shows trends in blood pressure, sleep, meals and bathroom habits.
 
+**Plan B.** The caregiver needs rest too, and sometimes she gets sick. The family marks her days off in the app, and if
+a day is left uncovered, the dashboard warns them ahead of time. Right there is the list of backup caregivers and
+trusted agencies that the family keeps itself. One tap on "Request a replacement" builds a message with the dates and
+what is needed, ready to send by WhatsApp, phone or email. The app never contacts anyone on its own; it only gets the
+message ready. Whoever comes to cover gets a printable sheet with her medications, schedules and care routines, so the
+first day doesn't depend on anyone's memory.
+
 ### Responsible before flashy
 
 This app holds a real person's health data, so every decision went through the same question: does this protect her
@@ -209,7 +230,14 @@ and the full review is in the repository.
 
 ### What's next
 
-Connecting her home. With Alexa already in her room, the next step is devices that give her independence from her bed:
+Finding cover, faster. Today "Request a replacement" opens WhatsApp, and the message goes to one agency at a time. I
+want it to feel more like booking a ride: with
+[AWS End User Messaging Social](https://aws.amazon.com/end-user-messaging/whatsapp/), which connects the WhatsApp
+Business API to AWS ([guide](https://docs.aws.amazon.com/end-user-messaging/latest/userguide/nx-whatsapp.html)), the
+app could send the request to several agencies at once and receive their quotes and confirmations right on the family
+dashboard. The decision and the agreement would still be between the family and the agency.
+
+And connecting her home. With Alexa already in her room, the next step is devices that give her independence from her bed:
 turning the light on and off, turning on the heater, a video doorbell to see who is at the door, and anything else that
 improves her quality of life. If you care for someone, I'd love to hear what you would need.
 
