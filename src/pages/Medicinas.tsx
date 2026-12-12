@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { minutesOf } from '../../amplify/functions/shared/time';
 import { autoCompartment, compartmentFor, compartmentLabel, DAY_COLORS, type CompartmentChoice } from '../../amplify/functions/shared/pastillero';
@@ -29,6 +29,14 @@ export default function Medicinas() {
   const [meds, setMeds] = useState<Med[]>([]);
   const [form, setForm] = useState<Form | null>(null);
   const [status, setStatus] = useState('');
+  const formRef = useRef<HTMLFormElement>(null);
+  // Al abrir el formulario (editar o agregar), se lleva a la vista y el cursor va al nombre.
+  const formKey = form ? (form.id ?? 'new') : null;
+  useEffect(() => {
+    if (!formKey) return;
+    formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    formRef.current?.querySelector('input')?.focus({ preventScroll: true });
+  }, [formKey]);
 
   const load = useCallback(async () => {
     if (!elder) return;
@@ -75,6 +83,62 @@ export default function Medicinas() {
     window.dispatchEvent(new Event(ELDERS_CHANGED));
     setStatus(on ? 'Listo: la app ya indica el compartimento del pastillero en cada toma.' : 'Listo: la app ya no menciona el pastillero.');
   }
+
+  // El formulario de editar sale en el lugar de la medicina (antes salía hasta abajo y parecía que no pasaba nada).
+  const renderForm = () => form && (
+      <form ref={formRef} className="med-form" onSubmit={(e) => void save(e)} aria-labelledby="t-form">
+        <h2 id="t-form">{form.id ? `Editar ${form.name}` : 'Nueva medicina'}</h2>
+        <p>
+          <label>Nombre <input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
+        </p>
+        <p>
+          <label>Dosis <input value={form.dose} onChange={(e) => setForm({ ...form, dose: e.target.value })} placeholder="50 mg" /></label>
+        </p>
+        <p>
+          <label>Indicaciones <input size={40} value={form.instructions} onChange={(e) => setForm({ ...form, instructions: e.target.value })} placeholder="Con un vaso de agua" /></label>
+        </p>
+        <p>
+          <label>
+            Para qué es <input size={30} value={form.purpose} onChange={(e) => setForm({ ...form, purpose: e.target.value })} placeholder="la presión" />
+          </label>{' '}
+          <small>Opcional. Se le dice en voz alta: «su pastilla de la presión».</small>
+        </p>
+        <fieldset>
+          <legend>Horas (HH:mm)</legend>
+          {form.schedule.map((t, i) => (
+            <p key={i}>
+              <label>
+                Hora {i + 1} <input type="time" required value={t} onChange={(e) => setTime(i, e.target.value)} />
+              </label>{' '}
+              {pillbox && (
+                <>
+                  <label>
+                    Pastillero{' '}
+                    <select value={form.compartments[i] ?? ''} onChange={(e) => setBox(i, e.target.value as CompartmentChoice)}>
+                      <option value="">Según la hora ({validTime(t) ? compartmentLabel(autoCompartment(t)) : '—'})</option>
+                      {CHOICES.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
+                    </select>
+                  </label>{' '}
+                </>
+              )}
+              <button type="button" className="btn" onClick={() => setForm({ ...form, schedule: form.schedule.filter((_, j) => j !== i), compartments: form.compartments.filter((_, j) => j !== i) })}>
+                Quitar hora {i + 1}
+              </button>
+            </p>
+          ))}
+          <button type="button" className="btn" onClick={() => setForm({ ...form, schedule: [...form.schedule, '20:00'], compartments: [...form.schedule.map((_, j) => form.compartments[j] ?? ''), ''] })}>
+            Agregar hora
+          </button>
+        </fieldset>
+        <p>
+          <label>
+            <input type="checkbox" checked={form.active} onChange={(e) => setForm({ ...form, active: e.target.checked })} /> Activa
+          </label>
+        </p>
+        <button type="submit" className="btn">Guardar</button>{' '}
+        <button type="button" className="btn" onClick={() => setForm(null)}>Cancelar</button>
+      </form>
+  );
 
   if (loaded && !elder) {
     return (
@@ -131,6 +195,8 @@ export default function Medicinas() {
       <ul className="med-list">
         {meds.map((m) => (
           <li key={m.id} className={m.active === false ? 'med inactive' : 'med'}>
+            {form?.id === m.id ? renderForm() : (
+              <>
             <p className="med-name">
               {m.name} {m.dose && <span className="med-dose">{m.dose}</span>}
               {m.active === false && <span className="tag">Suspendida</span>}
@@ -153,64 +219,15 @@ export default function Medicinas() {
                 Editar {m.name}
               </button>
             )}
+              </>
+            )}
           </li>
         ))}
       </ul>
 
       {canEdit ? (
-        form ? (
-          <form className="med-form" onSubmit={(e) => void save(e)} aria-labelledby="t-form">
-            <h2 id="t-form">{form.id ? `Editar ${form.name}` : 'Nueva medicina'}</h2>
-            <p>
-              <label>Nombre <input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
-            </p>
-            <p>
-              <label>Dosis <input value={form.dose} onChange={(e) => setForm({ ...form, dose: e.target.value })} placeholder="50 mg" /></label>
-            </p>
-            <p>
-              <label>Indicaciones <input size={40} value={form.instructions} onChange={(e) => setForm({ ...form, instructions: e.target.value })} placeholder="Con un vaso de agua" /></label>
-            </p>
-            <p>
-              <label>
-                Para qué es <input size={30} value={form.purpose} onChange={(e) => setForm({ ...form, purpose: e.target.value })} placeholder="la presión" />
-              </label>{' '}
-              <small>Opcional. Se le dice en voz alta: «su pastilla de la presión».</small>
-            </p>
-            <fieldset>
-              <legend>Horas (HH:mm)</legend>
-              {form.schedule.map((t, i) => (
-                <p key={i}>
-                  <label>
-                    Hora {i + 1} <input type="time" required value={t} onChange={(e) => setTime(i, e.target.value)} />
-                  </label>{' '}
-                  {pillbox && (
-                    <>
-                      <label>
-                        Pastillero{' '}
-                        <select value={form.compartments[i] ?? ''} onChange={(e) => setBox(i, e.target.value as CompartmentChoice)}>
-                          <option value="">Según la hora ({validTime(t) ? compartmentLabel(autoCompartment(t)) : '—'})</option>
-                          {CHOICES.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
-                        </select>
-                      </label>{' '}
-                    </>
-                  )}
-                  <button type="button" className="btn" onClick={() => setForm({ ...form, schedule: form.schedule.filter((_, j) => j !== i), compartments: form.compartments.filter((_, j) => j !== i) })}>
-                    Quitar hora {i + 1}
-                  </button>
-                </p>
-              ))}
-              <button type="button" className="btn" onClick={() => setForm({ ...form, schedule: [...form.schedule, '20:00'], compartments: [...form.schedule.map((_, j) => form.compartments[j] ?? ''), ''] })}>
-                Agregar hora
-              </button>
-            </fieldset>
-            <p>
-              <label>
-                <input type="checkbox" checked={form.active} onChange={(e) => setForm({ ...form, active: e.target.checked })} /> Activa
-              </label>
-            </p>
-            <button type="submit" className="btn">Guardar</button>{' '}
-            <button type="button" className="btn" onClick={() => setForm(null)}>Cancelar</button>
-          </form>
+        form && !form.id ? (
+          renderForm()
         ) : (
           <p>
             <button type="button" className="btn" onClick={() => setForm({ ...EMPTY })}>Agregar medicina</button>{' '}

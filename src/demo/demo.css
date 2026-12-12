@@ -35,3 +35,5 @@
 
 /* El salvapantallas de fotos ocupa toda la pantalla: la barra del demo no debe tapar la hora. */
 .zc-saver-on .demo-banner { display: none; }
+/* El aviso del demo queda fijo arriba: que el formulario de Medicinas no quede debajo al abrirlo. */
+.med-form { scroll-margin-top: 16rem; }

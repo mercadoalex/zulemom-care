@@ -137,6 +137,8 @@ h2 { margin-top: 2rem; }
 .med-dose { font-weight: 600; }
 .tag { margin-left: 0.5rem; padding: 0.1rem 0.6rem; border-radius: 999px; background: var(--surface); font-size: 0.85rem; }
 .med-form fieldset { border: 2px solid var(--surface); border-radius: 12px; margin: 1rem 0; }
+.med-form { scroll-margin-top: 1rem; }
+.med-form input:not([type="checkbox"]), .med-form select { max-width: 100%; }
 .btn:disabled { opacity: 0.55; cursor: not-allowed; }
 .help { color: var(--muted); font-size: 0.9rem; }
 .alert { border-left: 8px solid var(--primary); background: var(--surface); border-radius: 8px; padding: 0.75rem 1rem; margin: 0 0 1rem; }
