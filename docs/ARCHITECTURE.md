@@ -297,6 +297,14 @@ Cumpleaños y noticias de la familia que le dicen su tableta y su Alexa (`Family
 - **Si pregunta** ("¿qué hay de nuevo?", "¿qué noticias hay?", botón "Noticias de hoy" o `NewsIntent`), `ASK_NEWS` se las repite a cualquier hora. "Las noticias" de la tele siguen siendo `ASK_TV_SCHEDULE`.
 - **No repetir:** voice-brain guarda `toldOn` (la fecha en que se le dijo). Lo comparten la tableta y Alexa: si ya se la dijo una, la otra no la repite ese día.
 
+## Pastillero semanal
+
+Para la familia que acomoda las pastillas en un pastillero de 7 cajitas (un color por día) con mañana, tarde y noche (`amplify/functions/shared/pastillero.ts`):
+- **Activarlo:** Medicinas › Pastillero (`Elder.pillbox`). Colores de la casa: domingo rosa, lunes naranja, martes amarilla, miércoles verde, jueves azul claro, viernes azul, sábado morada.
+- **Compartimento de cada hora:** por omisión sale de la hora (mañana antes de las 12:00, tarde de 12:00 a 18:00, noche desde las 18:00). Al editar la medicina se puede elegir otro o "fuera del pastillero" (gotas, insulina). Se guarda en `Medication.compartments`, en el mismo orden que `schedule` (`''` = según la hora).
+- **Dónde se ve:** en "Ahora toca" (cajita del día con su color y compartimento), en la ficha para la cuidadora de reemplazo y en la **guía para llenarlo** (`/pastillero`, imprimible: qué va en cada compartimento y lo que va fuera).
+- **La pregunta de la pastilla** (tableta y Alexa, `findDoseToAsk`): si todas las pastillas de esa hora van en el mismo compartimento, "Zulemom, es hora de sus pastillas de la tarde (Losartán y Metformina), en la cajita del jueves. ¿Ya se las tomó?". Si alguna va fuera del pastillero, o sin pastillero, la pregunta de siempre.
+
 ## Reporte para el médico (PDF)
 
 `/reporte?dias=1|7|14|30` (`src/pages/Reporte.tsx`), con el contenido armado en `amplify/functions/shared/medical-report.ts`. Se abre desde Análisis y desde Configuración. Trae:

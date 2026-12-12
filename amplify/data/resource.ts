@@ -115,6 +115,8 @@ const schema = a
         // cada 1, 2 o 3 días (vacío = 2).
         diaperHours: a.integer(),
         bathEveryDays: a.integer(),
+        /** La familia usa pastillero semanal (mañana, tarde y noche; un color por día). Ver shared/pastillero.ts. */
+        pillbox: a.boolean(),
         ...members,
       })
       .secondaryIndexes((i) => [i('careCircleId')])
@@ -209,6 +211,8 @@ const schema = a
         /** Para qué es, en palabras sencillas y con artículo: "la presión", "el azúcar". Se usa al preguntarle en voz alta. */
         purpose: a.string(),
         schedule: a.string().array(), // horas "HH:mm"
+        /** Compartimento del pastillero de cada hora, en el orden de `schedule`: MANANA, TARDE, NOCHE, FUERA o '' (según la hora). */
+        compartments: a.string().array(),
         active: a.boolean().default(true),
         sourcePrescriptionKey: a.string(),
         ...members,

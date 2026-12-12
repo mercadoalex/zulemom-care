@@ -55,6 +55,7 @@ export async function seedDemo(store: Store, client: DataClient, now = new Date(
     birthYear: Number(ymd.slice(0, 4)) - 86,
     healthConditions: 'Baja visión (retinopatía), hipertensión controlada, movilidad reducida.',
     allergies: 'Penicilina, sulfas.',
+    pillbox: true, // usa pastillero semanal (mañana, tarde, noche)
     doctorName: 'Dra. Elena López',
     doctorPhone: '+525511112222',
     emergencyContacts: [

@@ -38,6 +38,8 @@ Amplify skill from the AWS Agent Toolkit ([proof](docs/AGENT_TOOLKIT_PROOF.md)).
 - **Family photos as a screensaver:** when nobody is using the tablet, family photos fill the screen with the time,
   the day and a large caption ("Sofi, your granddaughter"). One tap dismisses them. They never cover a pill question,
   a call or the urgency button.
+- **Pill organizer:** if the family uses a weekly pill box (one color per day; morning, afternoon, night), the pill
+  question says which box and compartment ("your afternoon pills, in Thursday's box"). There is a printable filling guide.
 - **Family news:** birthdays and news the family or the caregiver write ("Today is Fernanda's thesis defense"). The tablet
   and Alexa tell her once, at her first interaction after 11:30, and repeat them when she asks "what's new?".
 - Voice messages from her grandchildren, audiobooks and TV routines through Alexa.

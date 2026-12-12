@@ -382,3 +382,13 @@ main label input:not([type='checkbox']), main label select, .cfg input, .cfg tex
 @media (max-width: 40rem) { .cov-cell { min-height: 3.2rem; } .cov-mark { font-size: 0.62rem; } }
 .np-ok { margin: var(--sp-2) 0 0; color: var(--ok); font-weight: 700; }
 .np-bad { margin: var(--sp-2) 0 0; color: var(--bad); font-weight: 700; }
+/* Pastillero: cajitas de color por día (Medicinas, Hoy, guía imprimible). */
+.pillbox-card { padding: var(--sp-4); margin: var(--sp-4) 0; }
+.pillbox-card h2 { margin-top: 0; }
+.pillbox-days { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.pillbox-day { display: inline-block; padding: 0.15rem 0.6rem; border-radius: 999px; font-weight: 800; text-transform: capitalize; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.now-box { margin: var(--sp-1) 0 0; font-size: var(--fs-sm); font-weight: 700; }
+.pb-table td, .pb-table th { vertical-align: top; }
+.pb-table .pb-head { -webkit-print-color-adjust: exact; print-color-adjust: exact; text-align: center; }
+.pb-photo { width: 3rem; height: 3rem; object-fit: cover; border-radius: 6px; vertical-align: middle; margin-right: 0.4rem; }
+.pb-list { margin: 0; padding-left: 1.1rem; }

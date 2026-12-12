@@ -2,13 +2,15 @@ import { useEffect, useState } from 'react';
 import { repositionHours } from '../../amplify/functions/shared/bedcare';
 import { bathEveryDays, diaperHours, DENTURE_TIMES } from '../../amplify/functions/shared/hygiene';
 import { bpLimits } from '../../amplify/functions/shared/vitals';
+import { compartmentFor, compartmentLabel } from '../../amplify/functions/shared/pastillero';
+import { Link } from 'react-router-dom';
 import Icon from '../components/Icon';
 import { getClient } from '../lib/client';
 import { useT } from '../lib/i18n';
 import { elderAge, elderName } from '../lib/types';
 import { useElder } from '../lib/useElder';
 
-type Med = { id: string; name: string; dose?: string | null; instructions?: string | null; purpose?: string | null; schedule?: (string | null)[] | null; active?: boolean | null };
+type Med = { id: string; name: string; dose?: string | null; instructions?: string | null; purpose?: string | null; schedule?: (string | null)[] | null; compartments?: (string | null)[] | null; active?: boolean | null };
 
 /**
  * Ficha para la cuidadora de reemplazo (/ficha): lo que necesita saber quien llega por primera vez. Una hoja para
@@ -73,17 +75,24 @@ export default function Ficha() {
         {elder.notes && <p><strong>Notas de la familia:</strong> {elder.notes}</p>}
 
         <h3>Medicinas del día</h3>
+        {elder.pillbox && (
+          <p>
+            Usa un <strong>pastillero semanal</strong>: una cajita de color por día (domingo rosa, lunes naranja, martes amarillo, miércoles verde, jueves azul claro, viernes azul, sábado morado), cada una con mañana, tarde y noche. Tome las pastillas de la cajita del día y del compartimento de la hora.
+            <span className="no-print"> <Link to="/pastillero">Ver la guía del pastillero</Link>.</span>
+          </p>
+        )}
         {byTime.length === 0 ? (
           <p>Sin medicinas con horario.</p>
         ) : (
           <table className="rep-table">
-            <thead><tr><th scope="col">Hora</th><th scope="col">Medicina</th><th scope="col">Para qué / cómo</th></tr></thead>
+            <thead><tr><th scope="col">Hora</th><th scope="col">Medicina</th><th scope="col">Para qué / cómo</th>{elder.pillbox && <th scope="col">Pastillero</th>}</tr></thead>
             <tbody>
               {byTime.map(({ h, m }) => (
                 <tr key={`${h}-${m.id}`}>
                   <td>{h}</td>
                   <th scope="row">{m.name}{m.dose ? ` ${m.dose}` : ''}</th>
                   <td>{[m.purpose ? `para ${m.purpose}` : '', m.instructions ?? ''].filter(Boolean).join('. ') || '—'}</td>
+                  {elder.pillbox && <td>{(() => { const c = compartmentFor(m, h); return c ? compartmentLabel(c) : 'fuera del pastillero'; })()}</td>}
                 </tr>
               ))}
             </tbody>

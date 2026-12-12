@@ -1,6 +1,8 @@
 import type { generateClient } from 'aws-amplify/data';
 import type { Schema } from '../../data/resource';
-import { ASK_AFTER_MIN, ASK_BEFORE_MIN, questionText, selectDosesToAsk, type DoseGroup } from './dose-confirm';
+import { ASK_AFTER_MIN, ASK_BEFORE_MIN, pillboxQuestionText, questionText, selectDosesToAsk, type DoseGroup } from './dose-confirm';
+import { compartmentFor, compartmentLabel, DAY_COLORS } from './pastillero';
+import { mxNow } from './time';
 import { elderDisplayName } from './elder';
 
 type DataClient = ReturnType<typeof generateClient<Schema>>;
@@ -16,11 +18,12 @@ export type DoseAsk = {
 /**
  * ¿Hay una pastilla por la que preguntarle ahora? Lee las dosis PENDING del Elder en la ventana
  * [hora - 5 min, hora + 60 min] (lógica en dose-confirm.ts) y arma la pregunta con su displayName.
- * Lo usan la tableta (/zulemom) y la skill de Alexa (LaunchRequest).
+ * Lo usan la tableta (/zulemom) y la skill de Alexa (LaunchRequest). Si la familia usa pastillero (Elder.pillbox),
+ * la pregunta dice el compartimento y la cajita del día (ver pastillero.ts).
  */
 export async function findDoseToAsk(
   client: DataClient,
-  elder: { id: string; name?: string | null; displayName?: string | null },
+  elder: { id: string; name?: string | null; displayName?: string | null; pillbox?: boolean | null },
   now: Date = new Date(),
 ): Promise<DoseAsk | null> {
   const from = new Date(now.getTime() - ASK_AFTER_MIN * 60_000).toISOString();
@@ -33,10 +36,15 @@ export async function findDoseToAsk(
   if (!group) return null;
   const meds = await Promise.all(group.doses.map(async (d) => (await client.models.Medication.get({ id: d.medicationId })).data));
   const named = meds.map((m) => ({ name: m?.name ?? 'su medicina', purpose: m?.purpose }));
+  // Con pastillero, si todas van en el mismo compartimento, se le dice cuál ("de la tarde, en la cajita del jueves").
+  const boxes = elder.pillbox ? [...new Set(meds.map((m) => (m ? compartmentFor(m, group.hhmm) : null)))] : [];
+  const box = boxes.length === 1 ? boxes[0] : null;
+  const name = elderDisplayName(elder);
+  const question = box ? pillboxQuestionText(name, named, compartmentLabel(box), DAY_COLORS[mxNow(new Date(group.scheduledAt)).weekday].day) : questionText(name, named, group.hhmm);
   return {
     group,
     doseIds: group.doses.map((d) => d.id),
     snoozeCount: Math.max(0, ...group.doses.map((d) => d.snoozeCount ?? 0)),
-    question: questionText(elderDisplayName(elder), named, group.hhmm),
+    question,
   };
 }
