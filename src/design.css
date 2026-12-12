@@ -351,7 +351,8 @@ main label input:not([type='checkbox']), main label select, .cfg input, .cfg tex
 .cov-num { font-weight: 700; font-size: 1.05rem; }
 .cov-mark { font-size: 0.72rem; font-weight: 700; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cov-cell.is-other { opacity: 0.45; }
-.cov-cell.is-past { background: transparent; color: var(--ink-2); }
+.cov-cell.is-past { background: var(--surface-2); color: var(--ink-2); border-style: dashed; }
+.cov-cell.is-locked { opacity: 0.55; }
 .cov-cell.is-today .cov-num { text-decoration: underline; text-underline-offset: 3px; }
 .cov-cell.is-off { background: var(--warn-bg); color: var(--warn); border-color: var(--warn); }
 .cov-cell.is-covered { background: var(--ok-bg); color: var(--ok); border-color: var(--ok); }
@@ -361,6 +362,7 @@ main label input:not([type='checkbox']), main label select, .cfg input, .cfg tex
 .cov-key { display: inline-block; width: 14px; height: 14px; border-radius: 3px; margin-left: var(--sp-2); vertical-align: middle; }
 .cov-key.is-off { background: var(--warn-bg); border: 1px solid var(--warn); }
 .cov-key.is-covered { background: var(--ok-bg); border: 1px solid var(--ok); }
+.cov-key.is-past { background: var(--surface-2); border: 1px dashed var(--ink-2); }
 .cov-key.is-gap { background: var(--bad-bg); border: 2px solid var(--bad); }
 .cov-day { padding: var(--sp-4); display: grid; gap: var(--sp-3); }
 .cov-day.is-gap { border: 2px solid var(--bad); background: var(--bad-bg); }
