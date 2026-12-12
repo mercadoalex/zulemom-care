@@ -4,6 +4,8 @@ import { useT } from '../lib/i18n';
 import { type ElderLite } from '../lib/types';
 import { notifyEldersChanged } from '../lib/useElder';
 import type { InviteResult } from '../../amplify/functions/invite-member/logic';
+import { hoursText, workDaysText } from '../../amplify/functions/shared/coverage';
+import { minutesOf } from '../../amplify/functions/shared/time';
 
 type Member = {
   id: string;
@@ -16,9 +18,18 @@ type Member = {
   active?: boolean | null;
   cognitoSub?: string | null;
   invitedAt?: string | null;
+  workDays?: (number | null)[] | null;
+  workFrom?: string | null;
+  workTo?: string | null;
 };
-type Form = { id?: string; displayName: string; role: 'FAMILY' | 'CAREGIVER'; relationship: string; email: string; phoneE164: string };
-const EMPTY: Form = { displayName: '', role: 'FAMILY', relationship: '', email: '', phoneE164: '' };
+/** `workDays`, `workFrom`, `workTo`: horario de una cuidadora (días 0 = domingo; horas "HH:mm"). */
+type Form = { id?: string; displayName: string; role: 'FAMILY' | 'CAREGIVER'; relationship: string; email: string; phoneE164: string; workDays: number[]; workFrom: string; workTo: string };
+const EMPTY: Form = { displayName: '', role: 'FAMILY', relationship: '', email: '', phoneE164: '', workDays: [], workFrom: '', workTo: '' };
+/** Lunes primero, como se piensa la semana. */
+const WEEK: { d: number; es: string; en: string }[] = [
+  { d: 1, es: 'Lun', en: 'Mon' }, { d: 2, es: 'Mar', en: 'Tue' }, { d: 3, es: 'Mié', en: 'Wed' }, { d: 4, es: 'Jue', en: 'Thu' },
+  { d: 5, es: 'Vie', en: 'Fri' }, { d: 6, es: 'Sáb', en: 'Sat' }, { d: 0, es: 'Dom', en: 'Sun' },
+];
 
 /**
  * "Equipo de cuidado" (Configuración). Solo la familia agrega, edita, desactiva e invita; la cuidadora solo ve.
@@ -50,6 +61,9 @@ export default function CareTeam({ elder, canEdit = true }: { elder: ElderLite; 
     e.preventDefault();
     if (!form || !form.displayName.trim()) return setStatus(t('Escriba el nombre.', 'Enter the name.'));
     if (!form.email.trim()) return setStatus(t('Escriba el correo: con él se invita y se entra a la app.', 'Enter the email: it is used to invite them and to sign in.'));
+    const caregiver = form.role === 'CAREGIVER';
+    if (caregiver && !form.workFrom !== !form.workTo) return setStatus(t('Escriba las dos horas (llega y se va), o ninguna.', 'Enter both times (arrives and leaves), or neither.'));
+    if (caregiver && form.workFrom && form.workTo && minutesOf(form.workTo) <= minutesOf(form.workFrom)) return setStatus(t('La hora en que se va debe ser después de la hora en que llega.', 'The leaving time must be after the arrival time.'));
     const fields = {
       displayName: form.displayName.trim(),
       role: form.role,
@@ -57,6 +71,10 @@ export default function CareTeam({ elder, canEdit = true }: { elder: ElderLite; 
       email: form.email.trim().toLowerCase(),
       phoneE164: form.phoneE164.trim() || null,
       active: true,
+      // El horario solo aplica a una cuidadora; sin días, viene todos los días.
+      workDays: caregiver && form.workDays.length ? [...form.workDays].sort() : null,
+      workFrom: caregiver && form.workFrom ? form.workFrom : null,
+      workTo: caregiver && form.workTo ? form.workTo : null,
     };
     const before = items.find((m) => m.id === form.id);
     const res = form.id
@@ -120,6 +138,12 @@ export default function CareTeam({ elder, canEdit = true }: { elder: ElderLite; 
               {m.displayName} {m.role && <span className="tag">{roleLabel(m.role)}</span>}
               {m.relationship && <span className="tag">{m.relationship}</span>}
             </p>
+            {m.role === 'CAREGIVER' && (
+              <p className="dose-state">
+                {t('Horario', 'Schedule')}: {workDaysText({ name: m.displayName, workDays: m.workDays })}
+                {hoursText({ name: m.displayName, workFrom: m.workFrom, workTo: m.workTo })}
+              </p>
+            )}
             <p className="dose-state">
               {m.email}
               {m.phoneE164 ? ` · ${m.phoneE164}` : ''}
@@ -132,7 +156,7 @@ export default function CareTeam({ elder, canEdit = true }: { elder: ElderLite; 
             <div className="dose-actions">
               {canEdit && (
                 <>
-                  <button type="button" className="btn" onClick={() => setForm({ displayName: m.displayName, role: m.role ?? 'FAMILY', relationship: m.relationship ?? '', email: m.email ?? '', phoneE164: m.phoneE164 ?? '', id: m.id })}>
+                  <button type="button" className="btn" onClick={() => setForm({ displayName: m.displayName, role: m.role ?? 'FAMILY', relationship: m.relationship ?? '', email: m.email ?? '', phoneE164: m.phoneE164 ?? '', id: m.id, workDays: (m.workDays ?? []).filter((d): d is number => d !== null && d !== undefined), workFrom: m.workFrom ?? '', workTo: m.workTo ?? '' })}>
                     {t('Editar', 'Edit')}
                   </button>
                   <button type="button" className="btn" onClick={() => void toggle(m)}>
@@ -166,6 +190,28 @@ export default function CareTeam({ elder, canEdit = true }: { elder: ElderLite; 
               <label>{t('Correo', 'Email')} <input required type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></label>{' '}
               <label>{t('Teléfono', 'Phone')} <input value={form.phoneE164} onChange={(e) => setForm({ ...form, phoneE164: e.target.value })} placeholder="+525512345678" /></label>
             </p>
+            {form.role === 'CAREGIVER' && (
+              <fieldset className="team-shift">
+                <legend>{t('Horario de la cuidadora', 'Caregiver schedule')}</legend>
+                <p className="cfg-hint">{t('Los días y horas en que viene. Sin días marcados, se supone que viene todos los días.', 'The days and hours they come. With no days checked, they are assumed to come every day.')}</p>
+                <p>
+                  {WEEK.map((w) => (
+                    <label key={w.d} className="team-day">
+                      <input
+                        type="checkbox"
+                        checked={form.workDays.includes(w.d)}
+                        onChange={(e) => setForm({ ...form, workDays: e.target.checked ? [...form.workDays, w.d] : form.workDays.filter((x) => x !== w.d) })}
+                      />{' '}
+                      {lang === 'en' ? w.en : w.es}
+                    </label>
+                  ))}
+                </p>
+                <p>
+                  <label>{t('Llega', 'Arrives')} <input type="time" value={form.workFrom} onChange={(e) => setForm({ ...form, workFrom: e.target.value })} /></label>{' '}
+                  <label>{t('Se va', 'Leaves')} <input type="time" value={form.workTo} onChange={(e) => setForm({ ...form, workTo: e.target.value })} /></label>
+                </p>
+              </fieldset>
+            )}
             <p>
               <button type="submit" className="btn">{t('Guardar miembro', 'Save member')}</button>{' '}
               <button type="button" className="btn btn-secondary" onClick={() => setForm(null)}>{t('Cancelar', 'Cancel')}</button>

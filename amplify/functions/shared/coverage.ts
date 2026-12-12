@@ -7,6 +7,7 @@
  * La app no recomienda agencias ni manda mensajes por su cuenta: arma el mensaje y la familia lo envía.
  */
 import { minutesOf, mxLocalToUtc, mxNow } from './time';
+import { spokenTime } from './tv';
 
 export type CoverageIn = { date: string; kind?: string | null; who: string; note?: string | null };
 /** `searching`: el día sigue sin cuidadora, pero la familia ya lo marcó "por definir" (está buscando quién la cubra). */
@@ -126,10 +127,54 @@ export function websiteUrl(raw: string): string | null {
 }
 export const mailUrl = (email: string, subject: string, body: string) => `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 
+// ---- Horario de la cuidadora (CareMember.workDays / workFrom / workTo) -----------------------------------
+
+/** Horario de una cuidadora. Sin `workDays` se supone que viene todos los días (como antes); sin horas, todo el día. */
+export type Shift = { name: string; workDays?: (number | null)[] | null; workFrom?: string | null; workTo?: string | null };
+
+const strip = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const weekdayOf = (ymd: string) => new Date(`${ymd}T12:00:00Z`).getUTCDay();
+const hasDays = (s: Shift) => (s.workDays ?? []).some((d) => d !== null && d !== undefined);
+
+/** ¿Le toca venir ese día? (sin contar descansos anotados) */
+export const worksOn = (s: Shift, ymd: string) => !hasDays(s) || (s.workDays ?? []).includes(weekdayOf(ymd));
+
+/** "lunes, miércoles y viernes" (o "todos los días"). */
+export function workDaysText(s: Shift): string {
+  if (!hasDays(s)) return 'todos los días';
+  const ds = [1, 2, 3, 4, 5, 6, 0].filter((d) => (s.workDays ?? []).includes(d));
+  if (ds.length === 7) return 'todos los días';
+  return list(ds.map((d) => DAYS[d]));
+}
+
+/** " de las 9 de la mañana a las 4 de la tarde" (vacío si no hay horas). */
+export const hoursText = (s: Shift) => (s.workFrom && s.workTo ? ` de ${spokenTime(s.workFrom)} a ${spokenTime(s.workTo)}` : '');
+
+const isResting = (entries: readonly CoverageIn[], ymd: string, name: string) =>
+  dayCoverage(entries, ymd).resting.some((r) => strip(r).startsWith(strip(name.split(' ')[0])));
+
+/** ¿Está de turno ahora? Le toca hoy, no descansa y (si tiene horas) está dentro de su horario. */
+export function onDuty(s: Shift, entries: readonly CoverageIn[], now: Date): boolean {
+  const { ymd, minutes } = mxNow(now);
+  if (!worksOn(s, ymd) || isResting(entries, ymd, s.name)) return false;
+  if (!s.workFrom || !s.workTo) return true;
+  return minutes >= minutesOf(s.workFrom) && minutes < minutesOf(s.workTo);
+}
+
+/**
+ * Un día en el calendario: quién de las cuidadoras le toca, quién descansa y quién cubre. `noShift`: no le toca a nadie
+ * y nadie lo cubre (la familia se organiza; no es una alerta, a diferencia de un descanso sin cubrir).
+ */
+export function dayPlan(shifts: readonly Shift[], entries: readonly CoverageIn[], ymd: string) {
+  const d = dayCoverage(entries, ymd);
+  const scheduled = shifts.filter((s) => worksOn(s, ymd)).map((s) => s.name);
+  const working = scheduled.filter((n) => !d.resting.some((r) => strip(r).startsWith(strip(n.split(' ')[0]))));
+  return { ...d, scheduled, working, noShift: scheduled.length === 0 && d.covering.length === 0 && d.resting.length === 0 };
+}
+
 // ---- "¿Mañana viene Rosa?" / "¿Hasta cuándo viene la cuidadora?" (voz: tableta y Alexa) ----------------------
 
 const WEEKDAYS_N = ['domingo', 'lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado'];
-const strip = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
 /** El día por el que pregunta: hoy, mañana, pasado mañana, un día de la semana (el próximo) o una fecha ISO (Alexa). */
 export function askedDay(utterance: string, today: string): string | null {
@@ -158,40 +203,61 @@ function whenText(ymd: string, today: string): string {
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /**
- * Respuesta a "¿mañana viene Rosa?" o "¿hasta cuándo viene la cuidadora?", con lo que la familia anotó en Cuidadora y
- * respaldo. Le hablamos de tú. Si un día queda sin nadie, no se le asusta: "tu familia está viendo quién te acompaña".
- * `caregivers`: nombres de las cuidadoras del equipo (la primera es la de siempre).
+ * Respuesta a "¿mañana viene Rosa?" o "¿hasta cuándo viene la cuidadora?", con su horario (días y horas) y lo que la
+ * familia anotó en Cuidadora y respaldo. Le hablamos de tú. Si un día queda sin nadie, no se le asusta.
+ * `caregivers`: las cuidadoras del equipo (la primera es la de siempre); se aceptan nombres solos (sin horario).
  */
-export function caregiverReply(o: { utterance: string; caregivers: string[]; entries: readonly CoverageIn[]; now: Date; horizonDays?: number }): string {
-  const today = mxNow(o.now).ymd;
+export function caregiverReply(o: { utterance: string; caregivers: (Shift | string)[]; entries: readonly CoverageIn[]; now: Date; horizonDays?: number }): string {
+  const { ymd: today, minutes } = mxNow(o.now);
   const t = strip(o.utterance);
-  const named = o.caregivers.find((c) => t.includes(strip(c.split(' ')[0])));
-  const who = named ?? o.caregivers[0];
-  if (!who) return 'Todavía no tengo anotada a tu cuidadora. Pregúntale a tu familia.';
-  const first = who.split(' ')[0];
+  const shifts: Shift[] = o.caregivers.map((c) => (typeof c === 'string' ? { name: c } : c));
+  const sh = shifts.find((c) => t.includes(strip(c.name.split(' ')[0]))) ?? shifts[0];
+  if (!sh) return 'Todavía no tengo anotada a tu cuidadora. Pregúntale a tu familia.';
+  const first = sh.name.split(' ')[0];
+  const days = nextDays(o.now, o.horizonDays ?? 14);
+  const comesOn = (ymd: string) => worksOn(sh, ymd) && !isResting(o.entries, ymd, sh.name);
+  const nextVisit = (after: string) => days.find((d) => d > after && comesOn(d));
+  const hours = hoursText(sh);
+  const nextLine = (after: string) => {
+    const n = nextVisit(after);
+    return n ? ` Viene ${whenText(n, today)}${hours}.` : '';
+  };
 
   const dayLine = (ymd: string): string => {
     const d = dayCoverage(o.entries, ymd);
     const when = whenText(ymd, today);
-    const rests = d.resting.some((r) => strip(r).startsWith(strip(first)));
-    if (!rests) return `Sí, ${when} viene ${first}.`;
-    if (d.covering.length) return `${cap(when)} ${first} descansa. Te acompaña ${list(d.covering)}.`;
-    return `${cap(when)} ${first} descansa. Tu familia está viendo quién te acompaña y te va a avisar.`;
+    const cover = d.covering.length ? ` Te acompaña ${list(d.covering)}.` : '';
+    if (!worksOn(sh, ymd)) return `${cap(when)} no le toca a ${first}.${cover || nextLine(ymd)}`;
+    if (isResting(o.entries, ymd, sh.name)) return `${cap(when)} ${first} descansa.${cover || ' Tu familia está viendo quién te acompaña y te va a avisar.'}`;
+    if (ymd === today && sh.workFrom && sh.workTo) {
+      if (minutes >= minutesOf(sh.workTo)) return `Hoy ${first} ya se fue.${nextLine(today)}`;
+      if (minutes >= minutesOf(sh.workFrom)) return `Sí, hoy ${first} está contigo hasta ${spokenTime(sh.workTo)}.`;
+    }
+    return `Sí, ${when} viene ${first}${hours}.`;
   };
 
   const day = askedDay(o.utterance, today);
-  const untilQ = /hasta cuando|cuando (descansa|regresa|vuelve|se va|le toca descansar)|cuando no viene/.test(t);
+  const untilQ = /hasta cuando|cuando (descansa|regresa|vuelve|viene|se va|le toca)|que dias/.test(t) && !day;
   if (!untilQ) return dayLine(day ?? today);
 
-  // "¿Hasta cuándo viene?": el próximo descanso anotado y cuándo regresa.
-  const days = nextDays(o.now, o.horizonDays ?? 14);
-  const restsOn = (ymd: string) => dayCoverage(o.entries, ymd).resting.some((r) => strip(r).startsWith(strip(first)));
-  const i = days.findIndex(restsOn);
-  if (i < 0) return `${first} viene todos los días. No tiene descansos anotados en las próximas dos semanas.`;
-  let j = i;
-  while (j + 1 < days.length && restsOn(days[j + 1])) j++;
-  const back = j + 1 < days.length ? ` Regresa ${whenText(days[j + 1], today)}.` : '';
-  const until = i > 0 ? `${first} viene hasta ${whenText(days[i - 1], today)}. ` : '';
-  if (j === i) return `${until}${dayLine(days[i])}${back}`;
-  return `${until}${first} descansa de ${whenText(days[i], today).replace(/^el /, '')} a ${whenText(days[j], today).replace(/^el /, '')}.${back}`;
+  // Sin horario (viene todos los días): hasta cuándo viene, cuántos días descansa y cuándo regresa.
+  if (!hasDays(sh) && !hours) {
+    const i = days.findIndex((d) => isResting(o.entries, d, sh.name));
+    if (i < 0) return `${first} viene todos los días. No tiene descansos anotados en las próximas dos semanas.`;
+    let j = i;
+    while (j + 1 < days.length && isResting(o.entries, days[j + 1], sh.name)) j++;
+    const back = j + 1 < days.length ? ` Regresa ${whenText(days[j + 1], today)}.` : '';
+    const until = i > 0 ? `${first} viene hasta ${whenText(days[i - 1], today)}. ` : '';
+    if (j === i) return `${until}${dayLine(days[i])}${back}`;
+    return `${until}${first} descansa de ${whenText(days[i], today).replace(/^el /, '')} a ${whenText(days[j], today).replace(/^el /, '')}.${back}`;
+  }
+
+  // Con horario: sus días y horas, si hoy está o cuándo viene, y el próximo descanso anotado.
+  const base = hasDays(sh) || hours ? `${first} viene ${workDaysText(sh)}${hours}.` : '';
+  const todayNow = dayLine(today);
+  const nowLine = comesOn(today) ? ` ${todayNow.replace(/^Sí, /, '').replace(/^hoy/, 'Hoy')}` : nextLine(today);
+  const rest = days.find((d) => worksOn(sh, d) && isResting(o.entries, d, sh.name));
+  const restLine = rest ? ` ${cap(whenText(rest, today))} descansa${dayCoverage(o.entries, rest).covering.length ? `; te acompaña ${list(dayCoverage(o.entries, rest).covering)}` : ''}.` : '';
+  const out = `${base}${nowLine}${restLine}`.trim();
+  return out || `${first} viene todos los días. No tiene descansos anotados en las próximas dos semanas.`;
 }

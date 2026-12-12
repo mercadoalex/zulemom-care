@@ -143,6 +143,10 @@ const schema = a
         cognitoSub: a.string(),
         /** Cuándo se mandó la última invitación (inviteCareMember). */
         invitedAt: a.datetime(),
+        /** Horario de una cuidadora: días (0 = domingo) y horas "HH:mm" en CDMX. Sin días, viene todos los días. */
+        workDays: a.integer().array(),
+        workFrom: a.string(),
+        workTo: a.string(),
         ...members,
       })
       .secondaryIndexes((i) => [i('careCircleId')])
