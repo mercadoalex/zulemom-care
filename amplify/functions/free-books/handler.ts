@@ -5,6 +5,7 @@ import { getAmplifyDataClientConfig } from '@aws-amplify/backend/function/runtim
 import { env } from '$amplify/env/free-books';
 import type { Schema } from '../../data/resource';
 import { assertMember } from '../shared/auth';
+import { fieldNameOf } from '../shared/appsync';
 
 const { resourceConfig, libraryOptions } = await getAmplifyDataClientConfig(env);
 Amplify.configure(resourceConfig, libraryOptions);
@@ -36,7 +37,7 @@ async function lv(params: Record<string, string>): Promise<LvBook[]> {
 type Args = { query?: string; elderId?: string; librivoxId?: string };
 
 export const handler = async (event: AppSyncResolverEvent<Args>) => {
-  const field = event.info.fieldName;
+  const field = fieldNameOf(event);
 
   if (field === 'searchFreeBooks') {
     const q = String(event.arguments.query ?? '').trim().slice(0, 80);

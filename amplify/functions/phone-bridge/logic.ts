@@ -5,6 +5,7 @@ import { assertMember } from '../shared/auth';
 import { toE164Mx } from '../shared/phone';
 import { must } from '../shared/data';
 import { elderDisplayName } from '../shared/elder';
+import { fieldNameOf } from '../shared/appsync';
 
 export type DataClient = ReturnType<typeof generateClient<Schema>>;
 
@@ -44,7 +45,7 @@ export const phoneBridge = async (client: DataClient, event: AppSyncResolverEven
     return { e164, contact: data[0] };
   };
 
-  if (event.info.fieldName === 'resolveCaller') {
+  if (fieldNameOf(event) === 'resolveCaller') {
     const { e164, contact } = await lookup(event.arguments.phone);
     const allowlistOnly = elder.phoneAllowlistOnly === true;
     // DIVERT: no suena la tableta; Asterisk la desvía al teléfono normal o al buzón.
@@ -60,7 +61,7 @@ export const phoneBridge = async (client: DataClient, event: AppSyncResolverEven
     };
   }
 
-  if (event.info.fieldName === 'logCall') {
+  if (fieldNameOf(event) === 'logCall') {
     const { status, startedAt, durationSec, direction } = event.arguments;
     if (!['ANSWERED', 'DECLINED', 'MISSED'].includes(status ?? '')) throw new Error('status inválido');
     const { e164, contact } = await lookup(event.arguments.fromNumber);
@@ -92,5 +93,5 @@ export const phoneBridge = async (client: DataClient, event: AppSyncResolverEven
     return { id: data?.id, known: !!contact };
   }
 
-  throw new Error(`Operación desconocida: ${event.info.fieldName}`);
+  throw new Error(`Operación desconocida: ${fieldNameOf(event)}`);
 };
