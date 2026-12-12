@@ -56,7 +56,7 @@ const say = async (utterance: string) => {
   check('Seed + voiceBrain: "¿qué hay de nuevo?" tells today\'s family news (written by Gaby)', news.intent === 'ASK_NEWS' && /examen profesional de Fernanda/.test(news.replyText) && store.rows('FamilyNews').length === 3, news.replyText);
 }
 const ask = await findDoseToAsk(client, elder as never, now);
-check('Demo: /zulemom asks right away about the dose due now, with purpose and displayName', !!ask && ask.question === 'Zulemom, ¿ya se tomó su pastilla del azúcar (Metformina)?', ask?.question);
+check('Demo: /zulemom asks right away about the dose due now, with the pill organizer compartment and day box', !!ask && /^Zulemom, es hora de su pastilla de la (mañana|tarde|noche) \(Metformina\), en la cajita del [a-záéíóú]+\. ¿Ya se la tomó\?$/.test(ask.question), ask?.question);
 const later = await client.mutations.voiceBrain({ elderId: elder.id, utterance: 'todavía no', channel: 'web', locale: 'es-MX', doseIds: ask!.doseIds, unclearCount: 0 });
 const snoozed = store.rows('DoseEvent').find((d) => d.id === ask!.doseIds[0]);
 check('Demo: "todavía no" snoozes the dose (stays PENDING, 1/2) and /hoy shows the label', snoozed?.status === 'PENDING' && snoozed.snoozeCount === 1 && snoozeLabel(snoozed as never) === 'Pospuesta 15 min (1/2)' && /15 minutos/.test(String(later.data?.replyText)), later.data?.replyText);

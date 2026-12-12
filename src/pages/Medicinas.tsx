@@ -1,14 +1,23 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { minutesOf } from '../../amplify/functions/shared/time';
+import { autoCompartment, compartmentFor, compartmentLabel, DAY_COLORS, type CompartmentChoice } from '../../amplify/functions/shared/pastillero';
 import { getClient } from '../lib/client';
 import { useRole } from '../lib/roles';
 import { TZ } from '../lib/time';
 import { membersOf, elderName } from '../lib/types';
-import { useElder } from '../lib/useElder';
+import { ELDERS_CHANGED, useElder } from '../lib/useElder';
 
-type Med = { id: string; name: string; dose?: string | null; instructions?: string | null; purpose?: string | null; schedule?: (string | null)[] | null; active?: boolean | null };
-type Form = { id?: string; name: string; dose: string; instructions: string; purpose: string; schedule: string[]; active: boolean };
-const EMPTY: Form = { name: '', dose: '', instructions: '', purpose: '', schedule: ['08:00'], active: true };
+type Med = { id: string; name: string; dose?: string | null; instructions?: string | null; purpose?: string | null; schedule?: (string | null)[] | null; compartments?: (string | null)[] | null; active?: boolean | null };
+/** `compartments[i]` es el compartimento del pastillero de `schedule[i]` ('' = según la hora). */
+type Form = { id?: string; name: string; dose: string; instructions: string; purpose: string; schedule: string[]; compartments: CompartmentChoice[]; active: boolean };
+const EMPTY: Form = { name: '', dose: '', instructions: '', purpose: '', schedule: ['08:00'], compartments: [''], active: true };
+const CHOICES: { id: CompartmentChoice; label: string }[] = [
+  { id: 'MANANA', label: 'Mañana' },
+  { id: 'TARDE', label: 'Tarde' },
+  { id: 'NOCHE', label: 'Noche' },
+  { id: 'FUERA', label: 'Fuera del pastillero (gotas, insulina…)' },
+];
 const validTime = (t: string) => !Number.isNaN(minutesOf(t));
 
 /** Medications and their HH:mm schedules (America/Mexico_City). Family edits; caregivers read. */
@@ -34,10 +43,12 @@ export default function Medicinas() {
   async function save(e: React.FormEvent) {
     e.preventDefault();
     if (!form || !elder) return;
-    const schedule = [...new Set(form.schedule.filter(validTime))].sort();
+    // Cada hora con su compartimento, ordenadas por hora (las dos listas se guardan en el mismo orden).
+    const pairs = form.schedule.map((t, i) => ({ t, c: form.compartments[i] ?? '' })).filter((p) => validTime(p.t)).sort((a, b) => a.t.localeCompare(b.t));
+    const schedule = pairs.map((p) => p.t);
     if (!form.name.trim()) return setStatus('Escriba el nombre de la medicina.');
-    if (schedule.length !== form.schedule.length) return setStatus('Revise las horas: deben tener el formato HH:mm y no repetirse.');
-    const fields = { name: form.name.trim(), dose: form.dose.trim() || undefined, instructions: form.instructions.trim() || undefined, purpose: form.purpose.trim() || null, schedule, active: form.active };
+    if (new Set(schedule).size !== form.schedule.length) return setStatus('Revise las horas: deben tener el formato HH:mm y no repetirse.');
+    const fields = { name: form.name.trim(), dose: form.dose.trim() || undefined, instructions: form.instructions.trim() || undefined, purpose: form.purpose.trim() || null, schedule, compartments: pairs.map((p) => p.c), active: form.active };
     const res = form.id
       ? await client.models.Medication.update({ id: form.id, ...fields })
       : await client.models.Medication.create({ ...membersOf(elder), ...fields });
@@ -48,6 +59,22 @@ export default function Medicinas() {
   }
 
   const setTime = (i: number, value: string) => form && setForm({ ...form, schedule: form.schedule.map((t, j) => (j === i ? value : t)) });
+  const setBox = (i: number, value: CompartmentChoice) => form && setForm({ ...form, compartments: form.schedule.map((_, j) => (j === i ? value : (form.compartments[j] ?? ''))) });
+  const pillbox = elder?.pillbox === true;
+  // "08:00 (mañana)" con pastillero; "08:00" sin él.
+  const timeText = (m: Med, t: string) => {
+    if (!pillbox) return t;
+    const c = compartmentFor(m, t);
+    return `${t} (${c ? compartmentLabel(c) : 'fuera del pastillero'})`;
+  };
+
+  async function togglePillbox(on: boolean) {
+    if (!elder) return;
+    const { errors } = await client.models.Elder.update({ id: elder.id, pillbox: on });
+    if (errors?.length) return setStatus(`No se pudo guardar: ${errors[0].message}`);
+    window.dispatchEvent(new Event(ELDERS_CHANGED));
+    setStatus(on ? 'Listo: la app ya indica el compartimento del pastillero en cada toma.' : 'Listo: la app ya no menciona el pastillero.');
+  }
 
   if (loaded && !elder) {
     return (
@@ -74,6 +101,32 @@ export default function Medicinas() {
       <p>Horarios en {TZ}.</p>
       <p role="status" aria-live="polite">{status}</p>
 
+      {elder && (
+        <div className="ui-card pillbox-card">
+          <h2>Pastillero</h2>
+          {canEdit ? (
+            <label>
+              <input type="checkbox" checked={pillbox} onChange={(e) => void togglePillbox(e.target.checked)} /> Usamos pastillero semanal (mañana, tarde y noche; una cajita de color por día)
+            </label>
+          ) : (
+            <p>{pillbox ? 'La familia usa pastillero semanal.' : 'La familia no ha activado el pastillero.'}</p>
+          )}
+          {pillbox && (
+            <>
+              <p className="pillbox-days" aria-label="Colores de las cajitas">
+                {DAY_COLORS.map((d) => (
+                  <span key={d.day} className="pillbox-day" style={{ background: d.bg, color: d.ink }}>{d.day.slice(0, 3)}</span>
+                ))}
+              </p>
+              <p className="help">
+                Cada hora va en un compartimento según la hora (mañana antes de las 12:00, tarde de 12:00 a 18:00, noche desde las 18:00). Si alguna va en otro, o fuera del pastillero, cámbielo al editar la medicina. En «Hoy», la tableta y Alexa dirán qué cajita y qué compartimento toca.
+              </p>
+              <p><Link to="/pastillero">Guía para llenar el pastillero (imprimible)</Link></p>
+            </>
+          )}
+        </div>
+      )}
+
       {meds.length === 0 && <p className="empty">Aún no hay medicinas registradas.</p>}
       <ul className="med-list">
         {meds.map((m) => (
@@ -85,13 +138,17 @@ export default function Medicinas() {
             {m.instructions && <p>{m.instructions}</p>}
             <p>
               Horas:{' '}
-              {(m.schedule ?? []).filter(Boolean).length ? (m.schedule ?? []).filter(Boolean).join(', ') : 'sin horario fijo'}
+              {(m.schedule ?? []).filter(Boolean).length ? (m.schedule ?? []).filter((t): t is string => !!t).map((t) => timeText(m, t)).join(', ') : 'sin horario fijo'}
             </p>
             {canEdit && (
               <button
                 type="button"
                 className="btn"
-                onClick={() => setForm({ id: m.id, name: m.name, dose: m.dose ?? '', instructions: m.instructions ?? '', purpose: m.purpose ?? '', schedule: (m.schedule ?? []).filter((t): t is string => !!t), active: m.active !== false })}
+                onClick={() => {
+                  const schedule = (m.schedule ?? []).filter((t): t is string => !!t);
+                  const compartments = schedule.map((t) => ((m.compartments ?? [])[(m.schedule ?? []).indexOf(t)] ?? '') as CompartmentChoice);
+                  setForm({ id: m.id, name: m.name, dose: m.dose ?? '', instructions: m.instructions ?? '', purpose: m.purpose ?? '', schedule, compartments, active: m.active !== false });
+                }}
               >
                 Editar {m.name}
               </button>
@@ -126,12 +183,23 @@ export default function Medicinas() {
                   <label>
                     Hora {i + 1} <input type="time" required value={t} onChange={(e) => setTime(i, e.target.value)} />
                   </label>{' '}
-                  <button type="button" className="btn" onClick={() => setForm({ ...form, schedule: form.schedule.filter((_, j) => j !== i) })}>
+                  {pillbox && (
+                    <>
+                      <label>
+                        Pastillero{' '}
+                        <select value={form.compartments[i] ?? ''} onChange={(e) => setBox(i, e.target.value as CompartmentChoice)}>
+                          <option value="">Según la hora ({validTime(t) ? compartmentLabel(autoCompartment(t)) : '—'})</option>
+                          {CHOICES.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
+                        </select>
+                      </label>{' '}
+                    </>
+                  )}
+                  <button type="button" className="btn" onClick={() => setForm({ ...form, schedule: form.schedule.filter((_, j) => j !== i), compartments: form.compartments.filter((_, j) => j !== i) })}>
                     Quitar hora {i + 1}
                   </button>
                 </p>
               ))}
-              <button type="button" className="btn" onClick={() => setForm({ ...form, schedule: [...form.schedule, '20:00'] })}>
+              <button type="button" className="btn" onClick={() => setForm({ ...form, schedule: [...form.schedule, '20:00'], compartments: [...form.schedule.map((_, j) => form.compartments[j] ?? ''), ''] })}>
                 Agregar hora
               </button>
             </fieldset>

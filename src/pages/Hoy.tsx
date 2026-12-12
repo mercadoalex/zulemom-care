@@ -20,11 +20,13 @@ import { bpLimits, bpToday, classifyBp, type VitalIn } from '../../amplify/funct
 import { POSITIONS, dayCare, duration, postureStatus, repositionHours, type BedCareIn } from '../../amplify/functions/shared/bedcare';
 import { bathEveryDays, dayHygiene, daysSince, diaperHours, diaperStatus, lastTask } from '../../amplify/functions/shared/hygiene';
 import { dayCoverage, nextDays, type CoverageIn } from '../../amplify/functions/shared/coverage';
+import { compartmentFor, compartmentLabel, COMPARTMENTS, DAY_COLORS } from '../../amplify/functions/shared/pastillero';
+import { hhmmMx } from '../../amplify/functions/shared/time';
 import { ML, ML_DEFAULT, LIQUID_GOAL_ML } from '../../amplify/functions/shared/insights';
 import { MEAL_RATINGS, MOODS, PAIN_INTENSITIES, PAIN_LOCATIONS, logAdvice, logAlert, logLabel, painSeverity, type QuickLogFields } from '../../amplify/functions/shared/quicklog';
 
 type Dose = { id: string; medicationId: string; scheduledAt: string; status?: string | null; recordedBy?: string | null; recordedAt?: string | null; snoozeCount?: number | null };
-type Med = { id: string; name: string; dose?: string | null };
+type Med = { id: string; name: string; dose?: string | null; schedule?: (string | null)[] | null; compartments?: (string | null)[] | null };
 type Tv = { id: string; phrase: string; description?: string | null; scheduledTime?: string | null; daysOfWeek?: (number | null)[] | null; active?: boolean | null };
 type Log = Omit<QuickLogFields, 'type'> & { id: string; type?: string | null; recordedBy?: string | null; recordedAt?: string | null; createdAt: string };
 
@@ -38,7 +40,8 @@ const TABS: [Tab, string, string, IconName][] = [
   ['registrar', 'Registrar', 'Log', 'plus'],
   ['bitacora', 'Bitácora', 'Activity', 'list'],
 ];
-type NowItem = { key: string; icon: IconName; what: string; when: string; late: boolean; order: number; actions: ReactNode };
+/** `box`: con pastillero, la cajita y el compartimento de la toma. */
+type NowItem = { key: string; icon: IconName; what: string; when: string; box?: ReactNode; late: boolean; order: number; actions: ReactNode };
 
 const DOSE_STATUS: Record<string, [string, string]> = { PENDING: ['Pendiente', 'Pending'], TAKEN: ['Tomada', 'Taken'], REFUSED: ['Rechazada', 'Refused'], MISSED: ['No se registró', 'Not logged'] };
 
@@ -229,6 +232,21 @@ export default function Hoy() {
 
   // --- "Ahora toca"
   const nowItems: NowItem[] = [];
+  // Con pastillero: "Jueves · cajita azul claro · tarde", con el color de la cajita del día de la toma.
+  const pillboxChip = (med: Med | undefined, scheduledAt: string) => {
+    if (!med) return undefined;
+    const at = new Date(scheduledAt);
+    const c = compartmentFor(med, hhmmMx(at));
+    if (!c) return <p className="now-box">{t('Fuera del pastillero', 'Not in the pill organizer')}</p>;
+    const d = DAY_COLORS[mxNow(at).weekday];
+    const label = lang === 'en' ? COMPARTMENTS.find((x) => x.id === c)!.en : compartmentLabel(c);
+    return (
+      <p className="now-box">
+        <span className="pillbox-day" style={{ background: d.bg, color: d.ink }}>{lang === 'en' ? d.en : d.day}</span>{' '}
+        {t(`cajita ${d.color} · compartimento de la ${label}`, `${d.colorEn} box · ${label} compartment`)}
+      </p>
+    );
+  };
   for (const item of timeline) {
     if (item.kind !== 'dose') continue;
     const dose = doseById.get(item.id);
@@ -241,6 +259,7 @@ export default function Hoy() {
       key: dose.id,
       icon: 'pill',
       what: `${item.title}${item.detail ? ` ${item.detail}` : ''}`,
+      box: elder?.pillbox ? pillboxChip(meds.get(dose.medicationId), dose.scheduledAt) : undefined,
       when: late ? t(`Atrasada ${duration(mins)} · era a las ${hhmm(new Date(item.startIso))}`, `${duration(mins)} late · was due at ${hhmm(new Date(item.startIso))}`) : mins > 0 ? t(`Toca ahora · ${hhmm(new Date(item.startIso))}`, `Due now · ${hhmm(new Date(item.startIso))}`) : t(`A las ${hhmm(new Date(item.startIso))}`, `At ${hhmm(new Date(item.startIso))}`),
       late,
       order: 1,
@@ -456,6 +475,7 @@ export default function Hoy() {
                 <div className="now-text">
                   <p className="now-what">{n.what}</p>
                   <p className="now-when">{n.when}</p>
+                  {n.box}
                 </div>
                 <div className="now-actions">{n.actions}</div>
               </li>

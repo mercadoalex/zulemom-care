@@ -38,6 +38,9 @@ de Amplify del AWS Agent Toolkit ([prueba](docs/AGENT_TOOLKIT_PROOF.md)).
 - **Fotos de la familia como salvapantallas:** cuando nadie usa la tableta, las fotos de la familia llenan la pantalla
   con la hora, el día y el pie en letra grande ("Sofi, tu nieta"). Un toque las quita. Nunca tapan una pregunta de
   pastilla, una llamada ni el botón de urgencia.
+- **Pastillero:** si la familia usa pastillero semanal (un color por día; mañana, tarde y noche), la pregunta de la
+  pastilla dice la cajita y el compartimento ("sus pastillas de la tarde, en la cajita del jueves"). Hay una guía
+  imprimible para llenarlo.
 - **Noticias de la familia:** cumpleaños y noticias que escriben la familia o la cuidadora ("Hoy es el examen profesional
   de Fernanda"). La tableta y Alexa se las dicen una vez, en su primera interacción desde las 11:30, y se las repiten
   cuando pregunta "¿qué hay de nuevo?".

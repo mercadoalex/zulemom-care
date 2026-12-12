@@ -89,6 +89,16 @@ export function questionText(name: string, meds: MedLike[], hhmm: string): strin
   return `${name}, ¿ya tomó sus pastillas de ${shortTime(hhmm)}: ${joinNames(meds.map((m) => m.name))}?`;
 }
 
+/**
+ * Con pastillero (todas las pastillas de esa hora en el mismo compartimento):
+ * "{name}, es hora de sus pastillas de la tarde (Losartán y Metformina), en la cajita del jueves. ¿Ya se las tomó?"
+ * Una sola: "…es hora de su pastilla de la tarde (Losartán)… ¿Ya se la tomó?". `day` es el nombre del día ("jueves").
+ */
+export function pillboxQuestionText(name: string, meds: MedLike[], label: string, day: string): string {
+  const one = meds.length === 1;
+  return `${name}, es hora de ${one ? 'su pastilla' : 'sus pastillas'} de la ${label} (${joinNames(meds.map((m) => m.name))}), en la cajita del ${day}. ¿Ya se ${one ? 'la' : 'las'} tomó?`;
+}
+
 /** Texto para decir en voz alta y en pantalla cuando hay que preguntar por segunda vez. */
 export const reaskText = (name: string): string => `Perdón, ${name}, no le entendí bien. ¿Ya se tomó su pastilla? Diga sí o no.`;
 
