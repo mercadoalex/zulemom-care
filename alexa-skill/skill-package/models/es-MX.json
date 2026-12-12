@@ -298,6 +298,46 @@
             "otra vez las noticias",
             "dime otra vez la noticia"
           ]
+        },
+        {
+          "name": "AskCaregiverIntent",
+          "slots": [
+            {
+              "name": "day",
+              "type": "AMAZON.DATE"
+            },
+            {
+              "name": "person",
+              "type": "CAREGIVER_NAME"
+            }
+          ],
+          "samples": [
+            "{day} viene {person}",
+            "viene {person} {day}",
+            "si {day} viene {person}",
+            "si viene {person} {day}",
+            "{day} viene la cuidadora",
+            "si {day} viene la cuidadora",
+            "viene la cuidadora {day}",
+            "quién me cuida {day}",
+            "quién viene {day}",
+            "quién me acompaña {day}",
+            "viene {person}",
+            "si viene {person}",
+            "viene la cuidadora"
+          ]
+        },
+        {
+          "name": "CaregiverUntilIntent",
+          "slots": [],
+          "samples": [
+            "hasta cuándo viene la cuidadora",
+            "hasta cuándo viene mi cuidadora",
+            "cuándo descansa la cuidadora",
+            "cuándo descansa mi cuidadora",
+            "cuándo le toca descansar a la cuidadora",
+            "cuándo no viene la cuidadora"
+          ]
         }
       ],
       "types": [
@@ -402,6 +442,51 @@
             {
               "name": {
                 "value": "pregabalina"
+              }
+            }
+          ]
+        },
+        {
+          "name": "CAREGIVER_NAME",
+          "values": [
+            {
+              "name": {
+                "value": "Rosa"
+              }
+            },
+            {
+              "name": {
+                "value": "Rosita"
+              }
+            },
+            {
+              "name": {
+                "value": "Gaby"
+              }
+            },
+            {
+              "name": {
+                "value": "Mary"
+              }
+            },
+            {
+              "name": {
+                "value": "Lupita"
+              }
+            },
+            {
+              "name": {
+                "value": "Carmen"
+              }
+            },
+            {
+              "name": {
+                "value": "María"
+              }
+            },
+            {
+              "name": {
+                "value": "Juana"
               }
             }
           ]

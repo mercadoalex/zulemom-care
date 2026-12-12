@@ -167,6 +167,7 @@ const INTENT_MAP: Record<string, { intent: Intent; utterance: string }> = {
   BoredIntent: { intent: 'BORED_SUGGEST', utterance: 'estoy aburrida' },
   AskTvScheduleIntent: { intent: 'ASK_TV_SCHEDULE', utterance: '¿qué hay hoy en la tele?' },
   NewsIntent: { intent: 'ASK_NEWS', utterance: '¿qué hay de nuevo?' },
+  CaregiverUntilIntent: { intent: 'ASK_CAREGIVER', utterance: '¿hasta cuándo viene la cuidadora?' },
 };
 
 /** Voz de la familia aún no escuchada, la más reciente. */
@@ -281,7 +282,7 @@ const VoiceIntents: Alexa.RequestHandler = {
   canHandle: (h) =>
     Alexa.getRequestType(h.requestEnvelope) === 'IntentRequest' &&
     (Alexa.getIntentName(h.requestEnvelope) in INTENT_MAP ||
-      ['CatchAllIntent', 'PlayFamilyVoiceIntent', 'AskDoseTakenIntent'].includes(Alexa.getIntentName(h.requestEnvelope))),
+      ['CatchAllIntent', 'PlayFamilyVoiceIntent', 'AskDoseTakenIntent', 'AskCaregiverIntent'].includes(Alexa.getIntentName(h.requestEnvelope))),
   async handle(h) {
     const elderId = await linkedElderId(h);
     if (!elderId) return h.responseBuilder.speak(NOT_LINKED).reprompt(NOT_LINKED).getResponse();
@@ -299,6 +300,13 @@ const VoiceIntents: Alexa.RequestHandler = {
       const time = Alexa.getSlotValue(h.requestEnvelope, 'time');
       const at = time && /^\d{2}:\d{2}$/.test(time) ? ` de las ${time}` : '';
       const out = await askBrain({ elderId, channel: 'alexa', locale: 'es-MX', utterance: `¿ya me tomé ${med ? `la ${med}` : 'mis pastillas'}${at}?`, intentHint: 'ASK_DOSE_TAKEN' });
+      return h.responseBuilder.speak(out.replyText).reprompt('¿Algo más?').getResponse();
+    }
+    if (name === 'AskCaregiverIntent') {
+      // "¿mañana viene Rosa?": Alexa da la fecha (AMAZON.DATE, "2026-12-13") y el nombre; voiceBrain contesta.
+      const day = Alexa.getSlotValue(h.requestEnvelope, 'day');
+      const person = Alexa.getSlotValue(h.requestEnvelope, 'person');
+      const out = await askBrain({ elderId, channel: 'alexa', locale: 'es-MX', utterance: `¿${day && /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : 'hoy'} viene ${person ?? 'la cuidadora'}?`, intentHint: 'ASK_CAREGIVER' });
       return h.responseBuilder.speak(out.replyText).reprompt('¿Algo más?').getResponse();
     }
     const who = Alexa.getSlotValue(h.requestEnvelope, 'who');
@@ -421,7 +429,7 @@ const Help: Alexa.RequestHandler = {
   canHandle: (h) => Alexa.getRequestType(h.requestEnvelope) === 'IntentRequest' && Alexa.getIntentName(h.requestEnvelope) === 'AMAZON.HelpIntent',
   handle: (h) =>
     h.responseBuilder
-      .speak('Puede decir: ya tomé mi pastilla, ya comí, quiero oír a mi familia, qué hay de nuevo, qué libro me recomendaron, o necesito ayuda.')
+      .speak('Puede decir: ya tomé mi pastilla, ya comí, quiero oír a mi familia, qué hay de nuevo, mañana viene la cuidadora, qué libro me recomendaron, o necesito ayuda.')
       .reprompt('¿En qué le ayudo?')
       .getResponse(),
 };

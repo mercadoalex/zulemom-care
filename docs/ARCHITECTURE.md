@@ -200,7 +200,7 @@ input:  { elderId, utterance, channel: 'web' | 'alexa', locale: 'es-MX', intentH
 output: { replyText, actions[], intent }
 ```
 
-Intenciones: `CONFIRM_DOSE`, `REFUSE_DOSE`, `LOG_MEAL`, `LOG_WATER`, `REPORT_SYMPTOM`, `ASK_STATUS`, `CALL_FAMILY`, `PLAY_FAMILY_VOICE`, `ASK_BOOK_SUGGESTION`, `RATE_BOOK`, `RESUME_BOOK`, `BORED_SUGGEST`, `ASK_TV_SCHEDULE`, `ASK_NEWS`, `NEWS_TODAY`, `ANSWER_CALL`, `DECLINE_CALL`, `HANG_UP`, `SMALL_TALK`. Las tres últimas de llamada solo se activan con `context` = `incoming_call` o `in_call`.
+Intenciones: `CONFIRM_DOSE`, `REFUSE_DOSE`, `LOG_MEAL`, `LOG_WATER`, `REPORT_SYMPTOM`, `ASK_STATUS`, `CALL_FAMILY`, `PLAY_FAMILY_VOICE`, `ASK_BOOK_SUGGESTION`, `RATE_BOOK`, `RESUME_BOOK`, `BORED_SUGGEST`, `ASK_TV_SCHEDULE`, `ASK_NEWS`, `NEWS_TODAY`, `ASK_CAREGIVER`, `ANSWER_CALL`, `DECLINE_CALL`, `HANG_UP`, `SMALL_TALK`. Las tres últimas de llamada solo se activan con `context` = `incoming_call` o `in_call`.
 
 Las acciones `PLAY_AUDIO` llevan `url` (HTTPS), `token` (`fv:<id>` o `bk:<id>:<capítulo>:<offset>`) y `offsetMs`. La web las reproduce con `<audio>`; Alexa las convierte en `AudioPlayer.Play`. Detalle en [ENTERTAINMENT.md](ENTERTAINMENT.md).
 
@@ -285,6 +285,7 @@ Pestaña **Aseo** en `/hoy` (`src/components/Hygiene.tsx`), con la lógica en `a
 
 Para cuando la cuidadora de planta descansa o falta (`amplify/functions/shared/coverage.ts`):
 - **Familia › Cuidadora y respaldo** (`src/components/Coverage.tsx`): los próximos 14 días. Se marca quién descansa y quién cubre cada día (`CareCoverage`). Un día con descanso y sin cobertura sale en rojo.
+- **Ella pregunta** "¿mañana viene Rosa?", "¿quién me cuida el sábado?" o "¿hasta cuándo viene la cuidadora?" (tableta o Alexa, `ASK_CAREGIVER`, `caregiverReply`): se le contesta de tú con este calendario. Si un día no tiene quien la cubra, no se le asusta: "Tu familia está viendo quién te acompaña y te va a avisar".
 - **Por definir:** si ya se sabe que la cuidadora no va pero todavía no se confirma quién la cubre (puede tardar horas), se elige "Por definir (estamos buscando)" (`CareCoverage` `PENDIENTE`). El día sale en naranja punteado, no en verde: sigue sin cuidadora y el aviso se manda igual ("Sigue por definir quién la cubre"). Al elegir quién cubre, el "por definir" se borra solo.
 - **Aviso:** desde las 8:00, `check-doses` avisa a la familia si hoy o mañana no hay quien la cuide (DECISION, uno por fecha). También aparece en "Ahora toca".
 - **Pedir reemplazo:** un mensaje ya escrito, que la familia revisa, para las agencias o suplentes de confianza (`BackupContact`, en Configuración › Respaldo, con teléfono, correo y sitio web), por WhatsApp (`wa.me`), llamada o correo. La app no recomienda agencias ni envía mensajes por su cuenta. El mensaje no lleva padecimientos: la familia agrega lo que quiera.

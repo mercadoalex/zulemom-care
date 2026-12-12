@@ -32,6 +32,10 @@ const PLAY_VOICE = /(quiero|quisiera|me gustaria) (oir|escuchar) (a |un |el |los
 const BORED = /(estoy|ando|me siento|me tiene) (muy |tan )?aburrid[ao]|\bme aburro\b|que hago|no hay nada que hacer|nada que hacer|quiero ver (la )?(tele|television)|quiero ver algo|pon(me)? la tele|que (puedo )?(veo|hago)|tengo ganas de hacer algo/;
 /** "¿Qué hay de nuevo?", "¿qué noticias hay?": noticias de la familia (no el noticiero de la tele). */
 const NEWS = /que (hay|hubo|ha habido|paso|ha pasado) de nuevo|hay (algo|alguna novedad|novedades|noticias)( de)? nuevo|(que|alguna|hay) (noticia|noticias|novedad|novedades)\b|cuentame (las )?(noticias|novedades)|(repite|repiteme|otra vez|dime otra vez) (la |las )?(noticia|noticias)/;
+/** "¿Mañana viene Rosa?", "¿quién me cuida el sábado?", "¿hasta cuándo viene la cuidadora?", "¿cuándo descansa Rosa?". */
+const DAY_WORD = /\b(hoy|manana|pasado manana|lunes|martes|miercoles|jueves|viernes|sabado|domingo)\b/;
+const CAREGIVER = /(la |mi )?cuidadora|quien (me )?(viene|cuida|va a cuidar|va a venir|acompana|me acompana)|quien viene|hasta cuando viene|cuando (descansa|regresa|vuelve|le toca descansar)/;
+const COMES = /\b(viene|vendra|va a venir|llega|me cuida|descansa)\b/;
 const TV_WORDS = /tele|television|noticiero|canal/;
 const ASK_TV = /(que|cual) (hay|dan|pasan|ponen|programa)[a-z ]*(tele|television|hoy)|que hay hoy en la tele|a que hora (es|son|empieza|empiezan|sale|salen|me toca|dan|pasan) (mi |el |la |las |los )?(novela|noticias|noticiero|programa|pelicula|musica|tele)|programa de hoy|que me toca ver|mi programa de hoy/;
 export const SYMPTOM = /(me duele|dolor|mareo|mareada|nausea|vomit|fiebre|tos |me siento mal|me siento rara|me siento muy|no puedo respirar|me falta el aire|me cai|sangre|desmay)/;
@@ -53,6 +57,7 @@ export function classify(utterance: string): Intent {
   if (CHANGE.test(t) && !/de (lado|postura|posicion)/.test(t)) return 'NEED_CHANGE';
   if (REFUSE.test(t)) return 'REFUSE_DOSE';
   if (NEWS.test(t) && !TV_WORDS.test(t)) return 'ASK_NEWS';
+  if (!TV_WORDS.test(t) && !/doctor|medico|enfermera/.test(t) && (CAREGIVER.test(t) && (COMES.test(t) || /hasta cuando|cuando/.test(t)) || (DAY_WORD.test(t) && COMES.test(t)))) return 'ASK_CAREGIVER';
   if (BORED.test(t)) return 'BORED_SUGGEST';
   if (ASK_TV.test(t)) return 'ASK_TV_SCHEDULE';
   if (DISLIKE.test(t)) return 'RATE_BOOK';
