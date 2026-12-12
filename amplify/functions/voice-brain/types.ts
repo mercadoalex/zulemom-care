@@ -17,6 +17,8 @@ export type Intent =
   | 'RESUME_BOOK'
   | 'BORED_SUGGEST'
   | 'ASK_TV_SCHEDULE'
+  | 'ASK_NEWS'
+  | 'NEWS_TODAY'
   | 'ANSWER_CALL'
   | 'DECLINE_CALL'
   | 'HANG_UP'
@@ -40,6 +42,8 @@ export const INTENTS: readonly Intent[] = [
   'RESUME_BOOK',
   'BORED_SUGGEST',
   'ASK_TV_SCHEDULE',
+  'ASK_NEWS',
+  'NEWS_TODAY',
   'ANSWER_CALL',
   'DECLINE_CALL',
   'HANG_UP',
@@ -71,7 +75,7 @@ export type VoiceBrainInput = {
 };
 
 export type VoiceAction = {
-  type: 'DOSE_RECORDED' | 'CARELOG_CREATED' | 'BEDCARE_CREATED' | 'ALERT_CREATED' | 'PLAY_AUDIO' | 'BOOK_RATED' | 'CALL_ANSWER' | 'CALL_DECLINE' | 'CALL_HANGUP' | 'DOSE_SNOOZED' | 'DOSE_REASK' | 'DOSE_CLOSED';
+  type: 'DOSE_RECORDED' | 'CARELOG_CREATED' | 'BEDCARE_CREATED' | 'ALERT_CREATED' | 'PLAY_AUDIO' | 'BOOK_RATED' | 'CALL_ANSWER' | 'CALL_DECLINE' | 'CALL_HANGUP' | 'DOSE_SNOOZED' | 'DOSE_REASK' | 'DOSE_CLOSED' | 'NEWS_TOLD';
   id?: string;
   detail?: string;
   /** PLAY_AUDIO: URL HTTPS del MP3. */

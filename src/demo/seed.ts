@@ -4,6 +4,7 @@
  */
 import { runCheckDoses } from '../../amplify/functions/check-doses/logic';
 import { hhmmMx, mxLocalToUtc, mxNow } from '../../amplify/functions/shared/time';
+import { birthdayText } from '../../amplify/functions/shared/news';
 import type { Schema } from '../../amplify/data/resource';
 import type { DataClient } from '../lib/client';
 import { LIBRIVOX_DEMO } from './librivox';
@@ -191,6 +192,14 @@ export async function seedDemo(store: Store, client: DataClient, now = new Date(
   put('CareCoverage', { ...e, date: ymdIn(5), kind: 'DESCANSO', who: 'Rosa', memberId: rosaId });
   put('BackupContact', { ...base, name: 'Agencia Cuidados del Valle (ejemplo)', kind: 'AGENCIA', phoneE164: '+525555550101', email: 'contacto@ejemplo.mx', notes: 'Avisar con 24 horas. Cobran por día.', active: true });
   put('BackupContact', { ...base, name: 'Doña Mary (ejemplo)', kind: 'PERSONA', phoneE164: '+525555550202', notes: 'Ya conoce a Zulemom. Solo fines de semana.', active: true });
+
+  // Noticias para Zulemom: una de hoy (la escribió Gaby), un cumpleaños en 3 días y una que escribió Rosa para mañana.
+  put('FamilyNews', { ...e, kind: 'NOTICIA', text: 'Hoy es el examen profesional de Fernanda. Le mandamos mucha suerte.', startDate: ymd, createdByName: DEMO_USERS.GABY.displayName });
+  {
+    const d = ymdIn(3);
+    put('FamilyNews', { ...e, kind: 'CUMPLEANOS', text: birthdayText({ name: 'Alejandro', relationship: 'hijo', date: d }), startDate: `1973-${d.slice(5)}`, createdByName: DEMO_USERS.GABY.displayName });
+  }
+  put('FamilyNews', { ...e, kind: 'NOTICIA', text: 'Mañana viene el doctor a las 10 de la mañana.', startDate: ymdIn(1), createdByName: DEMO_USERS.ROSA.displayName });
 
   // Aseo de días anteriores: baño cada 2 días (el último, ayer), cabello hace 4 días y uñas hace 9 (las corta Gaby).
   for (const d of [1, 3, 5, 7, 9, 11, 13]) { const t = at(d, '11:00'); put('BedCareEvent', { ...e, kind: 'ASEO', areas: ['BANO', 'ROPA'], doneAt: t, recordedBy: rosaId, recordedAt: t }); }

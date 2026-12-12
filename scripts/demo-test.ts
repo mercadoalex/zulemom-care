@@ -51,6 +51,10 @@ const say = async (utterance: string) => {
   if (r.errors?.length) throw new Error(r.errors[0].message);
   return r.data!;
 };
+{
+  const news = await say('¿qué hay de nuevo?');
+  check('Seed + voiceBrain: "¿qué hay de nuevo?" tells today\'s family news (written by Gaby)', news.intent === 'ASK_NEWS' && /examen profesional de Fernanda/.test(news.replyText) && store.rows('FamilyNews').length === 3, news.replyText);
+}
 const ask = await findDoseToAsk(client, elder as never, now);
 check('Demo: /zulemom asks right away about the dose due now, with purpose and displayName', !!ask && ask.question === 'Zulemom, ¿ya se tomó su pastilla del azúcar (Metformina)?', ask?.question);
 const later = await client.mutations.voiceBrain({ elderId: elder.id, utterance: 'todavía no', channel: 'web', locale: 'es-MX', doseIds: ask!.doseIds, unclearCount: 0 });

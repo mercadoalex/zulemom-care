@@ -8,6 +8,7 @@ import { phoneEnabled } from '../lib/phone';
 import { alexaPhrase, appliesOn, mxNow, startingText, type RoutineLike } from '../../amplify/functions/shared/tv';
 import { hhmm } from '../lib/time';
 import { findDoseToAsk } from '../../amplify/functions/shared/dose-ask';
+import { newsOn } from '../../amplify/functions/shared/news';
 import { createRecognition, playUrl, speakText, stopAudio } from '../lib/voice';
 import { elderName, membersOf } from '../lib/types';
 import { useElder } from '../lib/useElder';
@@ -18,6 +19,10 @@ const SOS_SECONDS = 5;
 const IDLE_MS = __DEMO__ ? 20_000 : 2 * 60_000;
 /** Las URLs de las fotos vencen en 1 h: se piden de nuevo cada 30 min. */
 const PHOTOS_REFRESH_MS = 30 * 60_000;
+/** Las noticias del día se vuelven a leer cada 15 min (alguien pudo agregar una). */
+const NEWS_REFRESH_MS = 15 * 60_000;
+/** Tras un toque, no se vuelve a preguntar por noticias nuevas antes de este tiempo (voice-brain no repite las ya dichas). */
+const NEWS_CHECK_MS = 5 * 60_000;
 type DoseAsk = { doseIds: string[]; question: string; unclear: number };
 type Phase = 'idle' | 'listening' | 'thinking' | 'playing';
 type Suggestion = { id: string; title: string; suggestedByName: string; suggestedForTime?: string | null };
@@ -48,6 +53,11 @@ export default function Zulemom() {
   const [saver, setSaver] = useState(false);
   const [callActive, setCallActive] = useState(false);
   const lastTouch = useRef(0);
+  // Noticias de la familia: hay que decirlas en su primera interacción desde las 11:30 (voice-brain lo decide).
+  const [todayNews, setTodayNews] = useState(0);
+  const newsDue = useRef(false);
+  const lastNewsCheck = useRef(0);
+  const tellNews = useRef<() => Promise<void>>(async () => {});
   // Lo que nunca debe quedar tapado: pregunta de pastilla, cuenta regresiva de URGENCIA, llamada, voz o audio.
   const important = ask !== null || sos !== null || callActive || phase !== 'idle';
   const importantRef = useRef(important);
@@ -80,19 +90,32 @@ export default function Zulemom() {
     const touch = () => {
       lastTouch.current = Date.now();
     };
+    // Un toque o una tecla de ella: está despierta. También habilita el audio (el navegador lo exige).
+    const interact = () => {
+      touch();
+      unlocked.current = true;
+      if (Date.now() - lastNewsCheck.current >= NEWS_CHECK_MS) newsDue.current = true;
+    };
     touch();
     const opts = { capture: true, passive: true } as const;
-    window.addEventListener('pointerdown', touch, opts);
-    window.addEventListener('keydown', touch, opts);
+    window.addEventListener('pointerdown', interact, opts);
+    window.addEventListener('keydown', interact, opts);
     const t = setInterval(() => {
       if (importantRef.current) {
         touch();
         setSaver(false);
-      } else if (Date.now() - lastTouch.current >= IDLE_MS) setSaver(true);
+      } else {
+        // Noticias pendientes: solo cuando no hay nada importante (la medicina, una llamada o una voz van primero).
+        if (newsDue.current) {
+          newsDue.current = false;
+          lastNewsCheck.current = Date.now();
+          void tellNews.current();
+        } else if (Date.now() - lastTouch.current >= IDLE_MS) setSaver(true);
+      }
     }, 5_000);
     return () => {
-      window.removeEventListener('pointerdown', touch, opts);
-      window.removeEventListener('keydown', touch, opts);
+      window.removeEventListener('pointerdown', interact, opts);
+      window.removeEventListener('keydown', interact, opts);
       clearInterval(t);
     };
   }, []);
@@ -129,6 +152,30 @@ export default function Zulemom() {
     },
     [client, elderId, say],
   );
+
+  // Noticias del día (para el botón "Noticias de hoy").
+  useEffect(() => {
+    if (!elderId) return;
+    const load = () =>
+      client.models.FamilyNews.listFamilyNewsByElderId({ elderId }).then(({ data }) => setTodayNews(newsOn(data, mxNow().ymd).length));
+    void load();
+    const t = setInterval(() => void load(), NEWS_REFRESH_MS);
+    return () => clearInterval(t);
+  }, [client, elderId]);
+
+  // Las noticias que no se le han dicho hoy, desde las 11:30. Si no hay, voice-brain contesta vacío y no se dice nada.
+  useEffect(() => {
+    tellNews.current = async () => {
+      if (!elderId) return;
+      try {
+        const { data } = await client.mutations.voiceBrain({ elderId, utterance: 'noticias de hoy', channel: 'web', locale: 'es-MX', intentHint: 'NEWS_TODAY' });
+        if (data?.replyText && !importantRef.current) await say(data.replyText);
+      } catch {
+        // Sin red: se intenta en la siguiente interacción.
+        lastNewsCheck.current = 0;
+      }
+    };
+  }, [client, elderId, say]);
 
   const unlock = () => {
     unlocked.current = true;
@@ -324,7 +371,8 @@ export default function Zulemom() {
     <main className="zulemom" aria-live="polite">
       {/* Misma posición que "Salir" en el resto de la app: arriba a la derecha. */}
       <Link className="z-exit" to="/hoy">Salir</Link>
-      <p className="z-message">{message}</p>
+      {/* Un mensaje largo (varias noticias) baja un poco de tamaño para que "Hablar" no quede fuera de la pantalla. */}
+      <p className={message.length > 110 ? 'z-message z-message-long' : 'z-message'}>{message}</p>
 
       {ask && (
         <div className="z-buttons z-dose" role="group" aria-label="Su pastilla">
@@ -342,6 +390,12 @@ export default function Zulemom() {
         {photos.length > 0 && (
           <button type="button" className="z-wide z-photos" onClick={() => setSaver(true)} disabled={busy}>
             Ver fotos de mi familia
+          </button>
+        )}
+        {/* La medicina va primero: mientras se pregunta por una toma, no se ofrecen las noticias. */}
+        {todayNews > 0 && !ask && (
+          <button type="button" className="z-wide z-news" onClick={() => { unlock(); void send('¿qué hay de nuevo?'); }} disabled={busy}>
+            {todayNews === 1 ? 'Noticia de hoy' : 'Noticias de hoy'}
           </button>
         )}
         <button type="button" className="z-wide z-change" onClick={() => { unlock(); void send('necesito que me cambien'); }} disabled={busy}>

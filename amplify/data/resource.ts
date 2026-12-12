@@ -565,6 +565,31 @@ const schema = a
         allow.ownersDefinedIn('caregiverMembers').to(['read']),
       ]),
 
+    /**
+     * Noticias para Zulemom: "Hoy es el cumpleaños de tu hijo Alejandro", "Hoy es el examen profesional de Fernanda".
+     * La familia y la cuidadora las escriben; solo la familia las borra. La tableta y Alexa se las dicen una vez al día, en
+     * su primera interacción desde las 11:30 (CDMX), y se las repiten si pregunta. `text` se dice tal cual. Un
+     * CUMPLEANOS se repite cada año en el mes y día de `startDate`; una NOTICIA vale de `startDate` a `endDate`.
+     * `toldOn` (YYYY-MM-DD) lo escribe voice-brain al decirla, para no repetirla ese día sin que ella pregunte.
+     */
+    FamilyNews: a
+      .model({
+        careCircleId: a.id().required(),
+        elderId: a.id().required(),
+        kind: a.enum(['CUMPLEANOS', 'NOTICIA']),
+        text: a.string().required(),
+        startDate: a.date().required(), // YYYY-MM-DD (America/Mexico_City)
+        endDate: a.date(), // NOTICIA: último día; si falta, solo startDate
+        createdByName: a.string(),
+        toldOn: a.date(),
+        ...membersCreate,
+      })
+      .secondaryIndexes((i) => [i('elderId')])
+      .authorization((allow) => [
+        allow.ownersDefinedIn('familyMembers'),
+        allow.ownersDefinedIn('caregiverMembers').to(['create', 'read']),
+      ]),
+
     /** Contacto que puede llamar a Zulemom. phoneE164 en formato "+525512345678". */
     PhoneContact: a
       .model({
@@ -714,6 +739,7 @@ const schema = a
         context: a.string(), // "incoming_call" | "in_call" (opcional)
         doseIds: a.id().array(), // respuesta a "¿ya se tomó su pastilla?": las dosis por las que se preguntó
         unclearCount: a.integer(), // veces seguidas que no se entendió la respuesta
+        intentHint: a.string(), // desde la web solo "NEWS_TODAY" (noticias en su primera interacción); otras se ignoran
       })
       .returns(a.ref('VoiceBrainResult'))
       .handler(a.handler.function(voiceBrain))

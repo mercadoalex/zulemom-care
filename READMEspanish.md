@@ -38,6 +38,9 @@ de Amplify del AWS Agent Toolkit ([prueba](docs/AGENT_TOOLKIT_PROOF.md)).
 - **Fotos de la familia como salvapantallas:** cuando nadie usa la tableta, las fotos de la familia llenan la pantalla
   con la hora, el día y el pie en letra grande ("Sofi, tu nieta"). Un toque las quita. Nunca tapan una pregunta de
   pastilla, una llamada ni el botón de urgencia.
+- **Noticias de la familia:** cumpleaños y noticias que escriben la familia o la cuidadora ("Hoy es el examen profesional
+  de Fernanda"). La tableta y Alexa se las dicen una vez, en su primera interacción desde las 11:30, y se las repiten
+  cuando pregunta "¿qué hay de nuevo?".
 - Mensajes de voz de sus nietas, audiolibros y rutinas de tele con Alexa.
 
 **Para la cuidadora** (celular)
@@ -97,7 +100,7 @@ de "Zulemom" y tienen los avisos apagados: oprimir URGENCIA no le manda SMS a na
 |---|---|---|
 | Hosting | Amplify Hosting | Compila y publica `main` en cada fusión |
 | Inicio de sesión | Amazon Cognito | Correo, grupos `FAMILY` / `CAREGIVER`, invitaciones; correos con la marca enviados por SES |
-| Datos | AWS AppSync + DynamoDB | 21 modelos con listas de miembros por registro y reglas por campo |
+| Datos | AWS AppSync + DynamoDB | 22 modelos con listas de miembros por registro y reglas por campo |
 | Archivos | Amazon S3 | Fotos y voces de la familia, recetas; una carpeta por identidad |
 | Lógica | AWS Lambda (14 funciones) | Revisión de tomas, cerebro de voz, invitaciones, reporte diario, alertas, URLs de archivos, bajas |
 | IA | Amazon Bedrock (Nova Lite) | Resumen diario y lectura de recetas |

@@ -38,6 +38,8 @@ Amplify skill from the AWS Agent Toolkit ([proof](docs/AGENT_TOOLKIT_PROOF.md)).
 - **Family photos as a screensaver:** when nobody is using the tablet, family photos fill the screen with the time,
   the day and a large caption ("Sofi, your granddaughter"). One tap dismisses them. They never cover a pill question,
   a call or the urgency button.
+- **Family news:** birthdays and news the family or the caregiver write ("Today is Fernanda's thesis defense"). The tablet
+  and Alexa tell her once, at her first interaction after 11:30, and repeat them when she asks "what's new?".
 - Voice messages from her grandchildren, audiobooks and TV routines through Alexa.
 
 **For the caregiver** (phone)
@@ -95,7 +97,7 @@ sample data for "Zulemom", and their notifications are off, so pressing URGENCY 
 |---|---|---|
 | Hosting | Amplify Hosting | Build and deploy from `main` on every merge |
 | Sign-in | Amazon Cognito | Email sign-in, `FAMILY` / `CAREGIVER` groups, invitations; branded emails sent through SES |
-| Data | AWS AppSync + DynamoDB | 21 models with per-record member lists and field-level rules |
+| Data | AWS AppSync + DynamoDB | 22 models with per-record member lists and field-level rules |
 | Files | Amazon S3 | Family photos and voices, prescriptions; one folder per identity |
 | Logic | AWS Lambda (14 functions) | Dose checks, voice brain, invitations, daily report, alerts, media URLs, removal |
 | AI | Amazon Bedrock (Nova Lite) | Daily summary and prescription reading |
