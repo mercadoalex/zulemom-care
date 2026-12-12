@@ -6,7 +6,7 @@ import type { Role } from './roles';
  * Cognito groups, see useRole). Demo mode: filled by the role picker.
  */
 export type Session = {
-  /** Shown in the header and saved as `recordedBy`. */
+  /** Shown in the header and saved as `recordedBy`. Real mode: the person's name in the care team (CareMember.displayName), else the email's first part. */
   displayName?: string;
   /** Cognito sub; links the user to their CareMember (CareMember.cognitoSub). */
   sub?: string;
@@ -20,4 +20,7 @@ export type Session = {
 };
 
 export const SessionContext = createContext<Session>({});
+
+/** Se dispara al cambiar el nombre de alguien en el equipo, para que el encabezado y "Mi cuenta" lo lean otra vez. */
+export const MEMBER_NAME_CHANGED = 'zc:member-name-changed';
 export const useSession = () => useContext(SessionContext);
