@@ -14,6 +14,7 @@ import { getAmplifyDataClientConfig } from '@aws-amplify/backend/function/runtim
 import { env } from '$amplify/env/invite-member';
 import type { Schema } from '../../data/resource';
 import { deactivateCareMember, inviteCareMember, makeTempPassword, type CognitoPort, type InviteArgs } from './logic';
+import { fieldNameOf } from '../shared/appsync';
 
 const { resourceConfig, libraryOptions } = await getAmplifyDataClientConfig(env);
 Amplify.configure(resourceConfig, libraryOptions);
@@ -59,7 +60,7 @@ const cognito: CognitoPort = {
 };
 
 export const handler = (event: AppSyncResolverEvent<InviteArgs>) =>
-  event.info.fieldName === 'deactivateCareMember' ? deactivateCareMember(client, event) : inviteCareMember(client, {
+  fieldNameOf(event) === 'deactivateCareMember' ? deactivateCareMember(client, event) : inviteCareMember(client, {
     cognito,
     tempPassword: () => makeTempPassword(randomInt),
     appUrl: process.env.APP_URL || undefined,

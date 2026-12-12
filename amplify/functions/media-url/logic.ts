@@ -3,6 +3,7 @@ import type { DataClient } from '../shared/notify-log';
 import { must } from '../shared/data';
 import { assertMember, isCaller, isListed } from '../shared/auth';
 import { circleAdmin } from '../shared/membership';
+import { fieldNameOf } from '../shared/appsync';
 
 export type MediaDeps = {
   /** URL para ver o escuchar una clave de S3 (en la Lambda, prefirmada por 1 h). */
@@ -34,7 +35,7 @@ const isPhotoKey = (key: string) => key.startsWith(PHOTO_PREFIX) && !key.include
  *  - removeFamilyPhoto(photoId): borra el registro y el archivo. Quien la subió o el administrador del círculo.
  */
 export async function mediaUrl(client: DataClient, deps: MediaDeps, event: AppSyncResolverEvent<Record<string, string>>): Promise<unknown> {
-  const field = event.info.fieldName;
+  const field = fieldNameOf(event);
   const a = event.arguments;
 
   if (field === 'voiceUrl') {
