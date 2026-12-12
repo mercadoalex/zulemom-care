@@ -135,6 +135,32 @@ backend.removeElder.addEnvironment('STORAGE_BUCKET_NAME', backend.storage.resour
 backend.storage.resources.bucket.grantRead(backend.mediaUrl.resources.lambda, 'family-photos/*');
 backend.storage.resources.bucket.grantDelete(backend.mediaUrl.resources.lambda, 'family-photos/*');
 
+// Archivos propios para quien está en un grupo. Cognito le da a un usuario de FAMILY o CAREGIVER el rol de su grupo,
+// no el rol "authenticated", y las reglas allow.entity('identity') de storage/resource.ts solo van en ese último
+// (https://docs.amplify.aws/react/build-a-backend/storage/authorization/). Aquí se repiten en los roles de grupo, con
+// la misma carpeta por identidad: cada quien solo lee, escribe y borra en {prefijo}/{su identity id}/.
+{
+  const bucket = backend.storage.resources.bucket;
+  const ownPrefixes = ['prescriptions', 'family-voices', 'family-photos'];
+  const me = '${cognito-identity.amazonaws.com:sub}';
+  for (const group of ['FAMILY', 'CAREGIVER'] as const) {
+    const role = backend.auth.resources.groups[group].role;
+    role.addToPrincipalPolicy(
+      new PolicyStatement({
+        actions: ['s3:GetObject', 's3:PutObject', 's3:DeleteObject'],
+        resources: ownPrefixes.map((p) => `${bucket.bucketArn}/${p}/${me}/*`),
+      }),
+    );
+    role.addToPrincipalPolicy(
+      new PolicyStatement({
+        actions: ['s3:ListBucket'],
+        resources: [bucket.bucketArn],
+        conditions: { StringLike: { 's3:prefix': ownPrefixes.flatMap((p) => [`${p}/${me}/*`, `${p}/${me}/`]) } },
+      }),
+    );
+  }
+}
+
 // phoneAuthorizer: lee el token del puente telefónico de SSM (SecureString).
 backend.phoneAuthorizer.resources.lambda.addToRolePolicy(
   new PolicyStatement({
