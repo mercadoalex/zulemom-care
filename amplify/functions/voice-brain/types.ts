@@ -18,6 +18,7 @@ export type Intent =
   | 'BORED_SUGGEST'
   | 'ASK_TV_SCHEDULE'
   | 'ASK_NEWS'
+  | 'ASK_CAREGIVER'
   | 'NEWS_TODAY'
   | 'ANSWER_CALL'
   | 'DECLINE_CALL'
@@ -43,6 +44,7 @@ export const INTENTS: readonly Intent[] = [
   'BORED_SUGGEST',
   'ASK_TV_SCHEDULE',
   'ASK_NEWS',
+  'ASK_CAREGIVER',
   'NEWS_TODAY',
   'ANSWER_CALL',
   'DECLINE_CALL',

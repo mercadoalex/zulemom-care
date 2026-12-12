@@ -2,11 +2,13 @@
  * Pruebas del plan de respaldo (shared/coverage.ts): días sin cuidadora, aviso a la familia (con check-doses real y
  * sin repetir), mensaje para pedir reemplazo y enlaces. Se llama desde logic-test.ts.
  */
-import { coverageAlerts, dayCoverage, dayName, gaps, nextDays, replacementMessage, telUrl, websiteUrl, whatsappUrl } from '../amplify/functions/shared/coverage';
+import { askedDay, caregiverReply, coverageAlerts, dayCoverage, dayName, gaps, nextDays, replacementMessage, telUrl, websiteUrl, whatsappUrl } from '../amplify/functions/shared/coverage';
 import { runCheckDoses } from '../amplify/functions/check-doses/logic';
 import { alertKind, smsPhrase } from '../amplify/functions/shared/sms-alert';
 import { mxLocalToUtc } from '../amplify/functions/shared/time';
 import { createFakeClient } from './fake-data-client';
+import { classify } from '../amplify/functions/voice-brain/classify';
+import { respond } from '../amplify/functions/voice-brain/logic';
 
 type Check = (name: string, ok: boolean, detail?: string) => void;
 
@@ -49,4 +51,36 @@ export async function coverageTests(check: Check) {
   const msg = replacementMessage({ from: 'Alejandro', elder: 'mi mamá Zulemom', age: 86, dates: ['2026-12-12', '2026-12-13'] });
   check('mensaje: quién escribe, para quién, qué días; sin padecimientos (la familia agrega lo que quiera)', msg === 'Hola, soy Alejandro. Buscamos una cuidadora para mi mamá Zulemom, de 86 años, para el sábado 12 de diciembre y domingo 13 de diciembre. ¿Nos pueden apoyar? Les podemos mandar una ficha con sus medicinas y cuidados. Gracias.', msg);
   check('enlaces: WhatsApp sin "+" y con el texto; teléfono', whatsappUrl('+52 55 1234-5678', 'Hola, ¿pueden?') === 'https://wa.me/525512345678?text=Hola%2C%20%C2%BFpueden%3F' && telUrl('+52 55 1234 5678') === 'tel:+525512345678');
+
+  // "¿Mañana viene Rosa?" / "¿Hasta cuándo viene la cuidadora?" (hoy es viernes 11 de diciembre).
+  {
+    const ent = [
+      { date: '2026-12-12', kind: 'DESCANSO', who: 'Rosa' },
+      { date: '2026-12-12', kind: 'CUBRE', who: 'Gaby' },
+      { date: '2026-12-16', kind: 'DESCANSO', who: 'Rosa' },
+      { date: '2026-12-17', kind: 'DESCANSO', who: 'Rosa' },
+    ];
+    const ask = (u: string, e: typeof ent = ent) => caregiverReply({ utterance: u, caregivers: ['Rosa'], entries: e, now });
+    check('día preguntado: hoy, mañana, pasado mañana, el martes, fecha de Alexa', askedDay('¿mañana viene?', '2026-12-11') === '2026-12-12' && askedDay('pasado mañana', '2026-12-11') === '2026-12-13' && askedDay('el martes', '2026-12-11') === '2026-12-15' && askedDay('el viernes', '2026-12-11') === '2026-12-11' && askedDay('2026-12-20 viene', '2026-12-11') === '2026-12-20' && askedDay('viene Rosa', '2026-12-11') === null);
+    check('¿mañana viene Rosa? (descansa y la cubre Gaby)', ask('¿Mañana viene Rosa?') === 'Mañana Rosa descansa. Te acompaña Gaby.', ask('¿Mañana viene Rosa?'));
+    check('¿hoy viene la cuidadora? (día normal)', ask('¿hoy viene la cuidadora?') === 'Sí, hoy viene Rosa.', ask('¿hoy viene la cuidadora?'));
+    check('sin cubrir: no la asusta', ask('¿el miércoles viene Rosa?') === 'El miércoles Rosa descansa. Tu familia está viendo quién te acompaña y te va a avisar.', ask('¿el miércoles viene Rosa?'));
+    check('¿hasta cuándo viene? (descansa mañana)', ask('¿hasta cuándo viene la cuidadora?') === 'Rosa viene hasta hoy. Mañana Rosa descansa. Te acompaña Gaby. Regresa el domingo.', ask('¿hasta cuándo viene la cuidadora?'));
+    const later = ent.slice(2);
+    check('¿hasta cuándo viene? (descansa dos días seguidos)', ask('hasta cuándo viene Rosa', later) === 'Rosa viene hasta el martes. Rosa descansa de miércoles a jueves. Regresa el viernes 18.', ask('hasta cuándo viene Rosa', later));
+    check('sin descansos anotados', ask('¿cuándo descansa Rosa?', []) === 'Rosa viene todos los días. No tiene descansos anotados en las próximas dos semanas.');
+    check('sin cuidadora en el equipo', caregiverReply({ utterance: '¿mañana viene?', caregivers: [], entries: [], now }) === 'Todavía no tengo anotada a tu cuidadora. Pregúntale a tu familia.');
+    check('clasifica: "¿mañana viene Rosa?", "¿hasta cuándo viene la cuidadora?", "¿quién me cuida el sábado?"', ['¿Mañana viene Rosa?', '¿hasta cuándo viene la cuidadora?', '¿quién me cuida el sábado?', 'cuándo descansa mi cuidadora'].every((u) => classify(u) === 'ASK_CAREGIVER'));
+    check('clasifica: no confunde con otras cosas', classify('¿a qué hora viene el doctor?') !== 'ASK_CAREGIVER' && classify('necesito ayuda') === 'CALL_FAMILY' && classify('¿qué hay hoy en la tele?') === 'ASK_TV_SCHEDULE' && classify('ya me tomé mi pastilla') !== 'ASK_CAREGIVER');
+
+    const db = createFakeClient();
+    const m = { familyMembers: ['f::f'], caregiverMembers: ['c::c'] };
+    const circle = db.seed('CareCircle', { name: 'Casa', ...m });
+    const elder = db.seed('Elder', { careCircleId: circle.id, name: 'Zulemom', ...m });
+    db.seed('CareMember', { careCircleId: circle.id, ...m, displayName: 'Rosa', role: 'CAREGIVER', active: true });
+    for (const x of ent) db.seed('CareCoverage', { careCircleId: circle.id, elderId: elder.id, ...m, ...x });
+    const out = await respond(db.client, { elderId: elder.id, utterance: '¿Mañana viene Rosa?', channel: 'web', locale: 'es-MX' }, { signAudioUrl: async (k) => k, now: () => now });
+    check('voiceBrain: contesta con el calendario', out.intent === 'ASK_CAREGIVER' && out.replyText === 'Mañana Rosa descansa. Te acompaña Gaby.' && out.actions.length === 0, out.replyText);
+  }
+
 }

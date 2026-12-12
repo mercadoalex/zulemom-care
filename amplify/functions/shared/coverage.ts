@@ -125,3 +125,73 @@ export function websiteUrl(raw: string): string | null {
   }
 }
 export const mailUrl = (email: string, subject: string, body: string) => `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+
+// ---- "¿Mañana viene Rosa?" / "¿Hasta cuándo viene la cuidadora?" (voz: tableta y Alexa) ----------------------
+
+const WEEKDAYS_N = ['domingo', 'lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado'];
+const strip = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
+/** El día por el que pregunta: hoy, mañana, pasado mañana, un día de la semana (el próximo) o una fecha ISO (Alexa). */
+export function askedDay(utterance: string, today: string): string | null {
+  const t = strip(utterance);
+  const iso = t.match(/\b(\d{4}-\d{2}-\d{2})\b/);
+  if (iso) return iso[1];
+  if (/pasado manana/.test(t)) return addDays(today, 2);
+  if (/\bmanana\b/.test(t)) return addDays(today, 1);
+  if (/\bhoy\b/.test(t)) return today;
+  const wd = WEEKDAYS_N.findIndex((d) => new RegExp(`\\b${d}\\b`).test(t));
+  if (wd >= 0) {
+    const now = new Date(`${today}T12:00:00Z`).getUTCDay();
+    return addDays(today, (wd - now + 7) % 7);
+  }
+  return null;
+}
+
+/** "hoy", "mañana", "el jueves" (esta semana) o "el jueves 24". */
+function whenText(ymd: string, today: string): string {
+  if (ymd === today) return 'hoy';
+  if (ymd === addDays(today, 1)) return 'mañana';
+  const d = new Date(`${ymd}T12:00:00Z`);
+  const day = DAYS[d.getUTCDay()];
+  return ymd <= addDays(today, 6) ? `el ${day}` : `el ${day} ${d.getUTCDate()}`;
+}
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/**
+ * Respuesta a "¿mañana viene Rosa?" o "¿hasta cuándo viene la cuidadora?", con lo que la familia anotó en Cuidadora y
+ * respaldo. Le hablamos de tú. Si un día queda sin nadie, no se le asusta: "tu familia está viendo quién te acompaña".
+ * `caregivers`: nombres de las cuidadoras del equipo (la primera es la de siempre).
+ */
+export function caregiverReply(o: { utterance: string; caregivers: string[]; entries: readonly CoverageIn[]; now: Date; horizonDays?: number }): string {
+  const today = mxNow(o.now).ymd;
+  const t = strip(o.utterance);
+  const named = o.caregivers.find((c) => t.includes(strip(c.split(' ')[0])));
+  const who = named ?? o.caregivers[0];
+  if (!who) return 'Todavía no tengo anotada a tu cuidadora. Pregúntale a tu familia.';
+  const first = who.split(' ')[0];
+
+  const dayLine = (ymd: string): string => {
+    const d = dayCoverage(o.entries, ymd);
+    const when = whenText(ymd, today);
+    const rests = d.resting.some((r) => strip(r).startsWith(strip(first)));
+    if (!rests) return `Sí, ${when} viene ${first}.`;
+    if (d.covering.length) return `${cap(when)} ${first} descansa. Te acompaña ${list(d.covering)}.`;
+    return `${cap(when)} ${first} descansa. Tu familia está viendo quién te acompaña y te va a avisar.`;
+  };
+
+  const day = askedDay(o.utterance, today);
+  const untilQ = /hasta cuando|cuando (descansa|regresa|vuelve|se va|le toca descansar)|cuando no viene/.test(t);
+  if (!untilQ) return dayLine(day ?? today);
+
+  // "¿Hasta cuándo viene?": el próximo descanso anotado y cuándo regresa.
+  const days = nextDays(o.now, o.horizonDays ?? 14);
+  const restsOn = (ymd: string) => dayCoverage(o.entries, ymd).resting.some((r) => strip(r).startsWith(strip(first)));
+  const i = days.findIndex(restsOn);
+  if (i < 0) return `${first} viene todos los días. No tiene descansos anotados en las próximas dos semanas.`;
+  let j = i;
+  while (j + 1 < days.length && restsOn(days[j + 1])) j++;
+  const back = j + 1 < days.length ? ` Regresa ${whenText(days[j + 1], today)}.` : '';
+  const until = i > 0 ? `${first} viene hasta ${whenText(days[i - 1], today)}. ` : '';
+  if (j === i) return `${until}${dayLine(days[i])}${back}`;
+  return `${until}${first} descansa de ${whenText(days[i], today).replace(/^el /, '')} a ${whenText(days[j], today).replace(/^el /, '')}.${back}`;
+}

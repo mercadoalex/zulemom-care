@@ -10,6 +10,7 @@ import { PIDE_CAMBIO } from '../shared/bedcare';
 import { hhmmMx, mxDayBounds, mxNow } from '../shared/time';
 import { recallReply } from '../shared/dose-recall';
 import { newsOn, newsSpeech, newsTime } from '../shared/news';
+import { addDays, caregiverReply } from '../shared/coverage';
 import { parseQuickLog, type QuickLogFields } from '../shared/quicklog';
 import { alexaPhrase, programLabel, spokenTime, todaysProgram, upcoming } from '../shared/tv';
 import { must } from '../shared/data';
@@ -281,6 +282,19 @@ export const respond = async (
       must(doses, 'DoseEvent by elder');
       const names = new Map(members.data.map((m) => [m.id, m.displayName]));
       replyText = recallReply(utterance, meds.data.map((m) => ({ id: m.id, name: m.name })), doses.data, now, (id) => names.get(id));
+      break;
+    }
+    case 'ASK_CAREGIVER': {
+      // "¿Mañana viene Rosa?" / "¿Hasta cuándo viene la cuidadora?": con lo anotado en Cuidadora y respaldo.
+      const now = deps.now?.() ?? new Date();
+      const today = mxNow(now).ymd;
+      const [team, cov] = await Promise.all([
+        client.models.CareMember.listCareMemberByCareCircleId({ careCircleId: elder.careCircleId }),
+        client.models.CareCoverage.listCareCoverageByElderIdAndDate({ elderId: elder.id, date: { between: [addDays(today, -1), addDays(today, 31)] } }),
+      ]);
+      must(cov, 'CareCoverage by elder');
+      const caregivers = team.data.filter((m) => m.role === 'CAREGIVER' && m.active !== false).map((m) => m.displayName);
+      replyText = caregiverReply({ utterance, caregivers, entries: cov.data, now });
       break;
     }
     case 'ASK_NEWS':
