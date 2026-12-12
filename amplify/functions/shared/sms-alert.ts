@@ -140,3 +140,28 @@ export function smsText(args: { elder?: ElderNameLike | null; reason: string; cr
   if (text.length > 160) text = build(`${name.slice(0, Math.max(3, name.length - (text.length - 160)))}`);
   return text;
 }
+
+/**
+ * SMS de "Necesito ayuda" con el enlace "Ya voy" (shared/help.ts). Un solo segmento de 160 caracteres: si no cabe, se
+ * recorta lo que dijo, nunca el enlace.
+ *   "Zulemom necesita algo: "mi pomada". 10:42. Si vas, toca: https://…/voy/<token>"
+ *   "Zulemom pide ayuda URGENTE 10:42. Avisa que vas: https://…/voy/<token>"
+ * `escalated`: la cuidadora no contestó y ahora se le avisa a la familia.
+ */
+export function helpSmsText(args: { elder?: ElderNameLike | null; need: string; reason: string; createdAt: string | Date; ackUrl?: string; escalated?: string }): string {
+  const name = elderDisplayName(args.elder).slice(0, 20);
+  const time = hhmmMx(new Date(args.createdAt)).replace(/^0/, '');
+  const tail = args.ackUrl ? (args.need === 'ALGO' ? ` Si vas, toca: ${args.ackUrl}` : ` Avisa que vas: ${args.ackUrl}`) : ' Abra la app.';
+  const pre = args.escalated ? `${args.escalated.split(' ')[0]} no contesto. ` : '';
+  const said = (args.reason.match(/"([^"]*)"/)?.[1] ?? '').trim();
+  const head = (q: string) =>
+    args.need === 'ALGO' ? `${pre}${name} necesita algo${q ? `: "${q}"` : ''}. ${time}.` : args.need === 'MAL' ? `${pre}${name} se siente mal${q ? `: "${q}"` : ''}. ${time}.` : `${pre}${name} pide ayuda URGENTE ${time}.`;
+  // Se recorta lo que dijo hasta que todo quepa (el enlace nunca se corta).
+  const q0 = gsmSafe(said);
+  for (let n = q0.length; n >= 0; n -= 4) {
+    const q = n >= q0.length ? q0 : `${q0.slice(0, Math.max(0, n - 3)).trimEnd()}...`;
+    const text = gsmSafe(`${head(n > 3 ? q : '')}${tail}`);
+    if (text.length <= 160) return text;
+  }
+  return gsmSafe(`${head('')}${tail}`);
+}

@@ -10,12 +10,20 @@ import Reporte from './pages/Reporte';
 import Ficha from './pages/Ficha';
 import Pastillero from './pages/Pastillero';
 import Zulemom from './pages/Zulemom';
+import YaVoy from './pages/YaVoy';
+import { useParams } from 'react-router-dom';
+
+function YaVoyRoute() {
+  return <YaVoy token={useParams().token ?? ''} />;
+}
 
 /** The app's screens. Shared by the real app (behind the Authenticator) and demo mode. */
 export default function AppRoutes() {
   return (
     <Routes>
       <Route path="zulemom" element={<Zulemom />} />
+      {/* Demo: en la app real, App.tsx la muestra sin iniciar sesión. */}
+      <Route path="voy/:token" element={<YaVoyRoute />} />
       <Route element={<Layout />}>
         <Route index element={<Navigate to="/hoy" replace />} />
         <Route path="hoy" element={<Hoy />} />

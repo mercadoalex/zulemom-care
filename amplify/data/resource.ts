@@ -13,6 +13,7 @@ import { removeElder } from '../functions/remove-elder/resource';
 import { dailyReport } from '../functions/daily-report/resource';
 import { alertNotifier } from '../functions/alert-notifier/resource';
 import { notificationPrefs } from '../functions/notification-prefs/resource';
+import { helpAck } from '../functions/help-ack/resource';
 import { DAILY_SUMMARY_MAX_TOKENS, DAILY_SUMMARY_PROMPT } from '../functions/shared/summary-prompt';
 
 /**
@@ -352,6 +353,19 @@ const schema = a
         reason: a.string().required(),
         resolved: a.boolean().default(false),
         resolvedBy: a.string(),
+        /**
+         * "Necesito ayuda" (ver shared/help.ts): qué necesita (ALGO práctico, se siente MAL o es URGENTE) y a quién se le
+         * avisa: TURNO = a la cuidadora que está de turno (si no contesta en 5 min, a la familia); TODOS = a la familia y a
+         * la cuidadora de turno. Sin `routeTo` (otras alertas): a quien tenga los SMS de alertas encendidos, como antes.
+         */
+        need: a.enum(['ALGO', 'MAL', 'URGENTE']),
+        routeTo: a.enum(['TURNO', 'TODOS']),
+        /** Quién contestó "Ya voy" desde el SMS y cuándo; `ackTold`: ya se le dijo a ella (Alexa). */
+        ackByName: a.string(),
+        ackAt: a.datetime(),
+        ackTold: a.boolean(),
+        /** Cuándo se le avisó a la familia porque la cuidadora no contestó. */
+        escalatedAt: a.datetime(),
         ...membersCreate,
       })
       .secondaryIndexes((i) => [i('elderId')])
@@ -750,6 +764,7 @@ const schema = a
         context: a.string(), // "incoming_call" | "in_call" (opcional)
         doseIds: a.id().array(), // respuesta a "¿ya se tomó su pastilla?": las dosis por las que se preguntó
         unclearCount: a.integer(), // veces seguidas que no se entendió la respuesta
+        helpPending: a.boolean(), // respuesta a "¿qué necesitas?" (después de "necesito ayuda")
         intentHint: a.string(), // desde la web solo "NEWS_TODAY" (noticias en su primera interacción); otras se ignoran
       })
       .returns(a.ref('VoiceBrainResult'))
@@ -861,6 +876,7 @@ const schema = a
     allow.resource(dailyReport),
     allow.resource(notificationPrefs),
     allow.resource(alertNotifier),
+    allow.resource(helpAck),
     allow.resource(inviteMember),
     allow.resource(removeElder),
   ]); // acceso por IAM a toda la API; voiceBrain verifica pertenencia a mano

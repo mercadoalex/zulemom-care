@@ -30,6 +30,8 @@ export function maskDestination(to: string): string {
 }
 
 export type LogEntry = {
+  /** Id del registro. Para los SMS de ayuda es el token del enlace "Ya voy" (aleatorio, ver helpToken). */
+  id?: string;
   careCircleId: string;
   elderId: string;
   familyMembers?: (string | null)[] | null;
@@ -50,6 +52,7 @@ export type LogEntry = {
 export async function writeLog(client: DataClient, e: LogEntry): Promise<void> {
   try {
     const { errors } = await client.models.NotificationLog.create({
+      ...(e.id ? { id: e.id } : {}),
       careCircleId: e.careCircleId,
       elderId: e.elderId,
       familyMembers: e.familyMembers as string[] | undefined,

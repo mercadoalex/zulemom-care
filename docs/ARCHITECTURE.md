@@ -308,6 +308,18 @@ Para la familia que acomoda las pastillas en un pastillero de 7 cajitas (un colo
 - **Dónde se ve:** en "Ahora toca" (cajita del día con su color y compartimento), en la ficha para la cuidadora de reemplazo y en la **guía para llenarlo** (`/pastillero`, imprimible: qué va en cada compartimento y lo que va fuera).
 - **La pregunta de la pastilla** (tableta y Alexa, `findDoseToAsk`): si todas las pastillas de esa hora van en el mismo compartimento, "Zulemom, es hora de sus pastillas de la tarde (Losartán y Metformina), en la cajita del jueves. ¿Ya se las tomó?". Si alguna va fuera del pastillero, o sin pastillero, la pregunta de siempre.
 
+## "Necesito ayuda" (preguntar, avisar a quien corresponde y "Ya voy")
+
+Lógica en `amplify/functions/shared/help.ts`; aviso en `alert-notifier`; enlace en `help-ack`.
+
+1. **Preguntar:** "necesito ayuda" sin más hace que la tableta o Alexa pregunten "¿Qué necesita? ¿Algo, como su pomada o agua? ¿Se siente mal? ¿O es urgente?" (acción `HELP_ASK`). En la tableta salen tres botones con una cuenta de 20 segundos. "Auxilio", "es urgente", una señal de alarma o el botón URGENCIA no preguntan: avisan de inmediato.
+2. **Ante la duda, urgente:** si no contesta (la tableta llega a 0, o Alexa cierra la sesión: `SessionEndedRequest`), o no se le entiende, es URGENTE. "No, nada" cancela.
+3. **A quién se avisa** (`Alert.need` y `Alert.routeTo`):
+   - **ALGO** (la pomada, agua): `TURNO`, a la cuidadora que está de turno según su horario y los descansos de hoy (`onDuty`), aunque no tenga los SMS encendidos. Se programa una revisión a los 5 minutos (EventBridge Scheduler, de una sola vez, `zc-ayuda-<alertId>`). Si nadie contestó "Ya voy", se avisa a la familia: "Rosa no contestó…". Si no hay nadie de turno, va directo a la familia.
+   - **MAL** o **URGENTE**: `TODOS`, a la familia (según sus avisos; URGENT ignora las horas de silencio) y a la cuidadora de turno.
+   - Los avisos de ayuda no tienen límite de frecuencia: un pedido de ayuda nunca se calla.
+4. **"Ya voy":** cada SMS lleva un enlace propio, `<APP_URL>/voy/<token>`. El token es el id aleatorio del `NotificationLog` de ese SMS (120 bits) y vence en 24 horas. La página no pide iniciar sesión. Al abrirla solo muestra de qué se trata, porque los teléfonos abren los enlaces solos para la vista previa; "Ya voy" se anota al tocar el botón (POST a la Function URL `help-ack`, CORS solo para la app). La tableta revisa cada 20 segundos y le dice "Rosa ya viene en camino."; Alexa se lo dice al abrir la skill (`ackTold`).
+
 ## Reporte para el médico (PDF)
 
 `/reporte?dias=1|7|14|30` (`src/pages/Reporte.tsx`), con el contenido armado en `amplify/functions/shared/medical-report.ts`. Se abre desde Análisis y desde Configuración. Trae:

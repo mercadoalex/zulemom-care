@@ -178,8 +178,9 @@ Las cuentas nuevas están en el **SMS sandbox** (documentación: <https://docs.a
 | `SMS_ORIGINATION_IDENTITY` | Sender ID, número, pool, o su ARN/ID (ver arriba). |
 | `SMS_CONFIGURATION_SET` | Opcional. Configuration set para eventos de entrega. |
 | `APP_URL` | URL de la app, para el texto del SMS. |
+| `HELP_SCHEDULER_ROLE_ARN` | Lo pone `backend.ts`: rol con el que EventBridge Scheduler invoca la revisión de 5 minutos de "necesito algo". |
 
-La Lambda solo tiene `sms-voice:SendTextMessage` (esta acción no admite restringir por destino) y lectura del stream de `Alert`.
+La Lambda tiene `sms-voice:SendTextMessage` (esta acción no admite restringir por destino), lectura del stream de `Alert`, `scheduler:CreateSchedule` solo para horarios `zc-ayuda-*` e `iam:PassRole` solo de su rol del Scheduler. Los SMS de "Necesito ayuda" llevan el enlace "Ya voy" (ver ARCHITECTURE.md).
 
 ### Costos estimados
 

@@ -28,6 +28,7 @@ import { coverageTests } from './coverage-tests';
 import { doseRecallTests } from './dose-recall-tests';
 import { newsTests } from './news-tests';
 import { pastilleroTests } from './pastillero-tests';
+import { helpTests } from './help-tests';
 
 // Firmar es un cálculo local con credenciales ficticias: sirve para comprobar la forma de la URL.
 const deps = { signAudioUrl: (key: string) => presignGet('bucket-de-prueba', key) };
@@ -104,8 +105,10 @@ async function main() {
     check('La Alert URGENT hereda las listas de miembros del Elder', JSON.stringify(urgent?.familyMembers) === JSON.stringify([F]));
     await say(db, elder.id as string, 'me duele la cabeza');
     check('Un síntoma común crea Alert DECISION (no URGENT)', db.rows('Alert').some((a) => a.severity === 'DECISION'));
-    await say(db, elder.id as string, 'necesito ayuda');
-    check('"necesito ayuda" crea otra Alert URGENT', db.rows('Alert').filter((a) => a.severity === 'URGENT').length === 2);
+    const helpQ = await say(db, elder.id as string, 'necesito ayuda');
+    check('"necesito ayuda" primero pregunta qué necesita (sin crear alerta todavía)', helpQ.actions.some((x) => x.type === 'HELP_ASK') && db.rows('Alert').filter((a) => a.severity === 'URGENT').length === 1, helpQ.replyText);
+    await say(db, elder.id as string, 'auxilio');
+    check('"auxilio" es urgente de inmediato (a la familia y a la cuidadora de turno)', db.rows('Alert').filter((a) => a.severity === 'URGENT' && a.routeTo === 'TODOS').length === 2);
     await say(db, elder.id as string, 'no quiero tomar la pastilla');
     check('Rechazar la dosis crea Alert DECISION', db.rows('Alert').filter((a) => a.severity === 'DECISION').length === 2);
     let denied = false;
@@ -318,6 +321,7 @@ async function main() {
   await doseRecallTests(check);
   await newsTests(check);
   await pastilleroTests(check);
+  await helpTests(check);
 
   // Presión, pulso y peso
   vitalsTests(check);
