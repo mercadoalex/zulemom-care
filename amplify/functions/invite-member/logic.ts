@@ -1,7 +1,7 @@
 import type { AppSyncResolverEvent } from 'aws-lambda';
 import type { DataClient } from '../shared/notify-log';
 import { must } from '../shared/data';
-import { assertMember } from '../shared/auth';
+import { assertMember, isCaller } from '../shared/auth';
 import { circleAdmin, syncCircleMembership } from '../shared/membership';
 import { escapeHtml } from '../shared/report-email';
 
@@ -68,11 +68,7 @@ export async function inviteCareMember(client: DataClient, deps: InviteDeps, eve
   assertMember(member, event.identity, true);
   // Solo el administrador del círculo invita (uno solo: quien registró a la persona).
   const { data: adminCircle } = must(await client.models.CareCircle.get({ id: member.careCircleId }), 'CareCircle.get');
-  const callerIdentity = (() => {
-    const i = event.identity as { sub?: string; username?: string } | null;
-    return i?.sub ? `${i.sub}::${i.username}` : '';
-  })();
-  if (!adminCircle || circleAdmin(adminCircle) !== callerIdentity) throw new Error('Solo el administrador del círculo puede invitar.');
+  if (!adminCircle || !isCaller(circleAdmin(adminCircle), event.identity)) throw new Error('Solo el administrador del círculo puede invitar.');
   if (member.active === false) throw new Error('El miembro está desactivado. Reactívelo antes de invitarlo.');
   const email = (member.email ?? '').trim().toLowerCase();
   if (!EMAIL_RE.test(email)) throw new Error(`${member.displayName} no tiene un correo válido.`);
@@ -161,9 +157,8 @@ export async function deactivateCareMember(client: DataClient, event: AppSyncRes
   assertMember(member, event.identity, true);
   const { data: circle } = must(await client.models.CareCircle.get({ id: member.careCircleId }), 'CareCircle.get');
   const i = event.identity as { sub?: string; username?: string } | null;
-  const me = i?.sub ? `${i.sub}::${i.username}` : '';
   const admin = circle ? circleAdmin(circle) : null;
-  if (admin !== me) throw new Error('Solo el administrador del círculo puede desactivar a alguien.');
+  if (!isCaller(admin, event.identity)) throw new Error('Solo el administrador del círculo puede desactivar a alguien.');
   if (member.cognitoSub && (member.cognitoSub === i?.sub || admin?.startsWith(`${member.cognitoSub}::`))) throw new Error('El administrador no se puede desactivar. Primero ceda el papel.');
   // Primero se quita el acceso y después se marca inactivo: si algo falla, se puede repetir.
   const updated = member.cognitoSub ? await syncCircleMembership(client, member.careCircleId, { removeSubs: [member.cognitoSub] }) : 0;
