@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { circleAdmin } from '../../amplify/functions/shared/membership';
 import { getClient } from './client';
-import { myIdentity } from './identity';
+import { myIdentity, sameUser } from './identity';
 import { useRole } from './roles';
 import { useSession } from './session';
 import { useElder } from './useElder';
@@ -33,7 +33,8 @@ export function useAdmin() {
   useEffect(() => {
     if (!circleId) return;
     let alive = true;
-    Promise.all([client.models.CareCircle.get({ id: circleId }), myIdentity(session)]).then(([{ data }, me]) => {
+    Promise.all([client.models.CareCircle.get({ id: circleId }), myIdentity(session)]).then(([{ data, errors }, me]) => {
+      if (errors?.length) console.warn('CareCircle.get', errors.map((e) => e.message));
       if (alive) setState({ circleId, admin: data ? circleAdmin(data) : null, me: me ?? null });
     });
     return () => {
@@ -45,7 +46,7 @@ export function useAdmin() {
   return {
     /** Ya se sabe la respuesta (o no hay a quién preguntar). */
     loaded: eldersLoaded && (!circleId || current !== null),
-    isAdmin: !!current?.me && current.admin === current.me,
+    isAdmin: sameUser(current?.admin, current?.me),
     adminIdentity: current?.admin ?? null,
     canSetup: eldersLoaded && elders.length === 0 && role === 'FAMILY',
     reload,

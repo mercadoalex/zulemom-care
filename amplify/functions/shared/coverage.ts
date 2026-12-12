@@ -30,6 +30,13 @@ export function nextDays(now: Date, n: number): string[] {
 
 const ymdOf = (d: Date) => d.toISOString().slice(0, 10);
 
+/** `ymd` movido `n` días: addDays('2026-12-11', -7) = '2026-12-04'. */
+export function addDays(ymd: string, n: number): string {
+  const d = new Date(`${ymd}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return ymdOf(d);
+}
+
 /** Primer día del mes de `ymd`, movido `delta` meses: monthStart('2026-12-11', 1) = '2027-01-01'. */
 export function monthStart(ymd: string, delta = 0): string {
   const [y, m] = ymd.split('-').map(Number);

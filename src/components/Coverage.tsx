@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { dayCoverage, dayName, mailUrl, monthGrid, monthName, monthStart, nextDays, replacementMessage, telUrl, whatsappUrl } from '../../amplify/functions/shared/coverage';
+import { addDays, dayCoverage, dayName, mailUrl, monthGrid, monthName, monthStart, nextDays, replacementMessage, telUrl, whatsappUrl } from '../../amplify/functions/shared/coverage';
 import { getClient } from '../lib/client';
 import { useT } from '../lib/i18n';
 import { useSession } from '../lib/session';
@@ -13,6 +13,8 @@ const WEEK_EN = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const MONTHS_EN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 /** Hasta cuántos meses adelante se puede planear. */
 const MAX_MONTHS_AHEAD = 6;
+/** Días hacia atrás en que todavía se puede anotar una falta o una cobertura olvidada. Lo anterior solo se consulta. */
+const EDIT_DAYS_BACK = 7;
 type Entry = { id: string; date: string; kind?: 'DESCANSO' | 'CUBRE' | null; who: string; memberId?: string | null; backupId?: string | null };
 type Member = { id: string; displayName: string; role?: string | null; active?: boolean | null };
 type Backup = { id: string; name: string; kind?: 'AGENCIA' | 'PERSONA' | null; phoneE164?: string | null; email?: string | null; notes?: string | null; active?: boolean | null };
@@ -40,6 +42,7 @@ export default function Coverage({ elder, canEdit }: { elder: ElderLite; canEdit
   // Los 14 días se fijan al abrir la pantalla (no cambian a medio uso).
   const [days] = useState(() => nextDays(new Date(), DAYS));
   const today = days[0];
+  const editFrom = addDays(today, -EDIT_DAYS_BACK);
   const [month, setMonth] = useState(() => monthStart(today));
   const [selected, setSelected] = useState(today);
   const weeks = monthGrid(month);
@@ -169,6 +172,7 @@ export default function Coverage({ elder, canEdit }: { elder: ElderLite; canEdit
                     'cov-cell',
                     d.slice(0, 7) !== month.slice(0, 7) ? 'is-other' : '',
                     d < today ? 'is-past' : '',
+                    d < editFrom ? 'is-locked' : '',
                     d === today ? 'is-today' : '',
                     d === selected ? 'is-selected' : '',
                     day.uncovered && d >= today ? 'is-gap' : day.covering.length ? 'is-covered' : day.resting.length ? 'is-off' : '',
@@ -193,6 +197,7 @@ export default function Coverage({ elder, canEdit }: { elder: ElderLite; canEdit
           <span className="cov-key is-off" aria-hidden="true" /> {t('Descansa', 'Off')}
           <span className="cov-key is-covered" aria-hidden="true" /> {t('Alguien la cubre', 'Someone covers')}
           <span className="cov-key is-gap" aria-hidden="true" /> {t('Sin cuidadora', 'No caregiver')}
+          <span className="cov-key is-past" aria-hidden="true" /> {t('Ya pasó', 'Past')}
         </p>
       </div>
 
@@ -200,12 +205,20 @@ export default function Coverage({ elder, canEdit }: { elder: ElderLite; canEdit
         const d = selected;
         const day = dayCoverage(entries, d);
         const rows = entries.filter((e) => e.date === d);
-        const editable = canEdit && d >= today;
+        const editable = canEdit && d >= editFrom;
+        const past = d < today;
         return (
           <div className={`ui-card cov-day${day.uncovered && d >= today ? ' is-gap' : ''}`}>
             <p className="cov-date">{d === today ? t('Hoy', 'Today') : d === days[1] ? t('Mañana', 'Tomorrow') : ''}{d === today || d === days[1] ? ', ' : ''}{dayName(d)}</p>
+            {past && (
+              <p className="cfg-hint">
+                {editable
+                  ? t('Ya pasó. Si la cuidadora faltó y no se anotó, todavía lo puede corregir (hasta 7 días atrás).', "This day is over. If the caregiver was absent and it wasn't logged, you can still fix it (up to 7 days back).")
+                  : t('Ya pasó: solo se puede consultar.', 'This day is over: view only.')}
+              </p>
+            )}
             <div className="cov-who">
-              {rows.length === 0 && <span className="cov-normal">{t('Día normal: la cuidadora viene como siempre.', 'Regular day: the caregiver comes as usual.')}</span>}
+              {rows.length === 0 && <span className="cov-normal">{past ? t('Día normal: la cuidadora vino como siempre.', 'Regular day: the caregiver came as usual.') : t('Día normal: la cuidadora viene como siempre.', 'Regular day: the caregiver comes as usual.')}</span>}
               {rows.map((e) => (
                 <span key={e.id} className={`tag${e.kind === 'DESCANSO' ? ' tag-off' : ' tag-on'}`}>
                   {e.kind === 'DESCANSO' ? t(`${e.who} descansa`, `${e.who} off`) : t(`Cubre: ${e.who}`, `Covers: ${e.who}`)}
@@ -217,7 +230,7 @@ export default function Coverage({ elder, canEdit }: { elder: ElderLite; canEdit
               <div className="cov-actions">
                 {!day.resting.length && (caregivers.length ? caregivers : [{ id: '', displayName: t('La cuidadora', 'The caregiver') }]).map((c) => (
                   <button key={c.id || 'x'} type="button" className="ui-btn ui-btn-secondary" onClick={() => void add(d, 'DESCANSO', c.displayName, c.id ? { memberId: c.id } : {})}>
-                    {t(`${c.displayName} descansa este día`, `${c.displayName} is off this day`)}
+                    {past ? t(`${c.displayName} faltó este día`, `${c.displayName} was absent this day`) : t(`${c.displayName} descansa este día`, `${c.displayName} is off this day`)}
                   </button>
                 ))}
                 {day.uncovered && (
@@ -230,7 +243,7 @@ export default function Coverage({ elder, canEdit }: { elder: ElderLite; canEdit
                     </select>
                     {pick[d] === 'otro' && <input aria-label={t('Nombre', 'Name')} value={other[d] ?? ''} onChange={(e) => setOther({ ...other, [d]: e.target.value })} placeholder={t('Nombre', 'Name')} />}
                     <button type="button" className="ui-btn ui-btn-secondary" disabled={!pick[d]} onClick={() => void cover(d)}>{t('Guardar', 'Save')}</button>
-                    <button type="button" className="ui-btn ui-btn-primary" onClick={() => ask([d])}>{t('Pedir reemplazo', 'Request a replacement')}</button>
+                    {!past && <button type="button" className="ui-btn ui-btn-primary" onClick={() => ask([d])}>{t('Pedir reemplazo', 'Request a replacement')}</button>}
                   </>
                 )}
               </div>

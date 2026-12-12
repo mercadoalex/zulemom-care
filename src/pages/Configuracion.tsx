@@ -9,7 +9,7 @@ import NotificationsSent from '../components/NotificationsSent';
 import RegisterElder from '../components/RegisterElder';
 import { getClient } from '../lib/client';
 import { useT } from '../lib/i18n';
-import { myIdentity } from '../lib/identity';
+import { myIdentity, sameUser } from '../lib/identity';
 import { useSession } from '../lib/session';
 import { elderName, type ElderLite } from '../lib/types';
 import { ADMIN_CHANGED, useAdmin } from '../lib/useAdmin';
@@ -278,7 +278,7 @@ function AdminSection({ elder, members }: { elder: ElderLite; members: Member[] 
 
   // Candidatos: familia activa, ya con cuenta, que esté en las listas del círculo (y no sea usted).
   const identityOf = (m: Member) => (elder.familyMembers ?? []).find((x) => !!m.cognitoSub && x.startsWith(`${m.cognitoSub}::`)) ?? null;
-  const candidates = members.filter((m) => m.role === 'FAMILY' && identityOf(m) && identityOf(m) !== me);
+  const candidates = members.filter((m) => m.role === 'FAMILY' && identityOf(m) && !sameUser(identityOf(m), me));
 
   async function cede() {
     const m = candidates.find((c) => c.id === target);
