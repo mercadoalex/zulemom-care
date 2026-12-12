@@ -525,6 +525,46 @@ const schema = a
 
     // ---- Telefonía ------------------------------------------------------
 
+    /**
+     * Agencia o cuidadora suplente de confianza, para pedir un reemplazo (shared/coverage.ts). Las elige la familia; la
+     * app no recomienda agencias ni les escribe por su cuenta.
+     */
+    BackupContact: a
+      .model({
+        careCircleId: a.id().required(),
+        name: a.string().required(),
+        kind: a.enum(['AGENCIA', 'PERSONA']),
+        phoneE164: a.string(),
+        email: a.string(),
+        notes: a.string(),
+        active: a.boolean().default(true),
+        ...members,
+      })
+      .secondaryIndexes((i) => [i('careCircleId')])
+      .authorization((allow) => [
+        allow.ownersDefinedIn('familyMembers'),
+        allow.ownersDefinedIn('caregiverMembers').to(['read']),
+      ]),
+
+    /** Quién cuida un día: alguien DESCANSA (o falta) o alguien la CUBRE. Un día con descanso y sin cobertura queda sin cuidadora. */
+    CareCoverage: a
+      .model({
+        careCircleId: a.id().required(),
+        elderId: a.id().required(),
+        date: a.date().required(), // YYYY-MM-DD (America/Mexico_City)
+        kind: a.enum(['DESCANSO', 'CUBRE']),
+        who: a.string().required(), // nombre que se muestra: "Rosa", "Gaby", "Agencia Cuidarte"
+        memberId: a.id(), // CareMember, si es del equipo
+        backupId: a.id(), // BackupContact, si es una agencia o suplente
+        note: a.string(),
+        ...members,
+      })
+      .secondaryIndexes((i) => [i('elderId').sortKeys(['date'])])
+      .authorization((allow) => [
+        allow.ownersDefinedIn('familyMembers'),
+        allow.ownersDefinedIn('caregiverMembers').to(['read']),
+      ]),
+
     /** Contacto que puede llamar a Zulemom. phoneE164 en formato "+525512345678". */
     PhoneContact: a
       .model({

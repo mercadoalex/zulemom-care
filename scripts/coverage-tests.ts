@@ -1,0 +1,44 @@
+/**
+ * Pruebas del plan de respaldo (shared/coverage.ts): días sin cuidadora, aviso a la familia (con check-doses real y
+ * sin repetir), mensaje para pedir reemplazo y enlaces. Se llama desde logic-test.ts.
+ */
+import { coverageAlerts, dayCoverage, dayName, gaps, nextDays, replacementMessage, telUrl, whatsappUrl } from '../amplify/functions/shared/coverage';
+import { runCheckDoses } from '../amplify/functions/check-doses/logic';
+import { alertKind, smsPhrase } from '../amplify/functions/shared/sms-alert';
+import { mxLocalToUtc } from '../amplify/functions/shared/time';
+import { createFakeClient } from './fake-data-client';
+
+type Check = (name: string, ok: boolean, detail?: string) => void;
+
+export async function coverageTests(check: Check) {
+  const now = mxLocalToUtc('2026-12-11', '09:00'); // viernes
+  check('fechas: "sábado 12 de diciembre"; los próximos días empiezan hoy (CDMX)', dayName('2026-12-12') === 'sábado 12 de diciembre' && nextDays(now, 3).join() === '2026-12-11,2026-12-12,2026-12-13' && nextDays(mxLocalToUtc('2026-12-11', '23:30'), 1)[0] === '2026-12-11');
+  const e = [
+    { date: '2026-12-12', kind: 'DESCANSO', who: 'Rosa' },
+    { date: '2026-12-13', kind: 'DESCANSO', who: 'Rosa' },
+    { date: '2026-12-13', kind: 'CUBRE', who: 'Gaby' },
+  ];
+  check('cobertura: descansa y nadie cubre = sin cuidadora; si alguien cubre, no; un día sin registros es normal', dayCoverage(e, '2026-12-12').uncovered && !dayCoverage(e, '2026-12-13').uncovered && dayCoverage(e, '2026-12-13').covering.join() === 'Gaby' && !dayCoverage(e, '2026-12-14').uncovered);
+  check('cobertura: días sin cuidadora en las próximas 2 semanas', gaps(e, now).map((d) => d.ymd).join() === '2026-12-12');
+  const alerts = coverageAlerts('Zulemom', e, now);
+  check('aviso: mañana sin cuidadora, con la fecha y quién descansa', alerts.length === 1 && alerts[0].reason === 'Zulemom: mañana no hay quien la cuide (sin cuidadora el sábado 12 de diciembre; descansa Rosa). Pidan un reemplazo en la app.' && alerts[0].severity === 'DECISION', JSON.stringify(alerts));
+  check('aviso: antes de las 8:00 no; hoy sin cuidadora dice "hoy"', coverageAlerts('Zulemom', e, mxLocalToUtc('2026-12-11', '07:30')).length === 0 && /: hoy no hay quien la cuide/.test(coverageAlerts('Zulemom', e, mxLocalToUtc('2026-12-12', '08:05'))[0]?.reason ?? ''));
+  check('SMS: tipo propio y frase corta', alertKind(alerts[0].reason) === 'COBERTURA' && smsPhrase(alerts[0].reason) === 'mañana no hay cuidadora, pedir reemplazo');
+
+  {
+    const db = createFakeClient();
+    const m = { familyMembers: ['f::f'], caregiverMembers: ['c::c'] };
+    const circle = db.seed('CareCircle', { name: 'Casa', ...m });
+    const elder = db.seed('Elder', { careCircleId: circle.id, name: 'Zulemom', ...m });
+    db.seed('CareCoverage', { careCircleId: circle.id, elderId: elder.id, ...m, date: '2026-12-12', kind: 'DESCANSO', who: 'Rosa' });
+    const r1 = await runCheckDoses(db.client, now);
+    const r2 = await runCheckDoses(db.client, mxLocalToUtc('2026-12-11', '09:15'));
+    db.seed('CareCoverage', { careCircleId: circle.id, elderId: elder.id, ...m, date: '2026-12-12', kind: 'CUBRE', who: 'Gaby' });
+    const r3 = await runCheckDoses(db.client, mxLocalToUtc('2026-12-12', '08:30'));
+    check('check-doses: un aviso por día sin cuidadora, sin repetir; si alguien cubre, ya no', r1.coverage === 1 && r2.coverage === 0 && r3.coverage === 0 && db.rows('Alert').filter((a) => /no hay quien la cuide/.test(String(a.reason))).length === 1, JSON.stringify([r1.coverage, r2.coverage, r3.coverage]));
+  }
+
+  const msg = replacementMessage({ from: 'Alejandro', elder: 'mi mamá Zulemom', age: 86, dates: ['2026-12-12', '2026-12-13'] });
+  check('mensaje: quién escribe, para quién, qué días; sin padecimientos (la familia agrega lo que quiera)', msg === 'Hola, soy Alejandro. Buscamos una cuidadora para mi mamá Zulemom, de 86 años, para el sábado 12 de diciembre y domingo 13 de diciembre. ¿Nos pueden apoyar? Les podemos mandar una ficha con sus medicinas y cuidados. Gracias.', msg);
+  check('enlaces: WhatsApp sin "+" y con el texto; teléfono', whatsappUrl('+52 55 1234-5678', 'Hola, ¿pueden?') === 'https://wa.me/525512345678?text=Hola%2C%20%C2%BFpueden%3F' && telUrl('+52 55 1234 5678') === 'tel:+525512345678');
+}

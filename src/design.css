@@ -335,3 +335,24 @@ main label input:not([type='checkbox']), main label select, .cfg input, .cfg tex
   .rep-section, .rep-table tr, .chart, .rep-patient div { break-inside: avoid; }
   .rep-doc h3 { break-after: avoid; }
 }
+
+/* ---- Cuidadora y respaldo (/familia) ------------------------------------------------------------------------ */
+.cov-days { list-style: none; margin: var(--sp-4) 0; padding: 0; display: grid; gap: var(--sp-2); }
+.cov-days li { display: grid; grid-template-columns: 13rem 1fr; gap: var(--sp-2) var(--sp-4); align-items: center; padding: var(--sp-3) var(--sp-4); background: #fff; border: 1px solid var(--line); border-radius: var(--radius-sm); }
+.cov-days li.is-gap { border: 2px solid var(--bad); background: var(--bad-bg); }
+.cov-days li.is-covered { border-color: var(--ok); }
+.cov-date { margin: 0; font-weight: 700; }
+.cov-date::first-letter { text-transform: uppercase; }
+.cov-who { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.cov-normal { color: var(--ink-2); font-size: var(--fs-sm); }
+.cov-days .cov-actions { grid-column: 1 / -1; }
+.cov-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; }
+.cov-actions select, .cov-actions input { min-height: 44px; font: inherit; }
+.tag-off { background: var(--warn-bg); color: var(--warn); }
+.tag-on { background: var(--ok-bg); color: var(--ok); }
+.cov-x { margin-left: 0.3rem; border: 0; background: transparent; color: inherit; font: inherit; font-weight: 800; cursor: pointer; }
+.cov-ask { padding: var(--sp-5); margin: var(--sp-4) 0; }
+.cov-ask textarea { width: 100%; font: inherit; }
+.cov-contacts { list-style: none; margin: var(--sp-3) 0; padding: 0; display: grid; gap: var(--sp-3); }
+.cov-contacts li { padding: var(--sp-3) var(--sp-4); border: 1px solid var(--line); border-radius: var(--radius-sm); }
+@media (max-width: 40rem) { .cov-days li { grid-template-columns: 1fr; } }

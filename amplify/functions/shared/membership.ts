@@ -55,6 +55,7 @@ export const ELDER_MODELS: { model: string; query: string; familyOnly?: boolean 
   { model: 'AlexaLink', query: 'listAlexaLinkByElderId' },
   { model: 'FamilyVoice', query: 'listFamilyVoiceByElderId' },
   { model: 'FamilyPhoto', query: 'listFamilyPhotoByElderId' },
+  { model: 'CareCoverage', query: 'listCareCoverageByElderIdAndDate' },
   { model: 'ListeningSession', query: 'listListeningSessionByElderIdAndStartedAt' },
   { model: 'BookSuggestion', query: 'listBookSuggestionByElderId' },
   { model: 'BookProgress', query: 'listBookProgressByElderId' },
@@ -68,6 +69,7 @@ export const CIRCLE_MODELS: { model: string; query: string }[] = [
   { model: 'Elder', query: 'listElderByCareCircleId' },
   { model: 'CareMember', query: 'listCareMemberByCareCircleId' },
   { model: 'NotificationPreference', query: 'listNotificationPreferenceByCareCircleId' },
+  { model: 'BackupContact', query: 'listBackupContactByCareCircleId' },
 ];
 
 const fail = (what: string, res: Page) => {
