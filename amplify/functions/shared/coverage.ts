@@ -9,7 +9,8 @@
 import { minutesOf, mxLocalToUtc, mxNow } from './time';
 
 export type CoverageIn = { date: string; kind?: string | null; who: string; note?: string | null };
-export type DayCoverage = { ymd: string; resting: string[]; covering: string[]; uncovered: boolean };
+/** `searching`: el día sigue sin cuidadora, pero la familia ya lo marcó "por definir" (está buscando quién la cubra). */
+export type DayCoverage = { ymd: string; resting: string[]; covering: string[]; uncovered: boolean; searching: boolean };
 
 const DAYS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
 const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
@@ -67,7 +68,8 @@ export function dayCoverage(entries: readonly CoverageIn[], ymd: string): DayCov
   const of = (k: string) => [...new Set(entries.filter((e) => e.date === ymd && e.kind === k).map((e) => e.who))];
   const resting = of('DESCANSO');
   const covering = of('CUBRE');
-  return { ymd, resting, covering, uncovered: resting.length > 0 && covering.length === 0 };
+  const uncovered = resting.length > 0 && covering.length === 0;
+  return { ymd, resting, covering, uncovered, searching: uncovered && entries.some((e) => e.date === ymd && e.kind === 'PENDIENTE') };
 }
 
 /** Días sin cuidadora en los próximos `n` días. */
@@ -88,7 +90,8 @@ export function coverageAlerts(name: string, entries: readonly CoverageIn[], now
     .map((d) => {
       const when = d.ymd === today ? 'hoy' : 'mañana';
       const key = `sin cuidadora el ${dayName(d.ymd)}`;
-      return { severity: 'DECISION' as const, key, reason: `${name}: ${when} no hay quien la cuide (${key}; descansa ${list(d.resting)}). Pidan un reemplazo en la app.` };
+      const next = d.searching ? 'Sigue por definir quién la cubre.' : 'Pidan un reemplazo en la app.';
+      return { severity: 'DECISION' as const, key, reason: `${name}: ${when} no hay quien la cuide (${key}; descansa ${list(d.resting)}). ${next}` };
     });
 }
 
@@ -106,4 +109,19 @@ export function replacementMessage(o: { from?: string; elder: string; age?: numb
 /** Enlaces para contactar (los abre el teléfono). WhatsApp necesita el número con código de país, sin "+". */
 export const whatsappUrl = (phoneE164: string, text: string) => `https://wa.me/${phoneE164.replace(/\D/g, '')}?text=${encodeURIComponent(text)}`;
 export const telUrl = (phoneE164: string) => `tel:${phoneE164.replace(/[^\d+]/g, '')}`;
+/**
+ * Sitio web escrito a mano ("cuidarte.mx", "https://cuidarte.mx/contacto") como URL https. Solo http(s); null si
+ * está vacío o no es una dirección válida.
+ */
+export function websiteUrl(raw: string): string | null {
+  const s = raw.trim();
+  if (!s) return null;
+  const withScheme = /^https?:\/\//i.test(s) ? s : `https://${s}`;
+  try {
+    const u = new URL(withScheme);
+    return (u.protocol === 'https:' || u.protocol === 'http:') && u.hostname.includes('.') && !/\s/.test(s) ? u.toString() : null;
+  } catch {
+    return null;
+  }
+}
 export const mailUrl = (email: string, subject: string, body: string) => `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;

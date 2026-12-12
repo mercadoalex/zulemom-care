@@ -15,9 +15,9 @@ const MONTHS_EN = ['January', 'February', 'March', 'April', 'May', 'June', 'July
 const MAX_MONTHS_AHEAD = 6;
 /** Días hacia atrás en que todavía se puede anotar una falta o una cobertura olvidada. Lo anterior solo se consulta. */
 const EDIT_DAYS_BACK = 7;
-type Entry = { id: string; date: string; kind?: 'DESCANSO' | 'CUBRE' | null; who: string; memberId?: string | null; backupId?: string | null };
+type Entry = { id: string; date: string; kind?: 'DESCANSO' | 'CUBRE' | 'PENDIENTE' | null; who: string; memberId?: string | null; backupId?: string | null };
 type Member = { id: string; displayName: string; role?: string | null; active?: boolean | null };
-type Backup = { id: string; name: string; kind?: 'AGENCIA' | 'PERSONA' | null; phoneE164?: string | null; email?: string | null; notes?: string | null; active?: boolean | null };
+type Backup = { id: string; name: string; kind?: 'AGENCIA' | 'PERSONA' | null; phoneE164?: string | null; email?: string | null; website?: string | null; notes?: string | null; active?: boolean | null };
 
 /**
  * "Cuidadora y respaldo" (/familia): un calendario del mes. Al tocar un día se marca si la cuidadora descansa (o falta)
@@ -71,11 +71,19 @@ export default function Coverage({ elder, canEdit }: { elder: ElderLite; canEdit
   const family = members.filter((m) => m.role !== 'CAREGIVER');
   const gapDays = days.filter((d) => dayCoverage(entries, d).uncovered);
 
-  async function add(date: string, kind: 'DESCANSO' | 'CUBRE', who: string, ids: { memberId?: string; backupId?: string } = {}) {
+  async function add(date: string, kind: 'DESCANSO' | 'CUBRE' | 'PENDIENTE', who: string, ids: { memberId?: string; backupId?: string } = {}) {
     if (!who.trim()) return;
     const { errors } = await client.models.CareCoverage.create({ ...membersOf(elder), date, kind, who: who.trim(), ...ids });
     if (errors?.length) return setStatus(`${t('No se pudo guardar', 'Could not save')}: ${errors[0].message}`);
-    setStatus(kind === 'DESCANSO' ? t(`Anotado: ${who} descansa el ${dayName(date)}.`, `Saved: ${who} is off on ${date}.`) : t(`Anotado: ${who} cubre el ${dayName(date)}.`, `Saved: ${who} covers ${date}.`));
+    // Ya hay quien la cubra: el "por definir" de ese día ya no hace falta.
+    if (kind === 'CUBRE') await Promise.all(entries.filter((e) => e.date === date && e.kind === 'PENDIENTE').map((e) => client.models.CareCoverage.delete({ id: e.id })));
+    setStatus(
+      kind === 'DESCANSO'
+        ? t(`Anotado: ${who} descansa el ${dayName(date)}.`, `Saved: ${who} is off on ${date}.`)
+        : kind === 'PENDIENTE'
+          ? t(`Anotado: el ${dayName(date)} queda por definir. Cuando alguien confirme, elíjalo en «¿Quién la cubre?».`, `Saved: ${date} is to be decided. When someone confirms, pick them in "Who covers?".`)
+          : t(`Anotado: ${who} cubre el ${dayName(date)}.`, `Saved: ${who} covers ${date}.`),
+    );
     reload();
   }
   async function remove(e: Entry) {
@@ -92,6 +100,8 @@ export default function Coverage({ elder, canEdit }: { elder: ElderLite; canEdit
       const b = backups.find((x) => x.id === v.slice(2));
       if (b) await add(date, 'CUBRE', b.name, { backupId: b.id });
     } else if (v === 'otro') await add(date, 'CUBRE', other[date] ?? '');
+    else if (v === 'pendiente') await add(date, 'PENDIENTE', t('Por definir', 'To be decided'));
+    setPick({ ...pick, [date]: '' });
   }
   function ask(dates: string[]) {
     setAsking(dates);
@@ -111,7 +121,7 @@ export default function Coverage({ elder, canEdit }: { elder: ElderLite; canEdit
       {gapDays.length > 0 && (
         <div className="dose st-red" role="alert">
           <p className="st-badge"><span aria-hidden="true">⚠</span> {t('Sin cuidadora', 'No caregiver')}</p>
-          <p className="dose-head">{t(`${gapDays.length === 1 ? 'Un día' : `${gapDays.length} días`} sin quien la cuide: ${gapDays.map(dayName).join(', ')}.`, `${gapDays.length} day(s) without care: ${gapDays.join(', ')}.`)}</p>
+          <p className="dose-head">{t(`${gapDays.length === 1 ? 'Un día' : `${gapDays.length} días`} sin quien la cuide: ${gapDays.map((d) => `${dayName(d)}${dayCoverage(entries, d).searching ? ' (por definir)' : ''}`).join(', ')}.`, `${gapDays.length} day(s) without care: ${gapDays.map((d) => `${d}${dayCoverage(entries, d).searching ? ' (to be decided)' : ''}`).join(', ')}.`)}</p>
           {canEdit && (
             <p><button type="button" className="ui-btn ui-btn-primary" onClick={() => ask(gapDays)}><Icon name="users" size={20} /> {t('Pedir reemplazo', 'Request a replacement')}</button></p>
           )}
@@ -140,6 +150,7 @@ export default function Coverage({ elder, canEdit }: { elder: ElderLite; canEdit
                     {b.phoneE164 && <a className="ui-btn ui-btn-primary" href={whatsappUrl(b.phoneE164, message)} target="_blank" rel="noreferrer">WhatsApp</a>}
                     {b.phoneE164 && <a className="ui-btn ui-btn-secondary" href={telUrl(b.phoneE164)}>{t('Llamar', 'Call')}</a>}
                     {b.email && <a className="ui-btn ui-btn-secondary" href={mailUrl(b.email, subject, message)}>{t('Correo', 'Email')}</a>}
+                    {b.website && <a className="ui-btn ui-btn-ghost" href={b.website} target="_blank" rel="noopener noreferrer">{t('Sitio web', 'Website')}</a>}
                   </div>
                 </li>
               ))}
@@ -175,14 +186,15 @@ export default function Coverage({ elder, canEdit }: { elder: ElderLite; canEdit
                     d < editFrom ? 'is-locked' : '',
                     d === today ? 'is-today' : '',
                     d === selected ? 'is-selected' : '',
-                    day.uncovered && d >= today ? 'is-gap' : day.covering.length ? 'is-covered' : day.resting.length ? 'is-off' : '',
+                    day.searching && d >= today ? 'is-searching' : day.uncovered && d >= today ? 'is-gap' : day.covering.length ? 'is-covered' : day.resting.length ? 'is-off' : '',
                   ].filter(Boolean).join(' ');
-                  const label = day.uncovered ? t('sin cuidadora', 'no caregiver') : day.covering.length ? t(`cubre ${day.covering.join(', ')}`, `${day.covering.join(', ')} covers`) : day.resting.length ? t(`descansa ${day.resting.join(', ')}`, `${day.resting.join(', ')} off`) : '';
+                  const label = day.searching ? t('sin cuidadora, por definir', 'no caregiver, to be decided') : day.uncovered ? t('sin cuidadora', 'no caregiver') : day.covering.length ? t(`cubre ${day.covering.join(', ')}`, `${day.covering.join(', ')} covers`) : day.resting.length ? t(`descansa ${day.resting.join(', ')}`, `${day.resting.join(', ')} off`) : '';
                   return (
                     <td key={d}>
                       <button type="button" className={cls} aria-pressed={d === selected} aria-label={`${dayName(d)}${label ? `: ${label}` : ''}`} onClick={() => setSelected(d)}>
                         <span className="cov-num">{Number(d.slice(8))}</span>
-                        {day.uncovered && d >= today ? <span className="cov-mark" aria-hidden="true">{t('sin nadie', 'no one')}</span>
+                        {day.searching && d >= today ? <span className="cov-mark" aria-hidden="true">{t('por definir', 'TBD')}</span>
+                          : day.uncovered && d >= today ? <span className="cov-mark" aria-hidden="true">{t('sin nadie', 'no one')}</span>
                           : day.covering.length ? <span className="cov-mark" aria-hidden="true">{day.covering[0].slice(0, 6)}</span>
                           : day.resting.length ? <span className="cov-mark" aria-hidden="true">{t('descansa', 'off')}</span> : null}
                       </button>
@@ -196,6 +208,7 @@ export default function Coverage({ elder, canEdit }: { elder: ElderLite; canEdit
         <p className="cov-legend">
           <span className="cov-key is-off" aria-hidden="true" /> {t('Descansa', 'Off')}
           <span className="cov-key is-covered" aria-hidden="true" /> {t('Alguien la cubre', 'Someone covers')}
+          <span className="cov-key is-searching" aria-hidden="true" /> {t('Por definir', 'To be decided')}
           <span className="cov-key is-gap" aria-hidden="true" /> {t('Sin cuidadora', 'No caregiver')}
           <span className="cov-key is-past" aria-hidden="true" /> {t('Ya pasó', 'Past')}
         </p>
@@ -208,7 +221,7 @@ export default function Coverage({ elder, canEdit }: { elder: ElderLite; canEdit
         const editable = canEdit && d >= editFrom;
         const past = d < today;
         return (
-          <div className={`ui-card cov-day${day.uncovered && d >= today ? ' is-gap' : ''}`}>
+          <div className={`ui-card cov-day${day.searching && d >= today ? ' is-searching' : day.uncovered && d >= today ? ' is-gap' : ''}`}>
             <p className="cov-date">{d === today ? t('Hoy', 'Today') : d === days[1] ? t('Mañana', 'Tomorrow') : ''}{d === today || d === days[1] ? ', ' : ''}{dayName(d)}</p>
             {past && (
               <p className="cfg-hint">
@@ -220,8 +233,8 @@ export default function Coverage({ elder, canEdit }: { elder: ElderLite; canEdit
             <div className="cov-who">
               {rows.length === 0 && <span className="cov-normal">{past ? t('Día normal: la cuidadora vino como siempre.', 'Regular day: the caregiver came as usual.') : t('Día normal: la cuidadora viene como siempre.', 'Regular day: the caregiver comes as usual.')}</span>}
               {rows.map((e) => (
-                <span key={e.id} className={`tag${e.kind === 'DESCANSO' ? ' tag-off' : ' tag-on'}`}>
-                  {e.kind === 'DESCANSO' ? t(`${e.who} descansa`, `${e.who} off`) : t(`Cubre: ${e.who}`, `Covers: ${e.who}`)}
+                <span key={e.id} className={`tag${e.kind === 'DESCANSO' ? ' tag-off' : e.kind === 'PENDIENTE' ? ' tag-pending' : ' tag-on'}`}>
+                  {e.kind === 'DESCANSO' ? t(`${e.who} descansa`, `${e.who} off`) : e.kind === 'PENDIENTE' ? t('Por definir: buscando quién la cubra', 'To be decided: looking for cover') : t(`Cubre: ${e.who}`, `Covers: ${e.who}`)}
                   {editable && <button type="button" className="cov-x" aria-label={t('Quitar', 'Remove')} onClick={() => void remove(e)}>×</button>}
                 </span>
               ))}
@@ -237,6 +250,7 @@ export default function Coverage({ elder, canEdit }: { elder: ElderLite; canEdit
                   <>
                     <select value={pick[d] ?? ''} aria-label={t('Quién la cubre', 'Who covers')} onChange={(e) => setPick({ ...pick, [d]: e.target.value })}>
                       <option value="">{t('¿Quién la cubre?', 'Who covers?')}</option>
+                      {!day.searching && <option value="pendiente">{t('Por definir (estamos buscando)', 'To be decided (looking)')}</option>}
                       {family.map((m) => <option key={m.id} value={`m:${m.id}`}>{m.displayName}</option>)}
                       {backups.map((b) => <option key={b.id} value={`b:${b.id}`}>{b.name}</option>)}
                       <option value="otro">{t('Otra persona…', 'Someone else…')}</option>

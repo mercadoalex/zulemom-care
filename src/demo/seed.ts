@@ -191,7 +191,7 @@ export async function seedDemo(store: Store, client: DataClient, now = new Date(
   put('CareCoverage', { ...e, date: ymdIn(2), kind: 'DESCANSO', who: 'Rosa', memberId: rosaId });
   put('CareCoverage', { ...e, date: ymdIn(2), kind: 'CUBRE', who: 'Gaby', memberId: memberIds[DEMO_USERS.GABY.displayName] });
   put('CareCoverage', { ...e, date: ymdIn(5), kind: 'DESCANSO', who: 'Rosa', memberId: rosaId });
-  put('BackupContact', { ...base, name: 'Agencia Cuidados del Valle (ejemplo)', kind: 'AGENCIA', phoneE164: '+525555550101', email: 'contacto@ejemplo.mx', notes: 'Avisar con 24 horas. Cobran por día.', active: true });
+  put('BackupContact', { ...base, name: 'Agencia Cuidados del Valle (ejemplo)', kind: 'AGENCIA', phoneE164: '+525555550101', email: 'contacto@ejemplo.mx', website: 'https://ejemplo.mx/', notes: 'Avisar con 24 horas. Cobran por día.', active: true });
   put('BackupContact', { ...base, name: 'Doña Mary (ejemplo)', kind: 'PERSONA', phoneE164: '+525555550202', notes: 'Ya conoce a Zulemom. Solo fines de semana.', active: true });
 
   // Noticias para Zulemom: una de hoy (la escribió Gaby), un cumpleaños en 3 días y una que escribió Rosa para mañana.
