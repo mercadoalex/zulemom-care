@@ -4,13 +4,24 @@ import { uploadUserFile } from '../lib/storage';
 import { MAX_SECONDS, toMp3 } from '../lib/audio';
 import { elderName, membersOf, type ElderLite } from '../lib/types';
 import { playUrl } from '../lib/voice';
+import { myIdentity, sameUser } from '../lib/identity';
+import { useSession } from '../lib/session';
+import { useAdmin } from '../lib/useAdmin';
+import { useRole } from '../lib/roles';
 
-type Voice = { id: string; title: string; recordedByName: string; relationship?: string | null; durationSec?: number | null; playCount?: number | null };
+type Voice = { id: string; title: string; recordedByName: string; relationship?: string | null; durationSec?: number | null; playCount?: number | null; uploaderIdentity?: string | null; createdAt?: string };
 type Stage = 'idle' | 'recording' | 'ready' | 'saving';
 
 /** Graba (MediaRecorder) o sube un audio, lo convierte a MP3 y lo guarda como FamilyVoice. */
 export default function VoiceRecorder({ elder }: { elder: ElderLite }) {
   const client = getClient();
+  const session = useSession();
+  const role = useRole();
+  const { isAdmin } = useAdmin();
+  const [me, setMe] = useState<string | null>(null);
+  useEffect(() => {
+    void myIdentity(session).then((x) => setMe(x ?? null));
+  }, [session]);
   const [stage, setStage] = useState<Stage>('idle');
   const [seconds, setSeconds] = useState(0);
   const [blob, setBlob] = useState<Blob | null>(null);
@@ -23,7 +34,8 @@ export default function VoiceRecorder({ elder }: { elder: ElderLite }) {
   const recorder = useRef<MediaRecorder | null>(null);
   const timer = useRef<number>(0);
 
-  const load = () => client.models.FamilyVoice.listFamilyVoiceByElderId({ elderId: elder.id }).then(({ data }) => setVoices(data));
+  const load = () =>
+    client.models.FamilyVoice.listFamilyVoiceByElderId({ elderId: elder.id }).then(({ data }) => setVoices([...data].sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? ''))));
   useEffect(() => {
     void load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -82,8 +94,10 @@ export default function VoiceRecorder({ elder }: { elder: ElderLite }) {
       const mp3 = await toMp3(blob);
       const file = `${crypto.randomUUID()}.mp3`;
       const path = await uploadUserFile('family-voices', file, mp3.blob, 'audio/mpeg');
+      const uploaderIdentity = await myIdentity(session);
       const { errors } = await client.models.FamilyVoice.create({
         ...membersOf(elder),
+        uploaderIdentity,
         title: `Mensaje de ${name.trim()}`,
         recordedByName: name.trim(),
         relationship: relationship.trim() || undefined,
@@ -103,6 +117,16 @@ export default function VoiceRecorder({ elder }: { elder: ElderLite }) {
       setStatus(e instanceof Error ? e.message : 'No se pudo guardar');
       setStage('ready');
     }
+  }
+
+  // Borra quien lo grabó o el administrador (el servidor lo vuelve a comprobar y borra también el archivo).
+  const canDelete = (v: Voice) => role === 'FAMILY' && (isAdmin || sameUser(v.uploaderIdentity, me));
+  async function remove(v: Voice) {
+    if (!window.confirm(`¿Borrar «${v.title}»? ${elderName(elder)} ya no podrá escucharlo.`)) return;
+    const { errors } = await client.mutations.removeFamilyVoice({ voiceId: v.id });
+    if (errors?.length) return setStatus(`No se pudo borrar: ${errors[0].message}`);
+    setStatus('Mensaje borrado.');
+    void load();
   }
 
   async function listen(v: Voice) {
@@ -166,7 +190,12 @@ export default function VoiceRecorder({ elder }: { elder: ElderLite }) {
             {v.relationship ? ` (${v.relationship})` : ''}, {v.durationSec ?? '?'} s, escuchado {v.playCount ?? 0} veces{' '}
             <button type="button" className="btn" onClick={() => void listen(v)}>
               Escuchar
-            </button>
+            </button>{' '}
+            {canDelete(v) && (
+              <button type="button" className="btn btn-secondary" onClick={() => void remove(v)}>
+                Borrar
+              </button>
+            )}
           </li>
         ))}
       </ul>

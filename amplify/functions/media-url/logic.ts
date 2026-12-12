@@ -27,12 +27,14 @@ export type PhotoView = {
 /** La clave la escribe el cliente al crear la foto: solo se firma o se borra si es de la carpeta de fotos. */
 const PHOTO_PREFIX = 'family-photos/';
 const isPhotoKey = (key: string) => key.startsWith(PHOTO_PREFIX) && !key.includes('..');
+const isVoiceKey = (key: string) => key.startsWith('family-voices/') && !key.includes('..');
 
 /**
  * Operaciones de media-url. La Lambda entra a Data y a S3 por IAM, así que aquí se comprueba quién llama.
  *  - voiceUrl(voiceId):          URL de una voz de la familia. Miembros del círculo.
  *  - familyPhotos(elderId):      fotos de la persona con su URL, de la más nueva a la más vieja. Miembros del círculo.
  *  - removeFamilyPhoto(photoId): borra el registro y el archivo. Quien la subió o el administrador del círculo.
+ *  - removeFamilyVoice(voiceId): igual, para un mensaje de voz.
  */
 export async function mediaUrl(client: DataClient, deps: MediaDeps, event: AppSyncResolverEvent<Record<string, string>>): Promise<unknown> {
   const field = fieldNameOf(event);
@@ -85,6 +87,19 @@ export async function mediaUrl(client: DataClient, deps: MediaDeps, event: AppSy
     const res = await client.models.FamilyPhoto.delete({ id: photo.id });
     if (res.errors?.length) throw new Error(res.errors[0].message);
     return { id: photo.id, deleted: true };
+  }
+
+  if (field === 'removeFamilyVoice') {
+    const { data: voice } = must(await client.models.FamilyVoice.get({ id: a.voiceId }), 'FamilyVoice.get');
+    if (!voice) throw new Error('Mensaje no encontrado');
+    assertMember(voice, event.identity, true);
+    const { data: circle } = must(await client.models.CareCircle.get({ id: voice.careCircleId }), 'CareCircle.get');
+    if (!isCaller(voice.uploaderIdentity, event.identity) && (!circle || !isCaller(circleAdmin(circle), event.identity))) throw new Error('Solo quien grabó el mensaje o el administrador pueden borrarlo.');
+    // Solo se borra un archivo de la carpeta de voces (nunca otra clave del bucket). Los de ejemplo del demo no viven ahí.
+    if (isVoiceKey(voice.s3Key)) await deps.deleteObject(voice.s3Key);
+    const res = await client.models.FamilyVoice.delete({ id: voice.id });
+    if (res.errors?.length) throw new Error(res.errors[0].message);
+    return { id: voice.id, deleted: true };
   }
 
   throw new Error(`Operación no soportada: ${field}`);

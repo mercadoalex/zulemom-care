@@ -348,7 +348,7 @@ export default function Hoy() {
       key: `cobertura-${d}`, icon: 'users', late: i === 0, order: i === 0 ? -2 : 8,
       what: i === 0 ? t('Hoy no hay quien la cuide', 'No caregiver today') : t('Mañana no hay quien la cuide', 'No caregiver tomorrow'),
       when: t(`Descansa ${c.resting.join(' y ')} y nadie la cubre`, `${c.resting.join(' and ')} is off and nobody covers`),
-      actions: <Link className="ui-btn ui-btn-primary" to="/familia#cobertura">{t('Pedir reemplazo', 'Request a replacement')}</Link>,
+      actions: <Link className="ui-btn ui-btn-primary" to="/familia/cobertura">{t('Pedir reemplazo', 'Request a replacement')}</Link>,
     });
   });
   nowItems.sort((a, b) => Number(b.late) - Number(a.late) || a.order - b.order);
