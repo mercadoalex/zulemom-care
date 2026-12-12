@@ -281,6 +281,23 @@
             "cámbienme el pañal",
             "necesito cambiarme"
           ]
+        },
+        {
+          "name": "NewsIntent",
+          "slots": [],
+          "samples": [
+            "qué hay de nuevo",
+            "qué noticias hay",
+            "qué noticias tengo",
+            "hay algo nuevo",
+            "hay noticias",
+            "alguna noticia",
+            "qué novedades hay",
+            "cuéntame las noticias",
+            "repíteme las noticias",
+            "otra vez las noticias",
+            "dime otra vez la noticia"
+          ]
         }
       ],
       "types": [

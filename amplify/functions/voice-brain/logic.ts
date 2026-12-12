@@ -9,6 +9,7 @@ import { requestAlert } from '../shared/hygiene';
 import { PIDE_CAMBIO } from '../shared/bedcare';
 import { hhmmMx, mxDayBounds, mxNow } from '../shared/time';
 import { recallReply } from '../shared/dose-recall';
+import { newsOn, newsSpeech, newsTime } from '../shared/news';
 import { parseQuickLog, type QuickLogFields } from '../shared/quicklog';
 import { alexaPhrase, programLabel, spokenTime, todaysProgram, upcoming } from '../shared/tv';
 import { must } from '../shared/data';
@@ -19,6 +20,7 @@ import type { Intent, VoiceAction, VoiceBrainInput, VoiceBrainOutput } from './t
 export type DataClient = ReturnType<typeof generateClient<Schema>>;
 
 const HOUR = 3_600_000;
+const WEB_HINTS: readonly Intent[] = ['NEWS_TODAY', 'ASK_NEWS'];
 const iso = (ms: number) => new Date(ms).toISOString();
 
 /** Servicios externos que la lógica necesita y que cambian según dónde corre (Lambda, pruebas, modo demo). */
@@ -53,12 +55,14 @@ export const respond = async (
   // Si se acaba de preguntar "¿ya se tomó su pastilla?", lo que diga es la respuesta, salvo que pida ayuda o
   // cuente un síntoma: eso siempre se atiende primero.
   const classified = input.doseIds?.length ? classify(utterance) : undefined;
+  // Desde la web (AppSync) solo se acepta la pista de noticias; Alexa (invocación directa) puede mandar cualquiera.
+  const hint = input.intentHint && INTENTS.includes(input.intentHint) && (!fromAppSync || WEB_HINTS.includes(input.intentHint)) ? input.intentHint : undefined;
   const intent: Intent = input.doseIds?.length
     ? classified === 'CALL_FAMILY' || classified === 'REPORT_SYMPTOM'
       ? classified
       : 'DOSE_REPLY'
-    : input.intentHint && INTENTS.includes(input.intentHint)
-      ? input.intentHint
+    : hint
+      ? hint
       : (callIntent ?? (input.context ? 'SMALL_TALK' : classify(utterance)));
   const who = 'voz'; // atribución: se muestra como "{persona} (por voz)"
   const actions: VoiceAction[] = [];
@@ -277,6 +281,22 @@ export const respond = async (
       must(doses, 'DoseEvent by elder');
       const names = new Map(members.data.map((m) => [m.id, m.displayName]));
       replyText = recallReply(utterance, meds.data.map((m) => ({ id: m.id, name: m.name })), doses.data, now, (id) => names.get(id));
+      break;
+    }
+    case 'ASK_NEWS':
+    case 'NEWS_TODAY': {
+      // NEWS_TODAY: la tableta o Alexa en su primera interacción del día; solo desde las 11:30 y solo lo que no se le
+      // ha dicho hoy (si no hay nada, replyText queda vacío y no se dice nada). ASK_NEWS: ella pregunta; se repite todo.
+      const now = deps.now?.() ?? new Date();
+      const ymd = mxNow(now).ymd;
+      const { data: all } = must(await client.models.FamilyNews.listFamilyNewsByElderId({ elderId: elder.id }), 'FamilyNews by elder');
+      const today = newsOn(all, ymd);
+      const toTell = intent === 'ASK_NEWS' ? today : newsTime(now) ? today.filter((n) => n.toldOn !== ymd) : [];
+      replyText = newsSpeech(toTell) || (intent === 'ASK_NEWS' ? 'Hoy no hay noticias nuevas de la familia.' : '');
+      for (const n of toTell.filter((x) => x.toldOn !== ymd)) {
+        await client.models.FamilyNews.update({ id: n.id, toldOn: ymd });
+        actions.push({ type: 'NEWS_TOLD', id: n.id });
+      }
       break;
     }
     case 'PLAY_FAMILY_VOICE': {

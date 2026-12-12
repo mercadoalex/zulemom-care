@@ -25,6 +25,7 @@ Archivos: `alexa-skill/skill-package/skill.json`, `alexa-skill/skill-package/mod
 | "sí" / "no" | AMAZON.YesIntent / NoIntent | responde a "¿quieres oírlo?" |
 | "estoy aburrida" / "qué hago" / "quiero ver la tele" | BoredIntent | `BORED_SUGGEST` (una sugerencia) |
 | "qué hay hoy en la tele" / "a qué hora es mi novela" | AskTvScheduleIntent | `ASK_TV_SCHEDULE` |
+| "qué hay de nuevo" / "qué noticias hay" / "repíteme las noticias" | NewsIntent | `ASK_NEWS`: le repite las noticias de la familia de hoy. Al abrir la skill desde las 11:30 se las dice una vez sola (`NEWS_TODAY`) |
 | "dile {frase}" | CatchAllIntent (`AMAZON.SearchQuery`) | clasificador del cerebro |
 | "mi código es 123456" | LinkIntent | vincula el dispositivo |
 

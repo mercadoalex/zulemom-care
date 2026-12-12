@@ -126,7 +126,7 @@ Decisión: **autorización a nivel de campo (field-level)** de Amplify Data, no 
 | Campos operativos de `DoseEvent`: `status`, `recordedBy`, `note` | todo | leer, crear y actualizar |
 | `FamilyVoice`: `playCount`, `lastPlayedAt` | todo | leer y actualizar |
 | `FamilyVoice`: resto (`title`, `s3Key`, `recordedByName`, `message`, ids...) | todo | solo leer |
-| `CareLog`, `VitalReading`, `BedCareEvent`, `Alert`, `ListeningSession` | todo | crear y leer (nunca actualizar ni borrar) |
+| `CareLog`, `VitalReading`, `BedCareEvent`, `Alert`, `ListeningSession`, `FamilyNews` | todo | crear y leer (nunca actualizar ni borrar) |
 | Resto de modelos | todo | solo leer |
 
 Otras correcciones de la misma revisión:
@@ -200,11 +200,11 @@ input:  { elderId, utterance, channel: 'web' | 'alexa', locale: 'es-MX', intentH
 output: { replyText, actions[], intent }
 ```
 
-Intenciones: `CONFIRM_DOSE`, `REFUSE_DOSE`, `LOG_MEAL`, `LOG_WATER`, `REPORT_SYMPTOM`, `ASK_STATUS`, `CALL_FAMILY`, `PLAY_FAMILY_VOICE`, `ASK_BOOK_SUGGESTION`, `RATE_BOOK`, `RESUME_BOOK`, `BORED_SUGGEST`, `ASK_TV_SCHEDULE`, `ANSWER_CALL`, `DECLINE_CALL`, `HANG_UP`, `SMALL_TALK`. Las tres últimas de llamada solo se activan con `context` = `incoming_call` o `in_call`.
+Intenciones: `CONFIRM_DOSE`, `REFUSE_DOSE`, `LOG_MEAL`, `LOG_WATER`, `REPORT_SYMPTOM`, `ASK_STATUS`, `CALL_FAMILY`, `PLAY_FAMILY_VOICE`, `ASK_BOOK_SUGGESTION`, `RATE_BOOK`, `RESUME_BOOK`, `BORED_SUGGEST`, `ASK_TV_SCHEDULE`, `ASK_NEWS`, `NEWS_TODAY`, `ANSWER_CALL`, `DECLINE_CALL`, `HANG_UP`, `SMALL_TALK`. Las tres últimas de llamada solo se activan con `context` = `incoming_call` o `in_call`.
 
 Las acciones `PLAY_AUDIO` llevan `url` (HTTPS), `token` (`fv:<id>` o `bk:<id>:<capítulo>:<offset>`) y `offsetMs`. La web las reproduce con `<audio>`; Alexa las convierte en `AudioPlayer.Play`. Detalle en [ENTERTAINMENT.md](ENTERTAINMENT.md).
 
-Campos opcionales solo para invocación directa (Alexa): `targetId`, `offsetMs`, `excludeId`, `chapterDelta`.
+Campos opcionales solo para invocación directa (Alexa): `targetId`, `offsetMs`, `excludeId`, `chapterDelta`. Desde la web, `intentHint` solo se acepta si es `NEWS_TODAY` o `ASK_NEWS`; cualquier otra pista se ignora.
 
 - Un síntoma de alarma (dolor de pecho, caída, falta de aire, sangre) o un pedido de ayuda crea una `Alert` `URGENT`. Otros síntomas y los rechazos de dosis crean una `Alert` `DECISION`.
 - Alexa ya resuelve la intención con su modelo de interacción y la envía como `intentHint`. La frase libre (`CatchAllIntent`) pasa por el clasificador.
@@ -288,6 +288,14 @@ Para cuando la cuidadora de planta descansa o falta (`amplify/functions/shared/c
 - **Aviso:** desde las 8:00, `check-doses` avisa a la familia si hoy o mañana no hay quien la cuide (DECISION, uno por fecha). También aparece en "Ahora toca".
 - **Pedir reemplazo:** un mensaje ya escrito, que la familia revisa, para las agencias o suplentes de confianza (`BackupContact`, en Configuración › Respaldo), por WhatsApp (`wa.me`), llamada o correo. La app no recomienda agencias ni envía mensajes por su cuenta. El mensaje no lleva padecimientos: la familia agrega lo que quiera.
 - **Ficha para la cuidadora de reemplazo** (`/ficha`): medicinas por hora, alergias, padecimientos, rutina (pañal, postura, comer, dentadura, pies, baño, piel), qué hacer si algo pasa y contactos. Se imprime o se guarda como PDF, igual que el reporte para el médico.
+
+## Noticias para Zulemom
+
+Cumpleaños y noticias de la familia que le dicen su tableta y su Alexa (`FamilyNews`, lógica en `amplify/functions/shared/news.ts`):
+- **Familia › Noticias para Zulemom** (`src/components/FamilyNews.tsx`): la familia y la cuidadora las escriben; solo la familia las borra. Un **cumpleaños** se repite cada año (el texto se arma solo, de tú: "Hoy, 16 de diciembre, es el cumpleaños de tu hijo Alejandro."; el 29 de febrero vale el 28 en años no bisiestos). Una **noticia** vale de un día a otro. El texto se dice tal cual, sin IA.
+- **Una vez al día:** en su primera interacción desde las 11:30 (CDMX), así sabemos que está despierta. En la tableta, un toque o una tecla marca la interacción; cuando no hay nada importante en pantalla (la pregunta de la pastilla, una llamada, una voz), se llama a voiceBrain con `NEWS_TODAY`. En Alexa, al abrir la skill, después de la medicina y antes de la voz nueva de la familia.
+- **Si pregunta** ("¿qué hay de nuevo?", "¿qué noticias hay?", botón "Noticias de hoy" o `NewsIntent`), `ASK_NEWS` se las repite a cualquier hora. "Las noticias" de la tele siguen siendo `ASK_TV_SCHEDULE`.
+- **No repetir:** voice-brain guarda `toldOn` (la fecha en que se le dijo). Lo comparten la tableta y Alexa: si ya se la dijo una, la otra no la repite ese día.
 
 ## Reporte para el médico (PDF)
 

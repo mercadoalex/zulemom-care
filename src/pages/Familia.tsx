@@ -5,6 +5,7 @@ import BookShelf from '../components/BookShelf';
 import FreeBooks from '../components/FreeBooks';
 import CallsToday from '../components/CallsToday';
 import FamilyPhotos from '../components/FamilyPhotos';
+import FamilyNews from '../components/FamilyNews';
 import Coverage from '../components/Coverage';
 import ListeningToday from '../components/ListeningToday';
 import PhoneContacts from '../components/PhoneContacts';
@@ -83,6 +84,9 @@ export default function Familia() {
       {elder && (
         <>
           <p className="help">Datos de {elderName(elder)}, equipo de cuidado y avisos: <Link to="/configuracion">Configuración</Link>.</p>
+
+          <h2 id="noticias">Noticias para {elderName(elder)}</h2>
+          <FamilyNews elder={elder} canCreate={role === 'FAMILY' || role === 'CAREGIVER'} canDelete={canEdit} />
 
           <h2 id="cobertura">Cuidadora y respaldo</h2>
           <Coverage elder={elder} canEdit={canEdit} />

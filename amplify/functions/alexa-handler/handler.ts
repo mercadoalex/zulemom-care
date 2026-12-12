@@ -166,6 +166,7 @@ const INTENT_MAP: Record<string, { intent: Intent; utterance: string }> = {
   ResumeBookIntent: { intent: 'RESUME_BOOK', utterance: 'sigue con mi libro' },
   BoredIntent: { intent: 'BORED_SUGGEST', utterance: 'estoy aburrida' },
   AskTvScheduleIntent: { intent: 'ASK_TV_SCHEDULE', utterance: '¿qué hay hoy en la tele?' },
+  NewsIntent: { intent: 'ASK_NEWS', utterance: '¿qué hay de nuevo?' },
 };
 
 /** Voz de la familia aún no escuchada, la más reciente. */
@@ -180,10 +181,11 @@ async function newestUnheardVoice(elderId: string) {
 /**
  * Saludo al abrir la skill. Prioridades:
  * 1. Es hora de una medicina (dosis PENDING de 5 min antes a 60 min después): se pregunta si ya se la tomó.
- * 2. Voz nueva de la familia.
- * 3. Programa de tele en los próximos 15 minutos.
- * 4. Libro sugerido.
- * 5. Saludo normal.
+ * 2. Noticias de la familia (una vez al día, desde las 11:30), seguidas de la voz nueva si la hay.
+ * 3. Voz nueva de la familia.
+ * 4. Programa de tele en los próximos 15 minutos.
+ * 5. Libro sugerido.
+ * 6. Saludo normal.
  */
 const Launch: Alexa.RequestHandler = {
   canHandle: (h) => Alexa.getRequestType(h.requestEnvelope) === 'LaunchRequest',
@@ -201,15 +203,19 @@ const Launch: Alexa.RequestHandler = {
       return h.responseBuilder.speak(ask.question).reprompt(ask.question).getResponse();
     }
 
-    // 2. Voz nueva de la familia (espera un sí o un no, la sesión sigue abierta).
+    // 2. Noticias de la familia: una vez al día, desde las 11:30. voice-brain decide qué falta decirle y lo marca.
+    const news = (await askBrain({ elderId, channel: 'alexa', locale: 'es-MX', utterance: 'noticias de hoy', intentHint: 'NEWS_TODAY' })).replyText;
+
+    // 3. Voz nueva de la familia (espera un sí o un no, la sesión sigue abierta). Si hubo noticia, va después.
     const voice = await newestUnheardVoice(elderId);
     if (voice) {
       h.attributesManager.setSessionAttributes({ pendingVoiceId: voice.id });
-      const text = `${voice.recordedByName} le mandó un mensaje. ¿Quiere oírlo?`;
-      return h.responseBuilder.speak(text).reprompt(text).getResponse();
+      const question = `${voice.recordedByName} le mandó un mensaje. ¿Quiere oírlo?`;
+      return h.responseBuilder.speak(news ? `${news} Además, ${question.charAt(0).toLowerCase()}${question.slice(1)}` : question).reprompt(question).getResponse();
     }
+    if (news) return h.responseBuilder.speak(news).reprompt('¿Algo más?').getResponse();
 
-    // 3. Programa de tele pronto. Se cierra la sesión para que "Alexa, quiero ver..." lo atienda la rutina.
+    // 4. Programa de tele pronto. Se cierra la sesión para que "Alexa, quiero ver..." lo atienda la rutina.
     const { data: routines } = await data.models.TvRoutine.listTvRoutineByElderId({ elderId });
     const soon = upcoming(routines.filter((r) => r.active !== false), new Date(), 15, 0)[0];
     if (soon) {
@@ -217,13 +223,13 @@ const Launch: Alexa.RequestHandler = {
       return h.responseBuilder.speak(text).withShouldEndSession(true).getResponse();
     }
 
-    // 4. Libro sugerido.
+    // 5. Libro sugerido.
     const brain = await askBrain({ elderId, channel: 'alexa', locale: 'es-MX', utterance: '¿qué libro me recomendaron?', intentHint: 'ASK_BOOK_SUGGESTION' });
     if (brain.replyText.includes('le recomendó')) {
       return h.responseBuilder.speak(brain.replyText).withShouldEndSession(true).getResponse();
     }
 
-    // 5. Saludo.
+    // 6. Saludo.
     const text = 'Hola, aquí estoy. Puede decirme si ya tomó su pastilla, si comió, o si quiere oír a su familia.';
     return h.responseBuilder.speak(text).reprompt('¿En qué le ayudo?').getResponse();
   },
@@ -415,7 +421,7 @@ const Help: Alexa.RequestHandler = {
   canHandle: (h) => Alexa.getRequestType(h.requestEnvelope) === 'IntentRequest' && Alexa.getIntentName(h.requestEnvelope) === 'AMAZON.HelpIntent',
   handle: (h) =>
     h.responseBuilder
-      .speak('Puede decir: ya tomé mi pastilla, ya comí, quiero oír a mi familia, qué libro me recomendaron, o necesito ayuda.')
+      .speak('Puede decir: ya tomé mi pastilla, ya comí, quiero oír a mi familia, qué hay de nuevo, qué libro me recomendaron, o necesito ayuda.')
       .reprompt('¿En qué le ayudo?')
       .getResponse(),
 };
