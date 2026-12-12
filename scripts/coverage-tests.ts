@@ -2,7 +2,7 @@
  * Pruebas del plan de respaldo (shared/coverage.ts): días sin cuidadora, aviso a la familia (con check-doses real y
  * sin repetir), mensaje para pedir reemplazo y enlaces. Se llama desde logic-test.ts.
  */
-import { askedDay, caregiverReply, coverageAlerts, dayCoverage, dayName, gaps, nextDays, replacementMessage, telUrl, websiteUrl, whatsappUrl } from '../amplify/functions/shared/coverage';
+import { askedDay, caregiverReply, coverageAlerts, dayPlan, onDuty, workDaysText, dayCoverage, dayName, gaps, nextDays, replacementMessage, telUrl, websiteUrl, whatsappUrl } from '../amplify/functions/shared/coverage';
 import { runCheckDoses } from '../amplify/functions/check-doses/logic';
 import { alertKind, smsPhrase } from '../amplify/functions/shared/sms-alert';
 import { mxLocalToUtc } from '../amplify/functions/shared/time';
@@ -81,6 +81,22 @@ export async function coverageTests(check: Check) {
     for (const x of ent) db.seed('CareCoverage', { careCircleId: circle.id, elderId: elder.id, ...m, ...x });
     const out = await respond(db.client, { elderId: elder.id, utterance: '¿Mañana viene Rosa?', channel: 'web', locale: 'es-MX' }, { signAudioUrl: async (k) => k, now: () => now });
     check('voiceBrain: contesta con el calendario', out.intent === 'ASK_CAREGIVER' && out.replyText === 'Mañana Rosa descansa. Te acompaña Gaby.' && out.actions.length === 0, out.replyText);
+  }
+
+
+  // Horario de la cuidadora: Rosa, lunes, miércoles y viernes de 9 a 4 (hoy viernes 11 de diciembre).
+  {
+    const rosa = { name: 'Rosa', workDays: [1, 3, 5], workFrom: '09:00', workTo: '16:00' };
+    const at = (hhmm: string, ymd = '2026-12-11') => mxLocalToUtc(ymd, hhmm);
+    const say = (u: string, hhmm: string, e: { date: string; kind: string; who: string }[] = []) => caregiverReply({ utterance: u, caregivers: [rosa], entries: e, now: at(hhmm) });
+    check('horario: días en texto', workDaysText(rosa) === 'lunes, miércoles y viernes' && workDaysText({ name: 'X' }) === 'todos los días');
+    check('de turno: viernes 10:00 sí; 17:00 no; sábado no; si descansa, no', onDuty(rosa, [], at('10:00')) && !onDuty(rosa, [], at('17:00')) && !onDuty(rosa, [], at('10:00', '2026-12-12')) && !onDuty(rosa, [{ date: '2026-12-11', kind: 'DESCANSO', who: 'Rosa' }], at('10:00')));
+    check('calendario: el sábado no le toca a nadie (no es alerta); el lunes le toca a Rosa', dayPlan([rosa], [], '2026-12-12').noShift && !dayPlan([rosa], [], '2026-12-12').uncovered && dayPlan([rosa], [], '2026-12-14').working.join() === 'Rosa' && !dayPlan([rosa], [{ date: '2026-12-12', kind: 'CUBRE', who: 'Gaby' }], '2026-12-12').noShift);
+    check('¿mañana viene Rosa? (sábado, no le toca)', say('¿Mañana viene Rosa?', '10:00') === 'Mañana no le toca a Rosa. Viene el lunes de las 9 de la mañana a las 4 de la tarde.', say('¿Mañana viene Rosa?', '10:00'));
+    check('¿mañana viene Rosa? (sábado, la cubre Gaby)', say('¿Mañana viene Rosa?', '10:00', [{ date: '2026-12-12', kind: 'CUBRE', who: 'Gaby' }]) === 'Mañana no le toca a Rosa. Te acompaña Gaby.');
+    check('¿hoy viene Rosa? antes, durante y después de su horario', say('¿hoy viene Rosa?', '08:00') === 'Sí, hoy viene Rosa de las 9 de la mañana a las 4 de la tarde.' && say('¿hoy viene Rosa?', '10:00') === 'Sí, hoy Rosa está contigo hasta las 4 de la tarde.' && say('¿hoy viene Rosa?', '17:00') === 'Hoy Rosa ya se fue. Viene el lunes de las 9 de la mañana a las 4 de la tarde.', say('¿hoy viene Rosa?', '17:00'));
+    check('¿hasta cuándo viene Rosa? (con horario)', say('¿hasta cuándo viene Rosa?', '10:00') === 'Rosa viene lunes, miércoles y viernes de las 9 de la mañana a las 4 de la tarde. Hoy Rosa está contigo hasta las 4 de la tarde.', say('¿hasta cuándo viene Rosa?', '10:00'));
+    check('¿cuándo viene Rosa? con descanso anotado el miércoles', say('¿cuándo viene Rosa?', '10:00', [{ date: '2026-12-16', kind: 'DESCANSO', who: 'Rosa' }]) === 'Rosa viene lunes, miércoles y viernes de las 9 de la mañana a las 4 de la tarde. Hoy Rosa está contigo hasta las 4 de la tarde. El miércoles descansa.', say('¿cuándo viene Rosa?', '10:00', [{ date: '2026-12-16', kind: 'DESCANSO', who: 'Rosa' }]));
   }
 
 }

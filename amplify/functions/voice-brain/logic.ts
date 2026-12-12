@@ -293,7 +293,9 @@ export const respond = async (
         client.models.CareCoverage.listCareCoverageByElderIdAndDate({ elderId: elder.id, date: { between: [addDays(today, -1), addDays(today, 31)] } }),
       ]);
       must(cov, 'CareCoverage by elder');
-      const caregivers = team.data.filter((m) => m.role === 'CAREGIVER' && m.active !== false).map((m) => m.displayName);
+      const caregivers = team.data
+        .filter((m) => m.role === 'CAREGIVER' && m.active !== false)
+        .map((m) => ({ name: m.displayName, workDays: m.workDays, workFrom: m.workFrom, workTo: m.workTo }));
       replyText = caregiverReply({ utterance, caregivers, entries: cov.data, now });
       break;
     }

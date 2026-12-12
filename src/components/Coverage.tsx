@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { addDays, dayCoverage, dayName, mailUrl, monthGrid, monthName, monthStart, nextDays, replacementMessage, telUrl, whatsappUrl } from '../../amplify/functions/shared/coverage';
+import { addDays, dayCoverage, dayPlan, hoursText, type Shift, dayName, mailUrl, monthGrid, monthName, monthStart, nextDays, replacementMessage, telUrl, whatsappUrl } from '../../amplify/functions/shared/coverage';
 import { getClient } from '../lib/client';
 import { useT } from '../lib/i18n';
 import { useSession } from '../lib/session';
@@ -16,7 +16,7 @@ const MAX_MONTHS_AHEAD = 6;
 /** Días hacia atrás en que todavía se puede anotar una falta o una cobertura olvidada. Lo anterior solo se consulta. */
 const EDIT_DAYS_BACK = 7;
 type Entry = { id: string; date: string; kind?: 'DESCANSO' | 'CUBRE' | 'PENDIENTE' | null; who: string; memberId?: string | null; backupId?: string | null };
-type Member = { id: string; displayName: string; role?: string | null; active?: boolean | null };
+type Member = { id: string; displayName: string; role?: string | null; active?: boolean | null; workDays?: (number | null)[] | null; workFrom?: string | null; workTo?: string | null };
 type Backup = { id: string; name: string; kind?: 'AGENCIA' | 'PERSONA' | null; phoneE164?: string | null; email?: string | null; website?: string | null; notes?: string | null; active?: boolean | null };
 
 /**
@@ -68,6 +68,10 @@ export default function Coverage({ elder, canEdit }: { elder: ElderLite; canEdit
   }, [client, elder.id, elder.careCircleId, version, first, last]);
 
   const caregivers = members.filter((m) => m.role === 'CAREGIVER');
+  // Horario de cada cuidadora: los días que no le tocan no son un descanso (no hay alerta), son días sin cuidadora.
+  const shifts: Shift[] = caregivers.map((c) => ({ name: c.displayName, workDays: c.workDays, workFrom: c.workFrom, workTo: c.workTo }));
+  const plan = (d: string) => dayPlan(shifts, entries, d);
+  const isPending = (d: string) => entries.some((e) => e.date === d && e.kind === 'PENDIENTE');
   const family = members.filter((m) => m.role !== 'CAREGIVER');
   const gapDays = days.filter((d) => dayCoverage(entries, d).uncovered);
 
@@ -179,6 +183,8 @@ export default function Coverage({ elder, canEdit }: { elder: ElderLite; canEdit
               <tr key={w[0]}>
                 {w.map((d) => {
                   const day = dayCoverage(entries, d);
+                  const p = plan(d);
+                  const noShift = p.noShift && shifts.length > 0;
                   const cls = [
                     'cov-cell',
                     d.slice(0, 7) !== month.slice(0, 7) ? 'is-other' : '',
@@ -186,14 +192,14 @@ export default function Coverage({ elder, canEdit }: { elder: ElderLite; canEdit
                     d < editFrom ? 'is-locked' : '',
                     d === today ? 'is-today' : '',
                     d === selected ? 'is-selected' : '',
-                    day.searching && d >= today ? 'is-searching' : day.uncovered && d >= today ? 'is-gap' : day.covering.length ? 'is-covered' : day.resting.length ? 'is-off' : '',
+                    (day.searching || (noShift && isPending(d))) && d >= today ? 'is-searching' : day.uncovered && d >= today ? 'is-gap' : day.covering.length ? 'is-covered' : day.resting.length ? 'is-off' : noShift ? 'is-noshift' : '',
                   ].filter(Boolean).join(' ');
-                  const label = day.searching ? t('sin cuidadora, por definir', 'no caregiver, to be decided') : day.uncovered ? t('sin cuidadora', 'no caregiver') : day.covering.length ? t(`cubre ${day.covering.join(', ')}`, `${day.covering.join(', ')} covers`) : day.resting.length ? t(`descansa ${day.resting.join(', ')}`, `${day.resting.join(', ')} off`) : '';
+                  const label = noShift && !isPending(d) ? t('no le toca a la cuidadora', 'no caregiver scheduled') : day.searching || (noShift && isPending(d)) ? t('sin cuidadora, por definir', 'no caregiver, to be decided') : day.uncovered ? t('sin cuidadora', 'no caregiver') : day.covering.length ? t(`cubre ${day.covering.join(', ')}`, `${day.covering.join(', ')} covers`) : day.resting.length ? t(`descansa ${day.resting.join(', ')}`, `${day.resting.join(', ')} off`) : '';
                   return (
                     <td key={d}>
                       <button type="button" className={cls} aria-pressed={d === selected} aria-label={`${dayName(d)}${label ? `: ${label}` : ''}`} onClick={() => setSelected(d)}>
                         <span className="cov-num">{Number(d.slice(8))}</span>
-                        {day.searching && d >= today ? <span className="cov-mark" aria-hidden="true">{t('por definir', 'TBD')}</span>
+                        {(day.searching || (noShift && isPending(d))) && d >= today ? <span className="cov-mark" aria-hidden="true">{t('por definir', 'TBD')}</span>
                           : day.uncovered && d >= today ? <span className="cov-mark" aria-hidden="true">{t('sin nadie', 'no one')}</span>
                           : day.covering.length ? <span className="cov-mark" aria-hidden="true">{day.covering[0].slice(0, 6)}</span>
                           : day.resting.length ? <span className="cov-mark" aria-hidden="true">{t('descansa', 'off')}</span> : null}
@@ -210,6 +216,7 @@ export default function Coverage({ elder, canEdit }: { elder: ElderLite; canEdit
           <span className="cov-key is-covered" aria-hidden="true" /> {t('Alguien la cubre', 'Someone covers')}
           <span className="cov-key is-searching" aria-hidden="true" /> {t('Por definir', 'To be decided')}
           <span className="cov-key is-gap" aria-hidden="true" /> {t('Sin cuidadora', 'No caregiver')}
+          {shifts.length > 0 && <><span className="cov-key is-noshift" aria-hidden="true" /> {t('No le toca a la cuidadora', 'No caregiver scheduled')}</>}
           <span className="cov-key is-past" aria-hidden="true" /> {t('Ya pasó', 'Past')}
         </p>
       </div>
@@ -217,7 +224,10 @@ export default function Coverage({ elder, canEdit }: { elder: ElderLite; canEdit
       {(() => {
         const d = selected;
         const day = dayCoverage(entries, d);
+        const p = plan(d);
+        const noShift = p.noShift && shifts.length > 0;
         const rows = entries.filter((e) => e.date === d);
+        const hoursOf = (name: string) => hoursText(shifts.find((x) => x.name === name) ?? { name });
         const editable = canEdit && d >= editFrom;
         const past = d < today;
         return (
@@ -231,7 +241,15 @@ export default function Coverage({ elder, canEdit }: { elder: ElderLite; canEdit
               </p>
             )}
             <div className="cov-who">
-              {rows.length === 0 && <span className="cov-normal">{past ? t('Día normal: la cuidadora vino como siempre.', 'Regular day: the caregiver came as usual.') : t('Día normal: la cuidadora viene como siempre.', 'Regular day: the caregiver comes as usual.')}</span>}
+              {rows.length === 0 && (
+                <span className="cov-normal">
+                  {noShift
+                    ? t('No le toca a la cuidadora. Si alguien de la familia o una suplente la acompaña, anótelo en «¿Quién la cubre?».', 'No caregiver scheduled. If a family member or a stand-in is with her, note it in "Who covers?".')
+                    : p.working.length
+                      ? t(`Día normal: ${past ? 'vino' : 'viene'} ${p.working.join(' y ')}${p.working.length === 1 ? hoursOf(p.working[0]) : ''}.`, `Regular day: ${p.working.join(' and ')} ${past ? 'came' : 'comes'}.`)
+                      : past ? t('Día normal: la cuidadora vino como siempre.', 'Regular day: the caregiver came as usual.') : t('Día normal: la cuidadora viene como siempre.', 'Regular day: the caregiver comes as usual.')}
+                </span>
+              )}
               {rows.map((e) => (
                 <span key={e.id} className={`tag${e.kind === 'DESCANSO' ? ' tag-off' : e.kind === 'PENDIENTE' ? ' tag-pending' : ' tag-on'}`}>
                   {e.kind === 'DESCANSO' ? t(`${e.who} descansa`, `${e.who} off`) : e.kind === 'PENDIENTE' ? t('Por definir: buscando quién la cubra', 'To be decided: looking for cover') : t(`Cubre: ${e.who}`, `Covers: ${e.who}`)}
@@ -241,16 +259,16 @@ export default function Coverage({ elder, canEdit }: { elder: ElderLite; canEdit
             </div>
             {editable && (
               <div className="cov-actions">
-                {!day.resting.length && (caregivers.length ? caregivers : [{ id: '', displayName: t('La cuidadora', 'The caregiver') }]).map((c) => (
+                {!day.resting.length && (caregivers.length ? caregivers.filter((c) => p.scheduled.includes(c.displayName)) : [{ id: '', displayName: t('La cuidadora', 'The caregiver') }]).map((c) => (
                   <button key={c.id || 'x'} type="button" className="ui-btn ui-btn-secondary" onClick={() => void add(d, 'DESCANSO', c.displayName, c.id ? { memberId: c.id } : {})}>
                     {past ? t(`${c.displayName} faltó este día`, `${c.displayName} was absent this day`) : t(`${c.displayName} descansa este día`, `${c.displayName} is off this day`)}
                   </button>
                 ))}
-                {day.uncovered && (
+                {(day.uncovered || (noShift && !day.covering.length)) && (
                   <>
                     <select value={pick[d] ?? ''} aria-label={t('Quién la cubre', 'Who covers')} onChange={(e) => setPick({ ...pick, [d]: e.target.value })}>
                       <option value="">{t('¿Quién la cubre?', 'Who covers?')}</option>
-                      {!day.searching && <option value="pendiente">{t('Por definir (estamos buscando)', 'To be decided (looking)')}</option>}
+                      {!day.searching && !isPending(d) && <option value="pendiente">{t('Por definir (estamos buscando)', 'To be decided (looking)')}</option>}
                       {family.map((m) => <option key={m.id} value={`m:${m.id}`}>{m.displayName}</option>)}
                       {backups.map((b) => <option key={b.id} value={`b:${b.id}`}>{b.name}</option>)}
                       <option value="otro">{t('Otra persona…', 'Someone else…')}</option>

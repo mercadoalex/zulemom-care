@@ -356,6 +356,7 @@ main label input:not([type='checkbox']), main label select, .cfg input, .cfg tex
 .cov-cell.is-today .cov-num { text-decoration: underline; text-underline-offset: 3px; }
 .cov-cell.is-off { background: var(--warn-bg); color: var(--warn); border-color: var(--warn); }
 .cov-cell.is-covered { background: var(--ok-bg); color: var(--ok); border-color: var(--ok); }
+.cov-cell.is-noshift { background: repeating-linear-gradient(135deg, #fff, #fff 6px, #f1ece4 6px, #f1ece4 12px); color: var(--ink-2); }
 .cov-cell.is-searching { background: #ffe8cc; color: #8a3b00; border: 2px dashed #c25e00; }
 .cov-cell.is-gap { background: var(--bad-bg); color: var(--bad); border: 2px solid var(--bad); }
 .cov-cell.is-selected { box-shadow: 0 0 0 3px var(--navy, #1B2A4A); }
@@ -364,6 +365,7 @@ main label input:not([type='checkbox']), main label select, .cfg input, .cfg tex
 .cov-key.is-off { background: var(--warn-bg); border: 1px solid var(--warn); }
 .cov-key.is-covered { background: var(--ok-bg); border: 1px solid var(--ok); }
 .cov-key.is-past { background: var(--surface-2); border: 1px dashed var(--ink-2); }
+.cov-key.is-noshift { background: repeating-linear-gradient(135deg, #fff, #fff 3px, #d9d0c2 3px, #d9d0c2 6px); border: 1px solid var(--line); }
 .cov-key.is-searching { background: #ffe8cc; border: 2px dashed #c25e00; }
 .cov-key.is-gap { background: var(--bad-bg); border: 2px solid var(--bad); }
 .cov-day { padding: var(--sp-4); display: grid; gap: var(--sp-3); }
@@ -397,3 +399,5 @@ main label input:not([type='checkbox']), main label select, .cfg input, .cfg tex
 .pb-photo { width: 3rem; height: 3rem; object-fit: cover; border-radius: 6px; vertical-align: middle; margin-right: 0.4rem; }
 .pb-list { margin: 0; padding-left: 1.1rem; }
 .cfg-head-h { display: flex; align-items: center; gap: var(--sp-3); margin: var(--sp-4) 0; }
+.team-shift { border: 1px solid var(--line); border-radius: var(--radius-sm); padding: var(--sp-3) var(--sp-4); margin: var(--sp-3) 0; }
+.team-day { display: inline-flex; align-items: center; gap: 0.25rem; margin-right: var(--sp-3); min-height: 44px; }
