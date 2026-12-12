@@ -1,6 +1,7 @@
 import type { AppSyncResolverEvent } from 'aws-lambda';
 import type { DataClient } from '../shared/notify-log';
 import { must } from '../shared/data';
+import { callerSub, isListed, logDenied } from '../shared/auth';
 import { isE164, validatePrefs } from '../shared/notify';
 
 export type SavePrefsArgs = { memberId: string; dailyEmail: boolean; smsAlerts: boolean; quietStart?: string | null; quietEnd?: string | null };
@@ -14,13 +15,14 @@ export type SavePrefsArgs = { memberId: string; dailyEmail: boolean; smsAlerts: 
  */
 export async function saveNotificationPrefs(client: DataClient, event: AppSyncResolverEvent<SavePrefsArgs>) {
   const a = event.arguments;
-  const who = event.identity as { sub?: string; username?: string } | null;
-  const identity = who?.sub ? `${who.sub}::${who.username}` : '';
   const { data: member } = must(await client.models.CareMember.get({ id: a.memberId }), 'CareMember.get');
   if (!member) throw new Error('Miembro no encontrado');
-  const isFamily = !!identity && (member.familyMembers ?? []).includes(identity);
-  const isSelf = !!who?.sub && member.cognitoSub === who.sub && [...(member.familyMembers ?? []), ...(member.caregiverMembers ?? [])].includes(identity);
-  if (!isFamily && !isSelf) throw new Error('No autorizado');
+  const isFamily = isListed([member.familyMembers], event.identity);
+  const isSelf = !!member.cognitoSub && member.cognitoSub === callerSub(event.identity) && isListed([member.familyMembers, member.caregiverMembers], event.identity);
+  if (!isFamily && !isSelf) {
+    logDenied('saveNotificationPrefs', event.identity, [member.familyMembers?.length ?? 0, member.caregiverMembers?.length ?? 0]);
+    throw new Error('No autorizado');
+  }
 
   const problem = validatePrefs(a);
   if (problem) throw new Error(problem);

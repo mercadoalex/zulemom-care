@@ -1,7 +1,7 @@
 import type { AppSyncResolverEvent } from 'aws-lambda';
 import type { DataClient } from '../shared/notify-log';
 import { must } from '../shared/data';
-import { assertMember } from '../shared/auth';
+import { assertMember, isCaller } from '../shared/auth';
 import { circleAdmin, ELDER_MODELS } from '../shared/membership';
 
 export type RemoveElderArgs = { elderId: string };
@@ -31,10 +31,8 @@ export async function removeElderFromCircle(client: DataClient, deps: RemoveElde
   const { data: elder } = must(await client.models.Elder.get({ id: event.arguments.elderId }), 'Elder.get');
   if (!elder) throw new Error('Persona no encontrada');
   assertMember(elder, event.identity, true);
-  const i = event.identity as { sub?: string; username?: string } | null;
-  const me = i?.sub ? `${i.sub}::${i.username}` : '';
   const { data: circle } = must(await client.models.CareCircle.get({ id: elder.careCircleId }), 'CareCircle.get');
-  if (!circle || circleAdmin(circle) !== me) throw new Error('Solo el administrador del círculo puede quitar a una persona.');
+  if (!circle || !isCaller(circleAdmin(circle), event.identity)) throw new Error('Solo el administrador del círculo puede quitar a una persona.');
   const { data: siblings } = must(await client.models.Elder.listElderByCareCircleId({ careCircleId: elder.careCircleId }), 'Elder');
   if (siblings.filter((e) => e.id !== elder.id).length === 0) throw new Error('Es la única persona del círculo: no se puede quitar.');
 

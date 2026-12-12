@@ -1,7 +1,7 @@
 import type { AppSyncResolverEvent } from 'aws-lambda';
 import type { DataClient } from '../shared/notify-log';
 import { must } from '../shared/data';
-import { assertMember } from '../shared/auth';
+import { assertMember, isCaller, isListed } from '../shared/auth';
 import { circleAdmin } from '../shared/membership';
 
 export type MediaDeps = {
@@ -27,11 +27,6 @@ export type PhotoView = {
 const PHOTO_PREFIX = 'family-photos/';
 const isPhotoKey = (key: string) => key.startsWith(PHOTO_PREFIX) && !key.includes('..');
 
-const identityOf = (identity: unknown) => {
-  const i = identity as { sub?: string; username?: string } | null;
-  return i?.sub ? `${i.sub}::${i.username}` : '';
-};
-
 /**
  * Operaciones de media-url. La Lambda entra a Data y a S3 por IAM, así que aquí se comprueba quién llama.
  *  - voiceUrl(voiceId):          URL de una voz de la familia. Miembros del círculo.
@@ -53,7 +48,6 @@ export async function mediaUrl(client: DataClient, deps: MediaDeps, event: AppSy
     const { data: elder } = must(await client.models.Elder.get({ id: a.elderId }), 'Elder.get');
     if (!elder) throw new Error('Persona no encontrada');
     assertMember(elder, event.identity);
-    const me = identityOf(event.identity);
     const { data: circle } = must(await client.models.CareCircle.get({ id: elder.careCircleId }), 'CareCircle.get');
     const admin = circle ? circleAdmin(circle) : null;
     const rows = [];
@@ -73,7 +67,7 @@ export async function mediaUrl(client: DataClient, deps: MediaDeps, event: AppSy
         createdAt: p.createdAt,
         width: p.width ?? null,
         height: p.height ?? null,
-        canDelete: !!me && (p.uploaderIdentity === me || admin === me) && (elder.familyMembers ?? []).includes(me),
+        canDelete: (isCaller(p.uploaderIdentity, event.identity) || isCaller(admin, event.identity)) && isListed([elder.familyMembers], event.identity),
       })),
     );
   }
@@ -82,9 +76,8 @@ export async function mediaUrl(client: DataClient, deps: MediaDeps, event: AppSy
     const { data: photo } = must(await client.models.FamilyPhoto.get({ id: a.photoId }), 'FamilyPhoto.get');
     if (!photo) throw new Error('Foto no encontrada');
     assertMember(photo, event.identity, true);
-    const me = identityOf(event.identity);
     const { data: circle } = must(await client.models.CareCircle.get({ id: photo.careCircleId }), 'CareCircle.get');
-    if (photo.uploaderIdentity !== me && (!circle || circleAdmin(circle) !== me)) throw new Error('Solo quien subió la foto o el administrador pueden borrarla.');
+    if (!isCaller(photo.uploaderIdentity, event.identity) && (!circle || !isCaller(circleAdmin(circle), event.identity))) throw new Error('Solo quien subió la foto o el administrador pueden borrarla.');
     if (!isPhotoKey(photo.s3Key)) throw new Error('Foto no válida');
     // El archivo primero: si falla, el registro sigue y se puede reintentar (no queda un archivo huérfano).
     await deps.deleteObject(photo.s3Key);
