@@ -6,6 +6,7 @@ import Medicinas from './pages/Medicinas';
 import Analisis from './pages/Analisis';
 import Configuracion from './pages/Configuracion';
 import Cuenta from './pages/Cuenta';
+import Reporte from './pages/Reporte';
 import Zulemom from './pages/Zulemom';
 
 /** The app's screens. Shared by the real app (behind the Authenticator) and demo mode. */
@@ -22,6 +23,7 @@ export default function AppRoutes() {
         <Route path="configuracion" element={<Configuracion />} />
         <Route path="configuracion/:seccion" element={<Configuracion />} />
         <Route path="cuenta" element={<Cuenta />} />
+        <Route path="reporte" element={<Reporte />} />
         <Route path="*" element={<Navigate to="/hoy" replace />} />
       </Route>
     </Routes>

@@ -4,7 +4,6 @@ Lista viva de lo que falta, por prioridad. Al terminar algo, se borra de aquí y
 
 ## Producto
 
-- **Reporte en PDF.** Poder bajar el reporte del día (y el de un periodo, para la consulta médica) en PDF desde la app: los mismos datos del correo diario (`shared/report.ts`, `shared/report-email.ts`) y del análisis (`/analisis`), con gráficas.
 - **Administrador: llevar al servidor el resto de sus permisos.** Ya hay uno solo (`CareCircle.adminIdentity`), Configuración
   solo es para él, solo él invita, borra cualquier foto y puede ceder el papel. Falta que AppSync impida a la demás
   familia editar los datos de la persona, el equipo y los avisos de otros (hoy solo lo esconde la interfaz), y la

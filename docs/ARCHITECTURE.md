@@ -281,6 +281,19 @@ Pestaña **Aseo** en `/hoy` (`src/components/Hygiene.tsx`), con la lógica en `a
 - **Avisos:** herida en los pies, llagas o sangrado en la boca y orina con olor fuerte avisan a la familia ("conviene comentarlo con su médico"). La piel irritada solo da el consejo a la cuidadora.
 - **Reporte diario:** frase "Aseo: …" en el resumen y sección "Aseo" en el correo, solo si hubo registros de aseo ese día.
 
+## Reporte para el médico (PDF)
+
+`/reporte?dias=1|7|14|30` (`src/pages/Reporte.tsx`), con el contenido armado en `amplify/functions/shared/medical-report.ts`. Se abre desde Análisis y desde Configuración. Trae:
+- **Datos de la persona:** nombre completo, edad, padecimientos, alergias y médico.
+- **Medicinas:** el apego de cada una (tomadas, no quiso, sin registro; las pendientes no cuentan).
+- **Presión, pulso y peso:** promedio, mínimas, máximas y las que salieron de los límites.
+- **Alimentación, líquidos y sueño;** baño, orina, señales y dolor; cuidados en cama y aseo.
+- **Lo que conviene comentar:** las reglas de `/analisis`.
+- **Avisos a la familia,** y renglones para las indicaciones del médico.
+- **Gráficas:** de presión y de comidas, si el periodo es de 7 días o más.
+
+El PDF lo hace el navegador: "Descargar o imprimir" abre su ventana de impresión, donde se elige "Guardar como PDF". No hay librería de PDF ni servidor. El texto se puede seleccionar, las gráficas SVG salen nítidas y funciona en computadora, iPhone y Android. Los estilos `@media print` quitan el encabezado, el menú y la barra del demo. El reporte va en español, como el correo diario. No diagnostica: resume lo registrado.
+
 ## Análisis de hábitos (`/analisis`)
 
 - `CareLog.type` suma `SLEEP | BOWEL | URINE | SIGN` con los campos `sleepHours`, `sleepQuality`, `bowelType` (Bristol), `blood`, `strain`, `urine` y `sign`. Las opciones y avisos están en `shared/quicklog.ts` (`logAlert`, `logAdvice`).
