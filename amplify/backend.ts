@@ -134,6 +134,8 @@ backend.removeElder.addEnvironment('STORAGE_BUCKET_NAME', backend.storage.resour
 // Fotos de la familia: media-url las firma (familyPhotos) y las borra (deleteFamilyPhoto). Solo ese prefijo.
 backend.storage.resources.bucket.grantRead(backend.mediaUrl.resources.lambda, 'family-photos/*');
 backend.storage.resources.bucket.grantDelete(backend.mediaUrl.resources.lambda, 'family-photos/*');
+// Voces: media-url las borra (removeFamilyVoice). Solo ese prefijo.
+backend.storage.resources.bucket.grantDelete(backend.mediaUrl.resources.lambda, 'family-voices/*');
 
 // Archivos propios para quien está en un grupo. Cognito le da a un usuario de FAMILY o CAREGIVER el rol de su grupo,
 // no el rol "authenticated", y las reglas allow.entity('identity') de storage/resource.ts solo van en ese último

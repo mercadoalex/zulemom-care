@@ -408,6 +408,8 @@ const schema = a
         durationSec: a.integer().authorization(careRead),
         s3Key: a.string().required().authorization(careRead),
         message: a.string().authorization(careRead),
+        /** "sub::username" de quien lo grabó: puede borrarlo (removeFamilyVoice), igual que el administrador. */
+        uploaderIdentity: a.string().authorization(careRead),
         playCount: a.integer().default(0),
         lastPlayedAt: a.datetime(),
         // createdAt lo genera Amplify.
@@ -783,6 +785,14 @@ const schema = a
       .authorization((allow) => [allow.group('FAMILY'), allow.group('CAREGIVER')]),
 
     /** Borra una foto (registro y archivo). Solo quien la subió o el administrador del círculo. */
+    /** Borra un mensaje de voz y su archivo. Quien lo grabó o el administrador del círculo (media-url lo comprueba). */
+    removeFamilyVoice: a
+      .mutation()
+      .arguments({ voiceId: a.id().required() })
+      .returns(a.json())
+      .handler(a.handler.function(mediaUrl))
+      .authorization((allow) => [allow.group('FAMILY')]),
+
     removeFamilyPhoto: a
       .mutation()
       .arguments({ photoId: a.id().required() })

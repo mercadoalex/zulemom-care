@@ -396,3 +396,4 @@ main label input:not([type='checkbox']), main label select, .cfg input, .cfg tex
 .pb-table .pb-head { -webkit-print-color-adjust: exact; print-color-adjust: exact; text-align: center; }
 .pb-photo { width: 3rem; height: 3rem; object-fit: cover; border-radius: 6px; vertical-align: middle; margin-right: 0.4rem; }
 .pb-list { margin: 0; padding-left: 1.1rem; }
+.cfg-head-h { display: flex; align-items: center; gap: var(--sp-3); margin: var(--sp-4) 0; }

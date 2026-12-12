@@ -52,4 +52,18 @@ export async function photoTests(check: Check) {
   const again = db.seed('FamilyPhoto', { ...e, s3Key: 'family-photos/g/3.jpg', uploadedByName: 'Gaby', uploaderIdentity: GABY });
   const fail = await mediaUrl(db.client, { ...deps, deleteObject: async () => { throw new Error('S3 caído'); } }, { arguments: { photoId: again.id }, identity: as(GABY), info: { fieldName: 'removeFamilyPhoto' } } as never).then(() => 'ok', (err: Error) => err.message);
   check('borrar: si S3 falla, el registro se queda', fail === 'S3 caído' && db.rows('FamilyPhoto').some((p) => p.id === again.id));
+
+  // Mensajes de voz: quien lo grabó o el administrador; nunca se borra un archivo fuera de family-voices/.
+  {
+    const gv = db.seed('FamilyVoice', { ...e, title: 'Mensaje de Gaby', recordedByName: 'Gaby', s3Key: 'family-voices/g/1.mp3', uploaderIdentity: GABY });
+    const pv = db.seed('FamilyVoice', { ...e, title: 'Mensaje de Paco', recordedByName: 'Paco', s3Key: 'family-voices/p/2.mp3', uploaderIdentity: PACO });
+    const old = db.seed('FamilyVoice', { ...e, title: 'Viejo', recordedByName: 'Sofi', s3Key: 'prescriptions/x/receta.jpg' });
+    deleted.length = 0;
+    check('voces: Gaby no borra la de Paco; la cuidadora no borra', /Solo quien grabó/.test(String(await call('removeFamilyVoice', { voiceId: pv.id }, GABY))) && (await call('removeFamilyVoice', { voiceId: gv.id }, ROSA)) === 'No autorizado' && deleted.length === 0);
+    const r = await call('removeFamilyVoice', { voiceId: gv.id }, GABY);
+    check('voces: Gaby borra la suya (registro y archivo)', (r as { deleted?: boolean }).deleted === true && deleted.join() === 'family-voices/g/1.mp3' && !db.rows('FamilyVoice').some((v) => v.id === gv.id));
+    await call('removeFamilyVoice', { voiceId: old.id }, ADMIN);
+    check('voces: el administrador borra cualquiera; una clave fuera de family-voices/ no se toca', deleted.length === 1 && !db.rows('FamilyVoice').some((v) => v.id === old.id));
+  }
+
 }
