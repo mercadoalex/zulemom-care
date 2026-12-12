@@ -540,6 +540,7 @@ const schema = a
         kind: a.enum(['AGENCIA', 'PERSONA']),
         phoneE164: a.string(),
         email: a.string(),
+        website: a.url(), // sitio web de la agencia (https://…)
         notes: a.string(),
         active: a.boolean().default(true),
         ...members,
@@ -556,7 +557,7 @@ const schema = a
         careCircleId: a.id().required(),
         elderId: a.id().required(),
         date: a.date().required(), // YYYY-MM-DD (America/Mexico_City)
-        kind: a.enum(['DESCANSO', 'CUBRE']),
+        kind: a.enum(['DESCANSO', 'CUBRE', 'PENDIENTE']), // PENDIENTE: ya se sabe que falta alguien y se está buscando
         who: a.string().required(), // nombre que se muestra: "Rosa", "Gaby", "Agencia Cuidarte"
         memberId: a.id(), // CareMember, si es del equipo
         backupId: a.id(), // BackupContact, si es una agencia o suplente

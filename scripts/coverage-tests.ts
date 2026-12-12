@@ -2,7 +2,7 @@
  * Pruebas del plan de respaldo (shared/coverage.ts): días sin cuidadora, aviso a la familia (con check-doses real y
  * sin repetir), mensaje para pedir reemplazo y enlaces. Se llama desde logic-test.ts.
  */
-import { coverageAlerts, dayCoverage, dayName, gaps, nextDays, replacementMessage, telUrl, whatsappUrl } from '../amplify/functions/shared/coverage';
+import { coverageAlerts, dayCoverage, dayName, gaps, nextDays, replacementMessage, telUrl, websiteUrl, whatsappUrl } from '../amplify/functions/shared/coverage';
 import { runCheckDoses } from '../amplify/functions/check-doses/logic';
 import { alertKind, smsPhrase } from '../amplify/functions/shared/sms-alert';
 import { mxLocalToUtc } from '../amplify/functions/shared/time';
@@ -23,6 +23,14 @@ export async function coverageTests(check: Check) {
   const alerts = coverageAlerts('Zulemom', e, now);
   check('aviso: mañana sin cuidadora, con la fecha y quién descansa', alerts.length === 1 && alerts[0].reason === 'Zulemom: mañana no hay quien la cuide (sin cuidadora el sábado 12 de diciembre; descansa Rosa). Pidan un reemplazo en la app.' && alerts[0].severity === 'DECISION', JSON.stringify(alerts));
   check('aviso: antes de las 8:00 no; hoy sin cuidadora dice "hoy"', coverageAlerts('Zulemom', e, mxLocalToUtc('2026-12-11', '07:30')).length === 0 && /: hoy no hay quien la cuide/.test(coverageAlerts('Zulemom', e, mxLocalToUtc('2026-12-12', '08:05'))[0]?.reason ?? ''));
+  {
+    const p = [...e, { date: '2026-12-12', kind: 'PENDIENTE', who: 'Por definir' }];
+    const d = dayCoverage(p, '2026-12-12');
+    check('por definir: sigue sin cuidadora (y con aviso), pero se sabe que se está buscando', d.uncovered && d.searching && !dayCoverage(e, '2026-12-12').searching && /Sigue por definir quién la cubre\.$/.test(coverageAlerts('Zulemom', p, now)[0]?.reason ?? ''));
+    const c = [...p, { date: '2026-12-12', kind: 'CUBRE', who: 'Agencia' }];
+    check('por definir: en cuanto alguien cubre, ya no está sin cuidadora', !dayCoverage(c, '2026-12-12').uncovered && !dayCoverage(c, '2026-12-12').searching);
+  }
+  check('sitio web: se completa con https y se rechaza lo que no es dirección', websiteUrl('cuidarte.mx') === 'https://cuidarte.mx/' && websiteUrl(' https://cuidarte.mx/contacto ') === 'https://cuidarte.mx/contacto' && websiteUrl('') === null && websiteUrl('javascript:alert(1)') === null && websiteUrl('hola') === null && websiteUrl('ftp://x.mx') === null);
   check('SMS: tipo propio y frase corta', alertKind(alerts[0].reason) === 'COBERTURA' && smsPhrase(alerts[0].reason) === 'mañana no hay cuidadora, pedir reemplazo');
 
   {

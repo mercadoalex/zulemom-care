@@ -285,8 +285,9 @@ Pestaña **Aseo** en `/hoy` (`src/components/Hygiene.tsx`), con la lógica en `a
 
 Para cuando la cuidadora de planta descansa o falta (`amplify/functions/shared/coverage.ts`):
 - **Familia › Cuidadora y respaldo** (`src/components/Coverage.tsx`): los próximos 14 días. Se marca quién descansa y quién cubre cada día (`CareCoverage`). Un día con descanso y sin cobertura sale en rojo.
+- **Por definir:** si ya se sabe que la cuidadora no va pero todavía no se confirma quién la cubre (puede tardar horas), se elige "Por definir (estamos buscando)" (`CareCoverage` `PENDIENTE`). El día sale en naranja punteado, no en verde: sigue sin cuidadora y el aviso se manda igual ("Sigue por definir quién la cubre"). Al elegir quién cubre, el "por definir" se borra solo.
 - **Aviso:** desde las 8:00, `check-doses` avisa a la familia si hoy o mañana no hay quien la cuide (DECISION, uno por fecha). También aparece en "Ahora toca".
-- **Pedir reemplazo:** un mensaje ya escrito, que la familia revisa, para las agencias o suplentes de confianza (`BackupContact`, en Configuración › Respaldo), por WhatsApp (`wa.me`), llamada o correo. La app no recomienda agencias ni envía mensajes por su cuenta. El mensaje no lleva padecimientos: la familia agrega lo que quiera.
+- **Pedir reemplazo:** un mensaje ya escrito, que la familia revisa, para las agencias o suplentes de confianza (`BackupContact`, en Configuración › Respaldo, con teléfono, correo y sitio web), por WhatsApp (`wa.me`), llamada o correo. La app no recomienda agencias ni envía mensajes por su cuenta. El mensaje no lleva padecimientos: la familia agrega lo que quiera.
 - **Ficha para la cuidadora de reemplazo** (`/ficha`): medicinas por hora, alergias, padecimientos, rutina (pañal, postura, comer, dentadura, pies, baño, piel), qué hacer si algo pasa y contactos. Se imprime o se guarda como PDF, igual que el reporte para el médico.
 
 ## Noticias para Zulemom

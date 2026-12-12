@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import { isE164 } from '../../amplify/functions/shared/notify';
+import { websiteUrl } from '../../amplify/functions/shared/coverage';
 import { getClient } from '../lib/client';
 import { useT } from '../lib/i18n';
 import { type ElderLite } from '../lib/types';
 
-type Backup = { id: string; name: string; kind?: 'AGENCIA' | 'PERSONA' | null; phoneE164?: string | null; email?: string | null; notes?: string | null; active?: boolean | null };
-type Form = { id?: string; name: string; kind: 'AGENCIA' | 'PERSONA'; phoneE164: string; email: string; notes: string };
-const EMPTY: Form = { name: '', kind: 'AGENCIA', phoneE164: '', email: '', notes: '' };
+type Backup = { id: string; name: string; kind?: 'AGENCIA' | 'PERSONA' | null; phoneE164?: string | null; email?: string | null; website?: string | null; notes?: string | null; active?: boolean | null };
+type Form = { id?: string; name: string; kind: 'AGENCIA' | 'PERSONA'; phoneE164: string; email: string; website: string; notes: string };
+const EMPTY: Form = { name: '', kind: 'AGENCIA', phoneE164: '', email: '', website: '', notes: '' };
 
 /**
  * Configuración › Respaldo: agencias de cuidadoras y suplentes de confianza. De aquí sale la lista de "Pedir reemplazo"
@@ -37,7 +38,9 @@ export default function BackupContacts({ elder }: { elder: ElderLite }) {
     const phone = form.phoneE164.replace(/[\s-]/g, '');
     if (phone && !isE164(phone)) return setStatus(t('El teléfono va con código de país, por ejemplo +525512345678.', 'The phone needs the country code, e.g. +525512345678.'));
     if (!phone && !form.email.trim()) return setStatus(t('Escriba un teléfono o un correo.', 'Enter a phone or an email.'));
-    const fields = { name: form.name.trim(), kind: form.kind, phoneE164: phone || null, email: form.email.trim() || null, notes: form.notes.trim() || null, active: true };
+    const website = websiteUrl(form.website);
+    if (form.website.trim() && !website) return setStatus(t('Revise el sitio web, por ejemplo cuidarte.mx o https://cuidarte.mx.', 'Check the website, e.g. cuidarte.mx or https://cuidarte.mx.'));
+    const fields = { name: form.name.trim(), kind: form.kind, phoneE164: phone || null, email: form.email.trim() || null, website, notes: form.notes.trim() || null, active: true };
     const res = form.id
       ? await client.models.BackupContact.update({ id: form.id, ...fields })
       : await client.models.BackupContact.create({ careCircleId: elder.careCircleId, familyMembers: elder.familyMembers, caregiverMembers: elder.caregiverMembers, ...fields });
@@ -67,9 +70,10 @@ export default function BackupContacts({ elder }: { elder: ElderLite }) {
           <li key={b.id} className={b.active === false ? 'med inactive' : 'med'}>
             <p className="dose-head">{b.name} <span className="tag">{b.kind === 'PERSONA' ? t('Suplente', 'Backup caregiver') : t('Agencia', 'Agency')}</span></p>
             <p className="dose-state">{[b.phoneE164, b.email].filter(Boolean).join(' · ')}{b.active === false ? ` · ${t('inactivo', 'inactive')}` : ''}</p>
+            {b.website && <p className="dose-state"><a href={b.website} target="_blank" rel="noopener noreferrer">{b.website.replace(/^https?:\/\//, '').replace(/\/$/, '')}</a></p>}
             {b.notes && <p className="dose-state">{b.notes}</p>}
             <div className="dose-actions">
-              <button type="button" className="btn" onClick={() => setForm({ id: b.id, name: b.name, kind: b.kind ?? 'AGENCIA', phoneE164: b.phoneE164 ?? '', email: b.email ?? '', notes: b.notes ?? '' })}>{t('Editar', 'Edit')}</button>
+              <button type="button" className="btn" onClick={() => setForm({ id: b.id, name: b.name, kind: b.kind ?? 'AGENCIA', phoneE164: b.phoneE164 ?? '', email: b.email ?? '', website: b.website ?? '', notes: b.notes ?? '' })}>{t('Editar', 'Edit')}</button>
               <button type="button" className="btn" onClick={() => void toggle(b)}>{b.active === false ? t('Reactivar', 'Reactivate') : t('Desactivar', 'Deactivate')}</button>
             </div>
           </li>
@@ -88,6 +92,7 @@ export default function BackupContacts({ elder }: { elder: ElderLite }) {
             </label>{' '}
             <label>{t('Teléfono / WhatsApp', 'Phone / WhatsApp')} <input value={form.phoneE164} onChange={(e) => setForm({ ...form, phoneE164: e.target.value })} placeholder="+525512345678" /></label>{' '}
             <label>{t('Correo', 'Email')} <input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></label>{' '}
+            <label>{t('Sitio web', 'Website')} <input inputMode="url" value={form.website} onChange={(e) => setForm({ ...form, website: e.target.value })} placeholder="cuidarte.mx" /></label>{' '}
             <label>{t('Notas', 'Notes')} <input value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} placeholder={t('Cobra por día, avisar con 24 h…', 'Daily rate, needs 24 h notice…')} /></label>
           </p>
           <p>

@@ -356,6 +356,7 @@ main label input:not([type='checkbox']), main label select, .cfg input, .cfg tex
 .cov-cell.is-today .cov-num { text-decoration: underline; text-underline-offset: 3px; }
 .cov-cell.is-off { background: var(--warn-bg); color: var(--warn); border-color: var(--warn); }
 .cov-cell.is-covered { background: var(--ok-bg); color: var(--ok); border-color: var(--ok); }
+.cov-cell.is-searching { background: #ffe8cc; color: #8a3b00; border: 2px dashed #c25e00; }
 .cov-cell.is-gap { background: var(--bad-bg); color: var(--bad); border: 2px solid var(--bad); }
 .cov-cell.is-selected { box-shadow: 0 0 0 3px var(--navy, #1B2A4A); }
 .cov-legend { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); margin: var(--sp-3) 0 0; font-size: var(--fs-sm); color: var(--ink-2); }
@@ -363,8 +364,10 @@ main label input:not([type='checkbox']), main label select, .cfg input, .cfg tex
 .cov-key.is-off { background: var(--warn-bg); border: 1px solid var(--warn); }
 .cov-key.is-covered { background: var(--ok-bg); border: 1px solid var(--ok); }
 .cov-key.is-past { background: var(--surface-2); border: 1px dashed var(--ink-2); }
+.cov-key.is-searching { background: #ffe8cc; border: 2px dashed #c25e00; }
 .cov-key.is-gap { background: var(--bad-bg); border: 2px solid var(--bad); }
 .cov-day { padding: var(--sp-4); display: grid; gap: var(--sp-3); }
+.cov-day.is-searching { border: 2px dashed #c25e00; background: #fff4e6; }
 .cov-day.is-gap { border: 2px solid var(--bad); background: var(--bad-bg); }
 .cov-date { margin: 0; font-weight: 700; }
 .cov-date::first-letter { text-transform: uppercase; }
@@ -373,6 +376,7 @@ main label input:not([type='checkbox']), main label select, .cfg input, .cfg tex
 .cov-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; }
 .cov-actions select, .cov-actions input { min-height: 44px; font: inherit; }
 .tag-off { background: var(--warn-bg); color: var(--warn); }
+.tag-pending { background: #ffe8cc; color: #8a3b00; }
 .tag-on { background: var(--ok-bg); color: var(--ok); }
 .cov-x { margin-left: 0.3rem; border: 0; background: transparent; color: inherit; font: inherit; font-weight: 800; cursor: pointer; }
 .cov-ask { padding: var(--sp-5); margin: var(--sp-4) 0; }
