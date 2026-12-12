@@ -146,3 +146,29 @@ export function inviteEmail(o: { to: string; name: string; circleName: string; r
   const html = `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(subject)}</title></head><body style="margin:0;background:#FAF4EC"><div style="max-width:560px;margin:0 auto;padding:24px;font-family:Arial,Helvetica,sans-serif;font-size:18px;line-height:1.5;color:#1B2A4A">${intro}${creds}${button}${rest}${p(lines[lines.length - 2], ';font-size:16px')}${p(lines[lines.length - 1], ';font-style:italic;color:#D95D39')}</div></body></html>`;
   return { to: o.to, subject, text, html };
 }
+
+export type DeactivateResult = { memberId: string; active: false; updated: number; hadAccess: boolean };
+
+/**
+ * deactivateCareMember: desactiva a un miembro del equipo y le QUITA EL ACCESO: su identidad sale del círculo y de
+ * todos sus registros (syncCircleMembership). Para cuidadoras de reemplazo que dejan de venir.
+ * Solo el administrador; no puede desactivarse a sí mismo. Su cuenta de Cognito no se borra (puede estar en otros
+ * círculos). Para volver a darle acceso: Reactivar y "Volver a invitar".
+ */
+export async function deactivateCareMember(client: DataClient, event: AppSyncResolverEvent<InviteArgs>): Promise<DeactivateResult> {
+  const { data: member } = must(await client.models.CareMember.get({ id: event.arguments.memberId }), 'CareMember.get');
+  if (!member) throw new Error('Miembro no encontrado');
+  assertMember(member, event.identity, true);
+  const { data: circle } = must(await client.models.CareCircle.get({ id: member.careCircleId }), 'CareCircle.get');
+  const i = event.identity as { sub?: string; username?: string } | null;
+  const me = i?.sub ? `${i.sub}::${i.username}` : '';
+  const admin = circle ? circleAdmin(circle) : null;
+  if (admin !== me) throw new Error('Solo el administrador del círculo puede desactivar a alguien.');
+  if (member.cognitoSub && (member.cognitoSub === i?.sub || admin?.startsWith(`${member.cognitoSub}::`))) throw new Error('El administrador no se puede desactivar. Primero ceda el papel.');
+  // Primero se quita el acceso y después se marca inactivo: si algo falla, se puede repetir.
+  const updated = member.cognitoSub ? await syncCircleMembership(client, member.careCircleId, { removeSubs: [member.cognitoSub] }) : 0;
+  // Sin cognitoSub ya no cuenta como "tiene acceso"; al volver a invitarla se liga de nuevo a su cuenta.
+  const res = await client.models.CareMember.update({ id: member.id, active: false, cognitoSub: null });
+  if (res.errors?.length) throw new Error(res.errors[0].message);
+  return { memberId: member.id, active: false, updated, hadAccess: !!member.cognitoSub };
+}

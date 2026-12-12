@@ -630,6 +630,17 @@ const schema = a
       .handler(a.handler.function(inviteMember))
       .authorization((allow) => [allow.group('FAMILY')]),
 
+    /**
+     * Desactiva a un miembro del equipo y le quita el acceso a todos los registros del círculo. Solo el administrador
+     * (se comprueba en la Lambda). Para volver a darle acceso: reactivar y volver a invitar.
+     */
+    deactivateCareMember: a
+      .mutation()
+      .arguments({ memberId: a.id().required() })
+      .returns(a.json())
+      .handler(a.handler.function(inviteMember))
+      .authorization((allow) => [allow.group('FAMILY')]),
+
     /** Quita a una persona del círculo con todo su historial y sus archivos. Solo el administrador (se comprueba en la Lambda). */
     removeElder: a
       .mutation()

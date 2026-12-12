@@ -10,15 +10,13 @@ Lista viva de lo que falta, por prioridad. Al terminar algo, se borra de aquí y
   insignia en el equipo de cuidado.
 - **Historial de cambios** en lugar de proteger lo que edita el administrador (decidido el 11-dic-2026): "Gaby cambió la
   dosis de Losartán, 9:15". Quién, qué, cuándo; visible para la familia.
-- **Quitar el acceso al desactivar a alguien.** Hoy "Desactivar" solo marca al miembro; su cuenta sigue en las listas
-  del círculo. Va con el administrador: una mutación que quite su identidad con `syncCircleMembership` (ya existe en
-  `amplify/functions/shared/membership.ts`).
 
 ## Para el hackathon (fecha límite: 15 de enero de 2027)
 
-- README con la URL pública, cuentas de prueba, región (us-east-1), cómo se desplegó y costo real.
-- Guion del video (menos de 3 minutos) y borrador del artículo (más de 500 palabras).
-- Capturas para `docs/AGENT_TOOLKIT_PROOF.md` y etiqueta `#social-good` en Builder Center.
+- Costo real en el README y el artículo (comando de Cost Explorer en el README).
+- Grabar el video (guion en docs/VIDEO_GUION.md) y publicar el artículo (docs/ARTICULO.md) con `#social-good`.
+- Capturas para `docs/AGENT_TOOLKIT_PROOF.md`.
+- Inglés en Familia, Medicinas, Análisis y la tableta.
 
 ## Operación
 

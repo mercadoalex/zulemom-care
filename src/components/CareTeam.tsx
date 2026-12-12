@@ -72,8 +72,21 @@ export default function CareTeam({ elder, canEdit = true }: { elder: ElderLite; 
   }
 
   async function toggle(m: Member) {
-    const res = await client.models.CareMember.update({ id: m.id, active: m.active === false });
-    if (res.errors?.length) return setStatus(`${t('No se pudo cambiar', 'Could not change it')}: ${res.errors[0].message}`);
+    if (m.active === false) {
+      // Reactivar no devuelve el acceso por sí solo: hay que volver a invitar (así se confirma quién entra).
+      const res = await client.models.CareMember.update({ id: m.id, active: true });
+      if (res.errors?.length) return setStatus(`${t('No se pudo cambiar', 'Could not change it')}: ${res.errors[0].message}`);
+      setStatus(t(`${m.displayName} vuelve a estar en el equipo. Para que pueda entrar a la app, oprima "Invitar por correo".`, `${m.displayName} is back on the team. To let them sign in, press "Invite by email".`));
+      return void load();
+    }
+    if (m.cognitoSub && !window.confirm(t(`¿Desactivar a ${m.displayName}? Ya no podrá entrar a ver ni anotar nada de esta persona.`, `Deactivate ${m.displayName}? They will no longer be able to see or log anything for this person.`))) return;
+    setBusy(m.id);
+    const { data, errors } = await client.mutations.deactivateCareMember({ memberId: m.id });
+    setBusy(null);
+    if (errors?.length || !data) return setStatus(`${t('No se pudo desactivar', 'Could not deactivate')}: ${errors?.[0].message ?? 'error'}`);
+    const r = (typeof data === 'string' ? JSON.parse(data) : data) as { hadAccess: boolean };
+    setStatus(r.hadAccess ? t(`Listo: ${m.displayName} ya no tiene acceso a la app.`, `Done: ${m.displayName} no longer has access to the app.`) : t(`Listo: ${m.displayName} queda fuera del equipo activo.`, `Done: ${m.displayName} is no longer on the active team.`));
+    notifyEldersChanged();
     void load();
   }
 
@@ -110,10 +123,11 @@ export default function CareTeam({ elder, canEdit = true }: { elder: ElderLite; 
             <p className="dose-state">
               {m.email}
               {m.phoneE164 ? ` · ${m.phoneE164}` : ''}
-              {m.active === false ? ` · ${t('inactivo', 'inactive')}` : ''}
-              {m.cognitoSub
-                ? ` · ${t('tiene acceso', 'has access')}${m.invitedAt ? ` (${t('invitación', 'invited')} ${when(m.invitedAt)})` : ''}`
-                : ` · ${t('sin invitar', 'not invited')}`}
+              {m.active === false
+                ? ` · ${t('inactivo, sin acceso', 'inactive, no access')}`
+                : m.cognitoSub
+                  ? ` · ${t('tiene acceso', 'has access')}${m.invitedAt ? ` (${t('invitación', 'invited')} ${when(m.invitedAt)})` : ''}`
+                  : ` · ${t('sin invitar', 'not invited')}`}
             </p>
             <div className="dose-actions">
               {canEdit && (
