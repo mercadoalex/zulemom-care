@@ -380,3 +380,5 @@ main label input:not([type='checkbox']), main label select, .cfg input, .cfg tex
 .cov-contacts { list-style: none; margin: var(--sp-3) 0; padding: 0; display: grid; gap: var(--sp-3); }
 .cov-contacts li { padding: var(--sp-3) var(--sp-4); border: 1px solid var(--line); border-radius: var(--radius-sm); }
 @media (max-width: 40rem) { .cov-cell { min-height: 3.2rem; } .cov-mark { font-size: 0.62rem; } }
+.np-ok { margin: var(--sp-2) 0 0; color: var(--ok); font-weight: 700; }
+.np-bad { margin: var(--sp-2) 0 0; color: var(--bad); font-weight: 700; }

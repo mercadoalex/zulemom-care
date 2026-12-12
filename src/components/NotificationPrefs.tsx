@@ -21,6 +21,9 @@ export default function NotificationPrefs({ elder, canEdit, onlyMine = false }: 
   const [members, setMembers] = useState<Member[]>([]);
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
   const [status, setStatus] = useState('');
+  // El resultado de guardar sale junto al botón de esa persona (abajo de la lista no se ve en un celular).
+  const [saved, setSaved] = useState<{ id: string; text: string; ok: boolean } | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     const [m, p] = await Promise.all([
@@ -49,15 +52,24 @@ export default function NotificationPrefs({ elder, canEdit, onlyMine = false }: 
 
   async function save(m: Member) {
     const d = drafts[m.id];
+    const fail = (text: string) => setSaved({ id: m.id, text, ok: false });
     const problem = validatePrefs(d);
-    if (problem) return setStatus(problem);
-    if (d.dailyEmail && !m.email) return setStatus(t(`${m.displayName} no tiene correo: agréguelo en el equipo de cuidado.`, `${m.displayName} has no email: add it in the care team.`));
-    if (d.smsAlerts && !isE164(m.phoneE164)) return setStatus(t(`${m.displayName} necesita un teléfono con código de país (+525512345678) para recibir SMS.`, `${m.displayName} needs a phone number with country code (+525512345678) to get texts.`));
-    // La Lambda comprueba en el servidor que usted sea de la familia o el propio miembro.
-    const { errors } = await client.mutations.saveNotificationPrefs({ memberId: m.id, dailyEmail: d.dailyEmail, smsAlerts: d.smsAlerts, quietStart: d.quietStart || null, quietEnd: d.quietEnd || null });
-    if (errors?.length) return setStatus(`${t('No se pudo guardar', 'Could not save')}: ${errors[0].message}`);
-    setStatus(t(`Avisos de ${m.displayName} guardados.`, `${m.displayName}'s notifications saved.`));
-    void load();
+    if (problem) return fail(problem);
+    if (d.dailyEmail && !m.email) return fail(t(`${m.displayName} no tiene correo: agréguelo en el equipo de cuidado.`, `${m.displayName} has no email: add it in the care team.`));
+    if (d.smsAlerts && !isE164(m.phoneE164)) return fail(t(`${m.displayName} necesita un teléfono con código de país (+525512345678) para recibir SMS.`, `${m.displayName} needs a phone number with country code (+525512345678) to get texts.`));
+    setBusy(m.id);
+    setSaved(null);
+    try {
+      // La Lambda comprueba en el servidor que usted sea de la familia o el propio miembro.
+      const { errors } = await client.mutations.saveNotificationPrefs({ memberId: m.id, dailyEmail: d.dailyEmail, smsAlerts: d.smsAlerts, quietStart: d.quietStart || null, quietEnd: d.quietEnd || null });
+      if (errors?.length) return fail(`${t('No se pudo guardar', 'Could not save')}: ${errors[0].message}`);
+      setSaved({ id: m.id, ok: true, text: t(`Avisos de ${m.displayName} guardados.`, `${m.displayName}'s notifications saved.`) });
+      void load();
+    } catch (e) {
+      fail(`${t('No se pudo guardar', 'Could not save')}: ${e instanceof Error ? e.message : String(e)}`);
+    } finally {
+      setBusy(null);
+    }
   }
 
   const set = (id: string, patch: Partial<Draft>) => setDrafts((all) => ({ ...all, [id]: { ...all[id], ...patch } }));
@@ -105,9 +117,12 @@ export default function NotificationPrefs({ elder, canEdit, onlyMine = false }: 
                   <label htmlFor={`${id}-e`}>{t('hasta', 'to')}</label> <input id={`${id}-e`} type="time" value={d.quietEnd} onChange={(e) => set(m.id, { quietEnd: e.target.value })} />
                 </p>
                 {editable && (
-                  <button type="button" className="btn" onClick={() => void save(m)}>
-                    {t(`Guardar avisos de ${m.displayName}`, `Save ${m.displayName}'s notifications`)}
+                  <button type="button" className="btn" disabled={busy === m.id} onClick={() => void save(m)}>
+                    {busy === m.id ? t('Guardando…', 'Saving…') : t(`Guardar avisos de ${m.displayName}`, `Save ${m.displayName}'s notifications`)}
                   </button>
+                )}
+                {saved?.id === m.id && (
+                  <p role="status" className={saved.ok ? 'np-ok' : 'np-bad'}>{saved.ok ? '✓ ' : ''}{saved.text}</p>
                 )}
               </fieldset>
             </li>
