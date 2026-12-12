@@ -10,3 +10,9 @@ export async function myIdentity(session: Session): Promise<string | undefined> 
   const p = (await fetchAuthSession()).tokens?.idToken?.payload;
   return p?.sub ? `${p.sub}::${p['cognito:username']}` : undefined;
 }
+
+/**
+ * ¿Dos identidades ("sub::username" o solo "sub") son la misma persona? Se compara por sub, igual que las Lambdas
+ * (amplify/functions/shared/auth.ts): el username de la sesión puede no coincidir con el guardado.
+ */
+export const sameUser = (a?: string | null, b?: string | null) => !!a && !!b && a.split('::')[0] === b.split('::')[0];
