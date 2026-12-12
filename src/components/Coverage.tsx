@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { dayCoverage, dayName, mailUrl, nextDays, replacementMessage, telUrl, whatsappUrl } from '../../amplify/functions/shared/coverage';
+import { dayCoverage, dayName, mailUrl, monthGrid, monthName, monthStart, nextDays, replacementMessage, telUrl, whatsappUrl } from '../../amplify/functions/shared/coverage';
 import { getClient } from '../lib/client';
 import { useT } from '../lib/i18n';
 import { useSession } from '../lib/session';
@@ -8,18 +8,23 @@ import { elderAge, elderName, membersOf, type ElderLite } from '../lib/types';
 import Icon from './Icon';
 
 const DAYS = 14;
+const WEEK_ES = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
+const WEEK_EN = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const MONTHS_EN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+/** Hasta cuántos meses adelante se puede planear. */
+const MAX_MONTHS_AHEAD = 6;
 type Entry = { id: string; date: string; kind?: 'DESCANSO' | 'CUBRE' | null; who: string; memberId?: string | null; backupId?: string | null };
 type Member = { id: string; displayName: string; role?: string | null; active?: boolean | null };
 type Backup = { id: string; name: string; kind?: 'AGENCIA' | 'PERSONA' | null; phoneE164?: string | null; email?: string | null; notes?: string | null; active?: boolean | null };
 
 /**
- * "Cuidadora y respaldo" (/familia): los próximos 14 días. Se marca cuándo descansa (o falta) la cuidadora y quién la
- * cubre. Un día sin cobertura sale en rojo con "Pedir reemplazo": mensaje ya escrito para las agencias o suplentes de
+ * "Cuidadora y respaldo" (/familia): un calendario del mes. Al tocar un día se marca si la cuidadora descansa (o falta)
+ * y quién la cubre. El aviso de arriba mira los próximos 14 días. Un día sin cobertura sale en rojo con "Pedir reemplazo": mensaje ya escrito para las agencias o suplentes de
  * confianza (Configuración › Respaldo), por WhatsApp, teléfono o correo. La familia lo revisa y lo envía.
  */
 export default function Coverage({ elder, canEdit }: { elder: ElderLite; canEdit: boolean }) {
   const client = getClient();
-  const { t } = useT();
+  const { t, lang } = useT();
   const { displayName } = useSession();
   const [entries, setEntries] = useState<Entry[]>([]);
   const [members, setMembers] = useState<Member[]>([]);
@@ -34,10 +39,16 @@ export default function Coverage({ elder, canEdit }: { elder: ElderLite; canEdit
   const name = elderName(elder);
   // Los 14 días se fijan al abrir la pantalla (no cambian a medio uso).
   const [days] = useState(() => nextDays(new Date(), DAYS));
+  const today = days[0];
+  const [month, setMonth] = useState(() => monthStart(today));
+  const [selected, setSelected] = useState(today);
+  const weeks = monthGrid(month);
+  const first = weeks[0][0] < today ? weeks[0][0] : today;
+  const lastGrid = weeks[weeks.length - 1][6];
+  const last = lastGrid > days[days.length - 1] ? lastGrid : days[days.length - 1];
 
   useEffect(() => {
     let alive = true;
-    const [first, last] = [days[0], days[days.length - 1]];
     void Promise.all([
       client.models.CareCoverage.listCareCoverageByElderIdAndDate({ elderId: elder.id, date: { between: [first, last] } }),
       client.models.CareMember.listCareMemberByCareCircleId({ careCircleId: elder.careCircleId }),
@@ -51,7 +62,7 @@ export default function Coverage({ elder, canEdit }: { elder: ElderLite; canEdit
     return () => {
       alive = false;
     };
-  }, [client, elder.id, elder.careCircleId, version, days]);
+  }, [client, elder.id, elder.careCircleId, version, first, last]);
 
   const caregivers = members.filter((m) => m.role === 'CAREGIVER');
   const family = members.filter((m) => m.role !== 'CAREGIVER');
@@ -90,8 +101,8 @@ export default function Coverage({ elder, canEdit }: { elder: ElderLite; canEdit
     <div className="coverage">
       <p className="photos-intro">
         {t(
-          'Marque los días en que la cuidadora descansa o falta, y quién la cubre. Si un día queda sin nadie, sale en rojo y la familia recibe un aviso el día antes.',
-          'Mark the days the caregiver is off or absent, and who covers. If a day is left without anyone, it turns red and the family is notified the day before.',
+          'Toque un día del calendario para marcar si la cuidadora descansa o falta, y quién la cubre. Si un día queda sin nadie, sale en rojo y la familia recibe un aviso el día antes.',
+          'Tap a day on the calendar to mark whether the caregiver is off or absent, and who covers. If a day is left without anyone, it turns red and the family is notified the day before.',
         )}
       </p>
       {gapDays.length > 0 && (
@@ -139,48 +150,94 @@ export default function Coverage({ elder, canEdit }: { elder: ElderLite; canEdit
         </div>
       )}
 
-      <ul className="cov-days">
-        {days.map((d, i) => {
-          const day = dayCoverage(entries, d);
-          const rows = entries.filter((e) => e.date === d);
-          return (
-            <li key={d} className={day.uncovered ? 'is-gap' : day.resting.length ? 'is-covered' : ''}>
-              <p className="cov-date">{i === 0 ? t('Hoy', 'Today') : i === 1 ? t('Mañana', 'Tomorrow') : dayName(d)}</p>
-              <div className="cov-who">
-                {rows.length === 0 && <span className="cov-normal">{t('Día normal', 'Regular day')}</span>}
-                {rows.map((e) => (
-                  <span key={e.id} className={`tag${e.kind === 'DESCANSO' ? ' tag-off' : ' tag-on'}`}>
-                    {e.kind === 'DESCANSO' ? t(`${e.who} descansa`, `${e.who} off`) : t(`Cubre: ${e.who}`, `Covers: ${e.who}`)}
-                    {canEdit && <button type="button" className="cov-x" aria-label={t('Quitar', 'Remove')} onClick={() => void remove(e)}>×</button>}
-                  </span>
+      <div className="ui-card cov-cal">
+        <div className="cov-cal-head">
+          <button type="button" className="ui-btn ui-btn-ghost" aria-label={t('Mes anterior', 'Previous month')} disabled={month <= monthStart(today)} onClick={() => setMonth(monthStart(month, -1))}>‹</button>
+          <h3 className="cov-month">{t(monthName(month), `${MONTHS_EN[Number(month.slice(5, 7)) - 1]} ${month.slice(0, 4)}`)}</h3>
+          <button type="button" className="ui-btn ui-btn-ghost" aria-label={t('Mes siguiente', 'Next month')} disabled={month >= monthStart(today, MAX_MONTHS_AHEAD)} onClick={() => setMonth(monthStart(month, 1))}>›</button>
+        </div>
+        <table className="cov-grid">
+          <thead>
+            <tr>{(lang === 'en' ? WEEK_EN : WEEK_ES).map((w) => <th key={w} scope="col">{w}</th>)}</tr>
+          </thead>
+          <tbody>
+            {weeks.map((w) => (
+              <tr key={w[0]}>
+                {w.map((d) => {
+                  const day = dayCoverage(entries, d);
+                  const cls = [
+                    'cov-cell',
+                    d.slice(0, 7) !== month.slice(0, 7) ? 'is-other' : '',
+                    d < today ? 'is-past' : '',
+                    d === today ? 'is-today' : '',
+                    d === selected ? 'is-selected' : '',
+                    day.uncovered && d >= today ? 'is-gap' : day.covering.length ? 'is-covered' : day.resting.length ? 'is-off' : '',
+                  ].filter(Boolean).join(' ');
+                  const label = day.uncovered ? t('sin cuidadora', 'no caregiver') : day.covering.length ? t(`cubre ${day.covering.join(', ')}`, `${day.covering.join(', ')} covers`) : day.resting.length ? t(`descansa ${day.resting.join(', ')}`, `${day.resting.join(', ')} off`) : '';
+                  return (
+                    <td key={d}>
+                      <button type="button" className={cls} aria-pressed={d === selected} aria-label={`${dayName(d)}${label ? `: ${label}` : ''}`} onClick={() => setSelected(d)}>
+                        <span className="cov-num">{Number(d.slice(8))}</span>
+                        {day.uncovered && d >= today ? <span className="cov-mark" aria-hidden="true">{t('sin nadie', 'no one')}</span>
+                          : day.covering.length ? <span className="cov-mark" aria-hidden="true">{day.covering[0].slice(0, 6)}</span>
+                          : day.resting.length ? <span className="cov-mark" aria-hidden="true">{t('descansa', 'off')}</span> : null}
+                      </button>
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <p className="cov-legend">
+          <span className="cov-key is-off" aria-hidden="true" /> {t('Descansa', 'Off')}
+          <span className="cov-key is-covered" aria-hidden="true" /> {t('Alguien la cubre', 'Someone covers')}
+          <span className="cov-key is-gap" aria-hidden="true" /> {t('Sin cuidadora', 'No caregiver')}
+        </p>
+      </div>
+
+      {(() => {
+        const d = selected;
+        const day = dayCoverage(entries, d);
+        const rows = entries.filter((e) => e.date === d);
+        const editable = canEdit && d >= today;
+        return (
+          <div className={`ui-card cov-day${day.uncovered && d >= today ? ' is-gap' : ''}`}>
+            <p className="cov-date">{d === today ? t('Hoy', 'Today') : d === days[1] ? t('Mañana', 'Tomorrow') : ''}{d === today || d === days[1] ? ', ' : ''}{dayName(d)}</p>
+            <div className="cov-who">
+              {rows.length === 0 && <span className="cov-normal">{t('Día normal: la cuidadora viene como siempre.', 'Regular day: the caregiver comes as usual.')}</span>}
+              {rows.map((e) => (
+                <span key={e.id} className={`tag${e.kind === 'DESCANSO' ? ' tag-off' : ' tag-on'}`}>
+                  {e.kind === 'DESCANSO' ? t(`${e.who} descansa`, `${e.who} off`) : t(`Cubre: ${e.who}`, `Covers: ${e.who}`)}
+                  {editable && <button type="button" className="cov-x" aria-label={t('Quitar', 'Remove')} onClick={() => void remove(e)}>×</button>}
+                </span>
+              ))}
+            </div>
+            {editable && (
+              <div className="cov-actions">
+                {!day.resting.length && (caregivers.length ? caregivers : [{ id: '', displayName: t('La cuidadora', 'The caregiver') }]).map((c) => (
+                  <button key={c.id || 'x'} type="button" className="ui-btn ui-btn-secondary" onClick={() => void add(d, 'DESCANSO', c.displayName, c.id ? { memberId: c.id } : {})}>
+                    {t(`${c.displayName} descansa este día`, `${c.displayName} is off this day`)}
+                  </button>
                 ))}
+                {day.uncovered && (
+                  <>
+                    <select value={pick[d] ?? ''} aria-label={t('Quién la cubre', 'Who covers')} onChange={(e) => setPick({ ...pick, [d]: e.target.value })}>
+                      <option value="">{t('¿Quién la cubre?', 'Who covers?')}</option>
+                      {family.map((m) => <option key={m.id} value={`m:${m.id}`}>{m.displayName}</option>)}
+                      {backups.map((b) => <option key={b.id} value={`b:${b.id}`}>{b.name}</option>)}
+                      <option value="otro">{t('Otra persona…', 'Someone else…')}</option>
+                    </select>
+                    {pick[d] === 'otro' && <input aria-label={t('Nombre', 'Name')} value={other[d] ?? ''} onChange={(e) => setOther({ ...other, [d]: e.target.value })} placeholder={t('Nombre', 'Name')} />}
+                    <button type="button" className="ui-btn ui-btn-secondary" disabled={!pick[d]} onClick={() => void cover(d)}>{t('Guardar', 'Save')}</button>
+                    <button type="button" className="ui-btn ui-btn-primary" onClick={() => ask([d])}>{t('Pedir reemplazo', 'Request a replacement')}</button>
+                  </>
+                )}
               </div>
-              {canEdit && (
-                <div className="cov-actions">
-                  {!day.resting.length && (caregivers.length ? caregivers : [{ id: '', displayName: t('La cuidadora', 'The caregiver') }]).map((c) => (
-                    <button key={c.id || 'x'} type="button" className="ui-btn ui-btn-secondary" onClick={() => void add(d, 'DESCANSO', c.displayName, c.id ? { memberId: c.id } : {})}>
-                      {t(`${c.displayName} descansa`, `${c.displayName} is off`)}
-                    </button>
-                  ))}
-                  {day.uncovered && (
-                    <>
-                      <select value={pick[d] ?? ''} aria-label={t('Quién la cubre', 'Who covers')} onChange={(e) => setPick({ ...pick, [d]: e.target.value })}>
-                        <option value="">{t('¿Quién la cubre?', 'Who covers?')}</option>
-                        {family.map((m) => <option key={m.id} value={`m:${m.id}`}>{m.displayName}</option>)}
-                        {backups.map((b) => <option key={b.id} value={`b:${b.id}`}>{b.name}</option>)}
-                        <option value="otro">{t('Otra persona…', 'Someone else…')}</option>
-                      </select>
-                      {pick[d] === 'otro' && <input aria-label={t('Nombre', 'Name')} value={other[d] ?? ''} onChange={(e) => setOther({ ...other, [d]: e.target.value })} placeholder={t('Nombre', 'Name')} />}
-                      <button type="button" className="ui-btn ui-btn-secondary" disabled={!pick[d]} onClick={() => void cover(d)}>{t('Guardar', 'Save')}</button>
-                      <button type="button" className="ui-btn ui-btn-primary" onClick={() => ask([d])}>{t('Pedir reemplazo', 'Request a replacement')}</button>
-                    </>
-                  )}
-                </div>
-              )}
-            </li>
-          );
-        })}
-      </ul>
+            )}
+          </div>
+        );
+      })()}
       <p role="status" aria-live="polite">{status}</p>
     </div>
   );

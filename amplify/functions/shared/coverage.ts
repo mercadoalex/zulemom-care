@@ -1,7 +1,7 @@
 /**
  * Plan de respaldo: quién cuida cada día. TypeScript puro (web, check-doses y pruebas). Fechas en America/Mexico_City.
  *
- * Una cuidadora de planta descansa algunos días y a veces falta. Cada registro de CareCoverage dice, para una fecha,
+ * La cuidadora descansa algunos días y a veces falta. Cada registro de CareCoverage dice, para una fecha,
  * que alguien DESCANSA (o falta) o que alguien la CUBRE. Un día queda SIN CUIDADORA si alguien descansa y nadie lo
  * cubre. Entonces la familia ve el día en rojo, recibe un aviso y puede pedir un reemplazo a sus agencias o suplentes.
  * La app no recomienda agencias ni manda mensajes por su cuenta: arma el mensaje y la familia lo envía.
@@ -27,6 +27,34 @@ export function nextDays(now: Date, n: number): string[] {
   const noon = mxLocalToUtc(mxNow(now).ymd, '12:00').getTime();
   return Array.from({ length: n }, (_, i) => mxNow(new Date(noon + i * 86_400_000)).ymd);
 }
+
+const ymdOf = (d: Date) => d.toISOString().slice(0, 10);
+
+/** Primer día del mes de `ymd`, movido `delta` meses: monthStart('2026-12-11', 1) = '2027-01-01'. */
+export function monthStart(ymd: string, delta = 0): string {
+  const [y, m] = ymd.split('-').map(Number);
+  return ymdOf(new Date(Date.UTC(y, m - 1 + delta, 1, 12)));
+}
+
+/** Semanas (lunes a domingo) que cubren el mes que empieza en `first`. Los días de otros meses también van. */
+export function monthGrid(first: string): string[][] {
+  const start = new Date(`${first}T12:00:00Z`);
+  start.setUTCDate(start.getUTCDate() - ((start.getUTCDay() + 6) % 7));
+  const month = first.slice(0, 7);
+  const weeks: string[][] = [];
+  const d = new Date(start);
+  do {
+    weeks.push(Array.from({ length: 7 }, () => {
+      const out = ymdOf(d);
+      d.setUTCDate(d.getUTCDate() + 1);
+      return out;
+    }));
+  } while (ymdOf(d).slice(0, 7) === month);
+  return weeks;
+}
+
+/** "diciembre de 2026" */
+export const monthName = (first: string) => `${MONTHS[Number(first.slice(5, 7)) - 1]} de ${first.slice(0, 4)}`;
 
 export function dayCoverage(entries: readonly CoverageIn[], ymd: string): DayCoverage {
   const of = (k: string) => [...new Set(entries.filter((e) => e.date === ymd && e.kind === k).map((e) => e.who))];
