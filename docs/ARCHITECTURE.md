@@ -300,6 +300,14 @@ Cumpleaños y noticias de la familia que le dicen su tableta y su Alexa (`Family
 - **Si pregunta** ("¿qué hay de nuevo?", "¿qué noticias hay?", botón "Noticias de hoy" o `NewsIntent`), `ASK_NEWS` se las repite a cualquier hora. "Las noticias" de la tele siguen siendo `ASK_TV_SCHEDULE`.
 - **No repetir:** voice-brain guarda `toldOn` (la fecha en que se le dijo). Lo comparten la tableta y Alexa: si ya se la dijo una, la otra no la repite ese día.
 
+## Foto de cada medicina
+
+Para encontrar la pastilla rápido (la caja o la pastilla misma):
+- **Medicinas › Agregar foto** (`src/components/MedicationPhoto.tsx`): solo la familia. Se prepara igual que las fotos de la familia (se endereza, 1600 px, sin GPS) y se sube a `medication-photos/<identityId>/<medicationId>-<uuid>.jpg`.
+- **`setMedicationPhoto` / `removeMedicationPhoto`** (media-url): validan la clave (carpeta, `.jpg` y el id de la medicina en el nombre), guardan `Medication.photoKey` y borran el archivo anterior. `photoKey` tiene una regla por campo de solo lectura: la familia no lo escribe directo, solo la Lambda.
+- **Se ve** en Medicinas, en "Ahora toca" (en lugar del ícono), en la ficha para la cuidadora de reemplazo y en la guía del pastillero, con URLs firmadas de una hora (`medicationPhotos`). La cuidadora las ve pero no las cambia.
+- Quitar a la persona borra también estas fotos.
+
 ## Pastillero semanal
 
 Para la familia que acomoda las pastillas en un pastillero de 7 cajitas (un color por día) con mañana, tarde y noche (`amplify/functions/shared/pastillero.ts`):

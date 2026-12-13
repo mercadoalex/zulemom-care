@@ -9,6 +9,7 @@ import { doseToItem, itemStatus, nowIndex, nowLabel, sortTimeline, tvToItem, typ
 import { snoozeLabel } from '../../amplify/functions/shared/dose-confirm';
 import { elderAge, elderName, membersOf } from '../lib/types';
 import { useElder } from '../lib/useElder';
+import { useMedicationPhotos } from '../lib/useMedicationPhotos';
 import { longDateIn, useT } from '../lib/i18n';
 import QuickLog from '../components/QuickLog';
 import Vitals from '../components/Vitals';
@@ -41,7 +42,7 @@ const TABS: [Tab, string, string, IconName][] = [
   ['bitacora', 'Bitácora', 'Activity', 'list'],
 ];
 /** `box`: con pastillero, la cajita y el compartimento de la toma. */
-type NowItem = { key: string; icon: IconName; what: string; when: string; box?: ReactNode; late: boolean; order: number; actions: ReactNode };
+type NowItem = { key: string; icon: IconName; what: string; when: string; box?: ReactNode; photo?: string; late: boolean; order: number; actions: ReactNode };
 
 const DOSE_STATUS: Record<string, [string, string]> = { PENDING: ['Pendiente', 'Pending'], TAKEN: ['Tomada', 'Taken'], REFUSED: ['Rechazada', 'Refused'], MISSED: ['No se registró', 'Not logged'] };
 
@@ -56,6 +57,7 @@ export default function Hoy() {
   const { elders, elder, setElderId, loaded } = useElder();
   const { t, l, lang } = useT();
   const [doses, setDoses] = useState<Dose[]>([]);
+  const { photos: medPhotos } = useMedicationPhotos(elder?.id);
   const [meds, setMeds] = useState<Map<string, Med>>(new Map());
   const [tvs, setTvs] = useState<Tv[]>([]);
   const [team, setTeam] = useState<Map<string, { name: string; sub?: string | null }>>(new Map());
@@ -260,6 +262,7 @@ export default function Hoy() {
       icon: 'pill',
       what: `${item.title}${item.detail ? ` ${item.detail}` : ''}`,
       box: elder?.pillbox ? pillboxChip(meds.get(dose.medicationId), dose.scheduledAt) : undefined,
+      photo: medPhotos[dose.medicationId],
       when: late ? t(`Atrasada ${duration(mins)} · era a las ${hhmm(new Date(item.startIso))}`, `${duration(mins)} late · was due at ${hhmm(new Date(item.startIso))}`) : mins > 0 ? t(`Toca ahora · ${hhmm(new Date(item.startIso))}`, `Due now · ${hhmm(new Date(item.startIso))}`) : t(`A las ${hhmm(new Date(item.startIso))}`, `At ${hhmm(new Date(item.startIso))}`),
       late,
       order: 1,
@@ -471,7 +474,13 @@ export default function Hoy() {
           <ul className="now-list">
             {nowItems.map((n) => (
               <li key={n.key} className={`now-item${n.late ? ' is-late' : ''}`}>
-                <span className="now-ico"><Icon name={n.late ? 'alert' : n.icon} /></span>
+                {n.photo ? (
+                  <a href={n.photo} target="_blank" rel="noreferrer" className="now-photo" title={t('Ver la foto en grande', 'See the photo')}>
+                    <img src={n.photo} alt={t(`Foto de ${n.what}`, `Photo of ${n.what}`)} />
+                  </a>
+                ) : (
+                  <span className="now-ico"><Icon name={n.late ? 'alert' : n.icon} /></span>
+                )}
                 <div className="now-text">
                   <p className="now-what">{n.what}</p>
                   <p className="now-when">{n.when}</p>

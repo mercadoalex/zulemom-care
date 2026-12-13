@@ -7,6 +7,8 @@ import { useRole } from '../lib/roles';
 import { TZ } from '../lib/time';
 import { membersOf, elderName } from '../lib/types';
 import { ELDERS_CHANGED, useElder } from '../lib/useElder';
+import { useMedicationPhotos } from '../lib/useMedicationPhotos';
+import MedicationPhoto from '../components/MedicationPhoto';
 
 type Med = { id: string; name: string; dose?: string | null; instructions?: string | null; purpose?: string | null; schedule?: (string | null)[] | null; compartments?: (string | null)[] | null; active?: boolean | null };
 /** `compartments[i]` es el compartimento del pastillero de `schedule[i]` ('' = según la hora). */
@@ -29,6 +31,7 @@ export default function Medicinas() {
   const [meds, setMeds] = useState<Med[]>([]);
   const [form, setForm] = useState<Form | null>(null);
   const [status, setStatus] = useState('');
+  const { photos, reload: reloadPhotos } = useMedicationPhotos(elder?.id);
   const formRef = useRef<HTMLFormElement>(null);
   // Al abrir el formulario (editar o agregar), se lleva a la vista y el cursor va al nombre.
   const formKey = form ? (form.id ?? 'new') : null;
@@ -202,6 +205,7 @@ export default function Medicinas() {
               {m.active === false && <span className="tag">Suspendida</span>}
             </p>
             {m.instructions && <p>{m.instructions}</p>}
+            <MedicationPhoto medicationId={m.id} name={m.name} url={photos[m.id]} canEdit={canEdit && m.active !== false} onChange={reloadPhotos} />
             <p>
               Horas:{' '}
               {(m.schedule ?? []).filter(Boolean).length ? (m.schedule ?? []).filter((t): t is string => !!t).map((t) => timeText(m, t)).join(', ') : 'sin horario fijo'}

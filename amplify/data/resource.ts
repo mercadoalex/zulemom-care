@@ -216,6 +216,12 @@ const schema = a
         /** Para qué es, en palabras sencillas y con artículo: "la presión", "el azúcar". Se usa al preguntarle en voz alta. */
         purpose: a.string(),
         schedule: a.string().array(), // horas "HH:mm"
+        /**
+         * Foto de la caja o la pastilla, para encontrarla rápido: `medication-photos/<identityId>/<medicationId>-<uuid>.jpg`.
+         * Solo la escribe media-url (setMedicationPhoto / removeMedicationPhoto), que valida la clave y borra la anterior;
+         * la familia y la cuidadora la ven con URLs firmadas (medicationPhotos).
+         */
+        photoKey: a.string().authorization((allow) => [allow.ownersDefinedIn('familyMembers').to(['read']), allow.ownersDefinedIn('caregiverMembers').to(['read'])]),
         /** Compartimento del pastillero de cada hora, en el orden de `schedule`: MANANA, TARDE, NOCHE, FUERA o '' (según la hora). */
         compartments: a.string().array(),
         active: a.boolean().default(true),
@@ -796,6 +802,30 @@ const schema = a
       .authorization((allow) => [allow.group('FAMILY'), allow.group('CAREGIVER')]),
 
     /** Fotos de la familia de una persona, con URL prefirmada (1 h). Solo miembros del círculo. */
+    /** { [medicationId]: url } de las fotos de las medicinas de una persona. Miembros del círculo. */
+    medicationPhotos: a
+      .query()
+      .arguments({ elderId: a.id().required() })
+      .returns(a.json())
+      .handler(a.handler.function(mediaUrl))
+      .authorization((allow) => [allow.group('FAMILY'), allow.group('CAREGIVER')]),
+
+    /** Pone (o cambia) la foto de una medicina ya subida a medication-photos/. Solo la familia; borra la anterior. */
+    setMedicationPhoto: a
+      .mutation()
+      .arguments({ medicationId: a.id().required(), s3Key: a.string().required() })
+      .returns(a.json())
+      .handler(a.handler.function(mediaUrl))
+      .authorization((allow) => [allow.group('FAMILY')]),
+
+    /** Quita la foto de una medicina (y borra el archivo). Solo la familia. */
+    removeMedicationPhoto: a
+      .mutation()
+      .arguments({ medicationId: a.id().required() })
+      .returns(a.json())
+      .handler(a.handler.function(mediaUrl))
+      .authorization((allow) => [allow.group('FAMILY')]),
+
     familyPhotos: a
       .query()
       .arguments({ elderId: a.id().required() })

@@ -9,6 +9,7 @@ import { getClient } from '../lib/client';
 import { useT } from '../lib/i18n';
 import { elderAge, elderName } from '../lib/types';
 import { useElder } from '../lib/useElder';
+import { useMedicationPhotos } from '../lib/useMedicationPhotos';
 
 type Med = { id: string; name: string; dose?: string | null; instructions?: string | null; purpose?: string | null; schedule?: (string | null)[] | null; compartments?: (string | null)[] | null; active?: boolean | null };
 
@@ -21,6 +22,7 @@ export default function Ficha() {
   const { t } = useT();
   const { elder, loaded } = useElder();
   const [meds, setMeds] = useState<Med[] | null>(null);
+  const { photos } = useMedicationPhotos(elder?.id);
 
   useEffect(() => {
     if (!elder) return;
@@ -90,7 +92,7 @@ export default function Ficha() {
               {byTime.map(({ h, m }) => (
                 <tr key={`${h}-${m.id}`}>
                   <td>{h}</td>
-                  <th scope="row">{m.name}{m.dose ? ` ${m.dose}` : ''}</th>
+                  <th scope="row">{photos[m.id] && <img src={photos[m.id]} alt="" className="pb-photo" />}{m.name}{m.dose ? ` ${m.dose}` : ''}</th>
                   <td>{[m.purpose ? `para ${m.purpose}` : '', m.instructions ?? ''].filter(Boolean).join('. ') || '—'}</td>
                   {elder.pillbox && <td>{(() => { const c = compartmentFor(m, h); return c ? compartmentLabel(c) : 'fuera del pastillero'; })()}</td>}
                 </tr>

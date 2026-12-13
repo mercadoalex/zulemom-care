@@ -6,6 +6,7 @@ import { getClient } from '../lib/client';
 import { useT } from '../lib/i18n';
 import { elderName } from '../lib/types';
 import { useElder } from '../lib/useElder';
+import { useMedicationPhotos } from '../lib/useMedicationPhotos';
 
 type Med = { id: string; name: string; dose?: string | null; instructions?: string | null; schedule?: (string | null)[] | null; compartments?: (string | null)[] | null; active?: boolean | null };
 
@@ -22,6 +23,7 @@ export default function Pastillero() {
   const { t } = useT();
   const { elder, loaded } = useElder();
   const [meds, setMeds] = useState<Med[] | null>(null);
+  const { photos } = useMedicationPhotos(elder?.id);
 
   useEffect(() => {
     if (!elder) return;
@@ -96,6 +98,7 @@ export default function Pastillero() {
                     <ul className="pb-list">
                       {by[c.id].map((x) => (
                         <li key={`${x.med.id}-${x.hhmm}`}>
+                          {photos[x.med.id] && <img src={photos[x.med.id]} alt="" className="pb-photo" />}
                           <strong>{pill(x)}</strong> · {x.hhmm}{x.med.instructions ? ` · ${x.med.instructions}` : ''}
                         </li>
                       ))}
@@ -114,6 +117,7 @@ export default function Pastillero() {
             <ul>
               {outside.map((x) => (
                 <li key={`${x.med.id}-${x.hhmm}`}>
+                  {photos[x.med.id] && <img src={photos[x.med.id]} alt="" className="pb-photo" />}
                   <strong>{pill(x)}</strong> · {x.hhmm}{x.med.instructions ? ` · ${x.med.instructions}` : ''}
                 </li>
               ))}

@@ -2,7 +2,7 @@
  * Pruebas de las fotos de la familia (media-url: familyPhotos y removeFamilyPhoto) y del administrador del círculo
  * (circleAdmin). S3 va en memoria. Se llama desde logic-test.ts.
  */
-import { mediaUrl, type PhotoView } from '../amplify/functions/media-url/logic';
+import { isMedPhotoKey, mediaUrl, type PhotoView } from '../amplify/functions/media-url/logic';
 import { circleAdmin } from '../amplify/functions/shared/membership';
 import { createFakeClient } from './fake-data-client';
 
@@ -64,6 +64,26 @@ export async function photoTests(check: Check) {
     check('voces: Gaby borra la suya (registro y archivo)', (r as { deleted?: boolean }).deleted === true && deleted.join() === 'family-voices/g/1.mp3' && !db.rows('FamilyVoice').some((v) => v.id === gv.id));
     await call('removeFamilyVoice', { voiceId: old.id }, ADMIN);
     check('voces: el administrador borra cualquiera; una clave fuera de family-voices/ no se toca', deleted.length === 1 && !db.rows('FamilyVoice').some((v) => v.id === old.id));
+  }
+
+
+  // Fotos de las medicinas: solo la familia las pone o quita; la clave debe ser de medication-photos/ y llevar el id.
+  {
+    const med = db.seed('Medication', { ...e, name: 'Atorvastatina', schedule: ['21:00'] });
+    const other = db.seed('Medication', { ...e, name: 'Losartán', schedule: ['09:00'] });
+    const k1 = `medication-photos/us-east-1:abc/${med.id}-11111111-1111-4111-8111-111111111111.jpg`;
+    const k2 = `medication-photos/us-east-1:abc/${med.id}-22222222-2222-4222-8222-222222222222.jpg`;
+    check('clave de foto de medicina: carpeta, extensión y id de la medicina', isMedPhotoKey(k1, String(med.id)) && !isMedPhotoKey(k1, String(other.id)) && !isMedPhotoKey('family-photos/x/1.jpg') && !isMedPhotoKey('medication-photos/x/../y.jpg') && !isMedPhotoKey(`medication-photos/x/${med.id}-a.png`));
+    deleted.length = 0;
+    check('poner foto: la cuidadora no puede; una clave de otra medicina o de otra carpeta, tampoco', (await call('setMedicationPhoto', { medicationId: med.id, s3Key: k1 }, ROSA)) === 'No autorizado' && (await call('setMedicationPhoto', { medicationId: other.id, s3Key: k1 }, GABY)) === 'Foto no válida' && (await call('setMedicationPhoto', { medicationId: med.id, s3Key: 'prescriptions/x/receta.jpg' }, GABY)) === 'Foto no válida');
+    await call('setMedicationPhoto', { medicationId: med.id, s3Key: k1 }, GABY);
+    const asRosaMeds = (await call('medicationPhotos', { elderId: elder.id }, ROSA)) as Record<string, string>;
+    check('la familia la pone y la cuidadora la ve firmada', asRosaMeds[med.id] === `https://s3.test/${k1}?firma` && !asRosaMeds[other.id], JSON.stringify(asRosaMeds));
+    await call('setMedicationPhoto', { medicationId: med.id, s3Key: k2 }, PACO);
+    check('cambiarla borra el archivo anterior', deleted.join() === k1 && db.rows('Medication').find((m) => m.id === med.id)?.photoKey === k2);
+    await call('removeMedicationPhoto', { medicationId: med.id }, ADMIN);
+    check('quitarla borra el archivo y la clave', deleted.join() === `${k1},${k2}` && !db.rows('Medication').find((m) => m.id === med.id)?.photoKey);
+    check('alguien de fuera no ve las fotos de las medicinas', (await call('medicationPhotos', { elderId: elder.id }, 'x-sub::x')) === 'No autorizado');
   }
 
 }
