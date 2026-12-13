@@ -28,6 +28,12 @@ export type PhotoView = {
 const PHOTO_PREFIX = 'family-photos/';
 const isPhotoKey = (key: string) => key.startsWith(PHOTO_PREFIX) && !key.includes('..');
 const isVoiceKey = (key: string) => key.startsWith('family-voices/') && !key.includes('..');
+/**
+ * Foto de una medicina: `medication-photos/<identityId>/<medicationId>-<uuid>.jpg`. El nombre lleva el id de la medicina
+ * y un uuid: nadie puede ligar a su medicina la foto de otra (habría que adivinar los dos ids).
+ */
+export const isMedPhotoKey = (key: string, medicationId?: string) =>
+  /^medication-photos\/[^/]+\/[^/]+\.jpg$/.test(key) && !key.includes('..') && (!medicationId || key.split('/')[2].startsWith(`${medicationId}-`));
 
 /**
  * Operaciones de media-url. La Lambda entra a Data y a S3 por IAM, así que aquí se comprueba quién llama.
@@ -35,6 +41,8 @@ const isVoiceKey = (key: string) => key.startsWith('family-voices/') && !key.inc
  *  - familyPhotos(elderId):      fotos de la persona con su URL, de la más nueva a la más vieja. Miembros del círculo.
  *  - removeFamilyPhoto(photoId): borra el registro y el archivo. Quien la subió o el administrador del círculo.
  *  - removeFamilyVoice(voiceId): igual, para un mensaje de voz.
+ *  - medicationPhotos(elderId):  { [medicationId]: url } de las fotos de sus medicinas. Miembros del círculo.
+ *  - setMedicationPhoto / removeMedicationPhoto(medicationId): la familia pone, cambia o quita la foto de una medicina.
  */
 export async function mediaUrl(client: DataClient, deps: MediaDeps, event: AppSyncResolverEvent<Record<string, string>>): Promise<unknown> {
   const field = fieldNameOf(event);
@@ -87,6 +95,30 @@ export async function mediaUrl(client: DataClient, deps: MediaDeps, event: AppSy
     const res = await client.models.FamilyPhoto.delete({ id: photo.id });
     if (res.errors?.length) throw new Error(res.errors[0].message);
     return { id: photo.id, deleted: true };
+  }
+
+  if (field === 'medicationPhotos') {
+    const { data: elder } = must(await client.models.Elder.get({ id: a.elderId }), 'Elder.get');
+    if (!elder) throw new Error('Persona no encontrada');
+    assertMember(elder, event.identity);
+    const { data: meds } = must(await client.models.Medication.listMedicationByElderId({ elderId: elder.id }), 'Medication');
+    const out: Record<string, string> = {};
+    for (const m of meds) if (m.photoKey && isMedPhotoKey(m.photoKey, m.id)) out[m.id] = await deps.signUrl(m.photoKey);
+    return out;
+  }
+
+  if (field === 'setMedicationPhoto' || field === 'removeMedicationPhoto') {
+    const { data: med } = must(await client.models.Medication.get({ id: a.medicationId }), 'Medication.get');
+    if (!med) throw new Error('Medicina no encontrada');
+    assertMember(med, event.identity, true);
+    const next = field === 'setMedicationPhoto' ? a.s3Key : null;
+    if (next !== null && !isMedPhotoKey(next, med.id)) throw new Error('Foto no válida');
+    // Primero se guarda la nueva clave y después se borra el archivo anterior: si el borrado falla, la medicina ya
+    // muestra la foto correcta (queda un archivo huérfano, no una foto rota).
+    const res = await client.models.Medication.update({ id: med.id, photoKey: next });
+    if (res.errors?.length) throw new Error(res.errors[0].message);
+    if (med.photoKey && med.photoKey !== next && isMedPhotoKey(med.photoKey)) await deps.deleteObject(med.photoKey).catch((e) => console.error('media-url: no se pudo borrar la foto anterior', e));
+    return { id: med.id, photoKey: next };
   }
 
   if (field === 'removeFamilyVoice') {

@@ -28,7 +28,7 @@ export async function removeTests(check: Check) {
   const test = db.seed('Elder', { ...base, name: 'Fertts' });
   for (const el of [mom, test]) {
     const e = { ...base, elderId: el.id };
-    db.seed('Medication', { ...e, name: 'Losartán' });
+    db.seed('Medication', { ...e, name: 'Losartán', photoKey: `medication-photos/a/${el.name}.jpg` });
     db.seed('CareLog', { ...e, type: 'NOTE', text: 'x' });
     db.seed('FamilyPhoto', { ...e, s3Key: `family-photos/a/${el.name}.jpg`, uploadedByName: 'Ale', uploaderIdentity: ADMIN });
     db.seed('FamilyVoice', { ...e, title: 'Hola', recordedByName: 'Ale', s3Key: `family-voices/a/${el.name}.mp3` });
@@ -43,7 +43,7 @@ export async function removeTests(check: Check) {
   const r = await run(test.id, ADMIN);
   const left = (m: string) => db.rows(m).filter((x) => x.elderId === test.id).length;
   check('quitar persona: el administrador borra a Fertts y todo lo suyo', typeof r === 'object' && r.done && !db.rows('Elder').some((x) => x.id === test.id) && ['Medication', 'CareLog', 'FamilyPhoto', 'FamilyVoice'].every((m) => left(m) === 0), JSON.stringify(r));
-  check('quitar persona: borra sus fotos y voces de S3, nada fuera de esas carpetas', files.sort().join() === 'family-photos/a/Fertts.jpg,family-voices/a/Fertts.mp3', files.join());
+  check('quitar persona: borra sus fotos, voces y fotos de medicinas de S3, nada fuera de esas carpetas', files.sort().join() === 'family-photos/a/Fertts.jpg,family-voices/a/Fertts.mp3,medication-photos/a/Fertts.jpg', files.join());
   check('quitar persona: lo de Zulemom queda intacto', db.rows('Medication').filter((x) => x.elderId === mom.id).length === 1 && db.rows('FamilyPhoto').filter((x) => x.elderId === mom.id).length === 2);
   check('quitar persona: no se puede quitar a la única del círculo', /única persona/.test(String(await run(mom.id, ADMIN))) && db.rows('Elder').some((x) => x.id === mom.id));
 }

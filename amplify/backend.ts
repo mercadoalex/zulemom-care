@@ -136,6 +136,10 @@ backend.removeElder.addEnvironment('STORAGE_BUCKET_NAME', backend.storage.resour
 // Fotos de la familia: media-url las firma (familyPhotos) y las borra (deleteFamilyPhoto). Solo ese prefijo.
 backend.storage.resources.bucket.grantRead(backend.mediaUrl.resources.lambda, 'family-photos/*');
 backend.storage.resources.bucket.grantDelete(backend.mediaUrl.resources.lambda, 'family-photos/*');
+// Fotos de las medicinas: media-url las firma y las borra al cambiarlas o quitarlas. Solo ese prefijo.
+backend.storage.resources.bucket.grantRead(backend.mediaUrl.resources.lambda, 'medication-photos/*');
+backend.storage.resources.bucket.grantDelete(backend.mediaUrl.resources.lambda, 'medication-photos/*');
+backend.storage.resources.bucket.grantDelete(backend.removeElder.resources.lambda, 'medication-photos/*');
 // Voces: media-url las borra (removeFamilyVoice). Solo ese prefijo.
 backend.storage.resources.bucket.grantDelete(backend.mediaUrl.resources.lambda, 'family-voices/*');
 
@@ -147,7 +151,7 @@ backend.storage.resources.bucket.grantDelete(backend.mediaUrl.resources.lambda, 
 // auth dependería del bucket y CloudFormation marca una dependencia circular entre pilas anidadas.
 {
   const bucket = backend.storage.resources.bucket;
-  const ownPrefixes = ['prescriptions', 'family-voices', 'family-photos'];
+  const ownPrefixes = ['prescriptions', 'family-voices', 'family-photos', 'medication-photos'];
   const me = '${cognito-identity.amazonaws.com:sub}';
   const policy = new Policy(backend.storage.stack, 'GroupOwnFilesPolicy', {
     statements: [

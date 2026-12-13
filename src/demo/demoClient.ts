@@ -80,6 +80,7 @@ export function createDemoClient(store: Store, deps: { identity: () => Identity;
       }),
     resolveCaller: (args: Args<Q['resolveCaller']>) => wrap(() => phoneBridge(self, event('resolveCaller', args))),
     familyPhotos: (args: Args<Q['familyPhotos']>) => wrap(() => mediaUrl(self, media, event('familyPhotos', args))),
+    medicationPhotos: (args: Args<Q['medicationPhotos']>) => wrap(() => mediaUrl(self, media, event('medicationPhotos', args))),
     searchFreeBooks: (args: Args<Q['searchFreeBooks']>) =>
       wrap(async () => {
         const q = args.query.trim().toLowerCase();
@@ -94,6 +95,8 @@ export function createDemoClient(store: Store, deps: { identity: () => Identity;
     removeElder: (args: Args<M['removeElder']>) => wrap(() => removeElderFromCircle(self, media, event('removeElder', args))),
     removeFamilyPhoto: (args: Args<M['removeFamilyPhoto']>) => wrap(() => mediaUrl(self, media, event('removeFamilyPhoto', args))),
     removeFamilyVoice: (args: Args<M['removeFamilyVoice']>) => wrap(() => mediaUrl(self, media, event('removeFamilyVoice', args))),
+    setMedicationPhoto: (args: Args<M['setMedicationPhoto']>) => wrap(() => mediaUrl(self, media, event('setMedicationPhoto', args))),
+    removeMedicationPhoto: (args: Args<M['removeMedicationPhoto']>) => wrap(() => mediaUrl(self, media, event('removeMedicationPhoto', args))),
     logCall: (args: Args<M['logCall']>) => wrap(() => phoneBridge(self, event('logCall', args))),
     addFreeBook: (args: Args<M['addFreeBook']>) =>
       wrap(async () => {

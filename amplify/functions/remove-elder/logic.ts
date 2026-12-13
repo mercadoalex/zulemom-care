@@ -9,9 +9,10 @@ export type RemoveElderDeps = { deleteObject: (key: string) => Promise<void> };
 export type RemoveElderResult = { elderId: string; name: string; deletedRecords: number; deletedFiles: number; done: boolean };
 
 /** Carpetas de S3 cuyos archivos se borran con la persona (fotos y voces). La Lambda solo puede borrar ahí. */
-const FILE_PREFIXES = ['family-photos/', 'family-voices/'];
+const FILE_PREFIXES = ['family-photos/', 'family-voices/', 'medication-photos/'];
 const fileOf = (row: Record<string, unknown>) => {
-  const key = typeof row.s3Key === 'string' ? row.s3Key : '';
+  // s3Key: fotos y voces; photoKey: foto de una medicina.
+  const key = typeof row.s3Key === 'string' ? row.s3Key : typeof row.photoKey === 'string' ? row.photoKey : '';
   return FILE_PREFIXES.some((p) => key.startsWith(p)) && !key.includes('..') ? key : null;
 };
 

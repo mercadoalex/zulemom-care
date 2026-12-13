@@ -52,7 +52,10 @@ h1 { font-size: 2rem; line-height: 1.2; margin: 0 0 0.5rem; }
 .empty { padding: 1rem 1.25rem; background: var(--surface); border-radius: 12px; color: var(--muted); }
 
 .btn { min-height: 48px; padding: 0 1.25rem; font: inherit; font-weight: 700; border-radius: 10px; border: 2px solid currentColor; cursor: pointer; background: #fff; color: var(--primary); }
-.btn-secondary { background: transparent; color: var(--cream); }
+/* Botón secundario: sin relleno, del color del texto. En el encabezado oscuro (Cerrar sesión) va en crema. Antes era
+   crema en todos lados y quedaba invisible sobre el fondo claro (Borrar, Cancelar, Quitar foto). */
+.btn-secondary { background: transparent; color: var(--navy, #1b2a4a); }
+.app-header .btn-secondary { color: var(--cream); }
 
 /* Familia y cuidadora: tema claro (variables de :root). El amarillo sobre negro vive solo en .zulemom y .call-screen. */
 .hoy .empty { background: var(--card); color: var(--muted); border: 2px solid var(--muted); }
