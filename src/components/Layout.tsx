@@ -75,12 +75,11 @@ export default function Layout() {
       </main>
       <footer className="app-footer">
         <div>
-          <p className="credit">
-            Zulemom Care · {t('Aplicación desarrollada con mucho', 'Built with lots of')} <span role="img" aria-label={t('amor', 'love')}>❤️</span>{' '}
-            {t('por', 'by')} Alejandro Mercado · mercadoalex[at]gmail.com
+          <p className="credit">2026-27 Alex mercadoalex[at]gmail.com was the human in the loop.</p>
+          <p className="made-for">
+            <strong>{t('Hecha para:', 'Made for:')}</strong>{' '}
           </p>
-          <p>{t('Hecha para:', 'Made for:')}</p>
-          <ul>
+          <ul className="made-for-list">
             <li>{t('Cuidadores familiares que atienden a un padre, madre, cónyuge o ser querido en el hogar', 'Family caregivers caring for a parent, spouse, or loved one at home')}</li>
             <li>{t('Familiares que viven lejos y no siempre pueden estar presentes en persona', "Long-distance family members who can't always be there in person")}</li>
             <li>{t('Hermanos adultos que coordinan entre sí las responsabilidades de cuidado', 'Adult siblings coordinating care responsibilities together')}</li>

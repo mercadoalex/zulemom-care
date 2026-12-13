@@ -173,11 +173,15 @@ h2 { margin-top: 2rem; }
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 
 /* Pie con crédito y público al que va dirigida la app. */
-.app-footer { border-top: 4px solid var(--coral); background: var(--surface); color: var(--fg); padding: 1.5rem 1rem 2rem; }
+.app-footer { border-top: 3px solid var(--coral); background: var(--surface); color: var(--fg); padding: 0.6rem 1rem 0.75rem; font-size: 0.8rem; line-height: 1.35; }
 .app-footer > div { max-width: 60rem; margin: 0 auto; }
-.app-footer p { margin: 0 0 0.5rem; }
+.app-footer p { margin: 0 0 0.2rem; }
 .app-footer .credit { font-weight: 800; }
-.app-footer ul { margin: 0; padding-left: 1.25rem; color: var(--muted); font-size: 0.95rem; }
+/* "Hecha para": en una sola línea que se acomoda (separadas por ·), para que el pie no ocupe tanta altura. */
+.app-footer .made-for { display: inline; margin-right: 0.35rem; }
+.app-footer .made-for-list { display: inline; margin: 0; padding: 0; list-style: none; color: var(--muted); }
+.app-footer .made-for-list li { display: inline; }
+.app-footer .made-for-list li + li::before { content: " · "; }
 .app-logo { height: 48px; width: 48px; padding: 3px; border-radius: 50%; background: var(--cream); }
 
 /* Botón de Urgencias del modo Zulemom: fijo abajo y siempre visible (sin desplazarse), rojo con texto blanco
