@@ -15,7 +15,7 @@ export default function Layout() {
   const { elder } = useElder();
   const { isAdmin, canSetup } = useAdmin();
   const { t } = useT();
-  const roleLabel = { FAMILY: t('Familia', 'Family'), CAREGIVER: t('Cuidador/a', 'Caregiver'), NONE: t('Sin rol asignado', 'No role assigned') } as const;
+  const roleLabel = { FAMILY: t('Familia', 'Family'), CAREGIVER: t('Cuidador/a', 'Caregiver'), TABLET: t('Tableta', 'Tablet'), NONE: t('Sin rol asignado', 'No role assigned') } as const;
   // La ruta sigue siendo /zulemom (nombre del producto), pero la etiqueta usa el nombre configurado.
   const tabletMode = elder ? t(`Modo ${elderName(elder)}`, `${elderName(elder)}'s tablet`) : t('Modo de la persona', 'Tablet mode');
   const links: { to: string; label: string; icon: IconName }[] = [

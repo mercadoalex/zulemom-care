@@ -302,3 +302,46 @@ h3 { font-size: 1.25rem; margin: 1.5rem 0 0.5rem; }
 .voy-msg { font-size: 1.3rem; }
 .voy-hint { margin: 0; color: #9b1c1c; font-weight: 700; }
 .z-urgent { border-color: #ff6b6b; color: #ff6b6b; }
+.tableta-form { display: grid; gap: 1rem; justify-items: center; width: min(92vw, 28rem); }
+.tableta-code { width: 100%; min-height: 4.5rem; font: inherit; font-size: 2.2rem; font-weight: 900; letter-spacing: 0.15em; text-align: center; text-transform: uppercase; border: 3px solid #1b2a4a; border-radius: 16px; background: #fff; color: #1b2a4a; }
+
+/* ---- La pantalla de Zulemom cabe completa en la tableta, de pie o acostada, sin desplazarse --------------------
+   Todo se mide con la altura de la pantalla (vh): mensaje, botones y "Hablar" se encogen juntos, y URGENCIA (fija
+   abajo) siempre deja su espacio. Mientras hay una pregunta abierta, Zulemom.tsx esconde lo secundario. */
+.zulemom {
+  --sos-h: clamp(4.5rem, 10vh, 8rem);
+  height: 100vh; height: 100dvh; min-height: 0; overflow: hidden; box-sizing: border-box;
+  /* safe: si algo no cupiera, se recorta abajo (junto a URGENCIA) y nunca arriba, donde van el mensaje y "Salir". */
+  justify-content: safe center; gap: clamp(0.6rem, 2.4vh, 2rem);
+  padding: clamp(3.5rem, 6vh, 5rem) 1rem calc(var(--sos-h) + 2.25rem);
+}
+.zulemom .z-message { font-size: clamp(1.4rem, min(6vw, 4.4vh), 4rem); line-height: 1.25; flex: none; }
+/* Con una pregunta abierta, el mensaje es la pregunta: un poco más chico para que quepan sus botones. */
+.zulemom.has-question .z-message { font-size: clamp(1.3rem, min(5vw, 3.6vh), 3rem); }
+.zulemom .z-message-long { font-size: clamp(1.3rem, min(3.8vw, 3.2vh), 2.4rem); }
+.zulemom .z-buttons { gap: clamp(0.6rem, 2vh, 2rem); }
+.zulemom .z-wide { min-height: clamp(3.6rem, 8.5vh, 9rem); padding: 0.4rem 1.5rem; font-size: clamp(1.4rem, min(5vw, 4.2vh), 3.5rem); border-width: clamp(4px, 0.7vh, 8px); }
+.zulemom .z-secondary .z-wide { min-height: clamp(3rem, 6vh, 4.5rem); font-size: clamp(1.2rem, min(3.6vw, 3vh), 2.2rem); }
+.zulemom .z-buttons .z-talk { width: clamp(8rem, min(40vw, 24vh), 24rem); height: clamp(8rem, min(40vw, 24vh), 24rem); font-size: clamp(2rem, min(9vw, 6vh), 5rem); border-width: clamp(5px, 0.9vh, 10px); }
+.zulemom .z-main.is-question .z-talk { width: clamp(7rem, min(30vw, 18vh), 18rem); height: clamp(7rem, min(30vw, 18vh), 18rem); }
+.zulemom .z-sos { min-height: var(--sos-h); font-size: clamp(1.8rem, min(6vw, 5vh), 4rem); }
+.zulemom .z-small { font-size: clamp(1rem, 2vh, 1.3rem); margin: 0; }
+.zulemom .call-activate { margin: 0; }
+.zulemom .call-activate .z-wide { min-height: clamp(2.8rem, 5vh, 4rem); font-size: clamp(1.1rem, 2.6vh, 1.6rem); }
+.zulemom .z-help { flex-wrap: wrap; }
+.zulemom .z-help .z-small { flex-basis: 100%; }
+/* Acostada: los botones de una fila van lado a lado y "Hablar" junto a "Escuchar a mi familia". */
+@media (orientation: landscape) {
+  .zulemom .z-wide { min-width: 0; flex: 1 1 16rem; max-width: 30rem; }
+  .zulemom .z-dose .z-wide { max-width: 24rem; }
+}
+/* Escribir una frase (modo demo, o si el navegador no reconoce la voz): compacto. */
+.zulemom .z-form { font-size: clamp(1.1rem, 2.6vh, 2rem); gap: clamp(0.4rem, 1.2vh, 1rem); }
+.zulemom .z-form input { font-size: clamp(1.4rem, 3.6vh, 2.5rem); padding: 0.3rem 0.8rem; border-width: clamp(3px, 0.6vh, 6px); }
+.zulemom .z-form .z-wide, .zulemom .z-form .z-talk { min-height: clamp(3rem, 7vh, 6rem); height: auto; width: 100%; border-radius: 20px; }
+@media (orientation: landscape) { .zulemom .z-form { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: center; } .zulemom .z-form input { flex: 1 1 18rem; } .zulemom .z-form .z-wide { flex: 0 1 12rem; width: auto; } }
+/* "Salir" fijo arriba: aunque el contenido se recorte, nunca se mueve fuera de la pantalla. */
+.zulemom .z-exit { position: fixed; z-index: 39; }
+.zulemom .z-main.is-question .z-talk { font-size: clamp(1.6rem, min(6vw, 4vh), 3.4rem); }
+/* "Activar llamadas" (se usa una sola vez) no compite con una pregunta abierta. */
+.zulemom.has-question .call-activate { display: none; }

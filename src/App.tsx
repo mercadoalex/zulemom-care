@@ -4,6 +4,8 @@ import SignInPage from './components/SignInPage';
 import { BrowserRouter } from 'react-router-dom';
 import AppRoutes from './AppRoutes';
 import YaVoy from './pages/YaVoy';
+import Tableta from './pages/Tableta';
+import { forgetTablet, readTabletCreds, signInTablet } from './lib/tabletLink';
 import { backendConfigured } from './lib/amplify';
 import { MEMBER_NAME_CHANGED, SessionContext } from './lib/session';
 import { getClient } from './lib/client';
@@ -36,6 +38,8 @@ export default function App() {
   // El enlace "Ya voy" de los SMS de ayuda no pide iniciar sesión (el enlace es la credencial; ver pages/YaVoy.tsx).
   const voy = window.location.pathname.match(/^\/voy\/([A-Za-z0-9_-]{16,40})\/?$/);
   if (voy) return <YaVoy token={voy[1]} />;
+  // Vincular la tableta de la persona: tampoco pide iniciar sesión (el código de Configuración es la credencial).
+  if (/^\/tableta\/?$/.test(window.location.pathname)) return <Tableta />;
 
   return (
     <Authenticator.Provider>
@@ -67,8 +71,28 @@ function AuthGate() {
       alive = false;
     };
   }, [sub, version]);
-  if (authStatus === 'configuring') return <p className="setup">Cargando…</p>;
-  if (authStatus !== 'authenticated') return <SignInPage />;
+  // La tableta vuelve a entrar sola con su cuenta guardada cuando la sesión vence (nadie le escribe nada a la persona).
+  const [tabletRetry, setTabletRetry] = useState<'idle' | 'failed'>('idle');
+  const tabletTrying = authStatus === 'unauthenticated' && tabletRetry === 'idle' && readTabletCreds() !== null;
+  useEffect(() => {
+    if (!tabletTrying) return;
+    const creds = readTabletCreds();
+    if (!creds) return;
+    signInTablet(creds).catch((e: { name?: string }) => {
+      // La desvincularon (o se borró la cuenta): se olvida y se vuelve a pedir el código.
+      if (e?.name === 'NotAuthorizedException' || e?.name === 'UserNotFoundException') {
+        forgetTablet();
+        window.location.assign('/tableta');
+      } else setTabletRetry('failed');
+    });
+  }, [tabletTrying]);
+  useEffect(() => {
+    if (tabletRetry !== 'failed') return;
+    const t = setTimeout(() => setTabletRetry('idle'), 30_000);
+    return () => clearTimeout(t);
+  }, [tabletRetry]);
+  if (authStatus === 'configuring' || tabletTrying) return <p className="setup">Cargando…</p>;
+  if (authStatus !== 'authenticated') return tabletRetry === 'failed' ? <p className="setup">No hay conexión. La tableta lo vuelve a intentar sola en un momento.</p> : <SignInPage />;
   return (
     <SessionContext.Provider value={{ displayName: memberName ?? user?.signInDetails?.loginId?.split('@')[0], sub: user?.userId, email: user?.signInDetails?.loginId, signOut }}>
       <BrowserRouter>

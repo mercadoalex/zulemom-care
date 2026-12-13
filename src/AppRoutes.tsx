@@ -9,21 +9,33 @@ import Cuenta from './pages/Cuenta';
 import Reporte from './pages/Reporte';
 import Ficha from './pages/Ficha';
 import Pastillero from './pages/Pastillero';
+import Tableta from './pages/Tableta';
 import Zulemom from './pages/Zulemom';
 import YaVoy from './pages/YaVoy';
-import { useParams } from 'react-router-dom';
+import { useLocation, useParams } from 'react-router-dom';
+import { useRole } from './lib/roles';
 
 function YaVoyRoute() {
   return <YaVoy token={useParams().token ?? ''} />;
 }
 
+/** La cuenta de la tableta solo abre la pantalla de la persona: cualquier otra ruta la lleva ahí. */
+function TabletOnly({ children }: { children: React.ReactNode }) {
+  const role = useRole();
+  const { pathname } = useLocation();
+  if (role === 'TABLET' && !pathname.startsWith('/zulemom')) return <Navigate to="/zulemom" replace />;
+  return <>{children}</>;
+}
+
 /** The app's screens. Shared by the real app (behind the Authenticator) and demo mode. */
 export default function AppRoutes() {
   return (
+    <TabletOnly>
     <Routes>
       <Route path="zulemom" element={<Zulemom />} />
       {/* Demo: en la app real, App.tsx la muestra sin iniciar sesión. */}
       <Route path="voy/:token" element={<YaVoyRoute />} />
+      <Route path="tableta" element={<Tableta />} />
       <Route element={<Layout />}>
         <Route index element={<Navigate to="/hoy" replace />} />
         <Route path="hoy" element={<Hoy />} />
@@ -40,5 +52,6 @@ export default function AppRoutes() {
         <Route path="*" element={<Navigate to="/hoy" replace />} />
       </Route>
     </Routes>
+    </TabletOnly>
   );
 }

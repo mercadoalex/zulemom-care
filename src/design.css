@@ -407,3 +407,7 @@ main label input:not([type='checkbox']), main label select, .cfg input, .cfg tex
 .med-thumb-empty { color: var(--ink-2); font-size: var(--fs-sm); background: var(--surface-2); }
 .med-photo-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
 .now-photo img { width: 56px; height: 56px; object-fit: cover; border-radius: 10px; border: 1px solid var(--line); display: block; }
+/* Configuración › Tableta y /tableta */
+.tablet-code-card { padding: var(--sp-5); margin: var(--sp-4) 0; }
+.tablet-code { margin: var(--sp-2) 0 var(--sp-3); font-size: clamp(2.2rem, 7vw, 3.4rem); font-weight: 900; letter-spacing: 0.12em; font-variant-numeric: tabular-nums; }
+.tablet-steps { margin: 0 0 var(--sp-3); padding-left: 1.3rem; line-height: 1.6; }

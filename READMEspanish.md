@@ -121,9 +121,9 @@ de "Zulemom" y tienen los avisos apagados: oprimir URGENCIA no le manda SMS a na
 |---|---|---|
 | Hosting | Amplify Hosting | Compila y publica `main` en cada fusión |
 | Inicio de sesión | Amazon Cognito | Correo, grupos `FAMILY` / `CAREGIVER`, invitaciones; correos con la marca enviados por SES |
-| Datos | AWS AppSync + DynamoDB | 22 modelos con listas de miembros por registro y reglas por campo |
+| Datos | AWS AppSync + DynamoDB | 23 modelos con listas de miembros por registro y reglas por campo |
 | Archivos | Amazon S3 | Fotos y voces de la familia, fotos de medicinas, recetas; una carpeta por identidad |
-| Lógica | AWS Lambda (15 funciones) | Revisión de tomas, cerebro de voz, invitaciones, reporte diario, alertas, enlace "Ya voy", URLs de archivos, bajas |
+| Lógica | AWS Lambda (16 funciones) | Revisión de tomas, cerebro de voz, invitaciones, vincular la tableta, reporte diario, alertas, enlace "Ya voy", URLs de archivos, bajas |
 | IA | Amazon Bedrock (Nova Lite) | Resumen diario y lectura de recetas |
 | Voz | Amazon Polly | Voz neural en español (es-MX) para la tableta |
 | Correo / SMS | Amazon SES, AWS End User Messaging SMS | Reporte diario, invitaciones, alertas |
@@ -166,6 +166,7 @@ aws ce get-cost-and-usage --time-period Start=2026-12-01,End=2027-01-01 --granul
 | Análisis (gráficas y reglas) | Publicado |
 | Tableta de Zulemom: pregunta de la pastilla, URGENCIA, fotos de la familia, noticias, "Necesito ayuda" | Publicado |
 | Pastillero, fotos de medicinas, horario y calendario de la cuidadora | Publicado |
+| Cuenta de la tableta (se vincula una vez con un código; solo abre su pantalla; entra sola) | Hecha; falta probarla en la tableta real |
 | Correo diario (SES) | Publicado; remitente verificado |
 | SMS de alertas y "Ya voy" | Publicado; SMS está en sandbox, así que solo llega a números verificados |
 | Español / inglés | Inicio de sesión, encabezado, Hoy, Configuración, equipo y fotos; Familia, Medicinas y Análisis siguen solo en español |

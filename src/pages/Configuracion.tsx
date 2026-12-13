@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import CareTeam from '../components/CareTeam';
 import BackupContacts from '../components/BackupContacts';
+import TabletLinks from '../components/TabletLinks';
 import ElderConfig from '../components/ElderConfig';
 import Icon, { type IconName } from '../components/Icon';
 import NotificationPrefs from '../components/NotificationPrefs';
@@ -15,7 +16,7 @@ import { elderName, type ElderLite } from '../lib/types';
 import { ADMIN_CHANGED, useAdmin } from '../lib/useAdmin';
 import { notifyEldersChanged, useElder } from '../lib/useElder';
 
-type SectionId = 'persona' | 'equipo' | 'respaldo' | 'avisos' | 'personas' | 'admin';
+type SectionId = 'persona' | 'equipo' | 'respaldo' | 'tableta' | 'avisos' | 'personas' | 'admin';
 type Member = { id: string; displayName: string; role?: string | null; active?: boolean | null; cognitoSub?: string | null };
 
 /**
@@ -81,6 +82,7 @@ export default function Configuracion() {
       desc: t('Quién ayuda a cuidar, con qué papel, y sus invitaciones a la app.', 'Who helps with care, in what role, and their app invitations.'),
       badge: members.length ? t(`${active.length} miembros${pending ? ` · ${pending} sin invitar` : ''}`, `${active.length} members${pending ? ` · ${pending} not invited` : ''}`) : undefined,
     },
+    { id: 'tableta', icon: 'tablet', title: t(`Tableta de ${name}`, `${name}'s tablet`), short: t('Tableta', 'Tablet'), desc: t('Vincular su tableta con un código: tiene su propia cuenta, solo abre su pantalla y entra sola.', 'Link her tablet with a code: it has its own account, only opens her screen and signs in by itself.') },
     { id: 'respaldo', icon: 'shield', title: t('Respaldo: agencias y suplentes', 'Backup: agencies and stand-ins'), short: t('Respaldo', 'Backup'), desc: t('A quién pedirle una cuidadora de reemplazo cuando la de siempre descansa o falta.', 'Who to ask for a replacement caregiver when the usual one is off or absent.') },
     { id: 'avisos', icon: 'bell', title: t('Avisos de la familia', 'Family notifications'), short: t('Avisos', 'Notifications'), desc: t('Quién recibe el correo diario y los SMS de alerta, y qué se ha enviado.', 'Who gets the daily email and alert texts, and what has been sent.') },
     {
@@ -176,6 +178,7 @@ export default function Configuracion() {
       {current.id === 'persona' && <ElderConfig key={elder.id} elder={elder} />}
       {current.id === 'equipo' && <CareTeam elder={elder} canEdit />}
       {current.id === 'respaldo' && <BackupContacts elder={elder} />}
+      {current.id === 'tableta' && <TabletLinks key={elder.id} elder={elder} />}
       {current.id === 'avisos' && (
         <>
           <NotificationPrefs key={elder.id} elder={elder} canEdit />
