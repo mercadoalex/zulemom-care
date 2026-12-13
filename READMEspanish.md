@@ -34,7 +34,12 @@ de Amplify del AWS Agent Toolkit ([prueba](docs/AGENT_TOOLKIT_PROOF.md)).
 **Para Zulemom: su tableta** (`/zulemom`)
 - Letra enorme y botones gigantes, amarillo sobre negro para su poca visión. Nada más en la pantalla.
 - A la hora de cada medicina **le pregunta en voz alta** si ya se la tomó, y ella contesta con la voz o con un botón.
-- **Botón de URGENCIA:** 5 segundos para cancelar y luego la familia recibe un SMS.
+- **"Necesito ayuda" le pregunta qué necesita:** algo (su pomada, agua), se siente mal o es urgente. Lo práctico va a la
+  cuidadora **de turno**; si nadie contesta en 5 minutos, a la familia. Si se siente mal o es urgente, a todos a la vez.
+  Dolor de pecho, una caída o no contestar se tratan como urgencia de inmediato.
+- **"Ya voy":** cada SMS de aviso trae su propio enlace. Cuando Rosa lo toca, la tableta le dice en voz alta a Zulemom
+  "Rosa ya viene en camino".
+- **Botón de URGENCIA:** 5 segundos para cancelar y luego la familia y la cuidadora de turno reciben un SMS.
 - **Fotos de la familia como salvapantallas:** cuando nadie usa la tableta, las fotos de la familia llenan la pantalla
   con la hora, el día y el pie en letra grande ("Sofi, tu nieta"). Un toque las quita. Nunca tapan una pregunta de
   pastilla, una llamada ni el botón de urgencia.
@@ -44,12 +49,16 @@ de Amplify del AWS Agent Toolkit ([prueba](docs/AGENT_TOOLKIT_PROOF.md)).
 - **Noticias de la familia:** cumpleaños y noticias que escriben la familia o la cuidadora ("Hoy es el examen profesional
   de Fernanda"). La tableta y Alexa se las dicen una vez, en su primera interacción desde las 11:30, y se las repiten
   cuando pregunta "¿qué hay de nuevo?".
+- **Puede preguntar** "¿ya me tomé la pastilla de las 12?" o "¿mañana viene Rosa?", y se le contesta con lo anotado y
+  con el horario de la cuidadora.
 - Mensajes de voz de sus nietas, audiolibros y rutinas de tele con Alexa.
 
 **Para la cuidadora** (celular)
 - Anota tomas, presión, comidas, líquidos, sueño, baño y cambios de postura con uno o dos toques.
 - **Cuidados en cama:** cambio de postura cada 2 o 3 horas (lo indica su médico). Pasado ese tiempo, la app lo marca
   en rojo para prevenir llagas.
+- **Foto de cada medicina** (la caja o la pastilla) y su cajita y compartimento del pastillero en "Ahora toca", para
+  encontrarla rápido.
 
 **Para la familia** (desde donde esté)
 - Tablero **Hoy:** lo que toca ahora, lo atrasado y cómo va el día.
@@ -57,6 +66,8 @@ de Amplify del AWS Agent Toolkit ([prueba](docs/AGENT_TOOLKIT_PROOF.md)).
   es urgente o pide una decisión.
 - **Análisis:** tendencias de presión, peso, sueño, comidas y baño, con observaciones por reglas. Orienta;
   **no diagnostica**.
+- **Cuidadora y respaldo:** el horario de la cuidadora (días y horas), un calendario del mes con descansos y quién la
+  cubre, "por definir" mientras se busca a alguien, y el mensaje listo para pedir reemplazo a agencias de confianza.
 - **Fotos y voces de la familia:** cada quien sube desde su celular.
 
 ## Responsable desde el diseño
@@ -68,6 +79,9 @@ de Amplify del AWS Agent Toolkit ([prueba](docs/AGENT_TOOLKIT_PROOF.md)).
 - **Sin diagnósticos.** El análisis usa reglas fijas y revisadas (sin IA) y siempre remite al médico ([docs/ANALISIS.md](docs/ANALISIS.md)).
 - **Privacidad:** las fotos se reducen y **pierden su ubicación GPS** antes de subirse; los archivos viven en S3 y solo
   se muestran con URLs firmadas de corta duración, después de comprobar que quien pide es del círculo.
+- **Un pedido de ayuda nunca se calla:** los avisos de ayuda no tienen límite de frecuencia, y si no contesta es urgente.
+  El enlace "Ya voy" es único por SMS, vence en 24 horas y solo contesta al tocar el botón (no cuando el teléfono lo
+  abre para la vista previa).
 - **Nunca estorba:** el salvapantallas, las alertas y las horas de silencio están pensados para que lo importante
   siempre se vea.
 - **Español e inglés**, según el navegador de cada quien.
@@ -77,6 +91,10 @@ de Amplify del AWS Agent Toolkit ([prueba](docs/AGENT_TOOLKIT_PROOF.md)).
   <img src="docs/screenshots/tablet-pill.png" alt="La tableta de Zulemom preguntando por su pastilla en letra gigante" width="49%">
   <img src="docs/screenshots/settings.png" alt="Configuración del administrador, dividida en secciones con íconos" width="49%">
   <img src="docs/screenshots/sign-in.png" alt="Inicio de sesión con la marca" width="49%">
+  <img src="docs/screenshots/tablet-ayuda.png" alt="La tableta le pregunta qué necesita después de decir necesito ayuda" width="49%">
+  <img src="docs/screenshots/ya-voy.png" alt="La página Ya voy que Rosa abre desde el SMS" width="49%">
+  <img src="docs/screenshots/calendario.png" alt="Calendario de la cuidadora con descansos, quién cubre y días que no le tocan" width="49%">
+  <img src="docs/screenshots/guia-pastillero.png" alt="Guía imprimible para llenar el pastillero semanal" width="49%">
 </p>
 
 <a id="pruebela"></a>
@@ -104,12 +122,12 @@ de "Zulemom" y tienen los avisos apagados: oprimir URGENCIA no le manda SMS a na
 | Hosting | Amplify Hosting | Compila y publica `main` en cada fusión |
 | Inicio de sesión | Amazon Cognito | Correo, grupos `FAMILY` / `CAREGIVER`, invitaciones; correos con la marca enviados por SES |
 | Datos | AWS AppSync + DynamoDB | 22 modelos con listas de miembros por registro y reglas por campo |
-| Archivos | Amazon S3 | Fotos y voces de la familia, recetas; una carpeta por identidad |
-| Lógica | AWS Lambda (14 funciones) | Revisión de tomas, cerebro de voz, invitaciones, reporte diario, alertas, URLs de archivos, bajas |
+| Archivos | Amazon S3 | Fotos y voces de la familia, fotos de medicinas, recetas; una carpeta por identidad |
+| Lógica | AWS Lambda (15 funciones) | Revisión de tomas, cerebro de voz, invitaciones, reporte diario, alertas, enlace "Ya voy", URLs de archivos, bajas |
 | IA | Amazon Bedrock (Nova Lite) | Resumen diario y lectura de recetas |
 | Voz | Amazon Polly | Voz neural en español (es-MX) para la tableta |
 | Correo / SMS | Amazon SES, AWS End User Messaging SMS | Reporte diario, invitaciones, alertas |
-| Horarios | Amazon EventBridge Scheduler | Reporte diario a las 8 p. m., hora de la Ciudad de México |
+| Horarios | Amazon EventBridge Scheduler | Reporte diario a las 8 p. m., hora de la Ciudad de México; la revisión de 5 minutos después de avisarle a la cuidadora |
 
 Detalles: [arquitectura y autorización](docs/ARCHITECTURE.md), [avisos](docs/NOTIFICATIONS.md),
 [reglas del análisis](docs/ANALISIS.md), [Alexa](docs/ALEXA.md), [entretenimiento](docs/ENTERTAINMENT.md), [tele](docs/TV.md),
@@ -146,11 +164,13 @@ aws ce get-cost-and-usage --time-period Start=2026-12-01,End=2027-01-01 --granul
 | Inicio de sesión, invitaciones, administrador, Configuración, Mi cuenta | Publicado |
 | Hoy, medicinas, cuidados en cama, presión y peso, registro rápido | Publicado |
 | Análisis (gráficas y reglas) | Publicado |
-| Tableta de Zulemom: pregunta de la pastilla, URGENCIA, fotos de la familia | Publicado |
+| Tableta de Zulemom: pregunta de la pastilla, URGENCIA, fotos de la familia, noticias, "Necesito ayuda" | Publicado |
+| Pastillero, fotos de medicinas, horario y calendario de la cuidadora | Publicado |
 | Correo diario (SES) | Publicado; remitente verificado |
-| SMS de alertas | Publicado; SMS está en sandbox, así que solo llega a números verificados |
+| SMS de alertas y "Ya voy" | Publicado; SMS está en sandbox, así que solo llega a números verificados |
 | Español / inglés | Inicio de sesión, encabezado, Hoy, Configuración, equipo y fotos; Familia, Medicinas y Análisis siguen solo en español |
-| Skill de Alexa, rutinas de tele | Hechos; falta probarlos en un Echo y un Fire TV reales |
+| Skill de Alexa | Skill de desarrollo, probada en la consola de Alexa; falta en su Echo |
+| Rutinas de tele | Hechas; falta probarlas en un Fire TV real |
 | Puente con el teléfono de casa | Prototipo detrás de una bandera (`VITE_ENABLE_PHONE`); sin probar con el equipo |
 
 Lo que sigue: [docs/PENDIENTES.md](docs/PENDIENTES.md).
