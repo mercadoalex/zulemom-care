@@ -5,7 +5,10 @@ que vaya a usar (o los dos). Lo que está entre `[corchetes]` se ajusta a la his
 
 Sugerencias para publicarlo:
 - **Imagen de portada:** `docs/screenshots/tablet-photos.png` (la tableta con una foto de la familia).
-- **Dentro del texto:** `docs/screenshots/tablet-pill.png` en "Su tableta y su Alexa" y `docs/screenshots/today.png` en "La familia".
+- **Dentro del texto:** `docs/screenshots/tablet-pill.png` en "Su tableta y su Alexa", `tablet-ayuda.png` y `ya-voy.png`
+  en "Cuando dice necesito ayuda", `guia-pastillero.png` en "El pastillero", `calendario.png` en "El plan B" y
+  `docs/screenshots/today.png` en "La familia". (Las capturas nuevas salen del modo demo: recórtelas para quitar la
+  barra "MODO DEMO" o tómelas otra vez en la app real.)
 - **Enlaces:** la app (https://main.d146fhslf32hq0.amplifyapp.com), el repositorio
   (https://github.com/mercadoalex/zulemom-care) y el video.
 - **Etiquetas:** #social-good, #amplify, #kiro, #aws-agent-toolkit.
@@ -18,7 +21,8 @@ Sugerencias para publicarlo:
 
 Mi mamá tiene 86 años. Por el glaucoma casi no ve, y tiene diabetes. Tiene una prótesis en una rodilla; la operación
 de la otra se canceló por la pandemia de COVID-19, y hoy ya no quiere hacérsela. Ya no se levanta de la cama. La
-cuidamos entre varios: [mis hermanos, yo y una cuidadora que está con ella en el día]. No vivimos en la misma casa.
+cuidamos entre varios: mis dos hermanos, yo y Rosa, una cuidadora que viene lunes, miércoles y viernes de 9 a 4. El
+resto del tiempo nos turnamos entre los tres, y a veces pasa varias horas sola.
 
 Durante años, la manera más efectiva que hemos encontrado para procurarla y comunicarnos ha sido WhatsApp, con mensajes
 como estos:
@@ -45,13 +49,30 @@ ZuleMom Care le llega por dos caminos que comparten el mismo "cerebro":
   mal", "quiero oír a mi familia" o "necesito ayuda". La app lo anota, le pone los mensajes de voz de sus nietas o le
   avisa a la familia. Y como a veces se le olvida, también puede preguntar: "¿Ya me tomé la Diosmina de las 12?". Alexa
   le contesta con lo que está anotado, y si no hay registro de una toma que ya pasó, le pide preguntar a quien la cuida
-  antes de tomarla, para no tomarla dos veces.
+  antes de tomarla, para no tomarla dos veces. También pregunta lo que le preocupa: "¿Mañana viene Rosa?". Si es
+  sábado, Alexa le contesta: "Mañana no le toca a Rosa. Viene el lunes de las 9 de la mañana a las 4 de la tarde."
 - **Con los ojos y un toque, en su tableta.** Letra enorme, amarillo sobre negro y botones gigantes. A la hora de cada
   medicina le pregunta en voz alta si ya se la tomó, y ella contesta con la voz o con un botón. Abajo hay un botón rojo
   de URGENCIA: cinco segundos para arrepentirse y luego la familia recibe un SMS.
 
 La combinación es lo que cambia su día: la voz cuando no puede ver o no alcanza la tableta, y la pantalla para lo que se
 entiende mejor viendo.
+
+**Cuando dice "necesito ayuda".** Al principio, "necesito ayuda" avisaba a toda la familia como urgencia, y la app le
+contestaba "ya avisé a su familia". Pero muchas veces lo que quiere es su pomada para las rodillas, o un vaso de agua. Y
+pasa ratos sola. Ahora la app primero le pregunta: "¿Qué necesita? ¿Algo, como su pomada o agua? ¿Se siente mal? ¿O es
+urgente?". Si necesita algo, el aviso le llega por SMS a Rosa, si está en su turno. Si en cinco minutos nadie contesta,
+nos llega a mi hermana y a mí. Si se siente mal o es urgente, nos llega a todos al mismo tiempo, también de noche. Si
+menciona el pecho, una caída o que le falta el aire, no se pregunta nada: se avisa de inmediato. Y si no contesta, se
+trata como urgencia, porque ante la duda es mejor avisar de más.
+
+Cada SMS trae un enlace con un botón: **Ya voy**. Cuando Rosa lo toca, la tableta le dice en voz alta a mi mamá: "Rosa
+ya viene en camino". Para alguien que no ve, saber que alguien ya va es lo que la tranquiliza.
+
+**Noticias de la familia.** Desde Familia escribimos cumpleaños y noticias: "Hoy es el examen profesional de Fernanda",
+"Sofi no fue a la escuela porque está enferma". La primera vez que usa la tableta o le habla a Alexa después de las
+11:30, así sabemos que ya despertó, le cuenta la noticia una sola vez. Si pregunta "¿qué hay de nuevo?", se la repite.
+Los cumpleaños se repiten cada año solos: "Hoy, 16 de diciembre, es el cumpleaños de tu hijo Alejandro".
 
 Con la poca vista que le queda, siempre me pide que le enseñe fotos de sus nietas. Por eso, cuando nadie usa la
 tableta, se llena de fotos de la familia a pantalla completa, con la hora, el día y un pie en letra grande: "Sofi, tu
@@ -62,12 +83,20 @@ quita, y nunca tapan una pregunta de pastilla, una llamada ni el botón de urgen
 Una persona en cama necesita cambiar de postura cada dos o tres horas para no hacerse llagas. Si se pasa ese tiempo,
 la app lo marca en rojo.
 
+**El pastillero.** Mi hermana le arma un pastillero cada semana: siete cajitas de colores, una por día, cada una con
+mañana, tarde y noche. La app lo conoce. A la hora de la toma, en lugar de "Losartán y Metformina", la tableta le dice:
+"es hora de sus pastillas de la tarde, en la cajita del jueves". En "Ahora toca", quien la cuida ve el color de la
+cajita, el compartimento y la **foto de cada medicina**, la caja o la pastilla, para no confundirla. Hay una guía
+imprimible para llenar el pastillero, sacada de las medicinas y horarios registrados.
+
 **La familia.** Desde donde esté, ve el día completo en un tablero. Cada noche a las ocho le llega un correo con un
 resumen escrito con Amazon Bedrock. Solo recibe un SMS cuando algo es urgente o pide una decisión. Y una sección de
 análisis muestra tendencias de presión, sueño, comidas y baño.
 
-**El plan B.** La cuidadora también necesita descansar, y a veces se enferma. La familia marca en la app sus días de
-descanso, y si un día queda sin nadie, el tablero avisa con tiempo. Ahí mismo está la lista de suplentes y agencias de
+**El plan B.** La cuidadora también necesita descansar, y a veces se enferma. La app conoce su horario, y en un
+calendario la familia marca sus descansos y quién la cubre. Los días que no le tocan salen rayados, para repartírnoslos
+entre los hermanos. Si un día queda sin nadie, sale en rojo y el tablero avisa con tiempo. Cuando ya sabemos que Rosa
+no viene pero todavía no confirmamos quién la cubre, el día se marca "por definir". Ahí mismo está la lista de suplentes y agencias de
 confianza que la propia familia guarda. Con un toque en "Pedir reemplazo" se arma el mensaje con las fechas y lo que
 se necesita, y se manda por WhatsApp, llamada o correo. La app nunca contacta a nadie por su cuenta: solo deja el
 mensaje listo. Para quien llega a cubrir, hay una ficha imprimible con sus medicinas, horarios y cuidados, para que
@@ -85,6 +114,11 @@ la expone?
 - **Un solo administrador**, quien registró a la persona, invita a los demás. La invitación crea la cuenta y manda un
   correo con una contraseña temporal.
 - **Las fotos pierden su ubicación GPS** antes de subirse, y solo se ven con enlaces firmados que vencen en una hora.
+  El servidor revisa que la foto de una medicina sea de verdad un JPEG y no pese de más.
+- **Un pedido de ayuda nunca se calla.** Los avisos de ayuda no tienen límite de frecuencia, y si no contesta se trata
+  como urgencia. El enlace "Ya voy" no pide contraseña, pero es único para cada SMS, vence en 24 horas y solo anota quién
+  va. Abrirlo no contesta por nadie: los teléfonos abren solos los enlaces para mostrar una vista previa, así que hay
+  que tocar el botón.
 - **Funciona en español e inglés**, según el navegador de cada quien.
 
 ### Cómo está hecha
@@ -92,7 +126,9 @@ la expone?
 El frontend es React con Vite y TypeScript. El backend es **AWS Amplify Gen 2** en `us-east-1`: Cognito para el
 inicio de sesión, AppSync y DynamoDB para los datos, S3 para fotos y voces, Lambda para la lógica (revisar las tomas
 cada 15 minutos, el reporte diario, las invitaciones), Bedrock Nova Lite para el resumen, Polly para la voz de la
-tableta y SES para los correos. Todo se cobra por uso; para una familia, el costo es [de unos pocos dólares al mes].
+tableta, SES para los correos y AWS End User Messaging SMS para los avisos. Cuando le avisa a Rosa, EventBridge
+Scheduler deja programada la revisión de los cinco minutos. El botón "Ya voy" es una Lambda con su propia URL. Todo se
+cobra por uso; para una familia, el costo es [de unos pocos dólares al mes].
 
 La idea, el plan, los diagramas y las especificaciones los maduré primero con **Amazon Quick**, para generar la
 documentación. Luego **Kiro** escribió el código conmigo, PR por PR. El proyecto incluye el **skill de Amplify del AWS
@@ -109,13 +145,18 @@ continuo. Las dos quedaron corregidas, y la revisión completa está en el repos
   repetir sin problema.
 - **La accesibilidad no es un extra.** Para alguien que casi no ve, el tamaño de la letra y el contraste deciden si la
   app sirve o no.
+- **Pedir ayuda no es un botón.** Avisar a todos por todo cansa a la familia, y pronto nadie hace caso. Avisar a la
+  persona correcta, en su horario, y decirle a mi mamá quién viene, es lo que de verdad cuida.
 
 ### Lo que sigue
 
+WhatsApp de dos vías para "Ya voy". Hoy Rosa contesta con un enlace en el SMS. Con
+[AWS End User Messaging Social](https://aws.amazon.com/end-user-messaging/whatsapp/), el aviso le llegaría por WhatsApp
+con un botón, y su respuesta regresaría a la app para que la tableta le diga a mi mamá que ya viene.
+
+
 Encontrar quién cubra, más rápido. Hoy "Pedir reemplazo" abre WhatsApp y el mensaje se manda a una agencia a la vez.
-Quiero que sea más parecido a pedir un viaje: con
-[AWS End User Messaging Social](https://aws.amazon.com/end-user-messaging/whatsapp/), que conecta la API de WhatsApp
-Business con AWS ([guía](https://docs.aws.amazon.com/end-user-messaging/latest/userguide/nx-whatsapp.html)), la app
+Quiero que sea más parecido a pedir un viaje: con el mismo servicio, que conecta la API de WhatsApp Business con AWS ([guía](https://docs.aws.amazon.com/end-user-messaging/latest/userguide/nx-whatsapp.html)), la app
 podría mandar la solicitud a varias agencias al mismo tiempo y recibir sus cotizaciones y confirmaciones directo en el
 tablero de la familia. La decisión y el trato seguirían siendo de la familia con la agencia.
 
@@ -136,8 +177,8 @@ que le mejore la calidad de vida. Si cuidas a alguien, me encantaría saber qué
 
 My mom is 86. Glaucoma has taken most of her sight, and she has diabetes. She has a replacement in one knee; surgery
 on the other was cancelled during the COVID-19 pandemic, and now she doesn't want it anymore. She no longer gets out
-of bed. Several of us take care of her: [my siblings, me, and a caregiver who is with her during the day]. We don't
-live in the same house.
+of bed. Several of us take care of her: my two siblings, me, and Rosa, a caregiver who comes Monday, Wednesday and
+Friday from 9 to 4. The rest of the time the three of us take turns, and sometimes she spends hours alone.
 
 For years, the most effective way we've found to look after her and stay in touch has been WhatsApp, with messages like
 these:
@@ -164,13 +205,30 @@ ZuleMom Care reaches her two ways, sharing the same "brain":
   "I want to hear my family" or "I need help". The app logs it, plays her granddaughters' voice messages or alerts the
   family. And since she sometimes forgets, she can also ask: "Did I take my Diosmin at 12?". Alexa answers with what
   is logged, and if a dose that was due has no record, it asks her to check with her caregiver before taking it, so she
-  doesn't take it twice.
+  doesn't take it twice. She also asks what worries her: "Is Rosa coming tomorrow?". On a Saturday, Alexa answers:
+  "Tomorrow is not Rosa's day. She comes Monday from 9 in the morning to 4 in the afternoon."
 - **By sight and a tap, on her tablet.** Huge type, yellow on black, and giant buttons. At each medication time it asks
   her out loud whether she took her pill, and she answers by voice or with one button. At the bottom there is a red
   URGENCY button: five seconds to cancel, then the family gets a text message.
 
 The combination is what changes her day: voice when she can't see or can't reach the tablet, and the screen for what is
 easier to understand by looking.
+
+**When she says "I need help".** At first, "I need help" alerted the whole family as an emergency, and the app told her
+"I let your family know". But often what she wants is her knee ointment, or a glass of water. And she spends time alone.
+Now the app first asks: "What do you need? Something, like your ointment or water? Do you feel sick? Or is it urgent?".
+If she needs something, the text goes to Rosa when she is on shift. If nobody answers in five minutes, it goes to my
+sister and me. If she feels sick or it's urgent, it reaches all of us at once, at night too. If she mentions her chest,
+a fall or shortness of breath, there is no question: we are alerted right away. And if she doesn't answer, it is treated
+as urgent, because when in doubt it is better to alert too much.
+
+Every text has a link with one button: **On my way**. When Rosa taps it, the tablet tells my mom out loud: "Rosa is on
+her way". For someone who can't see, knowing that someone is already coming is what calms her down.
+
+**Family news.** From the Family page we write birthdays and news: "Today is Fernanda's thesis defense", "Sofi stayed
+home from school because she's sick". The first time she uses the tablet or talks to Alexa after 11:30, so we know she
+is awake, it tells her the news once. If she asks "what's new?", it repeats it. Birthdays come back every year on their
+own: "Today, December 16, is your son Alejandro's birthday".
 
 With the little sight she has left, she always asks me to show her photos of her granddaughters. So when nobody is
 using the tablet, it fills with family photos, full screen, with the time, the day and a large caption: "Sofi, your
@@ -181,12 +239,20 @@ One tap dismisses them, and they never cover a pill question, a call or the urge
 Someone who is bedridden needs to be turned every two or three hours to avoid bedsores. When that time passes, the app
 flags it in red.
 
+**The pill organizer.** My sister fills a pill organizer every week: seven colored boxes, one per day, each with
+morning, afternoon and night. The app knows it. At dose time, instead of "Losartan and Metformin", the tablet says:
+"it's time for your afternoon pills, in Thursday's box". In "Up next", whoever is caring for her sees the box color,
+the compartment and a **photo of each medication**, the box or the pill itself, so it isn't mixed up. A printable guide
+for filling the organizer comes from the medications and schedules already in the app.
+
 **The family.** Wherever they are, they see the whole day on a dashboard. Every night at eight they get an email with
 a summary written with Amazon Bedrock. They only get a text when something is urgent or needs a decision. An insights
 page shows trends in blood pressure, sleep, meals and bathroom habits.
 
-**Plan B.** The caregiver needs rest too, and sometimes she gets sick. The family marks her days off in the app, and if
-a day is left uncovered, the dashboard warns them ahead of time. Right there is the list of backup caregivers and
+**Plan B.** The caregiver needs rest too, and sometimes she gets sick. The app knows her schedule, and on a calendar
+the family marks her days off and who covers. The days that aren't hers are striped, so we siblings can split them. If
+a day is left with nobody, it turns red and the dashboard warns us ahead of time. When we know Rosa isn't coming but
+haven't confirmed who covers, the day is marked "to be decided". Right there is the list of backup caregivers and
 trusted agencies that the family keeps itself. One tap on "Request a replacement" builds a message with the dates and
 what is needed, ready to send by WhatsApp, phone or email. The app never contacts anyone on its own; it only gets the
 message ready. Whoever comes to cover gets a printable sheet with her medications, schedules and care routines, so the
@@ -204,14 +270,20 @@ or expose her?
 - **One admin**, whoever registered the person, invites everyone else. The invitation creates the account and sends an
   email with a temporary password.
 - **Photos lose their GPS location** before upload, and they are only shown through signed links that expire in an hour.
+  The server checks that a medication photo really is a JPEG and isn't too large.
+- **A call for help is never silenced.** Help alerts have no rate limit, and no answer is treated as urgent. The "On my
+  way" link needs no password, but it is unique to each text, expires in 24 hours and only records who is coming.
+  Opening it doesn't answer for anyone: phones open links on their own to show a preview, so the button has to be
+  tapped.
 - **It works in Spanish and English**, following each person's browser.
 
 ### How it's built
 
 The frontend is React with Vite and TypeScript. The backend is **AWS Amplify Gen 2** in `us-east-1`: Cognito for
 sign-in, AppSync and DynamoDB for data, S3 for photos and voices, Lambda for the logic (checking doses every 15 minutes,
-the daily report, invitations), Bedrock Nova Lite for the summary, Polly for the tablet's voice and SES for email.
-Everything is pay-per-use; for one family the cost is [a few dollars a month].
+the daily report, invitations), Bedrock Nova Lite for the summary, Polly for the tablet's voice, SES for email and AWS End
+User Messaging SMS for alerts. When Rosa is alerted, EventBridge Scheduler sets up the five-minute check. The "On my
+way" button is a Lambda with its own URL. Everything is pay-per-use; for one family the cost is [a few dollars a month].
 
 I shaped the idea, the plan, the diagrams and the specs first with **Amazon Quick**, to produce the documentation. Then
 **Kiro** wrote the code with me, one pull request at a time. The project includes the **Amplify skill from the AWS
@@ -227,13 +299,18 @@ and the full review is in the repository.
   them to every record in the circle. I solved it with a function that does it safely and can be re-run without harm.
 - **Accessibility isn't an extra.** For someone who can barely see, type size and contrast decide whether the app works
   at all.
+- **Asking for help isn't a button.** Alerting everyone about everything wears the family out, and soon nobody pays
+  attention. Alerting the right person, on their shift, and telling my mom who is coming is what really takes care of her.
 
 ### What's next
 
+Two-way WhatsApp for "On my way". Today Rosa answers with a link in the text. With
+[AWS End User Messaging Social](https://aws.amazon.com/end-user-messaging/whatsapp/), the alert would reach her on
+WhatsApp with a button, and her answer would come back to the app so the tablet can tell my mom she's on her way.
+
+
 Finding cover, faster. Today "Request a replacement" opens WhatsApp, and the message goes to one agency at a time. I
-want it to feel more like booking a ride: with
-[AWS End User Messaging Social](https://aws.amazon.com/end-user-messaging/whatsapp/), which connects the WhatsApp
-Business API to AWS ([guide](https://docs.aws.amazon.com/end-user-messaging/latest/userguide/nx-whatsapp.html)), the
+want it to feel more like booking a ride: with the same service, which connects the WhatsApp Business API to AWS ([guide](https://docs.aws.amazon.com/end-user-messaging/latest/userguide/nx-whatsapp.html)), the
 app could send the request to several agencies at once and receive their quotes and confirmations right on the family
 dashboard. The decision and the agreement would still be between the family and the agency.
 
