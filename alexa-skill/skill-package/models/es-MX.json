@@ -102,10 +102,46 @@
           "samples": [
             "necesito ayuda",
             "ayuda",
-            "auxilio",
             "llama a mi familia",
             "avisa a mi familia",
             "quiero hablar con mi familia"
+          ]
+        },
+        {
+          "name": "HelpAnswerIntent",
+          "slots": [
+            {
+              "name": "need",
+              "type": "HELP_NEED"
+            }
+          ],
+          "samples": [
+            "{need}",
+            "necesito {need}",
+            "quiero {need}",
+            "mi {need}",
+            "mis {need}",
+            "tráeme {need}",
+            "tráeme mi {need}",
+            "pásame {need}",
+            "pásame mi {need}",
+            "que me traigan {need}",
+            "algo",
+            "necesito algo"
+          ]
+        },
+        {
+          "name": "UrgentIntent",
+          "slots": [],
+          "samples": [
+            "es urgente",
+            "urgente",
+            "es una emergencia",
+            "emergencia",
+            "ven rápido",
+            "vengan rápido",
+            "auxilio",
+            "socorro"
           ]
         },
         {
@@ -487,6 +523,106 @@
             {
               "name": {
                 "value": "Juana"
+              }
+            }
+          ]
+        },
+        {
+          "name": "HELP_NEED",
+          "values": [
+            {
+              "name": {
+                "value": "pomada"
+              }
+            },
+            {
+              "name": {
+                "value": "crema"
+              }
+            },
+            {
+              "name": {
+                "value": "agua"
+              }
+            },
+            {
+              "name": {
+                "value": "un vaso de agua"
+              }
+            },
+            {
+              "name": {
+                "value": "cobija"
+              }
+            },
+            {
+              "name": {
+                "value": "una cobija"
+              }
+            },
+            {
+              "name": {
+                "value": "ir al baño"
+              }
+            },
+            {
+              "name": {
+                "value": "que me cambien"
+              }
+            },
+            {
+              "name": {
+                "value": "mis lentes"
+              }
+            },
+            {
+              "name": {
+                "value": "el control"
+              }
+            },
+            {
+              "name": {
+                "value": "la tele"
+              }
+            },
+            {
+              "name": {
+                "value": "algo de comer"
+              }
+            },
+            {
+              "name": {
+                "value": "un té"
+              }
+            },
+            {
+              "name": {
+                "value": "mi medicina"
+              }
+            },
+            {
+              "name": {
+                "value": "que me acomoden"
+              }
+            },
+            {
+              "name": {
+                "value": "que me volteen"
+              }
+            },
+            {
+              "name": {
+                "value": "almohada"
+              }
+            },
+            {
+              "name": {
+                "value": "el teléfono"
+              }
+            },
+            {
+              "name": {
+                "value": "algo"
               }
             }
           ]

@@ -3,6 +3,7 @@ import { Authenticator, useAuthenticator } from '@aws-amplify/ui-react';
 import SignInPage from './components/SignInPage';
 import { BrowserRouter } from 'react-router-dom';
 import AppRoutes from './AppRoutes';
+import YaVoy from './pages/YaVoy';
 import { backendConfigured } from './lib/amplify';
 import { MEMBER_NAME_CHANGED, SessionContext } from './lib/session';
 import { getClient } from './lib/client';
@@ -32,6 +33,9 @@ export default function App() {
     );
   }
   if (!backendConfigured) return <SetupNotice />;
+  // El enlace "Ya voy" de los SMS de ayuda no pide iniciar sesión (el enlace es la credencial; ver pages/YaVoy.tsx).
+  const voy = window.location.pathname.match(/^\/voy\/([A-Za-z0-9_-]{16,40})\/?$/);
+  if (voy) return <YaVoy token={voy[1]} />;
 
   return (
     <Authenticator.Provider>

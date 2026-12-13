@@ -19,7 +19,7 @@
  * It does NOT enforce AppSync authorization (field-level rules); the UI hides what a role cannot do.
  */
 import { phoneBridge } from '../../amplify/functions/phone-bridge/logic';
-import { notifyAlert } from '../../amplify/functions/alert-notifier/logic';
+import { escalateHelp, notifyAlert } from '../../amplify/functions/alert-notifier/logic';
 import { saveNotificationPrefs } from '../../amplify/functions/notification-prefs/logic';
 import { respond } from '../../amplify/functions/voice-brain/logic';
 import { deactivateCareMember, inviteCareMember, makeTempPassword, type CognitoPort } from '../../amplify/functions/invite-member/logic';
@@ -140,7 +140,9 @@ export function createDemoClient(store: Store, deps: { identity: () => Identity;
                 const res = await (m.create as (i: unknown) => Promise<{ data?: { id: string } | null }>)(input);
                 const id = res.data?.id;
                 if (id) {
-                  void notifyAlert(self, id, { mode: 'SIMULATED', appUrl: deps.appUrl, sendSms: async () => undefined }).catch((e) => console.error('alert-notifier (demo)', e));
+                  // "Necesito algo": en el demo la revisión de "nadie contestó" corre al minuto, no a los 5.
+                  const demoDeps = { mode: 'SIMULATED' as const, appUrl: deps.appUrl, sendSms: async () => undefined, scheduleEscalation: async (alertId: string) => void setTimeout(() => void escalateHelp(self, alertId, { ...demoDeps, scheduleEscalation: undefined }), 60_000) };
+                  void notifyAlert(self, id, demoDeps).catch((e) => console.error('alert-notifier (demo)', e));
                 }
                 return res;
               }

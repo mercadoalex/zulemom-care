@@ -12,6 +12,8 @@ import { BrowserRouter, useNavigate } from 'react-router-dom';
 import { runCheckDoses } from '../../amplify/functions/check-doses/logic';
 import AppRoutes from '../AppRoutes';
 import { setClientOverride } from '../lib/client';
+import { setAckOverride } from '../lib/helpAck';
+import { ackHelp } from '../../amplify/functions/help-ack/logic';
 import { phoneEnabled, phoneMock } from '../lib/phone';
 import { SessionContext } from '../lib/session';
 import { ROLE_EMOJI } from '../lib/roles';
@@ -77,6 +79,8 @@ const audioUrl = async (s3Key: string) =>
 
 const client = createDemoClient(store, { identity: () => DEMO_USERS[persona ?? 'ROSA'], audioUrl, appUrl: window.location.origin });
 setClientOverride(client);
+// "Ya voy" de los SMS simulados: se contesta en memoria (Configuración › Avisos › Notificaciones enviadas trae el enlace).
+setAckOverride((token, confirm) => ackHelp(client as never, token, confirm));
 
 setUploadOverride(async (folder, fileName, data) => {
   const key = `${folder}/demo/${fileName}`;

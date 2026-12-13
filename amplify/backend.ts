@@ -1,7 +1,7 @@
 import { defineBackend } from '@aws-amplify/backend';
 import { Duration, Tags } from 'aws-cdk-lib';
 import { Policy, PolicyStatement, Role, ServicePrincipal } from 'aws-cdk-lib/aws-iam';
-import { StartingPosition, FilterCriteria, FilterRule } from 'aws-cdk-lib/aws-lambda';
+import { StartingPosition, FilterCriteria, FilterRule, FunctionUrlAuthType, HttpMethod } from 'aws-cdk-lib/aws-lambda';
 import { DynamoEventSource } from 'aws-cdk-lib/aws-lambda-event-sources';
 import { CfnSchedule } from 'aws-cdk-lib/aws-scheduler';
 import { auth } from './auth/resource';
@@ -22,6 +22,7 @@ import { removeElder } from './functions/remove-elder/resource';
 import { dailyReport } from './functions/daily-report/resource';
 import { notificationPrefs } from './functions/notification-prefs/resource';
 import { alertNotifier } from './functions/alert-notifier/resource';
+import { helpAck } from './functions/help-ack/resource';
 
 const backend = defineBackend({
   auth,
@@ -41,6 +42,7 @@ const backend = defineBackend({
   dailyReport,
   notificationPrefs,
   alertNotifier,
+  helpAck,
 });
 
 // Etiqueta en TODOS los recursos (todas las pilas): permite encontrarlos, ver su costo y comprobar que no quede nada al borrar.
@@ -233,6 +235,33 @@ for (const [key, value] of [['SMS_ORIGINATION_IDENTITY', process.env.SMS_ORIGINA
 }
 // SendTextMessage no admite restricción por el destino. Solo las identidades de origen de la cuenta, o todas si no se fijó una.
 alertFn.addToRolePolicy(new PolicyStatement({ actions: ['sms-voice:SendTextMessage'], resources: ['*'] }));
+
+// ---- "Necesito ayuda": revisión a los 5 minutos y enlace "Ya voy" (amplify/functions/shared/help.ts) --------------
+
+// Si la cuidadora de turno no contesta, alert-notifier crea un horario de una sola vez (EventBridge Scheduler) que la
+// vuelve a invocar con { escalateAlertId } y se borra solo. Rol del Scheduler: solo puede invocar esta Lambda.
+{
+  const schedulerRole = new Role(alertFn.stack, 'HelpEscalationSchedulerRole', { assumedBy: new ServicePrincipal('scheduler.amazonaws.com') });
+  schedulerRole.addToPolicy(new PolicyStatement({ actions: ['lambda:InvokeFunction'], resources: [alertFn.functionArn, `${alertFn.functionArn}:*`] }));
+  backend.alertNotifier.addEnvironment('HELP_SCHEDULER_ROLE_ARN', schedulerRole.roleArn);
+  alertFn.addToRolePolicy(
+    new PolicyStatement({
+      actions: ['scheduler:CreateSchedule'],
+      resources: [`arn:aws:scheduler:${alertFn.stack.region}:${alertFn.stack.account}:schedule/default/zc-ayuda-*`],
+    }),
+  );
+  alertFn.addToRolePolicy(new PolicyStatement({ actions: ['iam:PassRole'], resources: [schedulerRole.roleArn], conditions: { StringEquals: { 'iam:PassedToService': 'scheduler.amazonaws.com' } } }));
+}
+
+// Enlace "Ya voy": Function URL pública; la página /voy/<token> de la app la llama. El token es el id aleatorio del
+// NotificationLog del SMS (no se puede adivinar) y vence en 24 h. CORS: solo la URL de la app (y el sandbox local).
+{
+  const ackUrl = backend.helpAck.resources.lambda.addFunctionUrl({
+    authType: FunctionUrlAuthType.NONE,
+    cors: { allowedOrigins: [appUrl ?? '*', 'http://localhost:5173'].filter((x, i, a) => a.indexOf(x) === i), allowedMethods: [HttpMethod.GET, HttpMethod.POST], allowedHeaders: ['content-type'], maxAge: Duration.hours(1) },
+  });
+  backend.addOutput({ custom: { helpAckUrl: ackUrl.url } });
+}
 
 // ---- Invitación al equipo de cuidado (docs/ARCHITECTURE.md, "Equipo de cuidado y Cognito") -------------------------
 

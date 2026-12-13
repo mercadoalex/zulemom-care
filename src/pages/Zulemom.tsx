@@ -9,6 +9,7 @@ import { alexaPhrase, appliesOn, mxNow, startingText, type RoutineLike } from '.
 import { hhmm } from '../lib/time';
 import { findDoseToAsk } from '../../amplify/functions/shared/dose-ask';
 import { newsOn } from '../../amplify/functions/shared/news';
+import { ackSpeech, ackToTell, HELP_ANSWER_SEC } from '../../amplify/functions/shared/help';
 import { createRecognition, playUrl, speakText, stopAudio } from '../lib/voice';
 import { elderName, membersOf } from '../lib/types';
 import { useElder } from '../lib/useElder';
@@ -47,6 +48,9 @@ export default function Zulemom() {
   const hasSpeech = useRef(createRecognition() !== null);
   // Botón de Urgencias: cuenta regresiva (cancelable) y luego una Alert URGENT, que dispara el SMS a la familia.
   const [sos, setSos] = useState<number | null>(null);
+  // "Necesito ayuda": se le preguntó qué necesita; segundos que quedan antes de tratarlo como urgente.
+  const [help, setHelp] = useState<number | null>(null);
+  const helpRef = useRef(false);
   const [sosSent, setSosSent] = useState(false);
   // Fotos de la familia como salvapantallas.
   const [photos, setPhotos] = useState<PhotoView[]>([]);
@@ -59,7 +63,7 @@ export default function Zulemom() {
   const lastNewsCheck = useRef(0);
   const tellNews = useRef<() => Promise<void>>(async () => {});
   // Lo que nunca debe quedar tapado: pregunta de pastilla, cuenta regresiva de URGENCIA, llamada, voz o audio.
-  const important = ask !== null || sos !== null || callActive || phase !== 'idle';
+  const important = ask !== null || sos !== null || help !== null || callActive || phase !== 'idle';
   const importantRef = useRef(important);
   useEffect(() => {
     importantRef.current = important;
@@ -135,9 +139,19 @@ export default function Zulemom() {
     async (utterance: string) => {
       if (!elderId || !utterance.trim()) return;
       setPhase('thinking');
+      const answeringHelp = helpRef.current;
+      if (answeringHelp) {
+        helpRef.current = false;
+        setHelp(null);
+      }
       try {
-        const { data, errors } = await client.mutations.voiceBrain({ elderId, utterance, channel: 'web', locale: 'es-MX' });
+        const { data, errors } = await client.mutations.voiceBrain({ elderId, utterance, channel: 'web', locale: 'es-MX', ...(answeringHelp ? { helpPending: true } : {}) });
         if (errors?.length || !data) throw new Error('voiceBrain falló');
+        // "Necesito ayuda": pregunta qué necesita y espera la respuesta (botones o voz) con una cuenta regresiva.
+        if (data.actions.some((a) => a?.type === 'HELP_ASK')) {
+          helpRef.current = true;
+          setHelp(HELP_ANSWER_SEC);
+        }
         await say(data.replyText);
         const play = data.actions.find((a) => a?.type === 'PLAY_AUDIO' && a.url);
         if (play?.url) {
@@ -276,6 +290,8 @@ export default function Zulemom() {
         severity: 'URGENT',
         reason: `${elderName(elder)} pidió ayuda con el botón de Urgencias.`,
         resolved: false,
+        need: 'URGENTE',
+        routeTo: 'TODOS', // a la familia y a la cuidadora de turno
       });
       if (errors?.length) throw new Error('Alert.create falló');
       setSosSent(true);
@@ -294,6 +310,46 @@ export default function Zulemom() {
     const t = setTimeout(() => (sos <= 1 ? void sendSos() : setSos(sos - 1)), 1000);
     return () => clearTimeout(t);
   }, [sos, sendSos]);
+
+  // Sin respuesta a "¿Qué necesitas?": se trata como urgente (ante la duda, avisar de más).
+  useEffect(() => {
+    if (help === null) return;
+    const t = setTimeout(() => (help <= 1 ? void send('sin respuesta') : setHelp(help - 1)), 1000);
+    return () => clearTimeout(t);
+  }, [help, send]);
+  const onHelpButton = (utterance: string) => {
+    unlock();
+    void send(utterance);
+  };
+
+  // Alguien contestó "Ya voy" en el SMS: se le dice a ella ("Rosa ya viene"). Una vez por aviso (también para Alexa).
+  useEffect(() => {
+    if (!elderId) return;
+    const KEY = 'zc.ack.told';
+    const told = (): string[] => {
+      try {
+        return JSON.parse(localStorage.getItem(KEY) ?? '[]') as string[];
+      } catch {
+        return [];
+      }
+    };
+    const check = async () => {
+      if (importantRef.current) return;
+      const { data } = await client.models.Alert.listAlertByElderId({ elderId }, { filter: { ackAt: { attributeExists: true } } });
+      const a = ackToTell(data.filter((x) => !told().includes(x.id)), new Date());
+      if (!a?.ackByName) return;
+      try {
+        localStorage.setItem(KEY, JSON.stringify([...told(), a.id].slice(-50)));
+      } catch {
+        /* sin almacenamiento */
+      }
+      void client.models.Alert.update({ id: a.id, ackTold: true }).catch(() => undefined); // la cuidadora no puede; no importa
+      await say(ackSpeech(a.ackByName));
+    };
+    void check();
+    const t = setInterval(() => void check(), 20_000);
+    return () => clearInterval(t);
+  }, [client, elderId, say]);
 
   const onSos = () => {
     unlock();
@@ -382,6 +438,21 @@ export default function Zulemom() {
           <button type="button" className="z-wide" onClick={() => onDoseButton('todavía no')} disabled={phase === 'thinking'}>
             Todavía no
           </button>
+        </div>
+      )}
+
+      {help !== null && (
+        <div className="z-buttons z-dose z-help" role="group" aria-label="¿Qué necesita?">
+          <button type="button" className="z-wide z-yes" onClick={() => onHelpButton('necesito algo')} disabled={phase === 'thinking'}>
+            Necesito algo
+          </button>
+          <button type="button" className="z-wide" onClick={() => onHelpButton('me siento mal')} disabled={phase === 'thinking'}>
+            Me siento mal
+          </button>
+          <button type="button" className="z-wide z-urgent" onClick={() => onHelpButton('es urgente')} disabled={phase === 'thinking'}>
+            Es urgente
+          </button>
+          <p className="z-small">Si no me contesta, aviso a su familia en {help}…</p>
         </div>
       )}
 

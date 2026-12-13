@@ -283,3 +283,15 @@ h3 { font-size: 1.25rem; margin: 1.5rem 0 0.5rem; }
 /* Pedir que la cambien: discreto (blanco), distinto del amarillo de las acciones y del rojo de URGENCIA. */
 .z-change { border-color: #fff; color: #fff; }
 .z-news { border-color: #ffd54a; color: #ffd54a; }
+/* "Ya voy" (enlace del SMS de ayuda): una sola tarea, grande y clara en un celular. */
+.voy { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.2rem; padding: 2rem 1.25rem; text-align: center; background: #faf4ec; color: #1b2a4a; }
+.voy-logo { width: 120px; height: auto; }
+.voy-title { margin: 0; font-size: clamp(1.8rem, 7vw, 2.6rem); line-height: 1.2; }
+.voy-said { margin: 0; font-size: 1.4rem; font-style: italic; }
+.voy-when { margin: 0; color: #3f4a63; }
+.voy-btn { min-width: min(90vw, 22rem); min-height: 5rem; border: 0; border-radius: 20px; background: #1f6b38; color: #fff; font: inherit; font-size: 2rem; font-weight: 900; cursor: pointer; }
+.voy-btn:disabled { opacity: 0.6; }
+.voy-done { margin: 0; font-size: 1.5rem; font-weight: 800; color: #1f6b38; }
+.voy-msg { font-size: 1.3rem; }
+.voy-hint { margin: 0; color: #9b1c1c; font-weight: 700; }
+.z-urgent { border-color: #ff6b6b; color: #ff6b6b; }
