@@ -10,7 +10,14 @@ export type MediaDeps = {
   signUrl: (key: string) => Promise<string>;
   /** Borra el archivo de S3. */
   deleteObject: (key: string) => Promise<void>;
+  /** Tamaño en bytes y primeros bytes del archivo (para revisar que sea un JPEG). Sin esto no se revisa (pruebas viejas). */
+  inspectObject?: (key: string) => Promise<{ size: number; head: Uint8Array } | null>;
 };
+
+/** Una foto de medicina ya preparada por la app pesa 200-400 KB; 2 MB deja margen sin aceptar cualquier cosa. */
+export const MED_PHOTO_MAX_BYTES = 2 * 1024 * 1024;
+/** Un JPEG empieza con FF D8 FF. */
+const isJpeg = (head: Uint8Array) => head.length >= 3 && head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff;
 
 export type PhotoView = {
   id: string;
@@ -113,6 +120,16 @@ export async function mediaUrl(client: DataClient, deps: MediaDeps, event: AppSy
     assertMember(med, event.identity, true);
     const next = field === 'setMedicationPhoto' ? a.s3Key : null;
     if (next !== null && !isMedPhotoKey(next, med.id)) throw new Error('Foto no válida');
+    // Que el archivo exista, sea de verdad un JPEG y no pese de más (la app lo prepara así; esto cubre a quien la salte).
+    if (next !== null && deps.inspectObject) {
+      const info = await deps.inspectObject(next);
+      if (!info) throw new Error('No se encontró la foto. Vuelva a subirla.');
+      const problem = info.size > MED_PHOTO_MAX_BYTES ? 'La foto pesa más de 2 MB.' : !isJpeg(info.head) ? 'La foto no es un JPEG.' : null;
+      if (problem) {
+        await deps.deleteObject(next).catch((e) => console.error('media-url: no se pudo borrar la foto rechazada', e));
+        throw new Error(problem);
+      }
+    }
     // Primero se guarda la nueva clave y después se borra el archivo anterior: si el borrado falla, la medicina ya
     // muestra la foto correcta (queda un archivo huérfano, no una foto rota).
     const res = await client.models.Medication.update({ id: med.id, photoKey: next });

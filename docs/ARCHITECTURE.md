@@ -304,7 +304,7 @@ Cumpleaños y noticias de la familia que le dicen su tableta y su Alexa (`Family
 
 Para encontrar la pastilla rápido (la caja o la pastilla misma):
 - **Medicinas › Agregar foto** (`src/components/MedicationPhoto.tsx`): solo la familia. Se prepara igual que las fotos de la familia (se endereza, 1600 px, sin GPS) y se sube a `medication-photos/<identityId>/<medicationId>-<uuid>.jpg`.
-- **`setMedicationPhoto` / `removeMedicationPhoto`** (media-url): validan la clave (carpeta, `.jpg` y el id de la medicina en el nombre), guardan `Medication.photoKey` y borran el archivo anterior. `photoKey` tiene una regla por campo de solo lectura: la familia no lo escribe directo, solo la Lambda.
+- **`setMedicationPhoto` / `removeMedicationPhoto`** (media-url): validan la clave (carpeta, `.jpg` y el id de la medicina en el nombre) y revisan el archivo en S3: que exista, que empiece como JPEG (`FF D8 FF`, leyendo solo los primeros 16 bytes) y que pese 2 MB o menos; si no, lo borran y avisan. Luego guardan `Medication.photoKey` y borran el archivo anterior. `photoKey` tiene una regla por campo de solo lectura: la familia no lo escribe directo, solo la Lambda.
 - **Se ve** en Medicinas, en "Ahora toca" (en lugar del ícono), en la ficha para la cuidadora de reemplazo y en la guía del pastillero, con URLs firmadas de una hora (`medicationPhotos`). La cuidadora las ve pero no las cambia.
 - Quitar a la persona borra también estas fotos.
 
