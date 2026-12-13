@@ -83,6 +83,21 @@ export async function photoTests(check: Check) {
     check('cambiarla borra el archivo anterior', deleted.join() === k1 && db.rows('Medication').find((m) => m.id === med.id)?.photoKey === k2);
     await call('removeMedicationPhoto', { medicationId: med.id }, ADMIN);
     check('quitarla borra el archivo y la clave', deleted.join() === `${k1},${k2}` && !db.rows('Medication').find((m) => m.id === med.id)?.photoKey);
+    // Revisión del archivo en el servidor: debe existir, ser JPEG (FF D8 FF) y pesar 2 MB o menos; si no, se borra.
+    {
+      const files: Record<string, { size: number; head: Uint8Array }> = {
+        [`medication-photos/x/${med.id}-a.jpg`]: { size: 300_000, head: new Uint8Array([0xff, 0xd8, 0xff, 0xe0]) },
+        [`medication-photos/x/${med.id}-png.jpg`]: { size: 300_000, head: new Uint8Array([0x89, 0x50, 0x4e, 0x47]) },
+        [`medication-photos/x/${med.id}-big.jpg`]: { size: 3 * 1024 * 1024, head: new Uint8Array([0xff, 0xd8, 0xff, 0xe1]) },
+      };
+      const gone: string[] = [];
+      const strict = { ...deps, deleteObject: async (k: string) => void gone.push(k), inspectObject: async (k: string) => files[k] ?? null };
+      const set = (key: string) => mediaUrl(db.client, strict, { arguments: { medicationId: med.id, s3Key: key }, identity: as(GABY), fieldName: 'setMedicationPhoto' } as never).then((r) => r, (err: Error) => err.message);
+      check('servidor: un PNG con nombre .jpg se rechaza y se borra', (await set(`medication-photos/x/${med.id}-png.jpg`)) === 'La foto no es un JPEG.' && gone.join() === `medication-photos/x/${med.id}-png.jpg`);
+      check('servidor: más de 2 MB se rechaza; si no existe, se avisa', (await set(`medication-photos/x/${med.id}-big.jpg`)) === 'La foto pesa más de 2 MB.' && (await set(`medication-photos/x/${med.id}-nada.jpg`)) === 'No se encontró la foto. Vuelva a subirla.');
+      const ok = await set(`medication-photos/x/${med.id}-a.jpg`);
+      check('servidor: un JPEG de 300 KB se acepta', typeof ok === 'object' && db.rows('Medication').find((m) => m.id === med.id)?.photoKey === `medication-photos/x/${med.id}-a.jpg`, JSON.stringify(ok));
+    }
     check('alguien de fuera no ve las fotos de las medicinas', (await call('medicationPhotos', { elderId: elder.id }, 'x-sub::x')) === 'No autorizado');
   }
 

@@ -67,7 +67,14 @@ export function createDemoClient(store: Store, deps: { identity: () => Identity;
   // `self` is the full client, passed to the real logic so it reads and writes the same store.
   const self = {} as DataClient;
   // The browser keeps the files (see DemoRoot): signing is a lookup and deleting is a no-op.
-  const media = { signUrl: deps.audioUrl, deleteObject: async () => {} };
+  // Demo: la foto está guardada como data URL; se revisa igual que en S3 (tamaño y que sea JPEG).
+  const inspectObject = async (key: string) => {
+    const url = await deps.audioUrl(key);
+    if (!url.startsWith('data:')) return null;
+    const bytes = Uint8Array.from(atob(url.slice(url.indexOf(',') + 1)), (c) => c.charCodeAt(0));
+    return { size: bytes.length, head: bytes.slice(0, 16) };
+  };
+  const media = { signUrl: deps.audioUrl, deleteObject: async () => {}, inspectObject };
   const event = <A>(fieldName: string, args: A) => ({ arguments: args, identity: deps.identity(), info: { fieldName } }) as never;
 
   const queries = {
