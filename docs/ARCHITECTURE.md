@@ -241,7 +241,7 @@ Regla: **se guarda en UTC y se calcula y muestra en `America/Mexico_City`.** El 
 
 | Qué | Cómo | Qué valida |
 |---|---|---|
-| Lógica de `check-doses` y `voice-brain` | `npm run test:logic` (cliente de Data en memoria) | Conversión de zona horaria, generación de dosis, intenciones, alertas, tratamiento de usted. **No** valida AppSync, IAM ni autorización por campo |
+| Lógica de `check-doses` y `voice-brain` | `npm run test:logic` (cliente de Data en memoria) | Conversión de zona horaria, generación de dosis, intenciones, alertas, tratamiento de tú. **No** valida AppSync, IAM ni autorización por campo |
 | Síntesis CDK | `scripts/synth-check.sh` | Que el backend se construye y las 11 Lambdas se empaquetan |
 | LocalStack | `scripts/localstack-up.sh`, ver [LOCALSTACK.md](LOCALSTACK.md) | Con licencia Base no se puede: falta AppSync y Cognito |
 | Sandbox real | `scripts/smoke-sandbox.sh` | Usuarios, autorización por campo, IAM de las Lambdas, Polly, Bedrock |
@@ -307,7 +307,7 @@ La tableta junto a la cama tiene su propia cuenta, para que nadie le escriba con
 - **Qué puede:** en los datos, lo mismo que la cuidadora (leer y crear donde ella crea; nunca editar Configuración). En la app, solo la pantalla de Zulemom (`TabletOnly` en `AppRoutes.tsx` manda cualquier otra ruta a `/zulemom`, y no hay "Salir"). Las operaciones de su pantalla (`voiceBrain`, `speak`, `voiceUrl`, `familyPhotos`) aceptan el grupo TABLET; las demás no.
 - **Entra sola:** la tableta guarda su usuario y contraseña en el navegador. Cuando la sesión de Cognito vence, `App.tsx` vuelve a entrar sin pedir nada. Si la desvinculan, se borra lo guardado y vuelve a `/tableta`.
 - **Desvincular** (`unlinkTablet`, solo el administrador): primero la quita de las listas del círculo (deja de ver los datos de inmediato) y después borra su usuario de Cognito.
-- **La pantalla cabe completa**, de pie o acostada (probado en 800 × 1280 y 1280 × 800): los tamaños dependen de la altura de la pantalla, y mientras hay una pregunta abierta (la pastilla o "¿Qué necesita?") solo se ven sus botones, "Hablar" y URGENCIA.
+- **La pantalla cabe completa**, de pie o acostada (probado en 800 × 1280 y 1280 × 800): los tamaños dependen de la altura de la pantalla, y mientras hay una pregunta abierta (la pastilla o "¿Qué necesitas?") solo se ven sus botones, "Hablar" y URGENCIA.
 - Riesgo aceptado: quien tenga la tableta en la mano ve lo mismo que la cuidadora. Si se pierde, se desvincula desde Configuración.
 
 ## Foto de cada medicina
@@ -324,13 +324,13 @@ Para la familia que acomoda las pastillas en un pastillero de 7 cajitas (un colo
 - **Activarlo:** Medicinas › Pastillero (`Elder.pillbox`). Colores de la casa: domingo rosa, lunes naranja, martes amarilla, miércoles verde, jueves azul claro, viernes azul, sábado morada.
 - **Compartimento de cada hora:** por omisión sale de la hora (mañana antes de las 12:00, tarde de 12:00 a 18:00, noche desde las 18:00). Al editar la medicina se puede elegir otro o "fuera del pastillero" (gotas, insulina). Se guarda en `Medication.compartments`, en el mismo orden que `schedule` (`''` = según la hora).
 - **Dónde se ve:** en "Ahora toca" (cajita del día con su color y compartimento), en la ficha para la cuidadora de reemplazo y en la **guía para llenarlo** (`/pastillero`, imprimible: qué va en cada compartimento y lo que va fuera).
-- **La pregunta de la pastilla** (tableta y Alexa, `findDoseToAsk`): si todas las pastillas de esa hora van en el mismo compartimento, "Zulemom, es hora de sus pastillas de la tarde (Losartán y Metformina), en la cajita del jueves. ¿Ya se las tomó?". Si alguna va fuera del pastillero, o sin pastillero, la pregunta de siempre.
+- **La pregunta de la pastilla** (tableta y Alexa, `findDoseToAsk`): si todas las pastillas de esa hora van en el mismo compartimento, "Zulemom, es hora de tus pastillas de la tarde (Losartán y Metformina), en la cajita del jueves. ¿Ya te las tomaste?". Si alguna va fuera del pastillero, o sin pastillero, la pregunta de siempre.
 
 ## "Necesito ayuda" (preguntar, avisar a quien corresponde y "Ya voy")
 
 Lógica en `amplify/functions/shared/help.ts`; aviso en `alert-notifier`; enlace en `help-ack`.
 
-1. **Preguntar:** "necesito ayuda" sin más hace que la tableta o Alexa pregunten "¿Qué necesita? ¿Algo, como su pomada o agua? ¿Se siente mal? ¿O es urgente?" (acción `HELP_ASK`). En la tableta salen tres botones con una cuenta de 20 segundos. "Auxilio", "es urgente", una señal de alarma o el botón URGENCIA no preguntan: avisan de inmediato.
+1. **Preguntar:** "necesito ayuda" sin más hace que la tableta o Alexa pregunten "¿Qué necesitas? ¿Algo, como tu pomada o agua? ¿Te sientes mal? ¿O es urgente?" (acción `HELP_ASK`). En la tableta salen tres botones con una cuenta de 20 segundos. "Auxilio", "es urgente", una señal de alarma o el botón URGENCIA no preguntan: avisan de inmediato.
 2. **Ante la duda, urgente:** si no contesta (la tableta llega a 0, o Alexa cierra la sesión: `SessionEndedRequest`), o no se le entiende, es URGENTE. "No, nada" cancela.
 3. **A quién se avisa** (`Alert.need` y `Alert.routeTo`):
    - **ALGO** (la pomada, agua): `TURNO`, a la cuidadora que está de turno según su horario y los descansos de hoy (`onDuty`), aunque no tenga los SMS encendidos. Se programa una revisión a los 5 minutos (EventBridge Scheduler, de una sola vez, `zc-ayuda-<alertId>`). Si nadie contestó "Ya voy", se avisa a la familia: "Rosa no contestó…". Si no hay nadie de turno, va directo a la familia.

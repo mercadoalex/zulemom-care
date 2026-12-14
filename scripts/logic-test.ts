@@ -117,7 +117,7 @@ async function main() {
     check('Un usuario que no es miembro del círculo no puede usar voiceBrain', denied);
   }
 
-  // 4. voiceBrain: hora hablada, tele, aburrimiento y tratamiento de usted
+  // 4. voiceBrain: hora hablada, tele, aburrimiento y tratamiento de tú
   {
     const { db, elder, base } = world();
     const med = db.seed('Medication', { ...base, elderId: elder.id, name: 'Losartán', schedule: [], active: true });
@@ -125,18 +125,18 @@ async function main() {
     const when = new Date(Date.now() + 5 * 3_600_000);
     db.rows('DoseEvent')[0]!.scheduledAt = when.toISOString();
     const st = await say(db, elder.id as string, '¿qué pastilla me toca?');
-    check('ASK_STATUS dice la hora en lenguaje hablado de CDMX', /Le toca Losartán a la[s]? \d/.test(st.replyText), st.replyText);
+    check('ASK_STATUS dice la hora en lenguaje hablado de CDMX', /Te toca Losartán a la[s]? \d/.test(st.replyText), st.replyText);
 
     const soon = hhmmMx(new Date(Date.now() + 20 * 60_000));
     db.seed('FamilyVoice', { ...base, elderId: elder.id, title: 'x', recordedByName: 'Sofi', relationship: 'nieta', s3Key: 'family-voices/x.mp3', playCount: 0 });
     db.seed('TvRoutine', { ...base, elderId: elder.id, phrase: 'Alexa, quiero ver las noticias', category: 'NEWS', scheduledTime: soon, daysOfWeek: [], active: true });
     const b1 = await say(db, elder.id as string, 'estoy aburrida');
-    check('BORED_SUGGEST 1: primero la voz de la familia sin escuchar', /Sofi le mandó un mensaje/.test(b1.replyText), b1.replyText);
+    check('BORED_SUGGEST 1: primero la voz de la familia sin escuchar', /Sofi te mandó un mensaje/.test(b1.replyText), b1.replyText);
     check('BORED_SUGGEST registra un CareLog MOOD "aburrida"', db.rows('CareLog').some((l) => l.type === 'MOOD' && l.value === 'aburrida'));
     const b2 = await say(db, elder.id as string, '¿qué hago?');
-    check('BORED_SUGGEST 2: rota al programa de tele y termina con la frase exacta', /Puede decir: Alexa, quiero ver las noticias/.test(b2.replyText), b2.replyText);
+    check('BORED_SUGGEST 2: rota al programa de tele y termina con la frase exacta', /Puedes decir: Alexa, quiero ver las noticias/.test(b2.replyText), b2.replyText);
     const tv = await say(db, elder.id as string, '¿qué hay hoy en la tele?');
-    check('ASK_TV_SCHEDULE responde con el programa de hoy', /Hoy tiene:/.test(tv.replyText), tv.replyText);
+    check('ASK_TV_SCHEDULE responde con el programa de hoy', /Hoy tienes:/.test(tv.replyText), tv.replyText);
 
     const pv = await say(db, elder.id as string, 'quiero oír a Sofi');
     const play = pv.actions.find((a) => a.type === 'PLAY_AUDIO');
@@ -145,8 +145,8 @@ async function main() {
     const battery = ['ya me tomé la pastilla', '¿qué pastilla me toca?', 'estoy aburrida', 'no hay nada que hacer', '¿qué hay hoy en la tele?', 'ya comí', 'necesito ayuda', 'me duele la cabeza', 'hola', 'quiero oír a mis nietas', '¿qué libro me recomendaron?', 'me gustó'];
     const texts: string[] = [];
     for (const u of battery) texts.push((await say(db, elder.id as string, u)).replyText);
-    const tuteo = texts.filter((t) => /\b(tu|tus|te|puedes|quieres|tienes|di)\b/i.test(t.replace(/Alexa, /g, '')));
-    check('Ninguna respuesta de la batería usa tuteo (todo va de "usted")', tuteo.length === 0, JSON.stringify(tuteo));
+    const usted = texts.filter((t) => /\b(usted|su|sus|quiere|puede|diga|toque|tiene|se tomó)\b/i.test(t));
+    check('Ninguna respuesta de la batería usa "usted" (todo va de tú)', usted.length === 0, JSON.stringify(usted));
   }
 
   // 4b. A Data error (for example, an authorization failure) must surface, not look like "nothing found"

@@ -15,7 +15,7 @@ Archivos: `alexa-skill/skill-package/skill.json`, `alexa-skill/skill-package/mod
 | "me siento mal" | ReportSymptomIntent | `REPORT_SYMPTOM` |
 | "qué me toca" / "cómo voy hoy" | AskStatusIntent | `ASK_STATUS` |
 | "si ya me tomé la diosmina de las 12" / "qué pastillas me he tomado hoy" | AskDoseTakenIntent (slots `med`, tipo `MEDICINE`, y `time`, `AMAZON.TIME`) | `ASK_DOSE_TAKEN`: contesta con lo anotado hoy; si una toma ya pasó y no está anotada, le pide preguntar a quien la cuida para no tomarla dos veces |
-| "necesito ayuda" | CallFamilyIntent | `CALL_FAMILY`: pregunta "¿Qué necesita?" y espera la respuesta (HelpAnswerIntent, con el tipo `HELP_NEED`; "me siento mal"; UrgentIntent). Si no contesta, urgente. Ver ARCHITECTURE.md, "Necesito ayuda" |
+| "necesito ayuda" | CallFamilyIntent | `CALL_FAMILY`: pregunta "¿Qué necesitas?" y espera la respuesta (HelpAnswerIntent, con el tipo `HELP_NEED`; "me siento mal"; UrgentIntent). Si no contesta, urgente. Ver ARCHITECTURE.md, "Necesito ayuda" |
 | "es urgente" / "auxilio" / "socorro" | UrgentIntent | `CALL_FAMILY` urgente de inmediato |
 | "necesito que me cambien" / "me hice" / "estoy mojada" | NeedChangeIntent | `NEED_CHANGE`: queda como pendiente en /hoy y avisa a la familia (DECISION), sin repetir en 15 min |
 | "quiero oír a mi familia" / "pon a Sofi" / "qué me mandaron" | PlayFamilyVoiceIntent (slot `who`, `AMAZON.SearchQuery`) | `PLAY_FAMILY_VOICE`, reproduce el audio |
@@ -38,10 +38,10 @@ Invocación: "Alexa, abre mi cuidadora". Si prefieres otra, cambia `invocationNa
 
 `skill.json` declara la interfaz `AUDIO_PLAYER`; sin ella Alexa rechaza las directivas de audio. Si cambia el manifiesto en una skill ya creada, hay que volver a guardar el modelo y reconstruirlo.
 
-- Al abrir la skill, prioridades: (1) es hora de una medicina, (2) voz nueva de la familia ("Sofi le mandó un mensaje. ¿Quiere oírlo?", espera un "sí"), (3) un programa de tele en los próximos 15 minutos, (4) libro sugerido, (5) saludo normal.
+- Al abrir la skill, prioridades: (1) es hora de una medicina, (2) voz nueva de la familia ("Sofi te mandó un mensaje. ¿Quieres oírlo?", espera un "sí"), (3) un programa de tele en los próximos 15 minutos, (4) libro sugerido, (5) saludo normal.
 - Cuando la respuesta pide decir una frase "Alexa, ..." (rutina de tele o "Alexa, lee ..."), la skill cierra la sesión para que esa frase la atienda Alexa. Ver [TV.md](TV.md).
 - La skill no controla el Fire TV; solo sugiere la frase de la Rutina que creó la familia.
-- Reproducir: la respuesta lleva voz ("Le habla Sofi, su nieta.") y una directiva `AudioPlayer.Play` con la URL prefirmada de S3 (HTTPS, 1 hora, generada en el momento). Con `Play` la sesión termina.
+- Reproducir: la respuesta lleva voz ("Te habla Sofi, tu nieta.") y una directiva `AudioPlayer.Play` con la URL prefirmada de S3 (HTTPS, 1 hora, generada en el momento). Con `Play` la sesión termina.
 - Pausa y reanudar: Alexa devuelve `token` y `offsetInMilliseconds` en `context.AudioPlayer`; la skill pide una URL nueva con ese offset.
 - Eventos `AudioPlayer.*`: no admiten voz. `PlaybackStopped` y `PlaybackFinished` guardan el progreso de libros (`BookProgress`) y registran la escucha. `PlaybackFailed` se registra en CloudWatch.
 - Audible: no se reproduce desde la skill. "Alexa, lee <título>" lo atiende Alexa de forma nativa con la biblioteca de la cuenta Amazon del Echo.
@@ -94,7 +94,7 @@ Elegimos un código y no account linking OAuth porque para una persona de 86 añ
 
 Al abrir la skill ("Alexa, abre mi cuidadora"), si hay una pastilla pendiente (de 5 minutos antes a 60 minutos después de su hora, hora de CDMX), **es lo primero que pregunta**, antes de mensajes de la familia, tele o libros:
 
-> "{nombre}, ¿ya se tomó su pastilla de la presión (Losartán)?" (varias a la misma hora: "¿ya tomó sus pastillas de las 9: Losartán y Metformina?")
+> "{nombre}, ¿ya te tomaste tu pastilla de la presión (Losartán)?" (varias a la misma hora: "¿ya te tomaste tus pastillas de las 9: Losartán y Metformina?")
 
 La respuesta llega por `AMAZON.YesIntent` / `AMAZON.NoIntent` o por el `CatchAllIntent`, y voiceBrain la interpreta (`shared/dose-confirm.ts`, la misma lógica de la tableta):
 
@@ -113,7 +113,7 @@ Sin confirmar a los 30 minutos: una alerta DECISION a la familia ("{nombre} no h
 
 1. La familia activa **Recordatorios de pastillas en Alexa** en `/familia` (campo `AlexaLink.remindersEnabled`).
 2. Al abrir la skill, si falta el permiso `alexa::alerts:reminders:skill:readwrite`, la respuesta lleva una **tarjeta de permisos** (`AskForPermissionsConsent`). Se acepta en la app de Alexa. El permiso está declarado en `skill.json`.
-3. Con el permiso, la skill crea un recordatorio **diario** por cada hora distinta de `Medication.schedule` (medicinas activas), en `America/Mexico_City`, con el texto: "{nombre}, es hora de su pastilla. Diga: Alexa, abre mi cuidadora" (nombre = `displayName`). Los tokens (`alertToken`) se guardan por hora en `AlexaLink.reminderTokens`.
+3. Con el permiso, la skill crea un recordatorio **diario** por cada hora distinta de `Medication.schedule` (medicinas activas), en `America/Mexico_City`, con el texto: "{nombre}, es hora de tu pastilla. Di: Alexa, abre mi cuidadora" (nombre = `displayName`). Los tokens (`alertToken`) se guardan por hora en `AlexaLink.reminderTokens`. Junto con cada token se guarda el texto; si el nombre o la redacción cambian, el recordatorio se borra y se vuelve a crear la siguiente vez que abre la skill.
 4. **Sincronización** (`shared/reminders.ts`, `planReminderSync`): crea los que faltan, borra los que ya no hacen falta (medicina borrada, suspendida o con otra hora) y recrea los que llevan otro nombre. Corre al abrir la skill y con los eventos `SKILL_PERMISSION_ACCEPTED` / `SKILL_PERMISSION_CHANGED` (suscritos en `skill.json`).
 
 Limitación: la Reminders API necesita el token de una solicitud de Alexa, que solo existe cuando la persona usa la skill. Un cambio en las medicinas llega a Alexa la próxima vez que se abre la skill (o al aceptar permisos), no en el instante de guardar. Entre tanto, un recordatorio viejo puede sonar a una hora anterior; la tableta (/zulemom) sigue preguntando a la hora correcta.

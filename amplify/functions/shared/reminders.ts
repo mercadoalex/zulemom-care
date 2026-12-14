@@ -18,20 +18,21 @@ export function desiredTimes(meds: { schedule?: (string | null)[] | null; active
   return [...set].sort();
 }
 
-export type StoredReminder = { token: string; name: string };
+/** `text`: lo que dice el recordatorio. Los guardados antes de que existiera (o con otro texto) se vuelven a crear. */
+export type StoredReminder = { token: string; name: string; text?: string };
 export type StoredReminders = Record<string, StoredReminder>;
 
-/** Qué crear y qué borrar. Un recordatorio con otro nombre se borra y se vuelve a crear (el texto lleva el nombre). */
+/** Qué crear y qué borrar. Un recordatorio con otro texto (otro nombre, o una redacción nueva) se borra y se vuelve a crear. */
 export function planReminderSync(desired: string[], stored: StoredReminders, name: string): { create: string[]; remove: { hhmm: string; token: string }[] } {
   const remove = Object.entries(stored)
-    .filter(([hhmm, r]) => !desired.includes(hhmm) || r.name !== name)
+    .filter(([hhmm, r]) => !desired.includes(hhmm) || r.name !== name || r.text !== reminderText(name))
     .map(([hhmm, r]) => ({ hhmm, token: r.token }));
   const removed = new Set(remove.map((r) => r.hhmm));
   const create = desired.filter((h) => !stored[h] || removed.has(h));
   return { create, remove };
 }
 
-export const reminderText = (name: string): string => `${name}, es hora de su pastilla. Diga: Alexa, abre mi cuidadora`;
+export const reminderText = (name: string): string => `${name}, es hora de tu pastilla. Di: Alexa, abre mi cuidadora`;
 export const plannedReminderTexts = (times: string[], name: string): string[] => times.map(() => reminderText(name));
 
 /** Cuerpo de ReminderRequest: diario, a la hora local de CDMX, empezando en la próxima ocurrencia. */

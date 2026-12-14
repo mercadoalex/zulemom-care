@@ -56,7 +56,7 @@ const say = async (utterance: string) => {
   check('Seed + voiceBrain: "¿qué hay de nuevo?" tells today\'s family news (written by Gaby)', news.intent === 'ASK_NEWS' && /examen profesional de Fernanda/.test(news.replyText) && store.rows('FamilyNews').length === 3, news.replyText);
 }
 const ask = await findDoseToAsk(client, elder as never, now);
-check('Demo: /zulemom asks right away about the dose due now, with the pill organizer compartment and day box', !!ask && /^Zulemom, es hora de su pastilla de la (mañana|tarde|noche) \(Metformina\), en la cajita del [a-záéíóú]+\. ¿Ya se la tomó\?$/.test(ask.question), ask?.question);
+check('Demo: /zulemom asks right away about the dose due now, with the pill organizer compartment and day box', !!ask && /^Zulemom, es hora de tu pastilla de la (mañana|tarde|noche) \(Metformina\), en la cajita del [a-záéíóú]+\. ¿Ya te la tomaste\?$/.test(ask.question), ask?.question);
 const later = await client.mutations.voiceBrain({ elderId: elder.id, utterance: 'todavía no', channel: 'web', locale: 'es-MX', doseIds: ask!.doseIds, unclearCount: 0 });
 const snoozed = store.rows('DoseEvent').find((d) => d.id === ask!.doseIds[0]);
 check('Demo: "todavía no" snoozes the dose (stays PENDING, 1/2) and /hoy shows the label', snoozed?.status === 'PENDING' && snoozed.snoozeCount === 1 && snoozeLabel(snoozed as never) === 'Pospuesta 15 min (1/2)' && /15 minutos/.test(String(later.data?.replyText)), later.data?.replyText);
@@ -91,7 +91,7 @@ check('"quiero oír a mis nietas" -> PLAY_AUDIO of the unheard Sofi message', vo
 const bored = await say('estoy aburrida');
 check('"estoy aburrida" -> one suggestion and a MOOD log', bored.intent === 'BORED_SUGGEST' && store.rows('CareLog').some((l) => l.value === 'aburrida'), bored.replyText);
 const tv = await say('¿qué hay hoy en la tele?');
-check('"¿qué hay hoy en la tele?" -> today\'s program', tv.intent === 'ASK_TV_SCHEDULE' && /Hoy tiene:/.test(tv.replyText), tv.replyText);
+check('"¿qué hay hoy en la tele?" -> today\'s program', tv.intent === 'ASK_TV_SCHEDULE' && /Hoy tienes:/.test(tv.replyText), tv.replyText);
 const speak = await client.queries.speak({ text: 'hola' });
 check('speak returns an error so the UI falls back to speechSynthesis', !!speak.errors?.length && !speak.data);
 const caller = await client.queries.resolveCaller({ elderId: elder.id, phone: '5512345678' });

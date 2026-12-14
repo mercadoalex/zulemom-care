@@ -59,8 +59,8 @@ La combinación es lo que cambia su día: la voz cuando no puede ver o no alcanz
 entiende mejor viendo.
 
 **Cuando dice "necesito ayuda".** Al principio, "necesito ayuda" avisaba a toda la familia como urgencia, y la app le
-contestaba "ya avisé a su familia". Pero muchas veces lo que quiere es su pomada para las rodillas, o un vaso de agua. Y
-pasa ratos sola. Ahora la app primero le pregunta: "¿Qué necesita? ¿Algo, como su pomada o agua? ¿Se siente mal? ¿O es
+contestaba "ya avisé a tu familia". Pero muchas veces lo que quiere es su pomada para las rodillas, o un vaso de agua. Y
+pasa ratos sola. Ahora la app primero le pregunta: "¿Qué necesitas? ¿Algo, como tu pomada o agua? ¿Te sientes mal? ¿O es
 urgente?". Si necesita algo, el aviso le llega por SMS a Rosa, si está en su turno. Si en cinco minutos nadie contesta,
 nos llega a mi hermana y a mí. Si se siente mal o es urgente, nos llega a todos al mismo tiempo, también de noche. Si
 menciona el pecho, una caída o que le falta el aire, no se pregunta nada: se avisa de inmediato. Y si no contesta, se

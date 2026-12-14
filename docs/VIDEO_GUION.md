@@ -54,8 +54,8 @@ comió algo?", "¿Quién la cambió de postura?".
 
 ### 3. Su tableta · 0:30 – 0:50
 
-**PANTALLA:** Modo Zulemom en la tableta. Sale la pregunta en letra gigante: "Es hora de sus pastillas de la tarde, en la
-cajita del jueves. ¿Ya se las tomó?". Corte rápido al pastillero real de colores. Se toca **"Sí, ya me la tomé"**.
+**PANTALLA:** Modo Zulemom en la tableta. Sale la pregunta en letra gigante: "Es hora de tus pastillas de la tarde, en la
+cajita del jueves. ¿Ya te las tomaste?". Corte rápido al pastillero real de colores. Se toca **"Sí, ya me la tomé"**.
 
 **VOZ:**
 > Esta es su tableta. Letras enormes, botones gigantes.
@@ -63,7 +63,7 @@ cajita del jueves. ¿Ya se las tomó?". Corte rápido al pastillero real de colo
 
 ### 4. "Necesito ayuda" · 0:50 – 1:20 (el momento del video)
 
-**PANTALLA:** en la tableta se dice "necesito ayuda". Sale la pregunta "¿Qué necesita?" con tres botones grandes. Se dice
+**PANTALLA:** en la tableta se dice "necesito ayuda". Sale la pregunta "¿Qué necesitas?" con tres botones grandes. Se dice
 "mi pomada". Corte al celular de Rosa: llega el SMS "Zulemom necesita algo: «mi pomada»…". Rosa toca el enlace y luego
 **Ya voy**. Corte a la tableta, que dice en voz alta: **"Rosa ya viene en camino."**
 

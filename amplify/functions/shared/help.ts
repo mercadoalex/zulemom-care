@@ -7,7 +7,7 @@
  *  2. Si no contesta, o no se le entiende, es URGENTE (ante la duda, avisar de más). "No, nada" cancela.
  *  3. ALGO (la pomada, agua): a la cuidadora de turno; si no contesta en 5 min, o no hay nadie de turno, a la familia.
  *     MAL o URGENTE: a la familia y a la cuidadora de turno, de inmediato.
- * De "usted", como el resto de lo que le dice la voz (la pregunta de la pastilla, URGENCIA).
+ * Le hablamos de tú, como en todo lo que le dice la voz.
  */
 import { ALARM as ALARM_RE } from '../voice-brain/classify';
 
@@ -19,7 +19,7 @@ export const HELP_ESCALATE_MIN = 5;
 /** Segundos que la tableta espera su respuesta a "¿Qué necesitas?" antes de tratarlo como urgente. */
 export const HELP_ANSWER_SEC = 20;
 
-export const HELP_QUESTION = '¿Qué necesita? ¿Algo, como su pomada o agua? ¿Se siente mal? ¿O es urgente?';
+export const HELP_QUESTION = '¿Qué necesitas? ¿Algo, como tu pomada o agua? ¿Te sientes mal? ¿O es urgente?';
 
 const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[¿?¡!.,]/g, ' ').replace(/\s+/g, ' ').trim();
 
@@ -49,10 +49,10 @@ const list = (xs: string[]) => (xs.length <= 1 ? (xs[0] ?? '') : `${xs.slice(0, 
 
 /** Lo que se le dice después de avisar. `onDuty`: nombres de quien está de turno. */
 export function helpReply(answer: HelpAnswer, onDuty: string[]): string {
-  if (answer === 'NADA') return 'Está bien. Si necesita algo, dígame "necesito ayuda".';
-  if (answer === 'ALGO') return onDuty.length ? `Ya le avisé a ${list(onDuty)}. Ahorita viene.` : 'Ya le avisé a su familia. Alguien le va a contestar pronto.';
-  if (answer === 'MAL') return `Ya les avisé a ${onDuty.length ? `${list(onDuty)} y a ` : ''}su familia. Quédese tranquila. Si le duele el pecho o le falta el aire, dígamelo.`;
-  return 'Ya avisé a su familia ahora mismo. Quédese tranquila y no se levante. Si se siente muy mal, llame al 911.';
+  if (answer === 'NADA') return 'Está bien. Si necesitas algo, dime "necesito ayuda".';
+  if (answer === 'ALGO') return onDuty.length ? `Ya le avisé a ${list(onDuty)}. Ahorita viene.` : 'Ya le avisé a tu familia. Alguien te va a contestar pronto.';
+  if (answer === 'MAL') return `Ya les avisé a ${onDuty.length ? `${list(onDuty)} y a ` : ''}tu familia. Quédate tranquila. Si te duele el pecho o te falta el aire, dímelo.`;
+  return 'Ya avisé a tu familia ahora mismo. Quédate tranquila y no te levantes. Si te sientes muy mal, llama al 911.';
 }
 
 /** El motivo de la alerta (lo que ve la familia). */

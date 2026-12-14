@@ -83,7 +83,7 @@ export async function hygieneTests(check: Check) {
     const o2 = await say(new Date(Date.now() + 5 * 60_000));
     const reqs = db.rows('BedCareEvent').filter((e) => (e.findings as string[] | undefined)?.includes(PIDE_CAMBIO));
     const alerts = db.rows('Alert').filter((a) => a.reason === 'Zulemom pide que la cambien.');
-    check('voz: anota la petición y avisa una vez; si lo repite en 15 min no duplica', o1.intent === 'NEED_CHANGE' && /En un momento la cambian/.test(o1.replyText) && reqs.length === 1 && alerts.length === 1 && alerts[0].severity === 'DECISION' && /ya vienen/.test(o2.replyText), JSON.stringify([o1.replyText, o2.replyText, reqs.length, alerts.length]));
+    check('voz: anota la petición y avisa una vez; si lo repite en 15 min no duplica', o1.intent === 'NEED_CHANGE' && /En un momento te cambian/.test(o1.replyText) && reqs.length === 1 && alerts.length === 1 && alerts[0].severity === 'DECISION' && /ya vienen/.test(o2.replyText), JSON.stringify([o1.replyText, o2.replyText, reqs.length, alerts.length]));
   }
 
   // --- SMS

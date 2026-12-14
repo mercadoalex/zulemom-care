@@ -35,7 +35,7 @@ export async function findDoseToAsk(
   const group = selectDosesToAsk(data, now);
   if (!group) return null;
   const meds = await Promise.all(group.doses.map(async (d) => (await client.models.Medication.get({ id: d.medicationId })).data));
-  const named = meds.map((m) => ({ name: m?.name ?? 'su medicina', purpose: m?.purpose }));
+  const named = meds.map((m) => ({ name: m?.name ?? 'tu medicina', purpose: m?.purpose }));
   // Con pastillero, si todas van en el mismo compartimento, se le dice cuál ("de la tarde, en la cajita del jueves").
   const boxes = elder.pillbox ? [...new Set(meds.map((m) => (m ? compartmentFor(m, group.hhmm) : null)))] : [];
   const box = boxes.length === 1 ? boxes[0] : null;
