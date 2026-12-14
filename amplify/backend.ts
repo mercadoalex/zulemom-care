@@ -23,6 +23,7 @@ import { dailyReport } from './functions/daily-report/resource';
 import { notificationPrefs } from './functions/notification-prefs/resource';
 import { alertNotifier } from './functions/alert-notifier/resource';
 import { helpAck } from './functions/help-ack/resource';
+import { tabletLink } from './functions/tablet-link/resource';
 
 const backend = defineBackend({
   auth,
@@ -43,6 +44,7 @@ const backend = defineBackend({
   notificationPrefs,
   alertNotifier,
   helpAck,
+  tabletLink,
 });
 
 // Etiqueta en TODOS los recursos (todas las pilas): permite encontrarlos, ver su costo y comprobar que no quede nada al borrar.
@@ -240,6 +242,8 @@ for (const [key, value] of [['SMS_ORIGINATION_IDENTITY', process.env.SMS_ORIGINA
 // SendTextMessage no admite restricción por el destino. Solo las identidades de origen de la cuenta, o todas si no se fijó una.
 alertFn.addToRolePolicy(new PolicyStatement({ actions: ['sms-voice:SendTextMessage'], resources: ['*'] }));
 
+const customOutputs: Record<string, string> = {};
+
 // ---- "Necesito ayuda": revisión a los 5 minutos y enlace "Ya voy" (amplify/functions/shared/help.ts) --------------
 
 // Si la cuidadora de turno no contesta, alert-notifier crea un horario de una sola vez (EventBridge Scheduler) que la
@@ -264,8 +268,30 @@ alertFn.addToRolePolicy(new PolicyStatement({ actions: ['sms-voice:SendTextMessa
     authType: FunctionUrlAuthType.NONE,
     cors: { allowedOrigins: [appUrl ?? '*', 'http://localhost:5173'].filter((x, i, a) => a.indexOf(x) === i), allowedMethods: [HttpMethod.GET, HttpMethod.POST], allowedHeaders: ['content-type'], maxAge: Duration.hours(1) },
   });
-  backend.addOutput({ custom: { helpAckUrl: ackUrl.url } });
+  customOutputs.helpAckUrl = ackUrl.url;
 }
+
+// ---- Cuenta de la tableta (amplify/functions/shared/tablet.ts) -------------------------------------------------
+
+// tablet-link: Function URL pública para canjear el código de /tableta (CORS solo la app) y la mutación unlinkTablet.
+// Cognito: solo crear, poner contraseña, agregar al grupo y borrar, sobre el user pool de la app.
+{
+  const fn = backend.tabletLink.resources.lambda;
+  backend.tabletLink.addEnvironment('USER_POOL_ID', backend.auth.resources.userPool.userPoolId);
+  fn.addToRolePolicy(
+    new PolicyStatement({
+      actions: ['cognito-idp:AdminCreateUser', 'cognito-idp:AdminSetUserPassword', 'cognito-idp:AdminAddUserToGroup', 'cognito-idp:AdminDeleteUser'],
+      resources: [backend.auth.resources.userPool.userPoolArn],
+    }),
+  );
+  const url = fn.addFunctionUrl({
+    authType: FunctionUrlAuthType.NONE,
+    cors: { allowedOrigins: [appUrl ?? '*', 'http://localhost:5173'].filter((x, i, a) => a.indexOf(x) === i), allowedMethods: [HttpMethod.POST], allowedHeaders: ['content-type'], maxAge: Duration.hours(1) },
+  });
+  customOutputs.tabletLinkUrl = url.url;
+}
+// Las URLs que lee la web (amplify_outputs.json › custom), en una sola salida.
+backend.addOutput({ custom: customOutputs });
 
 // ---- Invitación al equipo de cuidado (docs/ARCHITECTURE.md, "Equipo de cuidado y Cognito") -------------------------
 

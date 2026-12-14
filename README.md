@@ -116,9 +116,9 @@ sample data for "Zulemom", and their notifications are off, so pressing URGENCY 
 |---|---|---|
 | Hosting | Amplify Hosting | Build and deploy from `main` on every merge |
 | Sign-in | Amazon Cognito | Email sign-in, `FAMILY` / `CAREGIVER` groups, invitations; branded emails sent through SES |
-| Data | AWS AppSync + DynamoDB | 22 models with per-record member lists and field-level rules |
+| Data | AWS AppSync + DynamoDB | 23 models with per-record member lists and field-level rules |
 | Files | Amazon S3 | Family photos and voices, medication photos, prescriptions; one folder per identity |
-| Logic | AWS Lambda (15 functions) | Dose checks, voice brain, invitations, daily report, alerts, "On my way" link, media URLs, removal |
+| Logic | AWS Lambda (16 functions) | Dose checks, voice brain, invitations, tablet linking, daily report, alerts, "On my way" link, media URLs, removal |
 | AI | Amazon Bedrock (Nova Lite) | Daily summary and prescription reading |
 | Voice | Amazon Polly | Spanish (es-MX) neural voice for the tablet |
 | Email / SMS | Amazon SES, AWS End User Messaging SMS | Daily report, invitations, alerts |
@@ -161,6 +161,7 @@ aws ce get-cost-and-usage --time-period Start=2026-12-01,End=2027-01-01 --granul
 | Insights (charts and rules) | Deployed |
 | Zulemom's tablet: pill question, URGENCY, family photos, news, "I need help" | Deployed |
 | Pill organizer, medication photos, caregiver schedule and calendar | Deployed |
+| Tablet account (linked once with a code; only opens her screen; signs in by itself) | Built; not yet tested on the real tablet |
 | Daily email (SES) | Deployed; sender verified |
 | Text alerts and "On my way" | Deployed; SMS is in sandbox, so it only reaches verified numbers |
 | Spanish / English | Sign-in, header, Today, Settings, team, tablet photos; the Family, Medications and Insights pages are still Spanish-only |

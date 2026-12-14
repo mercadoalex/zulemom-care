@@ -14,6 +14,7 @@ import { dailyReport } from '../functions/daily-report/resource';
 import { alertNotifier } from '../functions/alert-notifier/resource';
 import { notificationPrefs } from '../functions/notification-prefs/resource';
 import { helpAck } from '../functions/help-ack/resource';
+import { tabletLink } from '../functions/tablet-link/resource';
 import { DAILY_SUMMARY_MAX_TOKENS, DAILY_SUMMARY_PROMPT } from '../functions/shared/summary-prompt';
 
 /**
@@ -419,6 +420,27 @@ const schema = a
         allow.ownersDefinedIn('caregiverMembers').to(['read']),
       ]),
 
+    /**
+     * Tableta de la persona (shared/tablet.ts). La familia genera un código; en la tableta se escribe una vez en
+     * /tableta y tablet-link crea su cuenta (grupo TABLET), la agrega al círculo como lectora y marca el enlace LINKED.
+     * Solo la familia lo ve; "Desvincular" borra la cuenta y la quita del círculo.
+     */
+    TabletLink: a
+      .model({
+        careCircleId: a.id().required(),
+        elderId: a.id().required(),
+        code: a.string().required(), // "K7QM-2XPA"; al vincular se reemplaza para que no se pueda volver a usar
+        expiresAt: a.datetime().required(),
+        status: a.enum(['PENDING', 'LINKED', 'REVOKED']),
+        name: a.string(),
+        cognitoUsername: a.string(),
+        cognitoSub: a.string(),
+        linkedAt: a.datetime(),
+        familyMembers: a.string().array(),
+      })
+      .secondaryIndexes((i) => [i('code'), i('elderId')])
+      .authorization((allow) => [allow.ownersDefinedIn('familyMembers')]),
+
     // ---- Entretenimiento ------------------------------------------------
 
     /** Mensaje de voz grabado por la familia. El audio vive en S3 (family-voices/). */
@@ -775,7 +797,7 @@ const schema = a
       })
       .returns(a.ref('VoiceBrainResult'))
       .handler(a.handler.function(voiceBrain))
-      .authorization((allow) => [allow.group('CAREGIVER'), allow.group('FAMILY')]),
+      .authorization((allow) => [allow.group('CAREGIVER'), allow.group('FAMILY'), allow.group('TABLET')]),
 
     VoiceAction: a.customType({
       type: a.string().required(),
@@ -799,7 +821,7 @@ const schema = a
       .arguments({ voiceId: a.id().required() })
       .returns(a.string())
       .handler(a.handler.function(mediaUrl))
-      .authorization((allow) => [allow.group('FAMILY'), allow.group('CAREGIVER')]),
+      .authorization((allow) => [allow.group('FAMILY'), allow.group('TABLET'), allow.group('CAREGIVER')]),
 
     /** Fotos de la familia de una persona, con URL prefirmada (1 h). Solo miembros del círculo. */
     /** { [medicationId]: url } de las fotos de las medicinas de una persona. Miembros del círculo. */
@@ -809,6 +831,14 @@ const schema = a
       .returns(a.json())
       .handler(a.handler.function(mediaUrl))
       .authorization((allow) => [allow.group('FAMILY'), allow.group('CAREGIVER')]),
+
+    /** Desvincula una tableta: borra su cuenta y la quita del círculo. Solo el administrador del círculo. */
+    unlinkTablet: a
+      .mutation()
+      .arguments({ linkId: a.id().required() })
+      .returns(a.json())
+      .handler(a.handler.function(tabletLink))
+      .authorization((allow) => [allow.group('FAMILY')]),
 
     /** Pone (o cambia) la foto de una medicina ya subida a medication-photos/. Solo la familia; borra la anterior. */
     setMedicationPhoto: a
@@ -831,7 +861,7 @@ const schema = a
       .arguments({ elderId: a.id().required() })
       .returns(a.json())
       .handler(a.handler.function(mediaUrl))
-      .authorization((allow) => [allow.group('FAMILY'), allow.group('CAREGIVER')]),
+      .authorization((allow) => [allow.group('FAMILY'), allow.group('TABLET'), allow.group('CAREGIVER')]),
 
     /** Borra una foto (registro y archivo). Solo quien la subió o el administrador del círculo. */
     /** Borra un mensaje de voz y su archivo. Quien lo grabó o el administrador del círculo (media-url lo comprueba). */
@@ -871,7 +901,7 @@ const schema = a
       .arguments({ text: a.string().required() })
       .returns(a.string())
       .handler(a.handler.function(speak))
-      .authorization((allow) => [allow.group('CAREGIVER'), allow.group('FAMILY')]),
+      .authorization((allow) => [allow.group('CAREGIVER'), allow.group('FAMILY'), allow.group('TABLET')]),
 
     /**
      * Resumen diario con IA (AI Kit). a.generation() solo admite modelos Claude.
@@ -907,6 +937,7 @@ const schema = a
     allow.resource(notificationPrefs),
     allow.resource(alertNotifier),
     allow.resource(helpAck),
+    allow.resource(tabletLink),
     allow.resource(inviteMember),
     allow.resource(removeElder),
   ]); // acceso por IAM a toda la API; voiceBrain verifica pertenencia a mano

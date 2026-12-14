@@ -24,6 +24,7 @@ import { saveNotificationPrefs } from '../../amplify/functions/notification-pref
 import { respond } from '../../amplify/functions/voice-brain/logic';
 import { deactivateCareMember, inviteCareMember, makeTempPassword, type CognitoPort } from '../../amplify/functions/invite-member/logic';
 import { mediaUrl } from '../../amplify/functions/media-url/logic';
+import { unlinkTablet } from '../../amplify/functions/tablet-link/logic';
 import { removeElderFromCircle } from '../../amplify/functions/remove-elder/logic';
 import type { DataClient } from '../lib/client';
 import { LIBRIVOX_DEMO } from './librivox';
@@ -103,6 +104,7 @@ export function createDemoClient(store: Store, deps: { identity: () => Identity;
     removeFamilyPhoto: (args: Args<M['removeFamilyPhoto']>) => wrap(() => mediaUrl(self, media, event('removeFamilyPhoto', args))),
     removeFamilyVoice: (args: Args<M['removeFamilyVoice']>) => wrap(() => mediaUrl(self, media, event('removeFamilyVoice', args))),
     setMedicationPhoto: (args: Args<M['setMedicationPhoto']>) => wrap(() => mediaUrl(self, media, event('setMedicationPhoto', args))),
+    unlinkTablet: (args: Args<M['unlinkTablet']>) => wrap(() => unlinkTablet(self, { cognito: { createDevice: async () => ({ username: 'x', sub: 'x' }), addToTabletGroup: async () => {}, deleteUser: async () => {} }, password: () => 'x' }, event('unlinkTablet', args))),
     removeMedicationPhoto: (args: Args<M['removeMedicationPhoto']>) => wrap(() => mediaUrl(self, media, event('removeMedicationPhoto', args))),
     logCall: (args: Args<M['logCall']>) => wrap(() => phoneBridge(self, event('logCall', args))),
     addFreeBook: (args: Args<M['addFreeBook']>) =>

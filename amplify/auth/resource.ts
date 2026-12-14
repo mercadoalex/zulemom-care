@@ -21,5 +21,7 @@ export const auth = defineAuth({
       userInvitation: { emailSubject: invitationSubject, emailBody: invitationBody(appUrl) },
     },
   },
-  groups: ['FAMILY', 'CAREGIVER'],
+  // TABLET: la cuenta de la tableta de la persona (shared/tablet.ts). Solo abre su pantalla; en los datos lee como la
+  // cuidadora (va en caregiverMembers) y solo puede usar las operaciones de su pantalla.
+  groups: ['FAMILY', 'CAREGIVER', 'TABLET'],
 });

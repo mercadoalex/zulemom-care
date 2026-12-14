@@ -300,6 +300,16 @@ Cumpleaños y noticias de la familia que le dicen su tableta y su Alexa (`Family
 - **Si pregunta** ("¿qué hay de nuevo?", "¿qué noticias hay?", botón "Noticias de hoy" o `NewsIntent`), `ASK_NEWS` se las repite a cualquier hora. "Las noticias" de la tele siguen siendo `ASK_TV_SCHEDULE`.
 - **No repetir:** voice-brain guarda `toldOn` (la fecha en que se le dijo). Lo comparten la tableta y Alexa: si ya se la dijo una, la otra no la repite ese día.
 
+## Cuenta de la tableta
+
+La tableta junto a la cama tiene su propia cuenta, para que nadie le escriba contraseñas a la persona y para que no tenga la sesión de alguien de la familia (`amplify/functions/shared/tablet.ts`, Lambda `tablet-link`):
+- **Vincular:** en **Configuración › Tableta**, el administrador genera un código de 8 caracteres (sin 0/O ni 1/I/L), que vence en 15 minutos (`TabletLink` PENDING). En la tableta se abre `/tableta`, que no pide iniciar sesión, y se escribe el código. `tablet-link` (Function URL, CORS solo la app) lo canjea una sola vez: crea un usuario de Cognito solo para esa tableta (`tableta-…@dispositivos.zulemom.invalid`, grupo **TABLET**, contraseña permanente de 32 caracteres al azar) y lo agrega al círculo en `caregiverMembers`. El código se reemplaza al usarse, así que no sirve dos veces.
+- **Qué puede:** en los datos, lo mismo que la cuidadora (leer y crear donde ella crea; nunca editar Configuración). En la app, solo la pantalla de Zulemom (`TabletOnly` en `AppRoutes.tsx` manda cualquier otra ruta a `/zulemom`, y no hay "Salir"). Las operaciones de su pantalla (`voiceBrain`, `speak`, `voiceUrl`, `familyPhotos`) aceptan el grupo TABLET; las demás no.
+- **Entra sola:** la tableta guarda su usuario y contraseña en el navegador. Cuando la sesión de Cognito vence, `App.tsx` vuelve a entrar sin pedir nada. Si la desvinculan, se borra lo guardado y vuelve a `/tableta`.
+- **Desvincular** (`unlinkTablet`, solo el administrador): primero la quita de las listas del círculo (deja de ver los datos de inmediato) y después borra su usuario de Cognito.
+- **La pantalla cabe completa**, de pie o acostada (probado en 800 × 1280 y 1280 × 800): los tamaños dependen de la altura de la pantalla, y mientras hay una pregunta abierta (la pastilla o "¿Qué necesita?") solo se ven sus botones, "Hablar" y URGENCIA.
+- Riesgo aceptado: quien tenga la tableta en la mano ve lo mismo que la cuidadora. Si se pierde, se desvincula desde Configuración.
+
 ## Foto de cada medicina
 
 Para encontrar la pastilla rápido (la caja o la pastilla misma):

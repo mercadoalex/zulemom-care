@@ -57,6 +57,7 @@ export const ELDER_MODELS: { model: string; query: string; familyOnly?: boolean 
   { model: 'FamilyPhoto', query: 'listFamilyPhotoByElderId' },
   { model: 'CareCoverage', query: 'listCareCoverageByElderIdAndDate' },
   { model: 'FamilyNews', query: 'listFamilyNewsByElderId' },
+  { model: 'TabletLink', query: 'listTabletLinkByElderId', familyOnly: true },
   { model: 'ListeningSession', query: 'listListeningSessionByElderIdAndStartedAt' },
   { model: 'BookSuggestion', query: 'listBookSuggestionByElderId' },
   { model: 'BookProgress', query: 'listBookProgressByElderId' },

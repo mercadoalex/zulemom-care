@@ -13,6 +13,7 @@ import { ackSpeech, ackToTell, HELP_ANSWER_SEC } from '../../amplify/functions/s
 import { createRecognition, playUrl, speakText, stopAudio } from '../lib/voice';
 import { elderName, membersOf } from '../lib/types';
 import { useElder } from '../lib/useElder';
+import { useRole } from '../lib/roles';
 
 /** Segundos de espera antes de avisar, para poder cancelar un toque sin querer. */
 const SOS_SECONDS = 5;
@@ -35,6 +36,7 @@ type Suggestion = { id: string; title: string; suggestedByName: string; suggeste
 export default function Zulemom() {
   const client = getClient();
   const { elders, elderId } = useElder();
+  const role = useRole();
   const [phase, setPhase] = useState<Phase>('idle');
   const [message, setMessage] = useState('Toque el botón y hable.');
   const [typed, setTyped] = useState('');
@@ -422,11 +424,13 @@ export default function Zulemom() {
   }, [client, elderId, elders, say, listenForDose, answerDose]);
 
   const busy = phase !== 'idle' || !elderId;
+  const questionOpen = ask !== null || help !== null;
 
   return (
-    <main className="zulemom" aria-live="polite">
+    <main className={`zulemom${ask !== null || help !== null ? ' has-question' : ''}`} aria-live="polite">
       {/* Misma posición que "Salir" en el resto de la app: arriba a la derecha. */}
-      <Link className="z-exit" to="/hoy">Salir</Link>
+      {/* La tableta (cuenta TABLET) no sale de aquí: sin "Salir". */}
+      {role !== 'TABLET' && <Link className="z-exit" to="/hoy">Salir</Link>}
       {/* Un mensaje largo (varias noticias) baja un poco de tamaño para que "Hablar" no quede fuera de la pantalla. */}
       <p className={message.length > 110 ? 'z-message z-message-long' : 'z-message'}>{message}</p>
 
@@ -456,6 +460,10 @@ export default function Zulemom() {
         </div>
       )}
 
+      {/* Mientras hay una pregunta abierta (pastilla o "¿Qué necesita?"), solo se ven sus botones, "Hablar" y URGENCIA:
+          así todo cabe en la pantalla sin desplazarla y no hay nada que distraiga de contestar. */}
+      {!questionOpen && (
+      <>
       {/* Fila de botones secundarios, más bajos: fotos y pedir que la cambien (también por voz: "necesito que me cambien"). */}
       <div className="z-buttons z-secondary">
         {photos.length > 0 && (
@@ -474,15 +482,20 @@ export default function Zulemom() {
         </button>
       </div>
 
-      <div className="z-buttons">
+      </>
+      )}
+
+      <div className={`z-buttons z-main${questionOpen ? ' is-question' : ''}`}>
         {phase === 'playing' ? (
           <button type="button" className="z-wide" onClick={onStop}>
             Parar
           </button>
         ) : (
-          <button type="button" className="z-wide" onClick={onFamily} disabled={busy}>
-            Escuchar a mi familia
-          </button>
+          !questionOpen && (
+            <button type="button" className="z-wide" onClick={onFamily} disabled={busy}>
+              Escuchar a mi familia
+            </button>
+          )
         )}
 
         {hasSpeech.current && !typing ? (
