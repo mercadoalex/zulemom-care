@@ -80,7 +80,7 @@ export default function IncomingCall({ elderId, onActiveChange }: { elderId: str
       startedAt.current = Date.now();
       who.current = { name: '', known: false, number };
       setStage('asking');
-      setText('Le llaman');
+      setText('Te llaman');
 
       let policy = 'RING_TABLET_UNKNOWN';
       try {
@@ -96,8 +96,8 @@ export default function IncomingCall({ elderId, onActiveChange }: { elderId: str
 
       const w = who.current;
       const phrase = w.known
-        ? `Le llama ${w.name}${w.relationship ? `, su ${w.relationship}` : ''}. ¿Quiere contestar?`
-        : 'Le llama un número desconocido. ¿Quiere contestar?';
+        ? `Te llama ${w.name}${w.relationship ? `, tu ${w.relationship}` : ''}. ¿Quieres contestar?`
+        : 'Te llama un número desconocido. ¿Quieres contestar?';
       setText(phrase);
       await speakText(phrase); // resuelve al terminar: así el micrófono no oye al propio altavoz
       const deadline = Date.now() + LISTEN_MS;
@@ -119,7 +119,7 @@ export default function IncomingCall({ elderId, onActiveChange }: { elderId: str
       // Pide el permiso del micrófono con un toque (los navegadores lo exigen).
       (await navigator.mediaDevices.getUserMedia({ audio: true })).getTracks().forEach((t) => t.stop());
       const p = createPhoneClient();
-      if (!p) return setError('Falta configurar el teléfono de esta tableta (en /familia).');
+      if (!p) return setError('Falta configurar el teléfono de esta tableta. Pídele ayuda a tu familia.');
       phone.current = p;
       p.onIncoming((i) => void handleIncoming(i.fromNumber));
       p.onEnded((reason) => {

@@ -38,7 +38,7 @@ export default function Zulemom() {
   const { elders, elderId } = useElder();
   const role = useRole();
   const [phase, setPhase] = useState<Phase>('idle');
-  const [message, setMessage] = useState('Toque el botón y hable.');
+  const [message, setMessage] = useState('Toca el botón y habla.');
   const [typed, setTyped] = useState('');
   // Demo mode only: type phrases even when the browser can speak (handy for demos and recordings).
   const [typing, setTyping] = useState(false);
@@ -76,7 +76,7 @@ export default function Zulemom() {
     if (!elderId) return;
     client.models.FamilyVoice.listFamilyVoiceByElderId({ elderId }, { filter: { playCount: { eq: 0 } } }).then(({ data }) => {
       const v = data.sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
-      if (v) setMessage(`${v.recordedByName} le mandó un mensaje. Toque “Escuchar a mi familia”.`);
+      if (v) setMessage(`${v.recordedByName} te mandó un mensaje. Toca “Escuchar a mi familia”.`);
     });
   }, [client, elderId]);
 
@@ -161,7 +161,7 @@ export default function Zulemom() {
           if (unlocked.current) await playUrl(play.url);
         }
       } catch {
-        await say('Perdón, no pude hacerlo. Inténtelo otra vez.');
+        await say('Perdón, no pude hacerlo. Inténtalo otra vez.');
       } finally {
         setPhase('idle');
       }
@@ -202,11 +202,11 @@ export default function Zulemom() {
     const rec = createRecognition();
     if (!rec) return;
     setPhase('listening');
-    setMessage('La escucho…');
+    setMessage('Te escucho…');
     rec.onresult = (e) => void send(e.results[0][0].transcript);
     rec.onerror = () => {
       setPhase('idle');
-      setMessage('No la escuché bien. Toque otra vez.');
+      setMessage('No te escuché bien. Toca otra vez.');
     };
     rec.onend = () => setPhase((p) => (p === 'listening' ? 'idle' : p));
     rec.start();
@@ -236,7 +236,7 @@ export default function Zulemom() {
     [],
   );
 
-  /** Respuesta (hablada o con un botón) a "¿ya se tomó su pastilla?": voiceBrain la interpreta y la registra. */
+  /** Respuesta (hablada o con un botón) a "¿ya te tomaste tu pastilla?": voiceBrain la interpreta y la registra. */
   const answerDose = useCallback(
     async (utterance: string) => {
       const cur = askRef.current;
@@ -264,7 +264,7 @@ export default function Zulemom() {
         setAsk(null);
         await say(data.replyText);
       } catch {
-        await say('Perdón, no pude anotarlo. Toque el botón otra vez.');
+        await say('Perdón, no pude anotarlo. Toca el botón otra vez.');
       } finally {
         setPhase((p) => (p === 'listening' ? p : 'idle'));
       }
@@ -298,9 +298,9 @@ export default function Zulemom() {
       if (errors?.length) throw new Error('Alert.create falló');
       setSosSent(true);
       setTimeout(() => setSosSent(false), 30_000); // evita avisos repetidos por toques seguidos
-      await say('Ya avisé a su familia. Quédese tranquila, alguien se comunicará pronto.');
+      await say('Ya avisé a tu familia. Quédate tranquila, alguien se va a comunicar pronto.');
     } catch {
-      await say('No pude avisar a su familia. Pida ayuda en voz alta o llame a emergencias.');
+      await say('No pude avisar a tu familia. Pide ayuda en voz alta o llama a emergencias.');
     } finally {
       setSos(null);
     }
@@ -408,14 +408,14 @@ export default function Zulemom() {
       );
       if (show) {
         announced.current.add(`${show.id}@${today.ymd}`);
-        await say(`${startingText(show.category)}. Diga: ${alexaPhrase(show.phrase)}`);
+        await say(`${startingText(show.category)}. Di: ${alexaPhrase(show.phrase)}`);
         return;
       }
 
       const book = (books as Suggestion[]).find((b) => b.suggestedForTime && nowWindow.has(b.suggestedForTime) && !announced.current.has(b.id));
       if (book) {
         announced.current.add(book.id);
-        await say(`${book.suggestedByName} le recomendó ${book.title}. Para escucharlo, diga: Alexa, lee ${book.title}.`);
+        await say(`${book.suggestedByName} te recomendó ${book.title}. Para escucharlo, di: Alexa, lee ${book.title}.`);
       }
     };
     void check();
@@ -435,7 +435,7 @@ export default function Zulemom() {
       <p className={message.length > 110 ? 'z-message z-message-long' : 'z-message'}>{message}</p>
 
       {ask && (
-        <div className="z-buttons z-dose" role="group" aria-label="Su pastilla">
+        <div className="z-buttons z-dose" role="group" aria-label="Tu pastilla">
           <button type="button" className="z-wide z-yes" onClick={() => onDoseButton('sí, ya me la tomé')} disabled={phase === 'thinking'}>
             Sí, ya me la tomé
           </button>
@@ -446,7 +446,7 @@ export default function Zulemom() {
       )}
 
       {help !== null && (
-        <div className="z-buttons z-dose z-help" role="group" aria-label="¿Qué necesita?">
+        <div className="z-buttons z-dose z-help" role="group" aria-label="¿Qué necesitas?">
           <button type="button" className="z-wide z-yes" onClick={() => onHelpButton('necesito algo')} disabled={phase === 'thinking'}>
             Necesito algo
           </button>
@@ -456,7 +456,7 @@ export default function Zulemom() {
           <button type="button" className="z-wide z-urgent" onClick={() => onHelpButton('es urgente')} disabled={phase === 'thinking'}>
             Es urgente
           </button>
-          <p className="z-small">Si no me contesta, aviso a su familia en {help}…</p>
+          <p className="z-small">Si no me contestas, aviso a tu familia en {help}…</p>
         </div>
       )}
 
@@ -512,7 +512,7 @@ export default function Zulemom() {
               setTyped('');
             }}
           >
-            <label htmlFor="z-text">Escriba aquí</label>
+            <label htmlFor="z-text">Escribe aquí</label>
             <input id="z-text" value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" />
             <button type="submit" className="z-wide" disabled={busy}>
               Enviar
@@ -523,20 +523,20 @@ export default function Zulemom() {
 
       {sos !== null ? (
         <div className="z-sos-confirm" role="alert">
-          <p className="z-sos-count">Avisando a su familia en {sos}…</p>
+          <p className="z-sos-count">Avisando a tu familia en {sos}…</p>
           <button type="button" className="z-wide z-sos-cancel" onClick={onSosCancel}>
             Cancelar
           </button>
         </div>
       ) : (
         <button type="button" className="z-sos" onClick={onSos} disabled={busy || sosSent}>
-          {sosSent ? 'Su familia ya fue avisada' : 'URGENCIA'}
+          {sosSent ? 'Tu familia ya está avisada' : 'URGENCIA'}
         </button>
       )}
 
       {/* Sin menú de persona: la tableta es de UNA persona (la elegida al entrar al modo). Un menú pequeño confunde y, tocado
           por error, le preguntaría por las pastillas de otra persona. Para cambiarla, la familia sale y elige a otra. */}
-      {elders.length === 0 && <p className="z-small">Aún no hay una persona registrada. Pida ayuda a su familia.</p>}
+      {elders.length === 0 && <p className="z-small">Aún no hay una persona registrada. Pide ayuda a tu familia.</p>}
       {phoneEnabled && elderId && <IncomingCall elderId={elderId} onActiveChange={setCallActive} />}
       {saver && !important && photos.length > 0 && <PhotoScreensaver photos={photos} onDismiss={dismissSaver} />}
       {__DEMO__ && hasSpeech.current && (

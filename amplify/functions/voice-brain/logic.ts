@@ -54,7 +54,7 @@ export const respond = async (
   if (fromAppSync) assertMember(elder, event.identity);
 
   const callIntent = input.context ? classifyCall(utterance, input.context) : undefined;
-  // Si se acaba de preguntar "¿ya se tomó su pastilla?", lo que diga es la respuesta, salvo que pida ayuda o
+  // Si se acaba de preguntar "¿ya te tomaste tu pastilla?", lo que diga es la respuesta, salvo que pida ayuda o
   // cuente un síntoma: eso siempre se atiende primero.
   const classified = input.doseIds?.length ? classify(utterance) : undefined;
   // Desde la web (AppSync) solo se acepta la pista de noticias; Alexa (invocación directa) puede mandar cualquiera.
@@ -120,7 +120,7 @@ export const respond = async (
     return data.sort((x, y) => x.scheduledAt.localeCompare(y.scheduledAt));
   };
   const medName = async (medicationId: string) =>
-    (await client.models.Medication.get({ id: medicationId })).data?.name ?? 'su medicina';
+    (await client.models.Medication.get({ id: medicationId })).data?.name ?? 'tu medicina';
 
   let replyText = '';
 
@@ -183,12 +183,12 @@ export const respond = async (
       // TODO: zona horaria del Elder y ventana configurable.
       const [dose] = await pendingDoses(-3 * HOUR, 1 * HOUR);
       if (!dose) {
-        replyText = `No encuentro ninguna pastilla pendiente ahora, ${first}. Si quiere, le aviso a su familia.`;
+        replyText = `No encuentro ninguna pastilla pendiente ahora, ${first}. Si quieres, le aviso a tu familia.`;
         break;
       }
       await client.models.DoseEvent.update({ id: dose.id, status: 'TAKEN', recordedBy: who, recordedAt: new Date().toISOString(), note: utterance });
       actions.push({ type: 'DOSE_RECORDED', id: dose.id, detail: 'TAKEN' });
-      replyText = `Muy bien, ${first}. Ya anoté que tomó ${await medName(dose.medicationId)}.`;
+      replyText = `Muy bien, ${first}. Ya anoté que tomaste ${await medName(dose.medicationId)}.`;
       break;
     }
     case 'REFUSE_DOSE': {
@@ -200,22 +200,22 @@ export const respond = async (
       }
       if (SYMPTOM.test(normalize(utterance))) await logCare('SYMPTOM', utterance);
       await alert('DECISION', `${shown} no quiso tomar ${name}.`);
-      replyText = 'Está bien, no pasa nada. Le aviso a su familia para que lo sepan.';
+      replyText = 'Está bien, no pasa nada. Le aviso a tu familia para que lo sepan.';
       break;
     }
     case 'LOG_MEAL':
       await logCare('MEAL', 'yes');
-      replyText = `Qué bueno, ${first}. Ya anoté que comió.`;
+      replyText = `Qué bueno, ${first}. Ya anoté que comiste.`;
       break;
     case 'LOG_WATER': {
       await logCare('WATER', 'yes');
-      replyText = parseQuickLog(utterance)?.liquidType === 'GLUCERNA' ? 'Muy bien. Ya anoté que tomó su Glucerna.' : 'Muy bien. Ya anoté que tomó agua.';
+      replyText = parseQuickLog(utterance)?.liquidType === 'GLUCERNA' ? 'Muy bien. Ya anoté que tomaste tu Glucerna.' : 'Muy bien. Ya anoté que tomaste agua.';
       break;
     }
     case 'LOG_MOOD': {
       const m = parseQuickLog(utterance)?.moodValue ?? 'OTRO';
       await logCare('MOOD', m.toLowerCase());
-      replyText = m === 'TRISTE' || m === 'INQUIETA' ? `Lo siento, ${first}. Ya le conté a su familia cómo se siente.` : `Qué bueno, ${first}. Ya anoté cómo se siente.`;
+      replyText = m === 'TRISTE' || m === 'INQUIETA' ? `Lo siento, ${first}. Ya le conté a tu familia cómo te sientes.` : `Qué bueno, ${first}. Ya anoté cómo te sientes.`;
       break;
     }
     case 'REPORT_SYMPTOM': {
@@ -223,8 +223,8 @@ export const respond = async (
       await logCare('SYMPTOM', utterance);
       await alert(urgent ? 'URGENT' : 'DECISION', `${shown} dice: "${utterance}"`, urgent ? { need: 'URGENTE', routeTo: 'TODOS' } : undefined);
       replyText = urgent
-        ? 'Ya avisé a su familia ahora mismo. Quédese tranquila y no se levante. Si se siente muy mal, llame al 911.'
-        : `Lo siento, ${first}. Ya le avisé a su familia.`;
+        ? 'Ya avisé a tu familia ahora mismo. Quédate tranquila y no te levantes. Si te sientes muy mal, llama al 911.'
+        : `Lo siento, ${first}. Ya le avisé a tu familia.`;
       break;
     }
     case 'CALL_FAMILY':
@@ -267,10 +267,10 @@ export const respond = async (
         { elderId: elder.id },
         { filter: { createdAt: { ge: since }, type: { eq: 'MEAL' } } },
       );
-      const ate = logs.some((l) => l.rating !== 'NO_COMIO') ? 'Sí, ya comió hoy.' : 'Todavía no anoto que haya comido.';
+      const ate = logs.some((l) => l.rating !== 'NO_COMIO') ? 'Sí, ya comiste hoy.' : 'Todavía no anoto que hayas comido.';
       const pill = next
-        ? `Le toca ${await medName(next.medicationId)} a ${spokenTime(hhmmMx(new Date(next.scheduledAt)))}.`
-        : 'No tiene pastillas pendientes por ahora.';
+        ? `Te toca ${await medName(next.medicationId)} a ${spokenTime(hhmmMx(new Date(next.scheduledAt)))}.`
+        : 'No tienes pastillas pendientes por ahora.';
       replyText = `${ate} ${pill}`;
       break;
     }
@@ -300,7 +300,7 @@ export const respond = async (
         const a = requestAlert(shown);
         await alert(a.severity, a.reason);
       }
-      replyText = already ? 'Ya avisé, ya vienen. Aquí estoy con usted.' : 'Ya le avisé a quien la cuida. En un momento la cambian.';
+      replyText = already ? 'Ya avisé, ya vienen. Aquí estoy contigo.' : 'Ya le avisé a quien te cuida. En un momento te cambian.';
       break;
     }
     case 'ASK_DOSE_TAKEN': {
@@ -360,13 +360,13 @@ export const respond = async (
         voice = unheard[0] ?? pool[Math.floor(Math.random() * pool.length)];
         if (!voice) {
           replyText = filter
-            ? `No encuentro mensajes de ${filter}. Puede pedirme otro, o decir: quiero oír a mi familia.`
-            : 'Todavía no hay mensajes de su familia. Les voy a avisar para que le manden uno.';
+            ? `No encuentro mensajes de ${filter}. Puedes pedirme otro, o decir: quiero oír a mi familia.`
+            : 'Todavía no hay mensajes de tu familia. Les voy a avisar para que te manden uno.';
           break;
         }
       }
       const url = await deps.signAudioUrl(voice.s3Key);
-      const who = `${voice.recordedByName}${voice.relationship ? `, su ${voice.relationship}` : ''}`;
+      const who = `${voice.recordedByName}${voice.relationship ? `, tu ${voice.relationship}` : ''}`;
       const resuming = (input.offsetMs ?? 0) > 0;
       if (!resuming) {
         await client.models.FamilyVoice.update({ id: voice.id, playCount: (voice.playCount ?? 0) + 1, lastPlayedAt: iso(Date.now()) });
@@ -384,15 +384,15 @@ export const respond = async (
         });
       }
       actions.push({ type: 'PLAY_AUDIO', id: voice.id, url, title: voice.title, detail: who, token: `fv:${voice.id}`, offsetMs: input.offsetMs ?? 0 });
-      replyText = resuming ? '' : `Le habla ${who}.`;
+      replyText = resuming ? '' : `Te habla ${who}.`;
       break;
     }
     case 'ASK_BOOK_SUGGESTION': {
       const { data: all } = await client.models.BookSuggestion.listBookSuggestionByElderId({ elderId: elder.id });
       const s = all.filter((b) => b.status === 'SUGGESTED').sort((x, y) => y.createdAt.localeCompare(x.createdAt))[0];
       replyText = s
-        ? `${s.suggestedByName} le recomendó ${s.title}.${s.note && s.note.length <= 120 ? ` Dice: ${s.note}.` : ''} Para escucharlo, diga: Alexa, lee ${s.title}.`
-        : 'Por ahora no tiene libros recomendados.';
+        ? `${s.suggestedByName} te recomendó ${s.title}.${s.note && s.note.length <= 120 ? ` Dice: ${s.note}.` : ''} Para escucharlo, di: Alexa, lee ${s.title}.`
+        : 'Por ahora no tienes libros recomendados.';
       break;
     }
     case 'RATE_BOOK': {
@@ -408,7 +408,7 @@ export const respond = async (
       await client.models.BookSuggestion.update({ id: s.id, status: liked ? 'LIKED' : 'DISLIKED' });
       actions.push({ type: 'BOOK_RATED', id: s.id, detail: liked ? 'LIKED' : 'DISLIKED' });
       await alert('INFO', `A ${shown} ${liked ? 'le gustó' : 'no le gustó'} "${s.title}"${liked ? '' : '. Quizá quieran sugerirle otro.'}`);
-      replyText = liked ? `Me alegra mucho, ${first}. Le aviso a su familia.` : 'Gracias por decirme. Le aviso a su familia para que le busquen otro.';
+      replyText = liked ? `Me alegra mucho, ${first}. Le aviso a tu familia.` : 'Gracias por decirme. Le aviso a tu familia para que te busquen otro.';
       break;
     }
     case 'RESUME_BOOK': {
@@ -418,14 +418,14 @@ export const respond = async (
         : all.filter((b) => !b.completed).sort((x, y) => y.updatedAt.localeCompare(x.updatedAt))[0];
       const urls = (p?.chapterUrls ?? []).filter((u): u is string => !!u);
       if (!p || urls.length === 0) {
-        replyText = 'No tengo un libro empezado. Su familia puede agregarle uno.';
+        replyText = 'No tengo un libro empezado. Tu familia te puede agregar uno.';
         break;
       }
       const delta = input.chapterDelta ?? 0;
       const idx = Math.max(0, (p.chapterIndex ?? 0) + delta);
       if (idx >= urls.length) {
         await client.models.BookProgress.update({ id: p.id, completed: true });
-        replyText = `Terminó ${p.title}. ¡Qué bien! Le aviso a su familia.`;
+        replyText = `Terminaste ${p.title}. ¡Qué bien! Le aviso a tu familia.`;
         await alert('INFO', `${shown} terminó el libro "${p.title}".`);
         break;
       }
@@ -455,28 +455,28 @@ export const respond = async (
 
       // 1. Voz de la familia sin escuchar.
       const unheard = voices.filter((v) => !v.playCount).sort((x, y) => y.createdAt.localeCompare(x.createdAt))[0];
-      if (unheard) candidates.push(`${unheard.recordedByName} le mandó un mensaje. Para oírlo, diga: quiero oír a ${unheard.recordedByName}.`);
+      if (unheard) candidates.push(`${unheard.recordedByName} te mandó un mensaje. Para oírlo, di: quiero oír a ${unheard.recordedByName}.`);
 
       // 2. Programa de tele que toca pronto (en la próxima hora, o empezó hace menos de 15 minutos).
       const soon = upcoming(active, new Date(), 60, 15)[0];
       if (soon) {
-        const when = `${soon.category === 'NEWS' ? 'Las' : 'Su'} ${programLabel(soon.category).replace(/^(su|las) /, '')}`;
-        candidates.push(`${when} empieza a ${spokenTime(soon.scheduledTime!)}. Puede decir: ${alexaPhrase(soon.phrase)}`);
+        const when = `${soon.category === 'NEWS' ? 'Las' : 'Tu'} ${programLabel(soon.category).replace(/^(tu|las) /, '')}`;
+        candidates.push(`${when} ${soon.category === 'NEWS' ? 'empiezan' : 'empieza'} a ${spokenTime(soon.scheduledTime!)}. Puedes decir: ${alexaPhrase(soon.phrase)}`);
       }
 
       // 3. Libro sugerido, o libro libre en progreso.
       const book = suggestions.filter((b) => b.status === 'SUGGESTED').sort((x, y) => y.createdAt.localeCompare(x.createdAt))[0];
-      if (book) candidates.push(`${book.suggestedByName} le recomendó ${book.title}. Para escucharlo, diga: Alexa, lee ${book.title}.`);
+      if (book) candidates.push(`${book.suggestedByName} te recomendó ${book.title}. Para escucharlo, di: Alexa, lee ${book.title}.`);
       const reading = progress.filter((p) => !p.completed)[0];
-      if (reading) candidates.push(`Puede seguir con su libro ${reading.title}. Diga: sigue con mi libro.`);
+      if (reading) candidates.push(`Puedes seguir con tu libro ${reading.title}. Di: sigue con mi libro.`);
 
       // 4. Cualquier rutina de tele registrada, aunque no sea para ahora.
       const any = active[0];
-      if (any) candidates.push(`Puede decir: ${alexaPhrase(any.phrase)}`);
+      if (any) candidates.push(`Puedes decir: ${alexaPhrase(any.phrase)}`);
 
       if (candidates.length === 0) {
         await alert('INFO', `${shown} dice que está aburrida y no hay nada que sugerirle. Quizá quieran mandarle un mensaje de voz o agregar una rutina de tele.`);
-        replyText = `Aquí estoy con usted, ${first}. Le voy a avisar a su familia para que le manden algo.`;
+        replyText = `Aquí estoy contigo, ${first}. Le voy a avisar a tu familia para que te manden algo.`;
       } else {
         replyText = candidates[prior.length % candidates.length];
       }
@@ -494,13 +494,13 @@ export const respond = async (
           (/pelicula/.test(asked) && r.category === 'MOVIE'),
       );
       if (today.length === 0) {
-        replyText = 'Hoy no tiene programas anotados. Si quiere ver la tele, puede pedirle ayuda a su familia.';
+        replyText = 'Hoy no tienes programas anotados. Si quieres ver la tele, puedes pedirle ayuda a tu familia.';
       } else if (wanted.length > 0) {
         const r = wanted[0];
-        replyText = `${r.category === 'NEWS' ? 'Las noticias son' : `${programLabel(r.category).replace(/^su/, 'Su')} es`} a ${spokenTime(r.scheduledTime!)}. Para verlo, diga: ${alexaPhrase(r.phrase)}`;
+        replyText = `${r.category === 'NEWS' ? 'Las noticias son' : `${programLabel(r.category).replace(/^tu/, 'Tu')} es`} a ${spokenTime(r.scheduledTime!)}. Para verlo, di: ${alexaPhrase(r.phrase)}`;
       } else {
         const list = today.slice(0, 3).map((r) => `a ${spokenTime(r.scheduledTime!)}, ${programLabel(r.category)}`).join('; ');
-        replyText = `Hoy tiene: ${list}.`;
+        replyText = `Hoy tienes: ${list}.`;
       }
       break;
     }
@@ -519,11 +519,11 @@ export const respond = async (
     default:
       if (input.context) {
         // Dentro de una llamada no se conversa: no se entendió una orden de llamada.
-        replyText = input.context === 'incoming_call' ? 'No le entendí. Diga: contesta, o diga: no.' : '';
+        replyText = input.context === 'incoming_call' ? 'No te entendí. Di: contesta, o di: no.' : '';
         break;
       }
       // TODO(Bedrock): conversación breve y cálida generada con Nova (sin dar consejo médico).
-      replyText = `Aquí estoy, ${first}. Puede decirme si ya tomó su pastilla, si comió, o si necesita ayuda.`;
+      replyText = `Aquí estoy, ${first}. Puedes decirme si ya tomaste tu pastilla, si comiste, o si necesitas ayuda.`;
   }
 
   return { replyText, actions, intent };

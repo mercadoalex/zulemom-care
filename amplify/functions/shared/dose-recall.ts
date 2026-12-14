@@ -43,11 +43,11 @@ const firstWord = (name: string) => name.trim().split(/\s+/)[0];
 export function recallReply(utterance: string, meds: RecallMed[], doses: RecallDose[], now: Date, nameOf: (recordedBy: string) => string | undefined): string {
   const named = medsIn(utterance, meds);
   const hour = hourIn(utterance);
-  const medName = (id: string) => meds.find((m) => m.id === id)?.name ?? 'su medicina';
+  const medName = (id: string) => meds.find((m) => m.id === id)?.name ?? 'tu medicina';
   const at = (d: RecallDose) => spokenTime(hhmmMx(new Date(d.scheduledAt)));
   const byWhom = (d: RecallDose) => {
     if (!d.recordedBy) return '';
-    if (d.recordedBy === 'voz') return ' Usted me lo dijo.';
+    if (d.recordedBy === 'voz') return ' Tú me lo dijiste.';
     const n = nameOf(d.recordedBy);
     return n ? ` La anotó ${n}.` : '';
   };
@@ -56,17 +56,17 @@ export function recallReply(utterance: string, meds: RecallMed[], doses: RecallD
   if (named.length === 0) {
     const taken = doses.filter((d) => d.status === 'TAKEN').sort((a, b) => a.scheduledAt.localeCompare(b.scheduledAt));
     const left = doses.filter((d) => d.status === 'PENDING' && new Date(d.scheduledAt).getTime() > now.getTime() - 60 * 60_000).sort((a, b) => a.scheduledAt.localeCompare(b.scheduledAt));
-    if (!doses.length) return 'Hoy no tiene medicinas anotadas.';
+    if (!doses.length) return 'Hoy no tienes medicinas anotadas.';
     const list = (xs: RecallDose[]) => xs.map((d) => `${firstWord(medName(d.medicationId))} de ${at(d)}`).join(', ');
-    const parts = [taken.length ? `Hoy ya se tomó: ${list(taken)}.` : 'Hoy todavía no tengo anotada ninguna toma.'];
-    if (left.length) parts.push(`Le falta: ${list(left)}.`);
+    const parts = [taken.length ? `Hoy ya te tomaste: ${list(taken)}.` : 'Hoy todavía no tengo anotada ninguna toma.'];
+    if (left.length) parts.push(`Te falta: ${list(left)}.`);
     return parts.join(' ');
   }
 
   const med = named[0];
   const ofMed = doses.filter((d) => d.medicationId === med.id).sort((a, b) => a.scheduledAt.localeCompare(b.scheduledAt));
   const n = firstWord(med.name);
-  if (ofMed.length === 0) return `Hoy no le toca ${n}.`;
+  if (ofMed.length === 0) return `Hoy no te toca ${n}.`;
   const hourOf = (d: RecallDose) => Number(hhmmMx(new Date(d.scheduledAt)).slice(0, 2));
   // Con hora: la toma de esa hora (o la de 12 horas después, "las 8" puede ser de la noche). Sin hora: la última que ya
   // tocaba, o la siguiente si todavía no toca ninguna.
@@ -77,16 +77,16 @@ export function recallReply(utterance: string, meds: RecallMed[], doses: RecallD
     dose = past[past.length - 1] ?? ofMed[0];
   }
   if (hour !== undefined && hourOf(dose) !== hour && hourOf(dose) !== (hour + 12) % 24) {
-    return `A esa hora no le toca ${n}. Hoy le toca a ${ofMed.map(at).join(' y a ')}.`;
+    return `A esa hora no te toca ${n}. Hoy te toca a ${ofMed.map(at).join(' y a ')}.`;
   }
 
   const when = at(dose);
   if (dose.status === 'TAKEN') {
     const took = dose.recordedAt ? ` Quedó anotada a ${spokenTime(hhmmMx(new Date(dose.recordedAt)))}.` : '';
-    return `Sí. Ya se tomó ${n} de ${when}.${took}${byWhom(dose)}`;
+    return `Sí. Ya te tomaste ${n} de ${when}.${took}${byWhom(dose)}`;
   }
-  if (dose.status === 'REFUSED') return `Tengo anotado que ${n} de ${when} no la quiso tomar.${byWhom(dose)}`;
-  if (new Date(dose.scheduledAt).getTime() > now.getTime()) return `Todavía no. ${n} le toca a ${when}.`;
+  if (dose.status === 'REFUSED') return `Tengo anotado que ${n} de ${when} no la quisiste tomar.${byWhom(dose)}`;
+  if (new Date(dose.scheduledAt).getTime() > now.getTime()) return `Todavía no. ${n} te toca a ${when}.`;
   // Ya pasó la hora y no hay registro (PENDING o MISSED): no se le dice que se la tome.
-  return `No tengo anotado que se haya tomado ${n} de ${when}. Antes de tomarla, pregúntele a quien la cuida, para no tomarla dos veces.`;
+  return `No tengo anotado que te hayas tomado ${n} de ${when}. Antes de tomarla, pregúntale a quien te cuida, para no tomarla dos veces.`;
 }

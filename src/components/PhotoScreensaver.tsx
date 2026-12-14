@@ -54,7 +54,7 @@ export default function PhotoScreensaver({ photos, onDismiss }: { photos: PhotoV
       className="z-saver"
       role="button"
       tabIndex={0}
-      aria-label="Fotos de su familia. Toque para volver."
+      aria-label="Fotos de tu familia. Toca para volver."
       onPointerDown={(e) => {
         e.preventDefault();
         onDismiss();
@@ -71,7 +71,7 @@ export default function PhotoScreensaver({ photos, onDismiss }: { photos: PhotoV
         <span className="z-saver-date">{now.date}</span>
       </p>
       {p.caption && <p className="z-saver-caption">{p.caption}</p>}
-      <p className="z-saver-hint">Toque la pantalla para volver</p>
+      <p className="z-saver-hint">Toca la pantalla para volver</p>
     </div>
   );
 }

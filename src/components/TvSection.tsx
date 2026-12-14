@@ -129,7 +129,7 @@ export default function TvSection({ elder }: { elder: ElderLite }) {
         <ul>
           {program.map((r) => (
             <li key={r.id}>
-              <strong>{r.scheduledTime}</strong> ({spokenTime(r.scheduledTime!)}): {programLabel(r.category)}. Ella dirá: <em>{r.phrase}</em>
+              <strong>{r.scheduledTime}</strong> ({spokenTime(r.scheduledTime!)}): {programLabel(r.category).replace(/^tu /, 'su ')}. Ella dirá: <em>{r.phrase}</em>
             </li>
           ))}
         </ul>

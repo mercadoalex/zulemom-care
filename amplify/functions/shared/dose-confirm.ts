@@ -77,30 +77,30 @@ const joinNames = (names: string[]): string =>
 const withDe = (p: string): string => (/^de(l)? /i.test(p) ? p : /^el /i.test(p) ? `del ${p.slice(3)}` : `de ${p}`);
 
 /**
- * Una dosis: "{name}, ¿ya se tomó su pastilla de la presión (Losartán)?" (sin propósito: "su pastilla (Losartán)").
- * Varias a la misma hora: "{name}, ¿ya tomó sus pastillas de las 9: Losartán y Metformina?".
+ * Una dosis: "{name}, ¿ya te tomaste tu pastilla de la presión (Losartán)?" (sin propósito: "tu pastilla (Losartán)").
+ * Varias a la misma hora: "{name}, ¿ya te tomaste tus pastillas de las 9: Losartán y Metformina?".
  */
 export function questionText(name: string, meds: MedLike[], hhmm: string): string {
   if (meds.length === 1) {
     const m = meds[0];
     const purpose = m.purpose?.trim();
-    return `${name}, ¿ya se tomó su pastilla${purpose ? ` ${withDe(purpose)}` : ''} (${m.name})?`;
+    return `${name}, ¿ya te tomaste tu pastilla${purpose ? ` ${withDe(purpose)}` : ''} (${m.name})?`;
   }
-  return `${name}, ¿ya tomó sus pastillas de ${shortTime(hhmm)}: ${joinNames(meds.map((m) => m.name))}?`;
+  return `${name}, ¿ya te tomaste tus pastillas de ${shortTime(hhmm)}: ${joinNames(meds.map((m) => m.name))}?`;
 }
 
 /**
  * Con pastillero (todas las pastillas de esa hora en el mismo compartimento):
- * "{name}, es hora de sus pastillas de la tarde (Losartán y Metformina), en la cajita del jueves. ¿Ya se las tomó?"
- * Una sola: "…es hora de su pastilla de la tarde (Losartán)… ¿Ya se la tomó?". `day` es el nombre del día ("jueves").
+ * "{name}, es hora de tus pastillas de la tarde (Losartán y Metformina), en la cajita del jueves. ¿Ya te las tomaste?"
+ * Una sola: "…es hora de tu pastilla de la tarde (Losartán)… ¿Ya te la tomaste?". `day` es el nombre del día ("jueves").
  */
 export function pillboxQuestionText(name: string, meds: MedLike[], label: string, day: string): string {
   const one = meds.length === 1;
-  return `${name}, es hora de ${one ? 'su pastilla' : 'sus pastillas'} de la ${label} (${joinNames(meds.map((m) => m.name))}), en la cajita del ${day}. ¿Ya se ${one ? 'la' : 'las'} tomó?`;
+  return `${name}, es hora de ${one ? 'tu pastilla' : 'tus pastillas'} de la ${label} (${joinNames(meds.map((m) => m.name))}), en la cajita del ${day}. ¿Ya te ${one ? 'la' : 'las'} tomaste?`;
 }
 
 /** Texto para decir en voz alta y en pantalla cuando hay que preguntar por segunda vez. */
-export const reaskText = (name: string): string => `Perdón, ${name}, no le entendí bien. ¿Ya se tomó su pastilla? Diga sí o no.`;
+export const reaskText = (name: string): string => `Perdón, ${name}, no te entendí bien. ¿Ya te tomaste tu pastilla? Di sí o no.`;
 
 export type Answer = 'TAKEN' | 'SNOOZE' | 'REFUSED' | 'UNCLEAR';
 
@@ -177,20 +177,20 @@ export function decideReply(args: {
   const closeAt = new Date(new Date(scheduledAt).getTime() + ASK_AFTER_MIN * MIN).toISOString();
   switch (answer) {
     case 'TAKEN':
-      return { outcome: 'TAKEN', replyText: `Muy bien, ${name}. Ya anoté que se tomó ${joinNames(medNames) || 'su pastilla'}.` };
+      return { outcome: 'TAKEN', replyText: `Muy bien, ${name}. Ya anoté que te tomaste ${joinNames(medNames) || 'tu pastilla'}.` };
     case 'REFUSED':
-      return { outcome: 'REFUSED', replyText: 'Está bien, no pasa nada. Le aviso a su familia para que lo sepan.' };
+      return { outcome: 'REFUSED', replyText: 'Está bien, no pasa nada. Le aviso a tu familia para que lo sepan.' };
     case 'SNOOZE':
       if (snoozeCount >= MAX_SNOOZES) {
         return {
           outcome: 'SNOOZE_LIMIT',
-          replyText: `Está bien, ${name}. Cuando se la tome, avíseme con calma.`,
+          replyText: `Está bien, ${name}. Cuando te la tomes, avísame con calma.`,
           snoozedUntil: closeAt,
         };
       }
       return {
         outcome: 'SNOOZE',
-        replyText: `Está bien, ${name}. Le recuerdo en ${SNOOZE_MIN} minutos.`,
+        replyText: `Está bien, ${name}. Te recuerdo en ${SNOOZE_MIN} minutos.`,
         snoozeCount: snoozeCount + 1,
         snoozedUntil: new Date(now.getTime() + SNOOZE_MIN * MIN).toISOString(),
       };
@@ -198,7 +198,7 @@ export function decideReply(args: {
       if (unclearCount < MAX_UNCLEAR) return { outcome: 'REASK', replyText: reaskText(name) };
       return {
         outcome: 'GIVE_UP',
-        replyText: `No pasa nada, ${name}. Cuando se tome su pastilla, toque el botón o avíseme.`,
+        replyText: `No pasa nada, ${name}. Cuando te tomes tu pastilla, toca el botón o avísame.`,
         snoozedUntil: closeAt,
       };
   }

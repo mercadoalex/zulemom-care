@@ -16,7 +16,7 @@ export async function helpTests(check: Check) {
   check('pregunta solo con "necesito ayuda" sin más', isPlainHelp('necesito ayuda') && isPlainHelp('ayúdame') && !isPlainHelp('auxilio') && !isPlainHelp('ayuda, me duele el pecho') && !isPlainHelp('llama a mi familia, necesito ayuda'));
   check('respuesta: algo práctico, se siente mal, urgente, nada', helpAnswer('mi pomada') === 'ALGO' && helpAnswer('necesito algo') === 'ALGO' && helpAnswer('agua') === 'ALGO' && helpAnswer('me siento mal') === 'MAL' && helpAnswer('me duele la rodilla') === 'MAL' && helpAnswer('es urgente') === 'URGENTE' && helpAnswer('no, nada') === 'NADA');
   check('ante la duda, urgente: alarma, silencio o algo que no se entiende', helpAnswer('me duele mucho el pecho') === 'URGENTE' && helpAnswer('sin respuesta') === 'URGENTE' && helpAnswer('') === 'URGENTE' && helpAnswer('mmm pues') === 'URGENTE' && helpAnswer('sí') === 'URGENTE');
-  check('lo que se le dice (de usted)', helpReply('ALGO', ['Rosa']) === 'Ya le avisé a Rosa. Ahorita viene.' && helpReply('ALGO', []) === 'Ya le avisé a su familia. Alguien le va a contestar pronto.' && /^Ya les avisé a Rosa y a su familia\./.test(helpReply('MAL', ['Rosa'])));
+  check('lo que se le dice (de tú)', helpReply('ALGO', ['Rosa']) === 'Ya le avisé a Rosa. Ahorita viene.' && helpReply('ALGO', []) === 'Ya le avisé a tu familia. Alguien te va a contestar pronto.' && /^Ya les avisé a Rosa y a tu familia\./.test(helpReply('MAL', ['Rosa'])));
   const tok = helpToken();
   check('token: 20 caracteres base64url, distintos', /^[A-Za-z0-9_-]{20}$/.test(tok) && tok !== helpToken());
   const sms = helpSmsText({ elder: { name: 'Zulemom' }, need: 'ALGO', reason: 'Zulemom necesita algo: "' + 'mi pomada para las rodillas, la que está en el cajón del buró junto a los lentes y el control de la tele'.repeat(2) + '"', createdAt: mxLocalToUtc('2026-12-14', '10:42'), ackUrl: `https://main.d146fhslf32hq0.amplifyapp.com/voy/${tok}` });
@@ -79,7 +79,7 @@ export async function helpTests(check: Check) {
     const r = await ask(db, elder.id, 'necesito algo', now, true);
     sent.length = 0; scheduled.length = 0;
     await notifyAlert(db.client, String(db.rows('Alert')[0].id), deps(now));
-    check('sin nadie de turno: "algo" va a la familia, sin revisión', r.replyText === 'Ya le avisé a su familia. Alguien le va a contestar pronto.' && sent.map((x) => x.to).sort().join() === '+525522222222,+525533333333' && scheduled.length === 0, JSON.stringify([r.replyText, sent]));
+    check('sin nadie de turno: "algo" va a la familia, sin revisión', r.replyText === 'Ya le avisé a tu familia. Alguien te va a contestar pronto.' && sent.map((x) => x.to).sort().join() === '+525522222222,+525533333333' && scheduled.length === 0, JSON.stringify([r.replyText, sent]));
   }
   {
     // Lunes, "me siento mal": a Rosa y a la familia a la vez, URGENT (de noche también llega).

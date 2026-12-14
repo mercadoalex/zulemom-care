@@ -15,7 +15,7 @@ Flujo:
 2. Zulemom lo oye de tres formas:
    - `/zulemom`, botón "Escuchar a mi familia".
    - Web, por voz: "quiero oír a mis nietas", "pon a Sofi", "¿qué me mandaron mis hijos?".
-   - Alexa, igual, o al abrir la skill: "Sofi le mandó un mensaje. ¿Quiere oírlo?".
+   - Alexa, igual, o al abrir la skill: "Sofi te mandó un mensaje. ¿Quieres oírlo?".
 3. `voice-brain` (intención `PLAY_FAMILY_VOICE`) elige el mensaje, genera una URL prefirmada, suma `playCount` y registra un `ListeningSession`.
 
 Selección: filtra por nombre o parentesco si lo dijo ("Sofi", "nietas"). Prefiere el mensaje más reciente no escuchado; si ya los escuchó todos, elige uno al azar.
