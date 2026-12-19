@@ -7,8 +7,8 @@ Lista viva de lo que falta, por prioridad. Al terminar algo, se borra de aquí y
 - **Administrador: lo que falta.** Ya hay uno solo y el servidor impone sus permisos sobre la persona, el equipo y los
   avisos (ver ARCHITECTURE.md). Falta que la demás familia no pueda cambiar ni borrar el círculo (`CareCircle`) llamando
   a la API directamente, y la insignia de administrador en el equipo de cuidado.
-- **Historial de cambios** en lugar de proteger lo que edita el administrador (decidido el 11-dic-2026): "Gaby cambió la
-  dosis de Losartán, 9:15". Quién, qué, cuándo; visible para la familia.
+- **Historial de cambios: ampliarlo** a las fotos de medicinas, los contactos del teléfono, la tele, las noticias y las
+  invitaciones (hoy cubre medicinas, datos de la persona y equipo; ver ARCHITECTURE.md).
 
 ## Para el hackathon (fecha límite: 15 de enero de 2027)
 

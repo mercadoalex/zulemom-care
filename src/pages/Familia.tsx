@@ -4,6 +4,7 @@ import Icon, { type IconName } from '../components/Icon';
 import { newsOn } from '../../amplify/functions/shared/news';
 import { mxNow } from '../../amplify/functions/shared/time';
 import AlertsList from '../components/AlertsList';
+import ChangeHistory from '../components/ChangeHistory';
 import BookShelf from '../components/BookShelf';
 import FreeBooks from '../components/FreeBooks';
 import CallsToday from '../components/CallsToday';
@@ -21,7 +22,7 @@ import { elderName, membersOf, type ElderLite } from '../lib/types';
 
 const CODE_TTL_MIN = 15;
 
-type SectionId = 'noticias' | 'cobertura' | 'alertas' | 'fotos' | 'entretenimiento' | 'telefono' | 'alexa';
+type SectionId = 'noticias' | 'cobertura' | 'alertas' | 'fotos' | 'entretenimiento' | 'telefono' | 'alexa' | 'historial';
 
 /**
  * Familia: antes era una sola página muy larga. Ahora es un tablero de secciones con ícono (como Configuración):
@@ -92,6 +93,7 @@ export default function Familia() {
     { id: 'entretenimiento', icon: 'smile', title: 'Entretenimiento', short: 'Entretenimiento', desc: 'Lo que escuchó hoy, su estante, libros libres y la tele.' },
     { id: 'telefono', icon: 'users', title: 'Teléfono', short: 'Teléfono', desc: 'Quién puede llamarle y las llamadas de hoy.' },
     { id: 'alexa', icon: 'tablet', title: 'Alexa', short: 'Alexa', desc: 'Vincular su Echo con un código y los recordatorios de pastillas.' },
+    { id: 'historial', icon: 'list', title: 'Historial de cambios', short: 'Historial', desc: 'Quién cambió qué y cuándo: medicinas, datos y equipo.' },
   ];
   const current = sections.find((x) => x.id === seccion);
 
@@ -212,6 +214,7 @@ export default function Familia() {
 
             </>
           )}
+          {current.id === 'historial' && <ChangeHistory key={`hist-${elder.id}`} elder={elder} />}
           {current.id === 'alexa' && (
             <>
                     <p>

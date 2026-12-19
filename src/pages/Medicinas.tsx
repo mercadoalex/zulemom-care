@@ -5,7 +5,7 @@ import { autoCompartment, compartmentFor, compartmentLabel, DAY_COLORS, type Com
 import { getClient } from '../lib/client';
 import { useRole } from '../lib/roles';
 import { TZ } from '../lib/time';
-import { membersOf, elderName } from '../lib/types';
+import { elderName } from '../lib/types';
 import { ELDERS_CHANGED, useElder } from '../lib/useElder';
 import { useMedicationPhotos } from '../lib/useMedicationPhotos';
 import MedicationPhoto from '../components/MedicationPhoto';
@@ -59,10 +59,9 @@ export default function Medicinas() {
     const schedule = pairs.map((p) => p.t);
     if (!form.name.trim()) return setStatus('Escriba el nombre de la medicina.');
     if (new Set(schedule).size !== form.schedule.length) return setStatus('Revise las horas: deben tener el formato HH:mm y no repetirse.');
-    const fields = { name: form.name.trim(), dose: form.dose.trim() || undefined, instructions: form.instructions.trim() || undefined, purpose: form.purpose.trim() || null, schedule, compartments: pairs.map((p) => p.c), active: form.active };
-    const res = form.id
-      ? await client.models.Medication.update({ id: form.id, ...fields })
-      : await client.models.Medication.create({ ...membersOf(elder), ...fields });
+    const fields = { name: form.name.trim(), dose: form.dose.trim() || null, instructions: form.instructions.trim() || null, purpose: form.purpose.trim() || null, schedule, compartments: pairs.map((p) => p.c), active: form.active };
+    // El servidor lo guarda y lo anota en el historial ("Gaby cambió la dosis de Losartán…").
+    const res = await client.mutations.saveMedication({ elderId: elder.id, medicationId: form.id ?? null, fields: JSON.stringify(fields) });
     if (res.errors?.length) return setStatus(`No se pudo guardar: ${res.errors[0].message}`);
     setStatus(`Guardado: ${fields.name}. Las tomas de hoy aparecen en “Hoy” cuando corre la revisión de dosis (cada 15 minutos; en la demo, cada minuto).`);
     setForm(null);

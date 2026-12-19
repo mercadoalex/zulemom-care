@@ -1,7 +1,7 @@
 import { defineFunction } from '@aws-amplify/backend';
 
 /**
- * saveElder, saveMember y renameMe: las escrituras de los datos de la persona y del equipo de cuidado, con la
+ * saveElder, saveMedication, saveMember y renameMe: las escrituras de los datos de la persona y del equipo de cuidado, con la
  * comprobación de quién llama (administrador del círculo). Ver docs/ARCHITECTURE.md, "Administrador".
  */
 export const circleWrite = defineFunction({

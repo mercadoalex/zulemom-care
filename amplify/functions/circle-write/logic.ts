@@ -4,6 +4,8 @@ import { listAll } from '../shared/notify-log';
 import { must } from '../shared/data';
 import { callerSub, isCaller, isListed, logDenied } from '../shared/auth';
 import { circleAdmin } from '../shared/membership';
+import { recordChange } from '../shared/change-log';
+import { changedKeys, elderChangeText, medicationAddedText, medicationChangeText, memberAddedText, memberChangeText } from '../shared/changes';
 
 /**
  * Escrituras de la persona (Elder) y del equipo (CareMember) con la comprobación en el servidor.
@@ -13,7 +15,9 @@ import { circleAdmin } from '../shared/membership';
  * entra a Data por IAM (se salta las reglas por registro), así que las comprobaciones de este archivo son la barrera:
  *  - saveElder / saveMember: solo el administrador del círculo. Excepción: cualquier miembro de la familia puede
  *    prender o apagar el pastillero (`pillbox`), que se usa desde Medicinas.
+ *  - saveMedication: cualquier miembro de la familia (así era antes, desde Medicinas).
  *  - renameMe: cada quien, solo su propio nombre.
+ * Cada cambio de la persona, de una medicina o del equipo queda en el historial (ChangeLog), con quién lo hizo.
  * Los campos se validan contra una lista cerrada: nadie puede cambiar las listas de miembros ni la identidad (`cognitoSub`,
  * que solo fija la invitación) por esta vía.
  */
@@ -22,12 +26,13 @@ export type CircleAdminArgs = {
   careCircleId?: string;
   elderId?: string | null;
   memberId?: string | null;
+  medicationId?: string | null;
   fields?: unknown;
   name?: string;
 };
 type Event = AppSyncResolverEvent<CircleAdminArgs>;
 
-type Kind = 'string' | 'int' | 'bool' | 'contacts' | 'days' | 'time' | 'role';
+type Kind = 'string' | 'int' | 'bool' | 'contacts' | 'days' | 'time' | 'role' | 'times' | 'boxes';
 type Spec = Record<string, Kind>;
 type Fields = Record<string, unknown>;
 
@@ -44,6 +49,11 @@ export const MEMBER_SPEC: Spec = {
   displayName: 'string', role: 'role', relationship: 'string', email: 'string', phoneE164: 'string', active: 'bool',
   workDays: 'days', workFrom: 'time', workTo: 'time',
 };
+
+export const MEDICATION_SPEC: Spec = {
+  name: 'string', dose: 'string', instructions: 'string', purpose: 'string', schedule: 'times', compartments: 'boxes', active: 'bool',
+};
+const BOXES = ['', 'MANANA', 'TARDE', 'NOCHE', 'FUERA'];
 
 const MAX_TEXT = 2000;
 
@@ -83,6 +93,14 @@ export function cleanFields(spec: Spec, input: Fields): Fields {
         break;
       case 'time':
         if (typeof value !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(value)) throw new Error(`Hora no válida: ${key}`);
+        out[key] = value;
+        break;
+      case 'times':
+        if (!Array.isArray(value) || value.length > 24 || !value.every((t) => typeof t === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(t)) || new Set(value).size !== value.length) throw new Error(`Horas no válidas: ${key}`);
+        out[key] = value;
+        break;
+      case 'boxes':
+        if (!Array.isArray(value) || value.length > 24 || !value.every((c) => typeof c === 'string' && BOXES.includes(c))) throw new Error(`Compartimentos no válidos: ${key}`);
         out[key] = value;
         break;
       case 'days':
@@ -136,12 +154,14 @@ export async function saveElder(client: DataClient, event: Event) {
       caregiverMembers: circle.caregiverMembers ?? [],
     });
     if (res.errors?.length || !res.data) throw new Error(res.errors?.[0]?.message ?? 'No se pudo registrar a la persona.');
+    await recordChange(client, { circle, identity: event.identity, kind: 'PERSONA', about: String(fields.displayName || fields.name), text: `registró a ${String(fields.displayName || fields.name)}` });
     return { id: res.data.id };
   }
 
   const { data: elder } = must(await client.models.Elder.get({ id: elderId }), 'Elder.get');
   if (!elder) throw new Error('Persona no encontrada');
   if ('name' in fields && (typeof fields.name !== 'string' || !fields.name.trim())) throw new Error('El nombre no puede quedar vacío.');
+  const circle = await getCircle(client, elder.careCircleId);
   const onlyFamilyFields = Object.keys(fields).every((k) => FAMILY_ELDER_FIELDS.includes(k));
   if (onlyFamilyFields) {
     if (!isListed([elder.familyMembers], event.identity)) {
@@ -149,11 +169,52 @@ export async function saveElder(client: DataClient, event: Event) {
       throw new Error('No autorizado');
     }
   } else {
-    assertAdmin(await getCircle(client, elder.careCircleId), event, 'saveElder.update');
+    assertAdmin(circle, event, 'saveElder.update');
   }
   const res = await client.models.Elder.update({ id: elder.id, ...fields });
   if (res.errors?.length) throw new Error(res.errors[0].message);
+  const shown = String(fields.displayName || elder.displayName || elder.name);
+  const text = elderChangeText(shown, changedKeys(elder as Record<string, unknown>, fields), fields.pillbox as boolean | null | undefined);
+  if (text) await recordChange(client, { circle, identity: event.identity, kind: 'PERSONA', about: shown, text });
   return { id: elder.id };
+}
+
+/** Agrega o cambia una medicina. Cualquier miembro de la familia de la persona; queda anotado en el historial. */
+export async function saveMedication(client: DataClient, event: Event) {
+  const { elderId, medicationId } = event.arguments;
+  if (!elderId) throw new Error('Falta la persona.');
+  const fields = cleanFields(MEDICATION_SPEC, parseFields(event.arguments.fields));
+  const { data: elder } = must(await client.models.Elder.get({ id: elderId }), 'Elder.get');
+  if (!elder) throw new Error('Persona no encontrada');
+  if (!isListed([elder.familyMembers], event.identity)) {
+    logDenied('saveMedication', event.identity, [elder.familyMembers?.length ?? 0, elder.caregiverMembers?.length ?? 0]);
+    throw new Error('No autorizado');
+  }
+  const circle = await getCircle(client, elder.careCircleId);
+  const shown = elder.displayName || elder.name;
+
+  if (!medicationId) {
+    if (typeof fields.name !== 'string' || !fields.name.trim()) throw new Error('Escriba el nombre de la medicina.');
+    const res = await client.models.Medication.create({
+      ...(fields as { name: string }),
+      careCircleId: elder.careCircleId,
+      elderId: elder.id,
+      familyMembers: elder.familyMembers ?? [],
+      caregiverMembers: elder.caregiverMembers ?? [],
+    });
+    if (res.errors?.length || !res.data) throw new Error(res.errors?.[0]?.message ?? 'No se pudo guardar.');
+    await recordChange(client, { circle, identity: event.identity, kind: 'MEDICINA', about: shown, text: medicationAddedText(res.data) });
+    return { id: res.data.id };
+  }
+
+  const { data: med } = must(await client.models.Medication.get({ id: medicationId }), 'Medication.get');
+  if (!med || med.elderId !== elder.id) throw new Error('Medicina no encontrada');
+  if ('name' in fields && (typeof fields.name !== 'string' || !fields.name.trim())) throw new Error('El nombre no puede quedar vacío.');
+  const res = await client.models.Medication.update({ id: med.id, ...fields });
+  if (res.errors?.length) throw new Error(res.errors[0].message);
+  const text = medicationChangeText(med, { ...med, ...fields } as typeof med);
+  if (text) await recordChange(client, { circle, identity: event.identity, kind: 'MEDICINA', about: shown, text });
+  return { id: med.id };
 }
 
 /** Agrega o cambia a un miembro del equipo. Solo el administrador. El acceso a la app lo da la invitación, no esto. */
@@ -180,16 +241,21 @@ export async function saveMember(client: DataClient, event: Event) {
       ...(selfSub ? { cognitoSub: String(selfSub) } : {}),
     });
     if (res.errors?.length || !res.data) throw new Error(res.errors?.[0]?.message ?? 'No se pudo guardar.');
+    // Al registrarse, el administrador se agrega a sí mismo: eso no es un cambio que valga la pena anotar.
+    if (!selfSub) await recordChange(client, { circle, identity: event.identity, kind: 'EQUIPO', text: memberAddedText(String(fields.displayName), fields.role as string | null) });
     return { id: res.data.id };
   }
 
   if (selfSub !== undefined) throw new Error('Campo no permitido: cognitoSub');
   const { data: member } = must(await client.models.CareMember.get({ id: memberId }), 'CareMember.get');
   if (!member) throw new Error('Miembro no encontrado');
-  assertAdmin(await getCircle(client, member.careCircleId), event, 'saveMember.update');
+  const circle = await getCircle(client, member.careCircleId);
+  assertAdmin(circle, event, 'saveMember.update');
   if ('displayName' in fields && (typeof fields.displayName !== 'string' || !fields.displayName.trim())) throw new Error('El nombre no puede quedar vacío.');
   const res = await client.models.CareMember.update({ id: member.id, ...fields });
   if (res.errors?.length) throw new Error(res.errors[0].message);
+  const text = memberChangeText(member as Record<string, unknown>, fields, String(fields.displayName || member.displayName));
+  if (text) await recordChange(client, { circle, identity: event.identity, kind: 'EQUIPO', text });
   return { id: member.id };
 }
 

@@ -32,6 +32,7 @@ import { helpTests } from './help-tests';
 import { tabletTests } from './tablet-tests';
 import { listViewTests } from './list-view-tests';
 import { circleWriteTests } from './circle-write-tests';
+import { changesTests } from './changes-tests';
 
 // Firmar es un cálculo local con credenciales ficticias: sirve para comprobar la forma de la URL.
 const deps = { signAudioUrl: (key: string) => presignGet('bucket-de-prueba', key) };
@@ -327,6 +328,7 @@ async function main() {
   await helpTests(check);
   listViewTests(check);
   await circleWriteTests(check);
+  await changesTests(check);
   await tabletTests(check);
 
   // Presión, pulso y peso
