@@ -17,8 +17,8 @@ Lista viva de lo que falta, por prioridad. Al terminar algo, se borra de aquí y
 - Costo real en el README y el artículo (comando de Cost Explorer en el README).
 - Grabar el video (guion en docs/VIDEO_GUION.md) y publicar el artículo (docs/ARTICULO.md) con `#social-good`.
 - Capturas para `docs/AGENT_TOOLKIT_PROOF.md`.
-- Inglés en lo que falta: Hoy (registro rápido, postura, aseo, presión: `QuickLog`, `BedCare`, `Hygiene`, `Vitals`, `Company`),
-  Configuración (datos de la persona y registro: `ElderConfig`, `RegisterElder`) y las pantallas de Reporte, Ficha y Pastillero.
+- Inglés en lo que falta: las pantallas de **Reporte**, **Ficha** y **Pastillero** (las que se imprimen) y los textos que arma
+  el servidor para el reporte médico y el correo diario, que van en español porque llegan a la casa.
 
 ## Operación
 

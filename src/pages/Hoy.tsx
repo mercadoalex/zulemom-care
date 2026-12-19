@@ -10,7 +10,7 @@ import { snoozeLabel } from '../../amplify/functions/shared/dose-confirm';
 import { elderAge, elderName, membersOf } from '../lib/types';
 import { useElder } from '../lib/useElder';
 import { useMedicationPhotos } from '../lib/useMedicationPhotos';
-import { longDateIn, useT } from '../lib/i18n';
+import { label, longDateIn, useT } from '../lib/i18n';
 import QuickLog from '../components/QuickLog';
 import Vitals from '../components/Vitals';
 import BedCare from '../components/BedCare';
@@ -558,7 +558,7 @@ export default function Hoy() {
             <ul className="log-list">
               {logs.map((l) => (
                 <li key={l.id}>
-                  <strong>{formatTime(l.createdAt)}</strong> {logLabel({ ...l, type: (l.type ?? 'NOTE') as QuickLogFields['type'] })}
+                  <strong>{formatTime(l.createdAt)}</strong> {logLabel({ ...l, type: (l.type ?? 'NOTE') as QuickLogFields['type'] }, lang, (es) => label(lang, es))}
                   {l.recordedBy ? ` · ${attributionLabel(l.recordedBy, l.recordedAt ?? l.createdAt, names, eName, lang)}` : ''}
                 </li>
               ))}

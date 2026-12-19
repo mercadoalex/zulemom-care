@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { getClient } from '../lib/client';
+import { useT } from '../lib/i18n';
 import { type ElderLite, type EmergencyContact } from '../lib/types';
 import { DEFAULT_BP, validateLimits } from '../../amplify/functions/shared/vitals';
 import { addressOf, type Address } from '../../amplify/functions/shared/address';
@@ -26,7 +27,8 @@ type Form = {
   address: Address;
 };
 
-const YEAR = new Date().getFullYear() - 130;
+const NOW_YEAR = new Date().getFullYear();
+const YEAR = NOW_YEAR - 130;
 
 const fromElder = (e?: ElderLite | null): Form => ({
   name: e?.name ?? '',
@@ -63,6 +65,7 @@ const field = (label: string, value: string, onChange: (v: string) => void, type
  */
 export default function ElderConfig({ elder }: { elder?: ElderLite | null }) {
   const client = getClient();
+  const { t, lang } = useT();
   const [form, setForm] = useState<Form>(fromElder(elder));
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState(false);
@@ -71,10 +74,10 @@ export default function ElderConfig({ elder }: { elder?: ElderLite | null }) {
   async function save(e: React.FormEvent) {
     e.preventDefault();
     if (!elder) return;
-    if (!form.name.trim() || !form.displayName.trim()) return setStatus('Escriba el nombre y cómo la llamamos.');
+    if (!form.name.trim() || !form.displayName.trim()) return setStatus(t('Escriba el nombre y cómo la llamamos.', 'Enter the name and what we call her.'));
     const year = Number(form.birthYear);
     if (form.birthYear && (!Number.isInteger(year) || year < YEAR || year > new Date().getFullYear()))
-      return setStatus('Revise el año de nacimiento.');
+      return setStatus(t('Revise el año de nacimiento.', 'Check the birth year.'));
     const bp = (s: string) => (s.trim() ? Number(s) : null);
     const limits = {
       bpHighSystolic: bp(form.bpHighSystolic),
@@ -87,7 +90,7 @@ export default function ElderConfig({ elder }: { elder?: ElderLite | null }) {
       highDia: limits.bpHighDiastolic ?? DEFAULT_BP.highDia,
       lowSys: limits.bpLowSystolic ?? DEFAULT_BP.lowSys,
       lowDia: limits.bpLowDiastolic ?? DEFAULT_BP.lowDia,
-    });
+    }, lang);
     if (limitsError) return setStatus(limitsError);
     const contacts = form.contacts
       .filter((c) => c.name.trim() && c.phone.trim())
@@ -112,7 +115,7 @@ export default function ElderConfig({ elder }: { elder?: ElderLite | null }) {
         address: form.address,
       };
       const res = await client.mutations.saveElder({ elderId: elder!.id, fields: JSON.stringify(fields) });
-      setStatus(res.errors?.length ? `No se pudo guardar: ${res.errors[0].message}` : 'Guardado.');
+      setStatus(res.errors?.length ? `${t('No se pudo guardar', 'Could not save')}: ${res.errors[0].message}` : t('Guardado.', 'Saved.'));
     } finally {
       setBusy(false);
     }
@@ -123,118 +126,115 @@ export default function ElderConfig({ elder }: { elder?: ElderLite | null }) {
 
   return (
     <form className="cfg" onSubmit={save} aria-labelledby="t-cfg">
-      <h2 id="t-cfg">Datos de la persona</h2>
+      <h2 id="t-cfg">{t('Datos de la persona', "Person's details")}</h2>
       <p className="cfg-intro">
-        Cómo la app se dirige a la persona mayor y sus datos de salud. Solo la familia puede cambiarlos.
+        {t('Cómo la app se dirige a la persona mayor y sus datos de salud. Solo la familia puede cambiarlos.', 'How the app addresses the older person, and her health details. Only the family can change them.')}
       </p>
 
       <div className="cfg-grid">
-        {field('Nombre corto (cómo la llamamos)', form.displayName, (v) => set({ displayName: v }), 'text', 'Aparece en saludos, respuestas de voz y avisos. Ejemplo: Zulemom o Doña Lupe.')}
-        {field('Nombre completo', form.fullName, (v) => set({ fullName: v }))}
-        {field('Año de nacimiento', form.birthYear, (v) => set({ birthYear: v.replace(/\D/g, '').slice(0, 4) }), 'text', form.birthYear ? `Edad: ${new Date().getFullYear() - Number(form.birthYear)} años.` : 'Ejemplo: 1939')}
-        {field('Padecimientos', form.healthConditions, (v) => set({ healthConditions: v }), 'text', 'Ejemplo: diabetes, hipertensión, baja visión.')}
-        {field('Alergias', form.allergies, (v) => set({ allergies: v }))}
-        {field('Doctor(a)', form.doctorName, (v) => set({ doctorName: v }))}
-        {field('Teléfono del doctor(a)', form.doctorPhone, (v) => set({ doctorPhone: v }), 'text', 'Ejemplo: +525511112222')}
+        {field(t('Nombre corto (cómo la llamamos)', 'Short name (what we call her)'), form.displayName, (v) => set({ displayName: v }), 'text', t('Aparece en saludos, respuestas de voz y avisos. Ejemplo: Zulemom o Doña Lupe.', 'Shown in greetings, voice replies and alerts. Example: Zulemom or Doña Lupe.'))}
+        {field(t('Nombre completo', 'Full name'), form.fullName, (v) => set({ fullName: v }))}
+        {field(t('Año de nacimiento', 'Birth year'), form.birthYear, (v) => set({ birthYear: v.replace(/\D/g, '').slice(0, 4) }), 'text', form.birthYear ? t(`Edad: ${NOW_YEAR - Number(form.birthYear)} años.`, `Age: ${NOW_YEAR - Number(form.birthYear)}.`) : t('Ejemplo: 1939', 'Example: 1939'))}
+        {field(t('Padecimientos', 'Health conditions'), form.healthConditions, (v) => set({ healthConditions: v }), 'text', t('Ejemplo: diabetes, hipertensión, baja visión.', 'Example: diabetes, hypertension, low vision.'))}
+        {field(t('Alergias', 'Allergies'), form.allergies, (v) => set({ allergies: v }))}
+        {field(t('Doctor(a)', 'Doctor'), form.doctorName, (v) => set({ doctorName: v }))}
+        {field(t('Teléfono del doctor(a)', "Doctor's phone"), form.doctorPhone, (v) => set({ doctorPhone: v }), 'text', t('Ejemplo: +525511112222', 'Example: +525511112222'))}
       </div>
 
       <label className="cfg-field">
-        <span className="cfg-label">Notas</span>
+        <span className="cfg-label">{t('Notas', 'Notes')}</span>
         <textarea rows={3} value={form.notes} onChange={(e) => set({ notes: e.target.value })} />
       </label>
 
       <fieldset className="cfg-contacts">
-        <legend>Cómo le hablamos</legend>
+        <legend>{t('Cómo le hablamos', 'How we address her')}</legend>
         <p className="cfg-hint">
-          Lo que la tableta y Alexa le dicen a {form.displayName.trim() || 'la persona'} (la pregunta de la pastilla, las respuestas de voz y los recordatorios de Alexa). Los avisos para la familia y las
-          cuidadoras siempre van de usted. Los recordatorios de Alexa se actualizan la próxima vez que se abre la skill.
+          {t(`Lo que la tableta y Alexa le dicen a ${form.displayName.trim() || 'la persona'} (la pregunta de la pastilla, las respuestas de voz y los recordatorios de Alexa). Los avisos para la familia y las cuidadoras siempre van de usted. Los recordatorios de Alexa se actualizan la próxima vez que se abre la skill.`, `What the tablet and Alexa say to ${form.displayName.trim() || 'her'} (the pill question, voice replies and Alexa reminders). Alerts for the family and caregivers always use the formal “usted”. Alexa reminders update the next time the skill is opened. The voice always speaks Spanish.`)}
         </p>
-        <div className="quick-grid" role="group" aria-label="Cómo le hablamos">
-          {([['TU', 'De tú: “¿Ya te tomaste tu pastilla?”'], ['USTED', 'De usted: “¿Ya se tomó su pastilla?”']] as const).map(([k, label]) => (
+        <div className="quick-grid" role="group" aria-label={t('Cómo le hablamos', 'How we address her')}>
+          {([['TU', t('De tú: “¿Ya te tomaste tu pastilla?”', 'Informal (tú): “¿Ya te tomaste tu pastilla?”')], ['USTED', t('De usted: “¿Ya se tomó su pastilla?”', 'Formal (usted): “¿Ya se tomó su pastilla?”')]] as const).map(([k, lab]) => (
             <button key={k} type="button" className={`btn${form.address === k ? ' cfg-on' : ''}`} aria-pressed={form.address === k} onClick={() => set({ address: k })}>
-              {label}
+              {lab}
             </button>
           ))}
         </div>
       </fieldset>
 
       <fieldset className="cfg-contacts">
-        <legend>Cambio de postura en cama</legend>
-        <p className="cfg-hint">Cada cuántas horas, de día (7:00 a 22:00). Si se atrasa más de una hora, la familia recibe un aviso.</p>
-        <div className="quick-grid" role="group" aria-label="Cada cuántas horas">
+        <legend>{t('Cambio de postura en cama', 'Position changes in bed')}</legend>
+        <p className="cfg-hint">{t('Cada cuántas horas, de día (7:00 a 22:00). Si se atrasa más de una hora, la familia recibe un aviso.', 'How often, by day (7:00 to 22:00). If it falls more than an hour behind, the family gets an alert.')}</p>
+        <div className="quick-grid" role="group" aria-label={t('Cada cuántas horas', 'How many hours apart')}>
           {(['2', '3'] as const).map((h) => (
             <button key={h} type="button" className={`btn${form.repositionHours === h ? ' cfg-on' : ''}`} aria-pressed={form.repositionHours === h} onClick={() => set({ repositionHours: h })}>
-              Cada {h} horas
+              {t(`Cada ${h} horas`, `Every ${h} hours`)}
             </button>
           ))}
         </div>
       </fieldset>
 
       <fieldset className="cfg-contacts">
-        <legend>Aseo</legend>
+        <legend>{t('Aseo', 'Hygiene')}</legend>
         <p className="cfg-hint">
-          Revisar el pañal cada cuántas horas, si no se sabe antes (de día). Si se atrasa más de una hora, la familia recibe un aviso. Y cada
-          cuántos días toca el baño completo.
+          {t('Revisar el pañal cada cuántas horas, si no se sabe antes (de día). Si se atrasa más de una hora, la familia recibe un aviso. Y cada cuántos días toca el baño completo.', 'How often to check the diaper, if not known earlier (by day). If it falls more than an hour behind, the family gets an alert. And how many days apart the full bath is.')}
         </p>
-        <div className="quick-grid" role="group" aria-label="Pañal cada cuántas horas">
+        <div className="quick-grid" role="group" aria-label={t('Pañal cada cuántas horas', 'Diaper every how many hours')}>
           {(['2', '3', '4'] as const).map((h) => (
             <button key={h} type="button" className={`btn${form.diaperHours === h ? ' cfg-on' : ''}`} aria-pressed={form.diaperHours === h} onClick={() => set({ diaperHours: h })}>
-              Pañal cada {h} horas
+              {t(`Pañal cada ${h} horas`, `Diaper every ${h} hours`)}
             </button>
           ))}
         </div>
-        <div className="quick-grid" role="group" aria-label="Baño cada cuántos días">
+        <div className="quick-grid" role="group" aria-label={t('Baño cada cuántos días', 'Bath every how many days')}>
           {(['1', '2', '3'] as const).map((d) => (
             <button key={d} type="button" className={`btn${form.bathEveryDays === d ? ' cfg-on' : ''}`} aria-pressed={form.bathEveryDays === d} onClick={() => set({ bathEveryDays: d })}>
-              {d === '1' ? 'Baño diario' : `Baño cada ${d} días`}
+              {d === '1' ? t('Baño diario', 'Daily bath') : t(`Baño cada ${d} días`, `Bath every ${d} days`)}
             </button>
           ))}
         </div>
       </fieldset>
 
       <fieldset className="cfg-contacts">
-        <legend>Límites de presión para avisar</legend>
+        <legend>{t('Límites de presión para avisar', 'Blood pressure limits for alerts')}</legend>
         <p className="cfg-hint">
-          Pregúntele a su médico. Si una medición sale de estos límites, la familia recibe un aviso. Vacío = valor por defecto.
-          Siempre es urgente arriba de 180/120 o con el número de arriba por debajo de 80.
+          {t('Pregúntele a su médico. Si una medición sale de estos límites, la familia recibe un aviso. Vacío = valor por defecto. Siempre es urgente arriba de 180/120 o con el número de arriba por debajo de 80.', 'Ask her doctor. If a reading goes outside these limits, the family gets an alert. Empty = default value. It is always urgent above 180/120 or with the top number below 80.')}
         </p>
         <div className="cfg-grid">
-          {field('Alta: número de arriba desde', form.bpHighSystolic, (v) => set({ bpHighSystolic: v.replace(/\D/g, '').slice(0, 3) }), 'text', `Por defecto ${DEFAULT_BP.highSys}`)}
-          {field('Alta: número de abajo desde', form.bpHighDiastolic, (v) => set({ bpHighDiastolic: v.replace(/\D/g, '').slice(0, 3) }), 'text', `Por defecto ${DEFAULT_BP.highDia}`)}
-          {field('Baja: número de arriba menor a', form.bpLowSystolic, (v) => set({ bpLowSystolic: v.replace(/\D/g, '').slice(0, 3) }), 'text', `Por defecto ${DEFAULT_BP.lowSys}`)}
-          {field('Baja: número de abajo menor a', form.bpLowDiastolic, (v) => set({ bpLowDiastolic: v.replace(/\D/g, '').slice(0, 3) }), 'text', `Por defecto ${DEFAULT_BP.lowDia}`)}
+          {field(t('Alta: número de arriba desde', 'High: top number from'), form.bpHighSystolic, (v) => set({ bpHighSystolic: v.replace(/\D/g, '').slice(0, 3) }), 'text', t(`Por defecto ${DEFAULT_BP.highSys}`, `Default ${DEFAULT_BP.highSys}`))}
+          {field(t('Alta: número de abajo desde', 'High: bottom number from'), form.bpHighDiastolic, (v) => set({ bpHighDiastolic: v.replace(/\D/g, '').slice(0, 3) }), 'text', t(`Por defecto ${DEFAULT_BP.highDia}`, `Default ${DEFAULT_BP.highDia}`))}
+          {field(t('Baja: número de arriba menor a', 'Low: top number below'), form.bpLowSystolic, (v) => set({ bpLowSystolic: v.replace(/\D/g, '').slice(0, 3) }), 'text', t(`Por defecto ${DEFAULT_BP.lowSys}`, `Default ${DEFAULT_BP.lowSys}`))}
+          {field(t('Baja: número de abajo menor a', 'Low: bottom number below'), form.bpLowDiastolic, (v) => set({ bpLowDiastolic: v.replace(/\D/g, '').slice(0, 3) }), 'text', t(`Por defecto ${DEFAULT_BP.lowDia}`, `Default ${DEFAULT_BP.lowDia}`))}
         </div>
       </fieldset>
 
       <fieldset className="cfg-contacts">
-        <legend>Contactos de emergencia</legend>
+        <legend>{t('Contactos de emergencia', 'Emergency contacts')}</legend>
         {form.contacts.map((c, i) => (
           <div className="cfg-contact" key={i}>
             <label>
-              Nombre
+              {t('Nombre', 'Name')}
               <input value={c.name} onChange={(e) => setContact(i, { name: e.target.value })} />
             </label>
             <label>
-              Parentesco
-              <input value={c.relationship} onChange={(e) => setContact(i, { relationship: e.target.value })} placeholder="hijo, vecina…" />
+              {t('Parentesco', 'Relationship')}
+              <input value={c.relationship} onChange={(e) => setContact(i, { relationship: e.target.value })} placeholder={t('hijo, vecina…', 'son, neighbor…')} />
             </label>
             <label>
-              Teléfono
+              {t('Teléfono', 'Phone')}
               <input value={c.phone} onChange={(e) => setContact(i, { phone: e.target.value })} inputMode="tel" />
             </label>
             <button type="button" className="btn btn-secondary" onClick={() => set({ contacts: form.contacts.filter((_, j) => j !== i) })}>
-              Quitar
+              {t('Quitar', 'Remove')}
             </button>
           </div>
         ))}
         <button type="button" className="btn btn-secondary" onClick={() => set({ contacts: [...form.contacts, { name: '', relationship: '', phone: '' }] })}>
-          Agregar contacto
+          {t('Agregar contacto', 'Add contact')}
         </button>
       </fieldset>
 
       <p>
         <button type="submit" className="btn" disabled={busy}>
-          Guardar configuración
+          {t('Guardar configuración', 'Save settings')}
         </button>{' '}
         <span role="status" aria-live="polite">{status}</span>
       </p>
