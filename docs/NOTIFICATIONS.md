@@ -16,9 +16,9 @@ La lista (Configuración › Avisos) trae las 1,000 más recientes, las más nue
 Modelo `NotificationPreference` (una fila por miembro): `dailyEmail`, `smsAlerts`, `quietStart`, `quietEnd` ("HH:mm", hora de
 CDMX). Sin fila, todo está apagado (no se envía nada sin que alguien lo active).
 
-- Cada miembro edita las suyas; la familia (FAMILY) edita las de cualquiera.
+- Cada miembro edita las suyas; el administrador del círculo edita las de cualquiera.
 - Todas las escrituras pasan por la mutación `saveNotificationPrefs` (Lambda `notification-prefs`), que comprueba en el
-  servidor que quien llama sea de la familia del círculo o el propio miembro (`CareMember.cognitoSub` = su sub). El modelo es
+  servidor que quien llama sea el administrador del círculo o el propio miembro (`CareMember.cognitoSub` = su sub). El modelo es
   de solo lectura para la cuidadora y no hay campo `owner`: así nadie puede activar avisos a otra persona ni suplantar al
   dueño del registro.
 - Las horas de silencio cruzan la medianoche (22:00–07:00). Inicio inclusivo, fin exclusivo. Frenan los SMS de decisión;

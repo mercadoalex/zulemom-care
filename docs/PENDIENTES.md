@@ -4,10 +4,9 @@ Lista viva de lo que falta, por prioridad. Al terminar algo, se borra de aquí y
 
 ## Producto
 
-- **Administrador: llevar al servidor el resto de sus permisos.** Ya hay uno solo (`CareCircle.adminIdentity`), Configuración
-  solo es para él, solo él invita, borra cualquier foto y puede ceder el papel. Falta que AppSync impida a la demás
-  familia editar los datos de la persona, el equipo y los avisos de otros (hoy solo lo esconde la interfaz), y la
-  insignia en el equipo de cuidado.
+- **Administrador: lo que falta.** Ya hay uno solo y el servidor impone sus permisos sobre la persona, el equipo y los
+  avisos (ver ARCHITECTURE.md). Falta que la demás familia no pueda cambiar ni borrar el círculo (`CareCircle`) llamando
+  a la API directamente, y la insignia de administrador en el equipo de cuidado.
 - **Historial de cambios** en lugar de proteger lo que edita el administrador (decidido el 11-dic-2026): "Gaby cambió la
   dosis de Losartán, 9:15". Quién, qué, cuándo; visible para la familia.
 
@@ -29,4 +28,4 @@ Lista viva de lo que falta, por prioridad. Al terminar algo, se borra de aquí y
 
 - `APP_URL` en las variables de entorno de Amplify y volver a desplegar.
 - Auditoría de etiquetas: `python3 scripts/aws_tag_audit.py --app-id d146fhslf32hq0 --apply --ses-identity aroundk8s.com`.
-- SMS reales: Sender ID `ZulemomCare`, números verificados y, para el uso real, salir del sandbox de SMS.
+- SMS reales: Sender ID `ZULEMOM` (creado), `SMS_ORIGINATION_IDENTITY` puesto, números de Alejandro y Rosa verificados; faltan el de Gaby y salir del sandbox de SMS (caso de soporte 179762653600144).

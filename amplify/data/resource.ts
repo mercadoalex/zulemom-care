@@ -15,6 +15,7 @@ import { alertNotifier } from '../functions/alert-notifier/resource';
 import { notificationPrefs } from '../functions/notification-prefs/resource';
 import { helpAck } from '../functions/help-ack/resource';
 import { tabletLink } from '../functions/tablet-link/resource';
+import { circleWrite } from '../functions/circle-write/resource';
 import { DAILY_SUMMARY_MAX_TOKENS, DAILY_SUMMARY_PROMPT } from '../functions/shared/summary-prompt';
 
 /**
@@ -55,6 +56,19 @@ const careCreate = (allow: FieldAllow) => [
 const members = {
   familyMembers: a.string().array().authorization(careRead),
   caregiverMembers: a.string().array().authorization(careRead),
+};
+/**
+ * Modelos donde la familia SOLO lee (Elder, CareMember, NotificationPreference): todo cambio pasa por una Lambda que
+ * comprueba quién llama (circle-write: administrador; notification-prefs: administrador o el propio miembro).
+ * Las listas de miembros las cambian solo las Lambdas de invitación (por IAM).
+ */
+const readOnly = (allow: FieldAllow) => [
+  allow.ownersDefinedIn('familyMembers').to(['read']),
+  allow.ownersDefinedIn('caregiverMembers').to(['read']),
+];
+const membersReadOnly = {
+  familyMembers: a.string().array().authorization(readOnly),
+  caregiverMembers: a.string().array().authorization(readOnly),
 };
 /** Modelos donde el cuidador puede crear registros (debe poder fijar las listas al crear). */
 const membersCreate = {
@@ -119,11 +133,12 @@ const schema = a
         bathEveryDays: a.integer(),
         /** La familia usa pastillero semanal (mañana, tarde y noche; un color por día). Ver shared/pastillero.ts. */
         pillbox: a.boolean(),
-        ...members,
+        ...membersReadOnly,
       })
       .secondaryIndexes((i) => [i('careCircleId')])
+      // La familia solo lee: crear y cambiar pasa por saveElder (circle-write); borrar, por removeElder.
       .authorization((allow) => [
-        allow.ownersDefinedIn('familyMembers'),
+        allow.ownersDefinedIn('familyMembers').to(['read']),
         allow.ownersDefinedIn('caregiverMembers').to(['read']),
       ]),
 
@@ -149,11 +164,12 @@ const schema = a
         workDays: a.integer().array(),
         workFrom: a.string(),
         workTo: a.string(),
-        ...members,
+        ...membersReadOnly,
       })
       .secondaryIndexes((i) => [i('careCircleId')])
+      // La familia solo lee: agregar y cambiar pasa por saveMember y renameMe (circle-write); el acceso, por inviteCareMember.
       .authorization((allow) => [
-        allow.ownersDefinedIn('familyMembers'),
+        allow.ownersDefinedIn('familyMembers').to(['read']),
         allow.ownersDefinedIn('caregiverMembers').to(['read']),
       ]),
 
@@ -161,7 +177,7 @@ const schema = a
      * Preferencias de aviso de UN miembro del equipo (correo diario, SMS de alertas, horas de silencio).
      * Separado de CareMember porque CareMember solo lo edita la familia y cada quien debe poder cambiar las suyas
      * (también la cuidadora). Como una cuidadora no puede escribir aquí, TODO cambio pasa por la mutación
-     * saveNotificationPrefs, que comprueba en el servidor que quien llama sea de la familia o el propio miembro
+     * saveNotificationPrefs, que comprueba en el servidor que quien llama sea el administrador o el propio miembro
      * (CareMember.cognitoSub = su sub). Así nadie puede activar avisos a otra persona. Horas "HH:mm" en America/Mexico_City.
      */
     NotificationPreference: a
@@ -172,11 +188,12 @@ const schema = a
         smsAlerts: a.boolean().default(false),
         quietStart: a.string(), // "22:00"; sin horas de silencio si falta alguna de las dos
         quietEnd: a.string(), // "07:00"
-        ...members,
+        ...membersReadOnly,
       })
       .secondaryIndexes((i) => [i('careCircleId'), i('memberId')])
+      // Solo se lee; todo cambio pasa por saveNotificationPrefs.
       .authorization((allow) => [
-        allow.ownersDefinedIn('familyMembers'),
+        allow.ownersDefinedIn('familyMembers').to(['read']),
         allow.ownersDefinedIn('caregiverMembers').to(['read']),
       ]),
 
@@ -728,7 +745,7 @@ const schema = a
       .authorization((allow) => [allow.group('FAMILY')]),
 
     /**
-     * Guarda las preferencias de aviso de un miembro. Solo la familia del círculo (de cualquiera) o el propio
+     * Guarda las preferencias de aviso de un miembro. Solo el administrador del círculo o el propio
      * miembro (su sub = CareMember.cognitoSub) pueden llamarla; se comprueba en la Lambda.
      */
     saveNotificationPrefs: a
@@ -742,6 +759,34 @@ const schema = a
       })
       .returns(a.json())
       .handler(a.handler.function(notificationPrefs))
+      .authorization((allow) => [allow.group('FAMILY'), allow.group('CAREGIVER')]),
+
+    /**
+     * Crea o cambia los datos de una persona (`elderId` vacío = registrar). Solo el administrador del círculo; cualquier
+     * miembro de la familia puede cambiar únicamente `pillbox`. `fields` es un objeto JSON con la lista cerrada de campos
+     * de circle-write/logic.ts.
+     */
+    saveElder: a
+      .mutation()
+      .arguments({ careCircleId: a.id(), elderId: a.id(), fields: a.json().required() })
+      .returns(a.json())
+      .handler(a.handler.function(circleWrite))
+      .authorization((allow) => [allow.group('FAMILY')]),
+
+    /** Agrega (`memberId` vacío) o cambia a un miembro del equipo. Solo el administrador del círculo. */
+    saveMember: a
+      .mutation()
+      .arguments({ careCircleId: a.id(), memberId: a.id(), fields: a.json().required() })
+      .returns(a.json())
+      .handler(a.handler.function(circleWrite))
+      .authorization((allow) => [allow.group('FAMILY')]),
+
+    /** Cada quien cambia su propio nombre (en todos los círculos donde está). */
+    renameMe: a
+      .mutation()
+      .arguments({ name: a.string().required() })
+      .returns(a.json())
+      .handler(a.handler.function(circleWrite))
       .authorization((allow) => [allow.group('FAMILY'), allow.group('CAREGIVER')]),
 
     CallerInfo: a.customType({
@@ -940,6 +985,7 @@ const schema = a
     allow.resource(tabletLink),
     allow.resource(inviteMember),
     allow.resource(removeElder),
+    allow.resource(circleWrite),
   ]); // acceso por IAM a toda la API; voiceBrain verifica pertenencia a mano
 
 export type Schema = ClientSchema<typeof schema>;

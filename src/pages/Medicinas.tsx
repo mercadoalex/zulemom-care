@@ -81,7 +81,7 @@ export default function Medicinas() {
 
   async function togglePillbox(on: boolean) {
     if (!elder) return;
-    const { errors } = await client.models.Elder.update({ id: elder.id, pillbox: on });
+    const { errors } = await client.mutations.saveElder({ elderId: elder.id, fields: JSON.stringify({ pillbox: on }) });
     if (errors?.length) return setStatus(`No se pudo guardar: ${errors[0].message}`);
     window.dispatchEvent(new Event(ELDERS_CHANGED));
     setStatus(on ? 'Listo: la app ya indica el compartimento del pastillero en cada toma.' : 'Listo: la app ya no menciona el pastillero.');

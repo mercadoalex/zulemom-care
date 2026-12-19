@@ -47,7 +47,7 @@ export default function PhoneContacts({ elder }: { elder: ElderLite }) {
 
   async function setAllowlistOnly(v: boolean) {
     setAllowOnly(v);
-    await client.models.Elder.update({ id: elder.id, phoneAllowlistOnly: v });
+    await client.mutations.saveElder({ elderId: elder.id, fields: JSON.stringify({ phoneAllowlistOnly: v }) });
   }
 
   return (

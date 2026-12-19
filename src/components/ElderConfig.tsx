@@ -107,7 +107,7 @@ export default function ElderConfig({ elder }: { elder?: ElderLite | null }) {
         diaperHours: Number(form.diaperHours),
         bathEveryDays: Number(form.bathEveryDays),
       };
-      const res = await client.models.Elder.update({ id: elder!.id, ...fields });
+      const res = await client.mutations.saveElder({ elderId: elder!.id, fields: JSON.stringify(fields) });
       setStatus(res.errors?.length ? `No se pudo guardar: ${res.errors[0].message}` : 'Guardado.');
     } finally {
       setBusy(false);
