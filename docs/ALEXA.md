@@ -1,5 +1,8 @@
 # Skill de Alexa (es-MX)
 
+> Las frases de ejemplo de este documento están de **tú**. Cada persona puede configurarse de **usted** (Configuración › Datos de la persona › Cómo le hablamos): la skill, las respuestas de voz y los recordatorios cambian a la otra forma. Ver ARCHITECTURE.md, "Tú o usted".
+
+
 La skill es un **custom skill** privado en modo desarrollo. No necesita certificación pública y funciona en tus Echo asociados a la misma cuenta de Amazon con la que entras a developer.amazon.com.
 
 Archivos: `alexa-skill/skill-package/skill.json`, `alexa-skill/skill-package/models/es-MX.json`, `alexa-skill/ask-resources.json`. Backend: `amplify/functions/alexa-handler`.

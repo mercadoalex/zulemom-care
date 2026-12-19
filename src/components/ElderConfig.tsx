@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { getClient } from '../lib/client';
 import { type ElderLite, type EmergencyContact } from '../lib/types';
 import { DEFAULT_BP, validateLimits } from '../../amplify/functions/shared/vitals';
+import { addressOf, type Address } from '../../amplify/functions/shared/address';
 
 type Contact = { name: string; relationship: string; phone: string };
 type Form = {
@@ -22,6 +23,7 @@ type Form = {
   repositionHours: string;
   diaperHours: string;
   bathEveryDays: string;
+  address: Address;
 };
 
 const YEAR = new Date().getFullYear() - 130;
@@ -43,6 +45,7 @@ const fromElder = (e?: ElderLite | null): Form => ({
   repositionHours: e?.repositionHours === 3 ? '3' : '2',
   diaperHours: String(e?.diaperHours === 2 || e?.diaperHours === 4 ? e.diaperHours : 3),
   bathEveryDays: String(e?.bathEveryDays === 1 || e?.bathEveryDays === 3 ? e.bathEveryDays : 2),
+  address: addressOf(e),
   contacts: (e?.emergencyContacts ?? []).filter((c): c is EmergencyContact => !!c).map((c) => ({ name: c.name, relationship: c.relationship ?? '', phone: c.phone })),
 });
 
@@ -106,6 +109,7 @@ export default function ElderConfig({ elder }: { elder?: ElderLite | null }) {
         repositionHours: Number(form.repositionHours),
         diaperHours: Number(form.diaperHours),
         bathEveryDays: Number(form.bathEveryDays),
+        address: form.address,
       };
       const res = await client.mutations.saveElder({ elderId: elder!.id, fields: JSON.stringify(fields) });
       setStatus(res.errors?.length ? `No se pudo guardar: ${res.errors[0].message}` : 'Guardado.');
@@ -138,6 +142,21 @@ export default function ElderConfig({ elder }: { elder?: ElderLite | null }) {
         <span className="cfg-label">Notas</span>
         <textarea rows={3} value={form.notes} onChange={(e) => set({ notes: e.target.value })} />
       </label>
+
+      <fieldset className="cfg-contacts">
+        <legend>Cómo le hablamos</legend>
+        <p className="cfg-hint">
+          Lo que la tableta y Alexa le dicen a {form.displayName.trim() || 'la persona'} (la pregunta de la pastilla, las respuestas de voz y los recordatorios de Alexa). Los avisos para la familia y las
+          cuidadoras siempre van de usted. Los recordatorios de Alexa se actualizan la próxima vez que se abre la skill.
+        </p>
+        <div className="quick-grid" role="group" aria-label="Cómo le hablamos">
+          {([['TU', 'De tú: “¿Ya te tomaste tu pastilla?”'], ['USTED', 'De usted: “¿Ya se tomó su pastilla?”']] as const).map(([k, label]) => (
+            <button key={k} type="button" className={`btn${form.address === k ? ' cfg-on' : ''}`} aria-pressed={form.address === k} onClick={() => set({ address: k })}>
+              {label}
+            </button>
+          ))}
+        </div>
+      </fieldset>
 
       <fieldset className="cfg-contacts">
         <legend>Cambio de postura en cama</legend>

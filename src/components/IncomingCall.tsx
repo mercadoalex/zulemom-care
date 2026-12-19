@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { classifyCall } from '../../amplify/functions/voice-brain/callIntent';
 import { getClient } from '../lib/client';
 import { useT } from '../lib/i18n';
+import { pick, type Address } from '../../amplify/functions/shared/address';
 import { createPhoneClient, voiceHangupEnabled, type PhoneClient } from '../lib/phone';
 import { createRecognition, speakText } from '../lib/voice';
 
@@ -36,9 +37,10 @@ function listenOnce(ms: number): Promise<string | null> {
  * (o el botón gigante). Sin respuesta, se rechaza y Asterisk la desvía (teléfono normal o buzón).
  */
 /** `onActiveChange`: avisa cuando suena o hay una llamada en curso (el modo Zulemom quita las fotos). */
-export default function IncomingCall({ elderId, onActiveChange }: { elderId: string; onActiveChange?: (active: boolean) => void }) {
+export default function IncomingCall({ elderId, onActiveChange, address = 'TU' }: { elderId: string; onActiveChange?: (active: boolean) => void; address?: Address }) {
   const client = getClient();
   const { t } = useT();
+  const u = useMemo(() => pick(address), [address]);
   const phone = useRef<PhoneClient | null>(null);
   const flow = useRef(0); // invalida escuchas de llamadas anteriores
   const startedAt = useRef(0);
@@ -82,7 +84,7 @@ export default function IncomingCall({ elderId, onActiveChange }: { elderId: str
       startedAt.current = Date.now();
       who.current = { name: '', known: false, number };
       setStage('asking');
-      setText('Te llaman');
+      setText(u('Te llaman', 'Le llaman'));
 
       let policy = 'RING_TABLET_UNKNOWN';
       try {
@@ -98,8 +100,8 @@ export default function IncomingCall({ elderId, onActiveChange }: { elderId: str
 
       const w = who.current;
       const phrase = w.known
-        ? `Te llama ${w.name}${w.relationship ? `, tu ${w.relationship}` : ''}. ¿Quieres contestar?`
-        : 'Te llama un número desconocido. ¿Quieres contestar?';
+        ? u(`Te llama ${w.name}${w.relationship ? `, tu ${w.relationship}` : ''}. ¿Quieres contestar?`, `Le llama ${w.name}${w.relationship ? `, su ${w.relationship}` : ''}. ¿Quiere contestar?`)
+        : u('Te llama un número desconocido. ¿Quieres contestar?', 'Le llama un número desconocido. ¿Quiere contestar?');
       setText(phrase);
       await speakText(phrase); // resuelve al terminar: así el micrófono no oye al propio altavoz
       const deadline = Date.now() + LISTEN_MS;
@@ -112,7 +114,7 @@ export default function IncomingCall({ elderId, onActiveChange }: { elderId: str
       }
       if (flow.current === my) void declineNow(); // silencio: rechazar es lo seguro
     },
-    [client, elderId, answerNow, declineNow],
+    [client, elderId, answerNow, declineNow, u],
   );
 
   const activate = async () => {
@@ -121,7 +123,7 @@ export default function IncomingCall({ elderId, onActiveChange }: { elderId: str
       // Pide el permiso del micrófono con un toque (los navegadores lo exigen).
       (await navigator.mediaDevices.getUserMedia({ audio: true })).getTracks().forEach((t) => t.stop());
       const p = createPhoneClient();
-      if (!p) return setError(t('Falta configurar el teléfono de esta tableta. Pídele ayuda a tu familia.', 'This tablet\'s phone is not set up yet. Ask your family for help.'));
+      if (!p) return setError(t(u('Falta configurar el teléfono de esta tableta. Pídele ayuda a tu familia.', 'Falta configurar el teléfono de esta tableta. Pida ayuda a su familia.'), 'This tablet\'s phone is not set up yet. Ask your family for help.'));
       phone.current = p;
       p.onIncoming((i) => void handleIncoming(i.fromNumber));
       p.onEnded((reason) => {

@@ -4,6 +4,7 @@
  * solicitud de Alexa). Una skill personalizada NO puede empezar una conversación sola: por eso se usan
  * recordatorios, que Alexa dice en voz alta a la hora de cada toma y piden abrir la skill.
  */
+import { pick, type Address } from './address';
 import { minutesOf, mxNow, TZ } from './time';
 
 export const REMINDERS_SCOPE = 'alexa::alerts:reminders:skill:readwrite';
@@ -23,20 +24,20 @@ export type StoredReminder = { token: string; name: string; text?: string };
 export type StoredReminders = Record<string, StoredReminder>;
 
 /** Qué crear y qué borrar. Un recordatorio con otro texto (otro nombre, o una redacción nueva) se borra y se vuelve a crear. */
-export function planReminderSync(desired: string[], stored: StoredReminders, name: string): { create: string[]; remove: { hhmm: string; token: string }[] } {
+export function planReminderSync(desired: string[], stored: StoredReminders, name: string, a: Address = 'TU'): { create: string[]; remove: { hhmm: string; token: string }[] } {
   const remove = Object.entries(stored)
-    .filter(([hhmm, r]) => !desired.includes(hhmm) || r.name !== name || r.text !== reminderText(name))
+    .filter(([hhmm, r]) => !desired.includes(hhmm) || r.name !== name || r.text !== reminderText(name, a))
     .map(([hhmm, r]) => ({ hhmm, token: r.token }));
   const removed = new Set(remove.map((r) => r.hhmm));
   const create = desired.filter((h) => !stored[h] || removed.has(h));
   return { create, remove };
 }
 
-export const reminderText = (name: string): string => `${name}, es hora de tu pastilla. Di: Alexa, abre mi cuidadora`;
-export const plannedReminderTexts = (times: string[], name: string): string[] => times.map(() => reminderText(name));
+export const reminderText = (name: string, a: Address = 'TU'): string => pick(a)(`${name}, es hora de tu pastilla. Di: Alexa, abre mi cuidadora`, `${name}, es hora de su pastilla. Diga: Alexa, abre mi cuidadora`);
+export const plannedReminderTexts = (times: string[], name: string, a: Address = 'TU'): string[] => times.map(() => reminderText(name, a));
 
 /** Cuerpo de ReminderRequest: diario, a la hora local de CDMX, empezando en la próxima ocurrencia. */
-export function buildReminderRequest(hhmm: string, name: string, now: Date = new Date()) {
+export function buildReminderRequest(hhmm: string, name: string, now: Date = new Date(), a: Address = 'TU') {
   const { minutes, ymd } = mxNow(now);
   let day = ymd;
   if (minutesOf(hhmm) <= minutes) {
@@ -51,7 +52,7 @@ export function buildReminderRequest(hhmm: string, name: string, now: Date = new
       timeZoneId: TZ,
       recurrence: { freq: 'DAILY' as const },
     },
-    alertInfo: { spokenInfo: { content: [{ locale: 'es-MX', text: reminderText(name) }] } },
+    alertInfo: { spokenInfo: { content: [{ locale: 'es-MX', text: reminderText(name, a) }] } },
     pushNotification: { status: 'ENABLED' as const },
   };
 }

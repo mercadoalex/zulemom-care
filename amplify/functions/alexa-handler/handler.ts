@@ -9,7 +9,8 @@ import type { Schema } from '../../data/resource';
 import type { Intent, VoiceBrainInput, VoiceBrainOutput } from '../voice-brain/types';
 import { alexaPhrase, startingText, upcoming } from '../shared/tv';
 import { findDoseToAsk } from '../shared/dose-ask';
-import { ackSpeech, ackToTell, HELP_QUESTION } from '../shared/help';
+import { ackSpeech, ackToTell, helpQuestion } from '../shared/help';
+import { addressOf, pick, type Address } from '../shared/address';
 import { elderDisplayName } from '../shared/elder';
 import { REMINDERS_SCOPE, buildReminderRequest, desiredTimes, parseStored, planReminderSync, reminderText, type StoredReminders } from '../shared/reminders';
 
@@ -36,6 +37,24 @@ async function linkedElderId(h: Alexa.HandlerInput): Promise<string | undefined>
 
 type SessionDose = { pendingDoseIds?: string[]; unclearCount?: number };
 
+/**
+ * De tú o de usted: se lee del ajuste de la persona (Elder.address) una vez por petición (AddressInterceptor) y los
+ * manejadores la usan con u(tú, usted). Un aparato sin vincular (todavía no hay persona) habla de tú.
+ */
+const addressOfRequest = (h: Alexa.HandlerInput): Address => ((h.attributesManager.getRequestAttributes() as { address?: Address }).address ?? 'TU');
+const U = (h: Alexa.HandlerInput) => pick(addressOfRequest(h));
+const AddressInterceptor: Alexa.RequestInterceptor = {
+  async process(h) {
+    try {
+      const link = await linkOf(h);
+      const elder = link ? (await data.models.Elder.get({ id: link.elderId })).data : null;
+      h.attributesManager.setRequestAttributes({ ...h.attributesManager.getRequestAttributes(), address: addressOf(elder) });
+    } catch (e) {
+      console.error('address', e instanceof Error ? e.message : e); // sin dato, se le habla de tú: la respuesta no se pierde
+    }
+  },
+};
+
 async function linkOf(h: Alexa.HandlerInput) {
   const deviceId = deviceIdOf(h);
   if (!deviceId) return undefined;
@@ -60,7 +79,8 @@ async function syncReminders(h: Alexa.HandlerInput, link: LinkRow): Promise<void
   const name = elderDisplayName(elder);
   const { data: meds } = await data.models.Medication.listMedicationByElderId({ elderId: link.elderId });
   const stored = parseStored(link.reminderTokens);
-  const plan = planReminderSync(desiredTimes(meds), stored, name);
+  const address = addressOf(elder);
+  const plan = planReminderSync(desiredTimes(meds), stored, name, address);
   if (plan.create.length === 0 && plan.remove.length === 0) return;
 
   const api = h.serviceClientFactory!.getReminderManagementServiceClient();
@@ -75,8 +95,8 @@ async function syncReminders(h: Alexa.HandlerInput, link: LinkRow): Promise<void
   }
   for (const hhmm of plan.create) {
     try {
-      const res = await api.createReminder(buildReminderRequest(hhmm, name));
-      next[hhmm] = { token: res.alertToken!, name, text: reminderText(name) };
+      const res = await api.createReminder(buildReminderRequest(hhmm, name, new Date(), address));
+      next[hhmm] = { token: res.alertToken!, name, text: reminderText(name, address) };
     } catch (e) {
       console.error('createReminder', hhmm, e instanceof Error ? e.message : e);
     }
@@ -105,7 +125,7 @@ async function remindersHousekeeping(h: Alexa.HandlerInput, link: LinkRow | unde
 async function doseReply(h: Alexa.HandlerInput, utterance: string) {
   const elderId = await linkedElderId(h);
   const attrs = h.attributesManager.getSessionAttributes() as SessionDose;
-  if (!elderId || !attrs.pendingDoseIds?.length) return h.responseBuilder.speak('¿En qué te ayudo?').reprompt('¿En qué te ayudo?').getResponse();
+  if (!elderId || !attrs.pendingDoseIds?.length) return h.responseBuilder.speak(U(h)('¿En qué te ayudo?', '¿En qué le ayudo?')).reprompt(U(h)('¿En qué te ayudo?', '¿En qué le ayudo?')).getResponse();
   const out = await askBrain({ elderId, channel: 'alexa', locale: 'es-MX', utterance, doseIds: attrs.pendingDoseIds, unclearCount: attrs.unclearCount ?? 0 });
   if (out.actions.some((a) => a.type === 'DOSE_REASK')) {
     h.attributesManager.setSessionAttributes({ ...attrs, unclearCount: (attrs.unclearCount ?? 0) + 1 });
@@ -262,7 +282,7 @@ const Launch: Alexa.RequestHandler = {
     const voice = await newestUnheardVoice(elderId);
     if (voice) {
       h.attributesManager.setSessionAttributes({ pendingVoiceId: voice.id });
-      const question = `${voice.recordedByName} te mandó un mensaje. ¿Quieres oírlo?`;
+      const question = U(h)(`${voice.recordedByName} te mandó un mensaje. ¿Quieres oírlo?`, `${voice.recordedByName} le mandó un mensaje. ¿Quiere oírlo?`);
       return h.responseBuilder.speak(pre + (news ? `${news} Además, ${question.charAt(0).toLowerCase()}${question.slice(1)}` : question)).reprompt(question).getResponse();
     }
     if (news) return h.responseBuilder.speak(pre + news).reprompt('¿Algo más?').getResponse();
@@ -271,30 +291,31 @@ const Launch: Alexa.RequestHandler = {
     const { data: routines } = await data.models.TvRoutine.listTvRoutineByElderId({ elderId });
     const soon = upcoming(routines.filter((r) => r.active !== false), new Date(), 15, 0)[0];
     if (soon) {
-      const text = `${startingText(soon.category)}. Puedes decir: ${alexaPhrase(soon.phrase)}`;
+      const text = `${startingText(soon.category, addressOfRequest(h))}. ${U(h)('Puedes decir', 'Puede decir')}: ${alexaPhrase(soon.phrase)}`;
       return h.responseBuilder.speak(pre + text).withShouldEndSession(true).getResponse();
     }
 
     // 5. Libro sugerido.
     const brain = await askBrain({ elderId, channel: 'alexa', locale: 'es-MX', utterance: '¿qué libro me recomendaron?', intentHint: 'ASK_BOOK_SUGGESTION' });
-    if (brain.replyText.includes('le recomendó')) {
+    if (/ recomendó /.test(brain.replyText)) {
       return h.responseBuilder.speak(pre + brain.replyText).withShouldEndSession(true).getResponse();
     }
 
     // 6. Saludo.
-    const text = 'Hola, aquí estoy. Puedes decirme si ya tomaste tu pastilla, si comiste, o si quieres oír a tu familia.';
-    return h.responseBuilder.speak(pre + text).reprompt('¿En qué te ayudo?').getResponse();
+    const u = U(h);
+    const text = u('Hola, aquí estoy. Puedes decirme si ya tomaste tu pastilla, si comiste, o si quieres oír a tu familia.', 'Hola, aquí estoy. Puede decirme si ya tomó su pastilla, si comió, o si quiere oír a su familia.');
+    return h.responseBuilder.speak(pre + text).reprompt(u('¿En qué te ayudo?', '¿En qué le ayudo?')).getResponse();
   },
 };
 
-/** "Sí" a "¿quieres oírlo?" reproduce la voz pendiente. */
+/** "Sí" a "¿quieres oírlo?" (o "¿quiere oírlo?") reproduce la voz pendiente. */
 const Yes: Alexa.RequestHandler = {
   canHandle: (h) => Alexa.getRequestType(h.requestEnvelope) === 'IntentRequest' && Alexa.getIntentName(h.requestEnvelope) === 'AMAZON.YesIntent',
   async handle(h) {
     if (hasPendingDose(h)) return doseReply(h, 'sí');
     const { pendingVoiceId } = h.attributesManager.getSessionAttributes() as { pendingVoiceId?: string };
     const elderId = await linkedElderId(h);
-    if (!pendingVoiceId || !elderId) return h.responseBuilder.speak('¿En qué te ayudo?').reprompt('¿En qué te ayudo?').getResponse();
+    if (!pendingVoiceId || !elderId) return h.responseBuilder.speak(U(h)('¿En qué te ayudo?', '¿En qué le ayudo?')).reprompt(U(h)('¿En qué te ayudo?', '¿En qué le ayudo?')).getResponse();
     const out = await askBrain({ elderId, channel: 'alexa', locale: 'es-MX', utterance: 'quiero oír mi mensaje', intentHint: 'PLAY_FAMILY_VOICE', targetId: pendingVoiceId });
     return withAudio(h, out.replyText, out);
   },
@@ -302,7 +323,7 @@ const Yes: Alexa.RequestHandler = {
 
 const No: Alexa.RequestHandler = {
   canHandle: (h) => Alexa.getRequestType(h.requestEnvelope) === 'IntentRequest' && Alexa.getIntentName(h.requestEnvelope) === 'AMAZON.NoIntent',
-  handle: (h) => hasPendingDose(h) ? doseReply(h, 'todavía no') : h.responseBuilder.speak('Está bien. Cuando quieras oírlo, dime: quiero oír a mi familia.').reprompt('¿En qué te ayudo?').getResponse(),
+  handle: (h) => hasPendingDose(h) ? doseReply(h, 'todavía no') : h.responseBuilder.speak(U(h)('Está bien. Cuando quieras oírlo, dime: quiero oír a mi familia.', 'Está bien. Cuando quiera oírlo, dígame: quiero oír a mi familia.')).reprompt(U(h)('¿En qué te ayudo?', '¿En qué le ayudo?')).getResponse(),
 };
 
 const LinkIntent: Alexa.RequestHandler = {
@@ -317,7 +338,7 @@ const LinkIntent: Alexa.RequestHandler = {
     );
     const link = found.find((l) => new Date(l.expiresAt).getTime() > Date.now());
     if (code.length !== 6 || !link) {
-      return h.responseBuilder.speak('No reconozco ese código. Pídele uno nuevo a tu familia e inténtalo otra vez.').reprompt('¿Cuál es tu código de seis números?').getResponse();
+      return h.responseBuilder.speak(U(h)('No reconozco ese código. Pídele uno nuevo a tu familia e inténtalo otra vez.', 'No reconozco ese código. Pida uno nuevo a su familia e inténtelo otra vez.')).reprompt(U(h)('¿Cuál es tu código de seis números?', '¿Cuál es su código de seis números?')).getResponse();
     }
     await data.models.AlexaLink.update({
       id: link.id,
@@ -325,7 +346,7 @@ const LinkIntent: Alexa.RequestHandler = {
       deviceId: deviceIdOf(h),
       alexaUserId: userIdOf(h),
     });
-    return h.responseBuilder.speak('Listo, ya quedé vinculada. Puedes decirme si ya tomaste tu pastilla o si necesitas algo.').reprompt('¿En qué te ayudo?').getResponse();
+    return h.responseBuilder.speak(U(h)('Listo, ya quedé vinculada. Puedes decirme si ya tomaste tu pastilla o si necesitas algo.', 'Listo, ya quedé vinculada. Puede decirme si ya tomó su pastilla o si necesita algo.')).reprompt(U(h)('¿En qué te ayudo?', '¿En qué le ayudo?')).getResponse();
   },
 };
 
@@ -363,7 +384,7 @@ const VoiceIntents: Alexa.RequestHandler = {
     if (name === 'HelpAnswerIntent') {
       // "Mi pomada" sin que se le haya preguntado: se le pregunta qué necesita (no se crea un aviso por una frase suelta).
       h.attributesManager.setSessionAttributes({ pendingHelp: true });
-      return h.responseBuilder.speak(HELP_QUESTION).reprompt(HELP_QUESTION).getResponse();
+      return h.responseBuilder.speak(helpQuestion(addressOfRequest(h))).reprompt(helpQuestion(addressOfRequest(h))).getResponse();
     }
     const who = Alexa.getSlotValue(h.requestEnvelope, 'who');
     const isVoice = name === 'PlayFamilyVoiceIntent';
@@ -377,7 +398,7 @@ const VoiceIntents: Alexa.RequestHandler = {
     if (out.actions.some((a) => a.type === 'HELP_ASK')) {
       // "Necesito ayuda": se espera su respuesta; si no contesta, SessionEnded lo trata como urgente.
       h.attributesManager.setSessionAttributes({ pendingHelp: true });
-      return h.responseBuilder.speak(out.replyText).reprompt(HELP_QUESTION).getResponse();
+      return h.responseBuilder.speak(out.replyText).reprompt(helpQuestion(addressOfRequest(h))).getResponse();
     }
     return withAudio(h, out.replyText, out);
   },
@@ -398,7 +419,7 @@ const Resume: Alexa.RequestHandler = {
   async handle(h) {
     const p = playerOf(h);
     const elderId = await linkedElderId(h);
-    if (!p?.token || !elderId) return h.responseBuilder.speak('No tengo nada en pausa. Puedes decir: quiero oír a mi familia.').reprompt('¿En qué te ayudo?').getResponse();
+    if (!p?.token || !elderId) return h.responseBuilder.speak(U(h)('No tengo nada en pausa. Puedes decir: quiero oír a mi familia.', 'No tengo nada en pausa. Puede decir: quiero oír a mi familia.')).reprompt(U(h)('¿En qué te ayudo?', '¿En qué le ayudo?')).getResponse();
     const [kind, id] = p.token.split(':');
     const out = await askBrain({
       elderId,
@@ -490,8 +511,8 @@ const Help: Alexa.RequestHandler = {
   canHandle: (h) => Alexa.getRequestType(h.requestEnvelope) === 'IntentRequest' && Alexa.getIntentName(h.requestEnvelope) === 'AMAZON.HelpIntent',
   handle: (h) =>
     h.responseBuilder
-      .speak('Puedes decir: ya tomé mi pastilla, ya comí, quiero oír a mi familia, qué hay de nuevo, mañana viene la cuidadora, qué libro me recomendaron, o necesito ayuda.')
-      .reprompt('¿En qué te ayudo?')
+      .speak(U(h)('Puedes decir: ya tomé mi pastilla, ya comí, quiero oír a mi familia, qué hay de nuevo, mañana viene la cuidadora, qué libro me recomendaron, o necesito ayuda.', 'Puede decir: ya tomé mi pastilla, ya comí, quiero oír a mi familia, qué hay de nuevo, mañana viene la cuidadora, qué libro me recomendaron, o necesito ayuda.'))
+      .reprompt(U(h)('¿En qué te ayudo?', '¿En qué le ayudo?'))
       .getResponse(),
 };
 
@@ -499,15 +520,15 @@ const Stop: Alexa.RequestHandler = {
   canHandle: (h) =>
     Alexa.getRequestType(h.requestEnvelope) === 'IntentRequest' &&
     ['AMAZON.StopIntent', 'AMAZON.CancelIntent'].includes(Alexa.getIntentName(h.requestEnvelope)),
-  handle: (h) => h.responseBuilder.speak('Hasta luego. Aquí estoy cuando me necesites.').addAudioPlayerStopDirective().withShouldEndSession(true).getResponse(),
+  handle: (h) => h.responseBuilder.speak(U(h)('Hasta luego. Aquí estoy cuando me necesites.', 'Hasta luego. Aquí estoy cuando me necesite.')).addAudioPlayerStopDirective().withShouldEndSession(true).getResponse(),
 };
 
 const Fallback: Alexa.RequestHandler = {
   canHandle: (h) => Alexa.getRequestType(h.requestEnvelope) === 'IntentRequest' && Alexa.getIntentName(h.requestEnvelope) === 'AMAZON.FallbackIntent',
   handle: (h) =>
     h.responseBuilder
-      .speak('Perdón, no te entendí bien. Puedes decir: ya tomé mi pastilla, o necesito ayuda.')
-      .reprompt('¿En qué te ayudo?')
+      .speak(U(h)('Perdón, no te entendí bien. Puedes decir: ya tomé mi pastilla, o necesito ayuda.', 'Perdón, no le entendí bien. Puede decir: ya tomé mi pastilla, o necesito ayuda.'))
+      .reprompt(U(h)('¿En qué te ayudo?', '¿En qué le ayudo?'))
       .getResponse(),
 };
 
@@ -529,12 +550,13 @@ const ErrorHandler: Alexa.ErrorHandler = {
     console.error('alexa-handler error', error.message);
     // Los eventos AudioPlayer.* y AlexaSkillEvent.* no admiten voz.
     if (/^(AudioPlayer|AlexaSkillEvent)\./.test(Alexa.getRequestType(h.requestEnvelope))) return h.responseBuilder.getResponse();
-    return h.responseBuilder.speak('Perdón, tuve un problema. Inténtalo de nuevo en un momento.').getResponse();
+    return h.responseBuilder.speak(U(h)('Perdón, tuve un problema. Inténtalo de nuevo en un momento.', 'Perdón, tuve un problema. Inténtelo de nuevo en un momento.')).getResponse();
   },
 };
 
 const skill = Alexa.SkillBuilders.custom()
   .addRequestHandlers(HelpPending, Launch, Yes, No, LinkIntent, VoiceIntents, Pause, Resume, Next, AudioEvents, PermissionEvents, Help, Stop, Fallback, SessionEnded)
+  .addRequestInterceptors(AddressInterceptor)
   .addErrorHandlers(ErrorHandler)
   .withApiClient(new Alexa.DefaultApiClient()) // Reminders API
   .create();

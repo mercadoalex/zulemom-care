@@ -147,6 +147,8 @@ const schema = a
         bathEveryDays: a.integer(),
         /** La familia usa pastillero semanal (mañana, tarde y noche; un color por día). Ver shared/pastillero.ts. */
         pillbox: a.boolean(),
+        /** Cómo se le habla a la persona (la voz de la tableta y de Alexa, los recordatorios). Vacío = de tú. Ver shared/address.ts. */
+        address: a.enum(['TU', 'USTED']),
         ...membersReadOnly,
       })
       .secondaryIndexes((i) => [i('careCircleId')])

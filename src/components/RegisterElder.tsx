@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import type { Address } from '../../amplify/functions/shared/address';
 import { getClient } from '../lib/client';
 import { myIdentity } from '../lib/identity';
 import { idOf } from '../lib/jsonResult';
@@ -18,6 +19,8 @@ export default function RegisterElder({ onDone, circleOf, onCancel }: { onDone: 
   const [name, setName] = useState('');
   const [displayName, setDisplayName] = useState('');
   const [birthYear, setBirthYear] = useState('');
+  // A una persona nueva se le habla de usted hasta que la familia decida otra cosa (lo más seguro con quien no se conoce).
+  const [address, setAddress] = useState<Address>('USTED');
   const [me, setMe] = useState(session.displayName ?? '');
   const [relationship, setRelationship] = useState('');
   const [status, setStatus] = useState('');
@@ -34,7 +37,7 @@ export default function RegisterElder({ onDone, circleOf, onCancel }: { onDone: 
       const shown = displayName.trim() || name.trim();
       // Otra persona en el mismo círculo: hereda el círculo y sus listas de miembros (familia y cuidadora).
       if (circleOf) {
-        const elder = await client.mutations.saveElder({ careCircleId: circleOf.careCircleId, fields: JSON.stringify({ name: name.trim(), displayName: shown, birthYear: year }) });
+        const elder = await client.mutations.saveElder({ careCircleId: circleOf.careCircleId, fields: JSON.stringify({ name: name.trim(), displayName: shown, birthYear: year, address }) });
         const id = idOf(elder.data);
         if (elder.errors?.length || !id) return setStatus(`No se pudo registrar a la persona: ${elder.errors?.[0]?.message ?? 'sin respuesta'}`);
         return onDone(id);
@@ -47,7 +50,7 @@ export default function RegisterElder({ onDone, circleOf, onCancel }: { onDone: 
       const circle = await client.models.CareCircle.create({ name: `Familia de ${shown}`, adminIdentity: identity, familyMembers, caregiverMembers });
       if (circle.errors?.length || !circle.data) return setStatus(`No se pudo crear el círculo: ${circle.errors?.[0]?.message ?? 'sin respuesta'}`);
       // El servidor comprueba que quien llama sea el administrador del círculo recién creado y copia las listas de miembros.
-      const elder = await client.mutations.saveElder({ careCircleId: circle.data.id, fields: JSON.stringify({ name: name.trim(), displayName: shown, birthYear: year }) });
+      const elder = await client.mutations.saveElder({ careCircleId: circle.data.id, fields: JSON.stringify({ name: name.trim(), displayName: shown, birthYear: year, address }) });
       const elderId = idOf(elder.data);
       if (elder.errors?.length || !elderId) return setStatus(`No se pudo registrar a la persona: ${elder.errors?.[0]?.message ?? 'sin respuesta'}`);
       const member = await client.mutations.saveMember({
@@ -90,6 +93,14 @@ export default function RegisterElder({ onDone, circleOf, onCancel }: { onDone: 
           {field('Nombre', name, setName, 'Ejemplo: María de la Luz Mercado')}
           {field('Cómo la llamamos', displayName, setDisplayName, 'Aparece en saludos y avisos. Ejemplo: Zulemom o Doña Lupe.')}
           {field('Año de nacimiento (opcional)', birthYear, setBirthYear, 'Ejemplo: 1940', 'numeric')}
+        </div>
+        <p className="cfg-hint">Cómo le hablan la tableta y Alexa (se puede cambiar después en Configuración):</p>
+        <div className="quick-grid" role="group" aria-label="Cómo le hablamos">
+          {([['USTED', 'De usted'], ['TU', 'De tú']] as const).map(([k, label]) => (
+            <button key={k} type="button" className={`btn${address === k ? ' cfg-on' : ''}`} aria-pressed={address === k} onClick={() => setAddress(k)} disabled={busy}>
+              {label}
+            </button>
+          ))}
         </div>
       </fieldset>
       {!circleOf && (
