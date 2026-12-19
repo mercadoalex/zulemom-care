@@ -49,6 +49,7 @@ export async function helpTests(check: Check) {
     check('voz: "necesito ayuda" pregunta qué necesita, sin alerta', q.intent === 'CALL_FAMILY' && q.actions.some((a) => a.type === 'HELP_ASK') && db.rows('Alert').length === 0, q.replyText);
     const r = await ask(db, elder.id, 'mi pomada', now, true);
     const alert = db.rows('Alert')[0];
+    alert.createdAt = now.toISOString(); // el cliente en memoria pone la hora real; la prueba usa una fecha fija
     check('voz: "mi pomada" avisa a Rosa (de turno)', r.intent === 'HELP_REPLY' && r.replyText === 'Ya le avisé a Rosa. Ahorita viene.' && alert?.need === 'ALGO' && alert.routeTo === 'TURNO' && alert.severity === 'DECISION' && /necesita algo: "mi pomada"/.test(String(alert.reason)), r.replyText);
     sent.length = 0; scheduled.length = 0;
     await notifyAlert(db.client, String(alert.id), deps(now));

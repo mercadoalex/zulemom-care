@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { getClient } from '../lib/client';
 import { useT } from '../lib/i18n';
+import { useFocusOnOpen } from '../lib/useFocusOnOpen';
 import { type ElderLite } from '../lib/types';
 import { notifyEldersChanged } from '../lib/useElder';
 import type { InviteResult } from '../../amplify/functions/invite-member/logic';
@@ -43,6 +44,7 @@ export default function CareTeam({ elder, canEdit = true }: { elder: ElderLite; 
   const [form, setForm] = useState<Form | null>(null);
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
+  const formRef = useFocusOnOpen<HTMLFormElement>(form ? (form.id ?? 'nuevo') : null);
 
   const roleLabel = (r?: string | null) => (r === 'CAREGIVER' ? t('Cuidador/a', 'Caregiver') : t('Familia', 'Family'));
   const when = (iso: string) => new Date(iso).toLocaleString(lang === 'en' ? 'en-US' : 'es-MX', { timeZone: 'America/Mexico_City', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
@@ -176,7 +178,7 @@ export default function CareTeam({ elder, canEdit = true }: { elder: ElderLite; 
 
       {form ? (
         canEdit ? (
-          <form onSubmit={save} aria-label={t('Miembro del equipo', 'Team member')}>
+          <form ref={formRef} onSubmit={save} aria-label={t('Miembro del equipo', 'Team member')}>
             <p>
               <label>{t('Nombre', 'Name')} <input required value={form.displayName} onChange={(e) => setForm({ ...form, displayName: e.target.value })} /></label>{' '}
               <label>
