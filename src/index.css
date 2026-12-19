@@ -345,3 +345,8 @@ h3 { font-size: 1.25rem; margin: 1.5rem 0 0.5rem; }
 .zulemom .z-main.is-question .z-talk { font-size: clamp(1.6rem, min(6vw, 4vh), 3.4rem); }
 /* "Activar llamadas" (se usa una sola vez) no compite con una pregunta abierta. */
 .zulemom.has-question .call-activate { display: none; }
+
+/* Listas largas: búsqueda y páginas (Notificaciones enviadas) */
+.list-tools { display: flex; flex-wrap: wrap; gap: var(--sp-3, 12px); align-items: center; margin: 12px 0; }
+.list-tools input[type='search'] { min-width: 16rem; }
+.pager { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; margin: 16px 0; }
