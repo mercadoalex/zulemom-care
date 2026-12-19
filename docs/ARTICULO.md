@@ -112,14 +112,26 @@ la expone?
 - **Solo el círculo de cuidado ve los datos.** Cada registro lleva las listas de quién puede verlo, y AppSync las hace
   cumplir en el servidor, no solo en la pantalla.
 - **Un solo administrador**, quien registró a la persona, invita a los demás. La invitación crea la cuenta y manda un
-  correo con una contraseña temporal.
+  correo con una contraseña temporal. Sus permisos se cumplen en el servidor: el resto de la familia solo puede
+  marcar el pastillero, y los datos de la persona, las medicinas y el equipo se guardan a través de funciones Lambda
+  que comprueban quién es el administrador. Una pantalla modificada no se salta la regla.
+- **Todo cambio queda en un historial.** Cada edición de medicinas, de los datos de la persona y del equipo se
+  anota en el servidor, con quién la hizo y qué cambió ("Gaby cambió la dosis de Losartán: 50 mg → 100 mg").
+- **Tus datos son tuyos.** El administrador puede descargar un ZIP con todo (tablas en CSV, el historial, fotos, voces
+  y fotos de medicinas) y, si lo decide, eliminar la cuenta: escribe "Si entiendo" y la app borra los datos, los
+  archivos y las cuentas de quienes no están en otro círculo. Las recetas escaneadas caducan solas a los 30 días. Lo
+  que no se borra al instante está dicho con claridad: los respaldos de DynamoDB (hasta 35 días) y los registros de
+  Lambda.
 - **Las fotos pierden su ubicación GPS** antes de subirse, y solo se ven con enlaces firmados que vencen en una hora.
   El servidor revisa que la foto de una medicina sea de verdad un JPEG y no pese de más.
 - **Un pedido de ayuda nunca se calla.** Los avisos de ayuda no tienen límite de frecuencia, y si no contesta se trata
   como urgencia. El enlace "Ya voy" no pide contraseña, pero es único para cada SMS, vence en 24 horas y solo anota quién
   va. Abrirlo no contesta por nadie: los teléfonos abren solos los enlaces para mostrar una vista previa, así que hay
   que tocar el botón.
-- **Funciona en español e inglés**, según el navegador de cada quien.
+- **Funciona en español e inglés**, según el navegador de cada quien. Lo que escribe la familia no se traduce, y la voz
+  de la tableta, los SMS y el reporte médico siguen en español.
+- **Tú o usted, según la persona.** Mi mamá me habla de tú, pero otras familias quizá quieran tratar de usted a la
+  suya. El administrador lo decide por persona, y tanto la tableta como Alexa y los recordatorios hablan así.
 
 ### Cómo está hecha
 
@@ -268,14 +280,26 @@ or expose her?
 - **Only the care circle sees the data.** Every record carries the lists of who can see it, and AppSync enforces them
   on the server, not just in the UI.
 - **One admin**, whoever registered the person, invites everyone else. The invitation creates the account and sends an
-  email with a temporary password.
+  email with a temporary password. The admin's permissions are enforced on the server: the rest of the family can only
+  mark the pill organizer, and the person's details, the medications and the team are saved through Lambda functions
+  that check who the admin is. A modified screen can't skip the rule.
+- **Every change goes into a history.** Each edit to medications, the person's details and the team is recorded on the
+  server, with who did it and what changed ("Gaby changed the dose of Losartan: 50 mg → 100 mg").
+- **Your data is yours.** The admin can download a ZIP with everything (CSV tables, the history, photos, voice messages
+  and medication photos) and, if they decide to, delete the account: they type "Si entiendo" and the app deletes the
+  data, the files and the accounts of people who aren't in another circle. Scanned prescriptions expire on their own
+  after 30 days. What isn't erased instantly is stated plainly: DynamoDB backups (up to 35 days) and Lambda logs.
 - **Photos lose their GPS location** before upload, and they are only shown through signed links that expire in an hour.
   The server checks that a medication photo really is a JPEG and isn't too large.
 - **A call for help is never silenced.** Help alerts have no rate limit, and no answer is treated as urgent. The "On my
   way" link needs no password, but it is unique to each text, expires in 24 hours and only records who is coming.
   Opening it doesn't answer for anyone: phones open links on their own to show a preview, so the button has to be
   tapped.
-- **It works in Spanish and English**, following each person's browser.
+- **It works in Spanish and English**, following each person's browser. What the family writes isn't translated, and
+  the tablet's voice, the texts and the medical report stay in Spanish.
+- **Informal or formal "you", per person.** My mom talks to me in the informal form (tú), but other families may want
+  to address theirs formally (usted). The admin chooses it per person, and the tablet, Alexa and the reminders all
+  follow it.
 
 ### How it's built
 

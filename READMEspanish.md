@@ -75,7 +75,14 @@ de Amplify del AWS Agent Toolkit ([prueba](docs/AGENT_TOOLKIT_PROOF.md)).
 - **Solo el círculo de cuidado ve los datos.** Cada registro lleva las listas de miembros de su círculo y AppSync las
   hace cumplir, no solo la interfaz ([modelo de autorización](docs/ARCHITECTURE.md)).
 - **Un administrador por círculo** (quien registró a la persona). Solo él entra a Configuración e invita; la invitación
-  crea la cuenta en Cognito y manda un correo con la marca y una contraseña temporal.
+  crea la cuenta en Cognito y manda un correo con la marca y una contraseña temporal. Sus permisos se cumplen en el
+  servidor: la persona, las medicinas y el equipo son de solo lectura para la familia y se guardan con funciones Lambda
+  que comprueban al administrador. Cualquiera puede marcar el pastillero.
+- **Historial de cambios:** cada edición de medicinas, de los datos de la persona y del equipo se anota en el servidor,
+  con quién y qué ([docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)).
+- **Sus datos son suyos:** el administrador puede exportar todo en un ZIP (CSV, fotos, voces) y eliminar la cuenta
+  escribiendo "Si entiendo". Las recetas escaneadas caducan a los 30 días; los respaldos de DynamoDB (hasta 35 días) y
+  los registros de Lambda sobreviven a la eliminación.
 - **Sin diagnósticos.** El análisis usa reglas fijas y revisadas (sin IA) y siempre remite al médico ([docs/ANALISIS.md](docs/ANALISIS.md)).
 - **Privacidad:** las fotos se reducen y **pierden su ubicación GPS** antes de subirse; los archivos viven en S3 y solo
   se muestran con URLs firmadas de corta duración, después de comprobar que quien pide es del círculo.
@@ -84,7 +91,8 @@ de Amplify del AWS Agent Toolkit ([prueba](docs/AGENT_TOOLKIT_PROOF.md)).
   abre para la vista previa).
 - **Nunca estorba:** el salvapantallas, las alertas y las horas de silencio están pensados para que lo importante
   siempre se vea.
-- **Español e inglés**, según el navegador de cada quien.
+- **Español e inglés**, según el navegador de cada quien. Lo que escribe la familia no se traduce.
+- **Tú o usted** por persona, lo decide el administrador; la tableta, Alexa y los recordatorios lo siguen.
 
 <p align="center">
   <img src="docs/screenshots/today.png" alt="Tablero Hoy: lo que toca ahora, medicinas, presión, postura, comidas, líquidos y ánimo" width="49%">
@@ -169,7 +177,8 @@ aws ce get-cost-and-usage --time-period Start=2026-12-01,End=2027-01-01 --granul
 | Cuenta de la tableta (se vincula una vez con un código; solo abre su pantalla; entra sola) | Hecha; falta probarla en la tableta real |
 | Correo diario (SES) | Publicado; remitente verificado |
 | SMS de alertas y "Ya voy" | Publicado; SMS está en sandbox, así que solo llega a números verificados |
-| Español / inglés | Inicio de sesión, encabezado, Hoy, Configuración, equipo y fotos; Familia, Medicinas y Análisis siguen solo en español |
+| Español / inglés | Toda la app salvo las páginas impresas (reporte, ficha, guía del pastillero), que siguen en español; la voz, los SMS y el reporte médico también |
+| Permisos del administrador, historial, exportar y eliminar la cuenta | Hechos; falta comprobarlos en el AWS real |
 | Skill de Alexa | Skill de desarrollo, probada en la consola de Alexa; falta en su Echo |
 | Rutinas de tele | Hechas; falta probarlas en un Fire TV real |
 | Puente con el teléfono de casa | Prototipo detrás de una bandera (`VITE_ENABLE_PHONE`); sin probar con el equipo |

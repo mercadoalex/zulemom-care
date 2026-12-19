@@ -6,7 +6,7 @@ Dos versiones con la misma estructura y los mismos tiempos: **español** (la del
 para una segunda toma). Cada escena tiene **PANTALLA** (qué grabar) y **VOZ** (qué decir). Lo que está entre corchetes
 `[así]` se ajusta a la historia real antes de grabar.
 
-Duración meta: **2:55**. Unas 330 palabras habladas (unos 2 minutos y 15 segundos de voz a ritmo tranquilo); el resto son
+Duración meta: **2:55**. Unas 365 palabras habladas (unos 2 minutos y 30 segundos de voz a ritmo tranquilo); el resto son
 pausas para que se vean las pantallas. El momento central es la escena 4: "Necesito ayuda" y "Ya voy".
 
 ---
@@ -111,10 +111,11 @@ definir", uno cubierto). Luego "Hoy" y el correo del reporte de las 8 de la noch
 
 ### 9. Responsable · 2:25 – 2:35
 
-**PANTALLA:** Configuración (el tablero de secciones) y Equipo e invitaciones.
+**PANTALLA:** Configuración › Administrador (Exportar tus datos y Eliminar la cuenta), el Historial de cambios, y un cambio de idioma a inglés.
 
 **VOZ:**
-> Solo el círculo de cuidado ve los datos. Las fotos pierden su ubicación. Y un pedido de ayuda nunca se calla.
+> Solo el círculo de cuidado ve los datos, y los permisos del administrador se cumplen en el servidor. Todo cambio queda en un historial.
+> Tus datos son tuyos: se descargan o se eliminan. Y todo funciona en español e inglés, de tú o de usted.
 
 ### 10. Cómo se hizo · 2:35 – 2:45
 
@@ -215,10 +216,11 @@ Then "Today" and the 8 p.m. report email.
 
 ### 9. Responsible · 2:25 – 2:35
 
-**SCREEN:** Settings (the section dashboard) and Team and invitations.
+**SCREEN:** Settings › Administrator (Export your data and Delete the account), the Change history, and a switch to English.
 
 **VOICE:**
-> Only the care circle sees the data. Photos lose their location. And a call for help is never silenced.
+> Only the care circle sees the data, and the admin's permissions are enforced on the server. Every change goes into a history.
+> Your data is yours: download it or delete it. And everything works in Spanish and English, formal or informal.
 
 ### 10. How it was built · 2:35 – 2:45
 
