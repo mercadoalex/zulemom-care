@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { getClient } from '../lib/client';
+import { useT } from '../lib/i18n';
 import { uploadUserFile } from '../lib/storage';
 import { MAX_SECONDS, toMp3 } from '../lib/audio';
 import { elderName, membersOf, type ElderLite } from '../lib/types';
@@ -15,6 +16,7 @@ type Stage = 'idle' | 'recording' | 'ready' | 'saving';
 /** Graba (MediaRecorder) o sube un audio, lo convierte a MP3 y lo guarda como FamilyVoice. */
 export default function VoiceRecorder({ elder }: { elder: ElderLite }) {
   const client = getClient();
+  const { t } = useT();
   const session = useSession();
   const role = useRole();
   const { isAdmin } = useAdmin();
@@ -74,7 +76,7 @@ export default function VoiceRecorder({ elder }: { elder: ElderLite }) {
         });
       }, 1000);
     } catch {
-      setStatus('No se pudo usar el micrófono. Revise el permiso del navegador o suba un archivo.');
+      setStatus(t('No se pudo usar el micrófono. Revise el permiso del navegador o suba un archivo.', 'Could not use the microphone. Check the browser permission or upload a file.'));
     }
   }
 
@@ -85,11 +87,11 @@ export default function VoiceRecorder({ elder }: { elder: ElderLite }) {
 
   async function save() {
     if (!blob || !name.trim()) {
-      setStatus('Escriba su nombre y grabe un mensaje.');
+      setStatus(t('Escriba su nombre y grabe un mensaje.', 'Enter your name and record a message.'));
       return;
     }
     setStage('saving');
-    setStatus('Convirtiendo y guardando…');
+    setStatus(t('Convirtiendo y guardando…', 'Converting and saving…'));
     try {
       const mp3 = await toMp3(blob);
       const file = `${crypto.randomUUID()}.mp3`;
@@ -98,7 +100,7 @@ export default function VoiceRecorder({ elder }: { elder: ElderLite }) {
       const { errors } = await client.models.FamilyVoice.create({
         ...membersOf(elder),
         uploaderIdentity,
-        title: `Mensaje de ${name.trim()}`,
+        title: `Mensaje de ${name.trim()}`, // se guarda en español: es dato de la casa (lo oye ella), no texto de pantalla
         recordedByName: name.trim(),
         relationship: relationship.trim() || undefined,
         durationSec: mp3.durationSec,
@@ -107,14 +109,14 @@ export default function VoiceRecorder({ elder }: { elder: ElderLite }) {
         playCount: 0,
       });
       if (errors?.length) throw new Error(errors[0].message);
-      setStatus(`Guardado. ${elderName(elder)} ya puede escucharlo.`);
+      setStatus(t(`Guardado. ${elderName(elder)} ya puede escucharlo.`, `Saved. ${elderName(elder)} can listen to it now.`));
       setBlob(null);
       setPreviewUrl('');
       setMessage('');
       setStage('idle');
       void load();
     } catch (e) {
-      setStatus(e instanceof Error ? e.message : 'No se pudo guardar');
+      setStatus(e instanceof Error ? e.message : t('No se pudo guardar', 'Could not save'));
       setStage('ready');
     }
   }
@@ -122,47 +124,47 @@ export default function VoiceRecorder({ elder }: { elder: ElderLite }) {
   // Borra quien lo grabó o el administrador (el servidor lo vuelve a comprobar y borra también el archivo).
   const canDelete = (v: Voice) => role === 'FAMILY' && (isAdmin || sameUser(v.uploaderIdentity, me));
   async function remove(v: Voice) {
-    if (!window.confirm(`¿Borrar «${v.title}»? ${elderName(elder)} ya no podrá escucharlo.`)) return;
+    if (!window.confirm(t(`¿Borrar «${v.title}»? ${elderName(elder)} ya no podrá escucharlo.`, `Delete “${v.title}”? ${elderName(elder)} will no longer be able to listen to it.`))) return;
     const { errors } = await client.mutations.removeFamilyVoice({ voiceId: v.id });
-    if (errors?.length) return setStatus(`No se pudo borrar: ${errors[0].message}`);
-    setStatus('Mensaje borrado.');
+    if (errors?.length) return setStatus(`${t('No se pudo borrar', 'Could not delete')}: ${errors[0].message}`);
+    setStatus(t('Mensaje borrado.', 'Message deleted.'));
     void load();
   }
 
   async function listen(v: Voice) {
     const { data, errors } = await client.queries.voiceUrl({ voiceId: v.id });
-    if (errors?.length || !data) return setStatus('No se pudo obtener el audio');
-    await playUrl(data).catch(() => setStatus('No se pudo reproducir'));
+    if (errors?.length || !data) return setStatus(t('No se pudo obtener el audio', 'Could not get the audio'));
+    await playUrl(data).catch(() => setStatus(t('No se pudo reproducir', 'Could not play it')));
   }
 
   return (
     <div>
-      <p>Graba un mensaje corto (hasta {MAX_SECONDS} segundos). Se guarda como MP3.</p>
+      <p>{t(`Graba un mensaje corto (hasta ${MAX_SECONDS} segundos). Se guarda como MP3.`, `Record a short message (up to ${MAX_SECONDS} seconds). It is saved as MP3.`)}</p>
       <p>
         <label>
-          Su nombre <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Sofi" />
+          {t('Su nombre', 'Your name')} <input value={name} onChange={(e) => setName(e.target.value)} placeholder={t('Sofi', 'Sofi')} />
         </label>{' '}
         <label>
-          Parentesco <input value={relationship} onChange={(e) => setRelationship(e.target.value)} placeholder="nieta" />
+          {t('Parentesco', 'Relationship')} <input value={relationship} onChange={(e) => setRelationship(e.target.value)} placeholder={t('nieta', 'granddaughter')} />
         </label>
       </p>
       <p>
         <label>
-          Nota (opcional) <input value={message} onChange={(e) => setMessage(e.target.value)} />
+          {t('Nota (opcional)', 'Note (optional)')} <input value={message} onChange={(e) => setMessage(e.target.value)} />
         </label>
       </p>
       <p>
         {stage !== 'recording' ? (
           <button type="button" className="btn" onClick={() => void start()} disabled={stage === 'saving'}>
-            Grabar
+            {t('Grabar', 'Record')}
           </button>
         ) : (
           <button type="button" className="btn" onClick={stop}>
-            Parar ({seconds} s)
+            {t('Parar', 'Stop')} ({seconds} s)
           </button>
         )}{' '}
         <label className="btn file-btn">
-          Subir audio
+          {t('Subir audio', 'Upload audio')}
           <input
             type="file"
             accept="audio/*"
@@ -175,25 +177,25 @@ export default function VoiceRecorder({ elder }: { elder: ElderLite }) {
         <p>
           <audio controls src={previewUrl} />{' '}
           <button type="button" className="btn" onClick={() => void save()} disabled={stage === 'saving'}>
-            Guardar
+            {t('Guardar', 'Save')}
           </button>
         </p>
       )}
       <p role="status">{status}</p>
 
-      <h3>Mensajes guardados</h3>
-      {voices.length === 0 && <p className="empty">Todavía no hay mensajes.</p>}
+      <h3>{t('Mensajes guardados', 'Saved messages')}</h3>
+      {voices.length === 0 && <p className="empty">{t('Todavía no hay mensajes.', 'No messages yet.')}</p>}
       <ul>
         {voices.map((v) => (
           <li key={v.id}>
             {v.title}
-            {v.relationship ? ` (${v.relationship})` : ''}, {v.durationSec ?? '?'} s, escuchado {v.playCount ?? 0} veces{' '}
+            {v.relationship ? ` (${v.relationship})` : ''}, {v.durationSec ?? '?'} s, {t(`escuchado ${v.playCount ?? 0} veces`, `played ${v.playCount ?? 0} times`)}{' '}
             <button type="button" className="btn" onClick={() => void listen(v)}>
-              Escuchar
+              {t('Escuchar', 'Listen')}
             </button>{' '}
             {canDelete(v) && (
               <button type="button" className="btn btn-secondary" onClick={() => void remove(v)}>
-                Borrar
+                {t('Borrar', 'Delete')}
               </button>
             )}
           </li>

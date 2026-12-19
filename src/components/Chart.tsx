@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import { useT } from '../lib/i18n';
 
 export type Series = { name: string; color: string; values: (number | null | undefined)[]; /** Línea punteada (p. ej. la diastólica). */ dashed?: boolean };
 export type RefLine = { value: number; label: string; color: string };
@@ -59,6 +60,7 @@ function ticks(min: number, max: number, integer = false): number[] {
  */
 export default function Chart({ title, summary, kind, labels, series, unit = '', refs = [], yMin, yMax, stacked, barColor, integer }: Props) {
   const id = useId();
+  const { t } = useT();
   const [box, W] = useWidth();
   const IW = W - PAD.left - PAD.right;
   const n = labels.length;
@@ -80,7 +82,7 @@ export default function Chart({ title, summary, kind, labels, series, unit = '',
         <span className="chart-summary" id={`${id}-d`}>{summary}</span>
       </figcaption>
       {!hasData ? (
-        <p className="empty">Todavía no hay datos en este periodo.</p>
+        <p className="empty">{t('Todavía no hay datos en este periodo.', 'There is no data in this period yet.')}</p>
       ) : (
         <div ref={box} className="chart-box">
         <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} role="img" aria-labelledby={`${id}-t ${id}-d`}>
@@ -142,12 +144,12 @@ export default function Chart({ title, summary, kind, labels, series, unit = '',
       )}
       {hasData && (
         <details className="chart-data">
-          <summary>Ver los datos</summary>
+          <summary>{t('Ver los datos', 'See the data')}</summary>
           <table>
             <caption className="sr-only">{title}</caption>
             <thead>
               <tr>
-                <th scope="col">Día</th>
+                <th scope="col">{t('Día', 'Day')}</th>
                 {series.map((s) => <th key={s.name} scope="col">{s.name}</th>)}
               </tr>
             </thead>

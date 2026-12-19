@@ -46,6 +46,14 @@ export function insightsTests(check: Check) {
   check('reglas: evacuaciones normales cada 2 días: nada que destacar sobre el baño', !ids(base(bowelEvery2)).some((i) => ['sin-evacuar', 'estrenimiento', 'sangre-roja'].includes(i)), ids(base(bowelEvery2)).join());
   const noBowel = base([L(4, { type: 'BOWEL', bowelType: 2, blood: 'NO' }, '09:00'), L(0, { type: 'MEAL', rating: 'BIEN' })]);
   check('reglas: 4 días sin evacuar = rojo, primero de la lista, y no repite "estreñimiento"', insights(noBowel)[0]?.id === 'sin-evacuar' && insights(noBowel)[0].tone === 'red' && /Lleva 4 días/.test(insights(noBowel)[0].title) && !ids(noBowel).includes('estrenimiento'), JSON.stringify(insights(noBowel).map((i) => i.title)));
+  // En inglés: las mismas observaciones (mismos ids y tonos), sin español.
+  const en = insights({ ...noBowel, lang: 'en' });
+  const es = insights(noBowel);
+  check('inglés: mismas observaciones que en español, mismos ids y tonos', en.map((i) => i.id + i.tone).join() === es.map((i) => i.id + i.tone).join());
+  check('inglés: título, detalle y acciones en inglés', en[0]?.title === '4 days without a bowel movement' && /^According to the records/.test(en[0].detail) && en[0].actions.includes('Offer her fluids throughout the day.') && en[0].actions.at(-1) === 'Talk to her doctor about it.');
+  const spanishLeft = en.flatMap((i) => [i.title, i.detail, ...i.actions]).filter((t) => /\b(el|la|los|las|de|con|sin|su|médico|días)\b/i.test(t));
+  check('inglés: ningún texto se queda en español (con datos suficientes para varias reglas)', spanishLeft.length === 0, spanishLeft.join(' | '));
+  check('inglés: la etiqueta del día va en inglés ("Dec 15") y en español ("15 dic")', daySeries({ ...noBowel, lang: 'en' }).at(-1)?.label === 'Dec 15' && daySeries(noBowel).at(-1)?.label === '15 dic');
   check('reglas: si nunca se registra el baño, se pide registrarlo (no se concluye nada)', ids(base([L(1, { type: 'MEAL', rating: 'BIEN' })])).includes('registrar-bano'));
   const hard = base([L(1, { type: 'BOWEL', bowelType: 2 }), L(2, { type: 'BOWEL', bowelType: 1 })]);
   check('reglas: dos evacuaciones duras = posible estreñimiento (ámbar)', insights(hard).some((i) => i.id === 'estrenimiento' && i.tone === 'yellow'));
@@ -75,6 +83,29 @@ export function insightsTests(check: Check) {
   check('ánimo: triste 3 de 7 días sugiere compañía y médico', insights(base([1, 3, 5].map((d) => L(d, { type: 'MOOD', moodValue: 'TRISTE' })))).some((i) => i.id === 'animo' && /compañía/.test(i.actions[0])));
 
   // Presión y postura (con su versión positiva)
+  // Un escenario que activa casi todas las reglas: en inglés no debe quedar nada en español.
+  const bpAll = (vals: [number, number][]) => vals.map(([sy, di], k) => ({ measuredAt: at(k + 1, '09:00'), systolic: sy, diastolic: di }));
+  const turnsAll = (d: number, hhmm: string[]) => hhmm.map((h) => ({ kind: 'POSTURA', position: 'DERECHO', doneAt: at(d, h) }));
+  const gapAll = [1, 2, 3].flatMap((d) => turnsAll(d, d === 2 ? ['07:30', '15:30', '21:30'] : ['07:30', '09:30', '11:30', '13:30', '15:30', '17:30']));
+  const big = base(
+    [
+      L(4, { type: 'BOWEL', bowelType: 1, blood: 'NEGRA', strain: true }, '09:00'),
+      L(5, { type: 'BOWEL', bowelType: 2, blood: 'ROJA', strain: true }, '09:00'),
+      ...[1, 2, 3, 4].flatMap((d) => drinks(d, 3)),
+      ...[1, 2, 3, 4].map((d) => L(d, { type: 'URINE', urine: 'OSCURA' })),
+      ...[1, 2, 3, 4].map((d) => L(d, { type: 'SLEEP', sleepHours: 3, sleepQuality: 'MAL' })),
+      ...[1, 2, 3].map((d) => L(d, { type: 'MOOD', moodValue: 'TRISTE' })),
+      L(2, { type: 'SIGN', sign: 'CANSANCIO' }),
+      L(4, { type: 'SIGN', sign: 'MAREO' }),
+      ...meals,
+    ],
+    { vitals: [...bpAll([[185, 80], [150, 85], [128, 78], [130, 80], [125, 75]]), { measuredAt: at(28), weightKg: 60 }, { measuredAt: at(1), weightKg: 57 }], bedcare: gapAll },
+  );
+  const bigEs = insights(big);
+  const bigEn = insights({ ...big, lang: 'en' });
+  const leftover = bigEn.flatMap((i) => [i.title, i.detail, ...i.actions]).filter((t) => /[áéíóúñ¿¡]|\b(el|la|los|las|de|del|con|sin|su|sus|días?|médico|evacu\w+)\b/i.test(t));
+  check('inglés: con casi todas las reglas activas, mismos ids y nada en español', bigEs.length >= 8 && bigEn.map((i) => i.id).join() === bigEs.map((i) => i.id).join() && leftover.length === 0, `${bigEs.map((i) => i.id).join()} | ${leftover.join(' | ')}`);
+
   const bp = (vals: [number, number][]) => vals.map(([sy, di], k) => ({ measuredAt: at(k + 1, '09:00'), systolic: sy, diastolic: di }));
   check('presión: 2 de 5 días altos = ámbar; uno muy alto = rojo; todos en rango = verde',
     insights(base([], { vitals: bp([[150, 80], [145, 85], [128, 78], [130, 80], [125, 75]]) })).find((i) => i.id === 'presion')?.tone === 'yellow' &&

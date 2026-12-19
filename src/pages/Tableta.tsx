@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useT } from '../lib/i18n';
 import { linkThisTablet } from '../lib/tabletLink';
 
 /**
@@ -7,6 +8,7 @@ import { linkThisTablet } from '../lib/tabletLink';
  * iniciar sesión: el código es la credencial (8 caracteres, vence en 15 minutos, se usa una vez).
  */
 export default function Tableta() {
+  const { t } = useT();
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -18,11 +20,11 @@ export default function Tableta() {
     setError('');
     try {
       const creds = await linkThisTablet(code);
-      setDone(`Listo. Esta tableta ya es de ${creds.elderName}.`);
+      setDone(t(`Listo. Esta tableta ya es de ${creds.elderName}.`, `Done. This tablet now belongs to ${creds.elderName}.`));
       // Se recarga en la pantalla de la persona: la app ya entra con la cuenta de la tableta.
       setTimeout(() => window.location.assign('/zulemom'), 1500);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se pudo vincular');
+      setError(err instanceof Error ? err.message : t('No se pudo vincular', 'Could not link it'));
     } finally {
       setBusy(false);
     }
@@ -31,17 +33,17 @@ export default function Tableta() {
   return (
     <main className="voy tableta">
       <img src="/logo.svg" alt="ZuleMom Care" className="voy-logo" />
-      <h1 className="voy-title">Vincular esta tableta</h1>
+      <h1 className="voy-title">{t('Vincular esta tableta', 'Link this tablet')}</h1>
       {__DEMO__ ? (
-        <p className="voy-msg">En el modo demo no hay cuentas: abra directamente la pantalla de Zulemom (/zulemom).</p>
+        <p className="voy-msg">{t('En el modo demo no hay cuentas: abra directamente la pantalla de Zulemom (/zulemom).', "In demo mode there are no accounts: open Zulemom's screen directly (/zulemom).")}</p>
       ) : done ? (
         <p className="voy-done" role="status">{done}</p>
       ) : (
         <form onSubmit={(e) => void link(e)} className="tableta-form">
           <p className="voy-msg">
-            Escriba el código que aparece en <strong>Configuración › Tableta</strong>, en el celular o la computadora de la familia.
+            {t('Escriba el código que aparece en ', 'Type the code shown in ')}<strong>{t('Configuración › Tableta', 'Settings › Tablet')}</strong>{t(', en el celular o la computadora de la familia.', ', on the family\'s phone or computer.')}
           </p>
-          <label htmlFor="t-code" className="sr-only">Código</label>
+          <label htmlFor="t-code" className="sr-only">{t('Código', 'Code')}</label>
           <input
             id="t-code"
             className="tableta-code"
@@ -55,7 +57,7 @@ export default function Tableta() {
             required
           />
           <button type="submit" className="voy-btn" disabled={busy || code.replace(/[\s-]/g, '').length < 8}>
-            {busy ? 'Vinculando…' : 'Vincular'}
+            {busy ? t('Vinculando…', 'Linking…') : t('Vincular', 'Link')}
           </button>
           {error && <p className="voy-hint" role="alert">{error}</p>}
         </form>

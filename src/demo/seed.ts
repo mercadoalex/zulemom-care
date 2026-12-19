@@ -90,9 +90,9 @@ export async function seedDemo(store: Store, client: DataClient, now = new Date(
   // Historial de cambios: lo que la familia fue cambiando (se ve en /familia/historial).
   const hoursAgo = (h: number) => new Date(now.getTime() - h * 3_600_000).toISOString();
   const logBase = { careCircleId: circle.id, familyMembers: F };
-  put('ChangeLog', { ...logBase, actorName: 'Alejandro', kind: 'EQUIPO', text: 'cambió el horario de Rosa', at: hoursAgo(70) });
-  put('ChangeLog', { ...logBase, actorName: 'Paco', kind: 'MEDICINA', about: nm, text: 'agregó la medicina Vitamina D (1 cápsula, 08:00)', at: hoursAgo(46) });
-  put('ChangeLog', { ...logBase, actorName: 'Gaby', kind: 'MEDICINA', about: nm, text: 'cambió la dosis de Losartán: 100 mg → 50 mg', at: hoursAgo(5) });
+  put('ChangeLog', { ...logBase, actorName: 'Alejandro', kind: 'EQUIPO', text: 'cambió el horario de Rosa', textEn: 'changed the schedule of Rosa', at: hoursAgo(70) });
+  put('ChangeLog', { ...logBase, actorName: 'Paco', kind: 'MEDICINA', about: nm, text: 'agregó la medicina Vitamina D (1 cápsula, 08:00)', textEn: 'added the medication Vitamina D (1 cápsula, 08:00)', at: hoursAgo(46) });
+  put('ChangeLog', { ...logBase, actorName: 'Gaby', kind: 'MEDICINA', about: nm, text: 'cambió la dosis de Losartán: 100 mg → 50 mg', textEn: 'changed the dose of Losartán: 100 mg → 50 mg', at: hoursAgo(5) });
 
   // Medications: one TAKEN this morning, one PENDING right now (/zulemom asks about it as soon as it opens:
   // 5 minutes late is inside the ask window), one later today.

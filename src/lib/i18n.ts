@@ -84,6 +84,17 @@ export function useT() {
   return { t, l, lang };
 }
 
+/** "sábado 19 de diciembre" / "Saturday, December 19" para un día YYYY-MM-DD. */
+export const dayNameIn = (lang: Lang, ymd: string) =>
+  lang === 'en'
+    ? new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'long', month: 'long', day: 'numeric' }).format(new Date(`${ymd}T12:00:00Z`))
+    : (() => {
+        const d = new Date(`${ymd}T12:00:00Z`);
+        const w = new Intl.DateTimeFormat('es-MX', { timeZone: 'UTC', weekday: 'long' }).format(d);
+        const m = new Intl.DateTimeFormat('es-MX', { timeZone: 'UTC', month: 'long' }).format(d);
+        return `${w} ${d.getUTCDate()} de ${m}`;
+      })();
+
 /** Fecha larga en la zona de la casa, en el idioma de la interfaz. */
 export const longDateIn = (lang: Lang, d: Date, tz: string) =>
   new Intl.DateTimeFormat(lang === 'en' ? 'en-US' : 'es-MX', { timeZone: tz, weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(d);

@@ -5,7 +5,7 @@ import { must } from '../shared/data';
 import { callerSub, isCaller, isListed, logDenied } from '../shared/auth';
 import { circleAdmin } from '../shared/membership';
 import { recordChange } from '../shared/change-log';
-import { changedKeys, elderChangeText, medicationAddedText, medicationChangeText, memberAddedText, memberChangeText } from '../shared/changes';
+import { adminTransferText, changedKeys, elderChangeText, medicationAddedText, medicationChangeText, memberAddedText, memberChangeText } from '../shared/changes';
 
 /**
  * Escrituras de la persona (Elder) y del equipo (CareMember) con la comprobación en el servidor.
@@ -155,7 +155,7 @@ export async function saveElder(client: DataClient, event: Event) {
       caregiverMembers: circle.caregiverMembers ?? [],
     });
     if (res.errors?.length || !res.data) throw new Error(res.errors?.[0]?.message ?? 'No se pudo registrar a la persona.');
-    await recordChange(client, { circle, identity: event.identity, kind: 'PERSONA', about: String(fields.displayName || fields.name), text: `registró a ${String(fields.displayName || fields.name)}` });
+    await recordChange(client, { circle, identity: event.identity, kind: 'PERSONA', about: String(fields.displayName || fields.name), text: `registró a ${String(fields.displayName || fields.name)}`, textEn: `registered ${String(fields.displayName || fields.name)}` });
     return { id: res.data.id };
   }
 
@@ -175,8 +175,10 @@ export async function saveElder(client: DataClient, event: Event) {
   const res = await client.models.Elder.update({ id: elder.id, ...fields });
   if (res.errors?.length) throw new Error(res.errors[0].message);
   const shown = String(fields.displayName || elder.displayName || elder.name);
-  const text = elderChangeText(shown, changedKeys(elder as Record<string, unknown>, fields), fields.pillbox as boolean | null | undefined);
-  if (text) await recordChange(client, { circle, identity: event.identity, kind: 'PERSONA', about: shown, text });
+  const keys = changedKeys(elder as Record<string, unknown>, fields);
+  const pill = fields.pillbox as boolean | null | undefined;
+  const text = elderChangeText(shown, keys, pill);
+  if (text) await recordChange(client, { circle, identity: event.identity, kind: 'PERSONA', about: shown, text, textEn: elderChangeText(shown, keys, pill, 'en') ?? undefined });
   return { id: elder.id };
 }
 
@@ -204,7 +206,7 @@ export async function saveMedication(client: DataClient, event: Event) {
       caregiverMembers: elder.caregiverMembers ?? [],
     });
     if (res.errors?.length || !res.data) throw new Error(res.errors?.[0]?.message ?? 'No se pudo guardar.');
-    await recordChange(client, { circle, identity: event.identity, kind: 'MEDICINA', about: shown, text: medicationAddedText(res.data) });
+    await recordChange(client, { circle, identity: event.identity, kind: 'MEDICINA', about: shown, text: medicationAddedText(res.data), textEn: medicationAddedText(res.data, 'en') });
     return { id: res.data.id };
   }
 
@@ -213,8 +215,9 @@ export async function saveMedication(client: DataClient, event: Event) {
   if ('name' in fields && (typeof fields.name !== 'string' || !fields.name.trim())) throw new Error('El nombre no puede quedar vacío.');
   const res = await client.models.Medication.update({ id: med.id, ...fields });
   if (res.errors?.length) throw new Error(res.errors[0].message);
-  const text = medicationChangeText(med, { ...med, ...fields } as typeof med);
-  if (text) await recordChange(client, { circle, identity: event.identity, kind: 'MEDICINA', about: shown, text });
+  const after = { ...med, ...fields } as typeof med;
+  const text = medicationChangeText(med, after);
+  if (text) await recordChange(client, { circle, identity: event.identity, kind: 'MEDICINA', about: shown, text, textEn: medicationChangeText(med, after, 'en') ?? undefined });
   return { id: med.id };
 }
 
@@ -243,7 +246,7 @@ export async function saveMember(client: DataClient, event: Event) {
     });
     if (res.errors?.length || !res.data) throw new Error(res.errors?.[0]?.message ?? 'No se pudo guardar.');
     // Al registrarse, el administrador se agrega a sí mismo: eso no es un cambio que valga la pena anotar.
-    if (!selfSub) await recordChange(client, { circle, identity: event.identity, kind: 'EQUIPO', text: memberAddedText(String(fields.displayName), fields.role as string | null) });
+    if (!selfSub) await recordChange(client, { circle, identity: event.identity, kind: 'EQUIPO', text: memberAddedText(String(fields.displayName), fields.role as string | null), textEn: memberAddedText(String(fields.displayName), fields.role as string | null, 'en') });
     return { id: res.data.id };
   }
 
@@ -255,8 +258,9 @@ export async function saveMember(client: DataClient, event: Event) {
   if ('displayName' in fields && (typeof fields.displayName !== 'string' || !fields.displayName.trim())) throw new Error('El nombre no puede quedar vacío.');
   const res = await client.models.CareMember.update({ id: member.id, ...fields });
   if (res.errors?.length) throw new Error(res.errors[0].message);
-  const text = memberChangeText(member as Record<string, unknown>, fields, String(fields.displayName || member.displayName));
-  if (text) await recordChange(client, { circle, identity: event.identity, kind: 'EQUIPO', text });
+  const who = String(fields.displayName || member.displayName);
+  const text = memberChangeText(member as Record<string, unknown>, fields, who);
+  if (text) await recordChange(client, { circle, identity: event.identity, kind: 'EQUIPO', text, textEn: memberChangeText(member as Record<string, unknown>, fields, who, 'en') ?? undefined });
   return { id: member.id };
 }
 
@@ -275,7 +279,7 @@ export async function transferAdmin(client: DataClient, event: Event) {
   if (isCaller(identity, event.identity)) throw new Error('Usted ya es el administrador.');
   const res = await client.models.CareCircle.update({ id: circle.id, adminIdentity: identity });
   if (res.errors?.length) throw new Error(res.errors[0].message);
-  await recordChange(client, { circle, identity: event.identity, kind: 'EQUIPO', text: `cedió el papel de administrador a ${member.displayName}` });
+  await recordChange(client, { circle, identity: event.identity, kind: 'EQUIPO', text: adminTransferText(member.displayName), textEn: adminTransferText(member.displayName, 'en') });
   return { adminIdentity: identity };
 }
 
