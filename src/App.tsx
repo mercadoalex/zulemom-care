@@ -5,6 +5,7 @@ import { BrowserRouter } from 'react-router-dom';
 import AppRoutes from './AppRoutes';
 import YaVoy from './pages/YaVoy';
 import Tableta from './pages/Tableta';
+import Ayuda from './pages/Ayuda';
 import { forgetTablet, readTabletCreds, signInTablet } from './lib/tabletLink';
 import { backendConfigured } from './lib/amplify';
 import { MEMBER_NAME_CHANGED, SessionContext } from './lib/session';
@@ -40,6 +41,8 @@ export default function App() {
   if (voy) return <YaVoy token={voy[1]} />;
   // Vincular la tableta de la persona: tampoco pide iniciar sesión (el código de Configuración es la credencial).
   if (/^\/tableta\/?$/.test(window.location.pathname)) return <Tableta />;
+  // La ayuda tampoco pide iniciar sesión: sirve a quien aún decide si la app le conviene.
+  if (/^\/ayuda\/?$/.test(window.location.pathname)) return <Ayuda standalone />;
 
   return (
     <Authenticator.Provider>
