@@ -8,6 +8,7 @@ import Icon, { type IconName } from '../components/Icon';
 import NotificationPrefs from '../components/NotificationPrefs';
 import NotificationsSent from '../components/NotificationsSent';
 import DeleteAccount from '../components/DeleteAccount';
+import ExportData from '../components/ExportData';
 import RegisterElder from '../components/RegisterElder';
 import { getClient } from '../lib/client';
 import { useT } from '../lib/i18n';
@@ -191,6 +192,7 @@ export default function Configuracion() {
       {current.id === 'admin' && (
         <>
           <AdminSection elder={elder} members={active} />
+          <ExportData key={`export-${elder.careCircleId}`} elder={elder} />
           {__DEMO__ ? (
             <p className="cfg-hint">{t('En la demo no se puede eliminar la cuenta: los datos son de ejemplo y "Reiniciar demo" los restablece.', 'In the demo the account cannot be deleted: the data is sample data and "Reset demo" restores it.')}</p>
           ) : (
