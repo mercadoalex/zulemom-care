@@ -43,6 +43,8 @@ export default function Ayuda({ standalone = false }: { standalone?: boolean }) 
               '(an Echo Dot, Pop or Show sold in Mexico, with Alexa in Mexican Spanish). It lets the person talk to the house without touching anything. Without it the app works, but she will have to tap the tablet screen.',
             )}{' '}
             <a href={ECHO_URL} target="_blank" rel="noreferrer">{t('Ver Echo Dot en Amazon México (consulte el precio actual)', 'See Echo Dot on Amazon Mexico (check the current price)')}</a>
+            <br />
+            <img className="help-echo" src="/echo-dot.svg" alt={t('Un Echo Dot', 'An Echo Dot')} width={240} height={160} />
           </li>
           <li>
             <strong>{t('Google Assistant y Siri no funcionan.', 'Google Assistant and Siri do not work.')}</strong>{' '}
