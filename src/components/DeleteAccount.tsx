@@ -79,6 +79,10 @@ export default function DeleteAccount({ elder }: { elder: ElderLite }) {
           'An account that is also in another family is kept. Reminders created inside Alexa are removed from the Alexa app.',
         )}
       </p>
+      <p className="cfg-hint">
+        <strong>{t('Antes de eliminar:', 'Before deleting:')}</strong>{' '}
+        {t('descarga una copia de tus datos (el recuadro de arriba). Después no se puede recuperar nada.', 'download a copy of your data (the box above). Afterwards nothing can be recovered.')}
+      </p>
       <label className="cfg-field">
         <span className="cfg-label">{t(`Para confirmar, escriba: ${CONFIRM_PHRASE}`, `To confirm, type: ${CONFIRM_PHRASE}`)}</span>
         <input

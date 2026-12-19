@@ -418,6 +418,16 @@ El PDF lo hace el navegador: "Descargar o imprimir" abre su ventana de impresió
 - Gráficas: `src/components/Chart.tsx`, SVG sin dependencias (líneas y barras). Se dibujan al ancho real con `ResizeObserver` para que el texto no se encoja en el celular. Incluyen la tabla de datos en `<details>`.
 - Reglas, umbrales y fuentes: `docs/ANALISIS.md`.
 
+## Exportar tus datos
+
+Configuración › Administrador, encima de "Eliminar la cuenta". Solo el administrador (también funciona en el demo).
+
+- Se arma en el navegador, sin dependencias nuevas: `src/lib/exportData.ts` lee las tablas del círculo (con `listAll`), baja fotos, voces y fotos de medicinas con las URLs firmadas de siempre, y `src/lib/zip.ts` escribe un ZIP sin compresión.
+- El ZIP trae `datos.json`, tablas CSV (medicinas, tomas, mediciones, bitácora, cuidados, alertas, equipo, historial), `LEEME.txt` y las carpetas `fotos/`, `voces/`, `medicinas/`. El LEEME lista los archivos que no se pudieron bajar.
+- No incluye `AlexaLink`, `TabletLink` ni campos secretos.
+- Los CSV se protegen contra inyección de fórmulas (apóstrofo al inicio si empieza con `=`, `+`, `-`, `@`), salvo números y teléfonos.
+- La lógica pura está en `amplify/functions/shared/export-data.ts` (`scripts/export-tests.ts`).
+
 ## Separar y borrar el proyecto
 
 - **Etiqueta:** todo recurso de las pilas lleva `project=zulemom-care` (`amplify/backend.ts`). Así se ve en Tag Editor y en Cost Explorer (activar la etiqueta en Billing → Cost allocation tags).
