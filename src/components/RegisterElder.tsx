@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { Address } from '../../amplify/functions/shared/address';
 import { getClient } from '../lib/client';
 import { myIdentity } from '../lib/identity';
+import { useT } from '../lib/i18n';
 import { idOf } from '../lib/jsonResult';
 import { useSession } from '../lib/session';
 import type { ElderLite } from '../lib/types';
@@ -15,6 +16,7 @@ const YEAR = new Date().getFullYear();
  */
 export default function RegisterElder({ onDone, circleOf, onCancel }: { onDone: (elderId: string) => void; circleOf?: ElderLite; onCancel?: () => void }) {
   const client = getClient();
+  const { t } = useT();
   const session = useSession();
   const [name, setName] = useState('');
   const [displayName, setDisplayName] = useState('');
@@ -28,10 +30,10 @@ export default function RegisterElder({ onDone, circleOf, onCancel }: { onDone: 
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
-    if (!name.trim()) return setStatus('Escriba el nombre de la persona.');
-    if (!circleOf && !me.trim()) return setStatus('Escriba su nombre.');
+    if (!name.trim()) return setStatus(t('Escriba el nombre de la persona.', "Enter the person's name."));
+    if (!circleOf && !me.trim()) return setStatus(t('Escriba su nombre.', 'Enter your name.'));
     const year = birthYear ? Number(birthYear) : null;
-    if (year !== null && (!Number.isInteger(year) || year < YEAR - 120 || year > YEAR)) return setStatus('Revise el año de nacimiento.');
+    if (year !== null && (!Number.isInteger(year) || year < YEAR - 120 || year > YEAR)) return setStatus(t('Revise el año de nacimiento.', 'Check the birth year.'));
     setBusy(true);
     try {
       const shown = displayName.trim() || name.trim();
@@ -39,20 +41,20 @@ export default function RegisterElder({ onDone, circleOf, onCancel }: { onDone: 
       if (circleOf) {
         const elder = await client.mutations.saveElder({ careCircleId: circleOf.careCircleId, fields: JSON.stringify({ name: name.trim(), displayName: shown, birthYear: year, address }) });
         const id = idOf(elder.data);
-        if (elder.errors?.length || !id) return setStatus(`No se pudo registrar a la persona: ${elder.errors?.[0]?.message ?? 'sin respuesta'}`);
+        if (elder.errors?.length || !id) return setStatus(`${t('No se pudo registrar a la persona', 'Could not register the person')}: ${elder.errors?.[0]?.message ?? t('sin respuesta', 'no response')}`);
         return onDone(id);
       }
       const identity = await myIdentity(session);
-      if (!identity) return setStatus('No se pudo leer su sesión. Cierre sesión y vuelva a entrar.');
+      if (!identity) return setStatus(t('No se pudo leer su sesión. Cierre sesión y vuelva a entrar.', 'Could not read your session. Sign out and sign in again.'));
       const familyMembers = [identity];
       const caregiverMembers: string[] = [];
       // Quien registra a la persona es el administrador del círculo (uno solo; ver docs/ARCHITECTURE.md).
       const circle = await client.models.CareCircle.create({ name: `Familia de ${shown}`, adminIdentity: identity, familyMembers, caregiverMembers });
-      if (circle.errors?.length || !circle.data) return setStatus(`No se pudo crear el círculo: ${circle.errors?.[0]?.message ?? 'sin respuesta'}`);
+      if (circle.errors?.length || !circle.data) return setStatus(`${t('No se pudo crear el círculo', 'Could not create the circle')}: ${circle.errors?.[0]?.message ?? t('sin respuesta', 'no response')}`);
       // El servidor comprueba que quien llama sea el administrador del círculo recién creado y copia las listas de miembros.
       const elder = await client.mutations.saveElder({ careCircleId: circle.data.id, fields: JSON.stringify({ name: name.trim(), displayName: shown, birthYear: year, address }) });
       const elderId = idOf(elder.data);
-      if (elder.errors?.length || !elderId) return setStatus(`No se pudo registrar a la persona: ${elder.errors?.[0]?.message ?? 'sin respuesta'}`);
+      if (elder.errors?.length || !elderId) return setStatus(`${t('No se pudo registrar a la persona', 'Could not register the person')}: ${elder.errors?.[0]?.message ?? t('sin respuesta', 'no response')}`);
       const member = await client.mutations.saveMember({
         careCircleId: circle.data.id,
         fields: JSON.stringify({
@@ -64,7 +66,7 @@ export default function RegisterElder({ onDone, circleOf, onCancel }: { onDone: 
           active: true,
         }),
       });
-      if (member.errors?.length) return setStatus(`Se registró a ${shown}, pero no se pudo agregarlo a usted al equipo: ${member.errors[0].message}`);
+      if (member.errors?.length) return setStatus(t(`Se registró a ${shown}, pero no se pudo agregarlo a usted al equipo: ${member.errors[0].message}`, `${shown} was registered, but you could not be added to the team: ${member.errors[0].message}`));
       onDone(elderId);
     } finally {
       setBusy(false);
@@ -81,44 +83,44 @@ export default function RegisterElder({ onDone, circleOf, onCancel }: { onDone: 
 
   return (
     <form className="cfg register" onSubmit={save} aria-labelledby="t-reg">
-      <h2 id="t-reg">{circleOf ? 'Agregar otra persona que cuidamos' : 'Registrar a la persona que cuidamos'}</h2>
+      <h2 id="t-reg">{circleOf ? t('Agregar otra persona que cuidamos', 'Add another person we care for') : t('Registrar a la persona que cuidamos', 'Register the person we care for')}</h2>
       <p className="cfg-intro">
         {circleOf
-          ? 'Queda en el mismo círculo: la familia y la cuidadora del equipo la verán también. Cada persona tiene sus propias medicinas, registros y análisis; arriba se elige a quién se está viendo.'
-          : 'Es el primer paso. Después podrá agregar a la cuidadora y al resto de la familia en "Equipo de cuidado", y sus medicinas en "Medicinas".'}
+          ? t('Queda en el mismo círculo: la familia y la cuidadora del equipo la verán también. Cada persona tiene sus propias medicinas, registros y análisis; arriba se elige a quién se está viendo.', 'She stays in the same circle: the family and the team caregiver will see her too. Each person has her own medications, logs and insights; at the top you choose whom you are looking at.')
+          : t('Es el primer paso. Después podrá agregar a la cuidadora y al resto de la familia en "Equipo de cuidado", y sus medicinas en "Medicinas".', 'This is the first step. Afterwards you can add the caregiver and the rest of the family in "Care team", and her medications in "Medications".')}
       </p>
       <fieldset className="cfg-contacts">
-        <legend>La persona</legend>
+        <legend>{t('La persona', 'The person')}</legend>
         <div className="cfg-grid">
-          {field('Nombre', name, setName, 'Ejemplo: María de la Luz Mercado')}
-          {field('Cómo la llamamos', displayName, setDisplayName, 'Aparece en saludos y avisos. Ejemplo: Zulemom o Doña Lupe.')}
-          {field('Año de nacimiento (opcional)', birthYear, setBirthYear, 'Ejemplo: 1940', 'numeric')}
+          {field(t('Nombre', 'Name'), name, setName, t('Ejemplo: María de la Luz Mercado', 'Example: María de la Luz Mercado'))}
+          {field(t('Cómo la llamamos', 'What we call her'), displayName, setDisplayName, t('Aparece en saludos y avisos. Ejemplo: Zulemom o Doña Lupe.', 'Shown in greetings and alerts. Example: Zulemom or Doña Lupe.'))}
+          {field(t('Año de nacimiento (opcional)', 'Birth year (optional)'), birthYear, setBirthYear, t('Ejemplo: 1940', 'Example: 1940'), 'numeric')}
         </div>
-        <p className="cfg-hint">Cómo le hablan la tableta y Alexa (se puede cambiar después en Configuración):</p>
-        <div className="quick-grid" role="group" aria-label="Cómo le hablamos">
-          {([['USTED', 'De usted'], ['TU', 'De tú']] as const).map(([k, label]) => (
+        <p className="cfg-hint">{t('Cómo le hablan la tableta y Alexa (se puede cambiar después en Configuración):', 'How the tablet and Alexa speak to her (can be changed later in Settings; the voice speaks Spanish):')}</p>
+        <div className="quick-grid" role="group" aria-label={t('Cómo le hablamos', 'How we address her')}>
+          {([['USTED', t('De usted', 'Formal (usted)')], ['TU', t('De tú', 'Informal (tú)')]] as const).map(([k, lab]) => (
             <button key={k} type="button" className={`btn${address === k ? ' cfg-on' : ''}`} aria-pressed={address === k} onClick={() => setAddress(k)} disabled={busy}>
-              {label}
+              {lab}
             </button>
           ))}
         </div>
       </fieldset>
       {!circleOf && (
       <fieldset className="cfg-contacts">
-        <legend>Usted</legend>
+        <legend>{t('Usted', 'You')}</legend>
         <div className="cfg-grid">
-          {field('Su nombre', me, setMe)}
-          {field('Parentesco (opcional)', relationship, setRelationship, 'Ejemplo: hijo, hija, esposo')}
+          {field(t('Su nombre', 'Your name'), me, setMe)}
+          {field(t('Parentesco (opcional)', 'Relationship (optional)'), relationship, setRelationship, t('Ejemplo: hijo, hija, esposo', 'Example: son, daughter, spouse'))}
         </div>
       </fieldset>
       )}
       <p>
         <button type="submit" className="btn" disabled={busy}>
-          {busy ? 'Registrando…' : 'Registrar'}
+          {busy ? t('Registrando…', 'Registering…') : t('Registrar', 'Register')}
         </button>{' '}
         {onCancel && (
           <button type="button" className="btn" onClick={onCancel} disabled={busy}>
-            Cancelar
+            {t('Cancelar', 'Cancel')}
           </button>
         )}{' '}
         <span role="status" aria-live="polite">{status}</span>

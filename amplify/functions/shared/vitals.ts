@@ -57,18 +57,19 @@ export function bpLimits(cfg?: BpConfig | null): BpLimits {
 }
 
 /** Revisa que los límites configurados tengan sentido. Devuelve el error en español o null. */
-export function validateLimits(l: BpLimits): string | null {
-  if (l.highSys < 100 || l.highSys >= CRISIS_SYS) return `La presión alta (sistólica) debe estar entre 100 y ${CRISIS_SYS - 1}.`;
-  if (l.highDia < 60 || l.highDia >= CRISIS_DIA) return `La presión alta (diastólica) debe estar entre 60 y ${CRISIS_DIA - 1}.`;
-  if (l.lowSys < VERY_LOW_SYS || l.lowSys >= l.highSys) return `La presión baja (sistólica) debe estar entre ${VERY_LOW_SYS} y la alta.`;
-  if (l.lowDia < 40 || l.lowDia >= l.highDia) return 'La presión baja (diastólica) debe estar entre 40 y la alta.';
+export function validateLimits(l: BpLimits, lang: 'es' | 'en' = 'es'): string | null {
+  const x = (es: string, en: string) => (lang === 'en' ? en : es);
+  if (l.highSys < 100 || l.highSys >= CRISIS_SYS) return x(`La presión alta (sistólica) debe estar entre 100 y ${CRISIS_SYS - 1}.`, `The high blood pressure (systolic) must be between 100 and ${CRISIS_SYS - 1}.`);
+  if (l.highDia < 60 || l.highDia >= CRISIS_DIA) return x(`La presión alta (diastólica) debe estar entre 60 y ${CRISIS_DIA - 1}.`, `The high blood pressure (diastolic) must be between 60 and ${CRISIS_DIA - 1}.`);
+  if (l.lowSys < VERY_LOW_SYS || l.lowSys >= l.highSys) return x(`La presión baja (sistólica) debe estar entre ${VERY_LOW_SYS} y la alta.`, `The low blood pressure (systolic) must be between ${VERY_LOW_SYS} and the high one.`);
+  if (l.lowDia < 40 || l.lowDia >= l.highDia) return x('La presión baja (diastólica) debe estar entre 40 y la alta.', 'The low blood pressure (diastolic) must be between 40 and the high one.');
   return null;
 }
 
 export type Tone = 'green' | 'yellow' | 'red';
 export type Severity = 'URGENT' | 'DECISION';
 export type BpLevel = 'MUY_ALTA' | 'ALTA' | 'NORMAL' | 'BAJA' | 'MUY_BAJA';
-export type Finding = { label: string; tone: Tone; severity?: Severity };
+export type Finding = { label: string; tone: Tone; severity?: Severity; /** El mismo texto en inglés, para la pantalla. */ labelEn?: string };
 
 const BP_LABEL: Record<BpLevel, string> = { MUY_ALTA: 'Muy alta', ALTA: 'Alta', NORMAL: 'En rango', BAJA: 'Baja', MUY_BAJA: 'Muy baja' };
 
@@ -87,21 +88,22 @@ export function classifyBp(sys: number, dia: number, l: BpLimits): Finding & { l
 }
 
 export function classifyPulse(p: number): Finding {
-  if (p < 40 || p > 130) return { label: p < 40 ? 'Pulso muy bajo' : 'Pulso muy alto', tone: 'red', severity: 'URGENT' };
-  if (p < PULSE_LOW || p > PULSE_HIGH) return { label: p < PULSE_LOW ? 'Pulso bajo' : 'Pulso alto', tone: 'red', severity: 'DECISION' };
-  return { label: 'Pulso en rango', tone: 'green' };
+  if (p < 40 || p > 130) return { label: p < 40 ? 'Pulso muy bajo' : 'Pulso muy alto', labelEn: p < 40 ? 'Pulse very low' : 'Pulse very high', tone: 'red', severity: 'URGENT' };
+  if (p < PULSE_LOW || p > PULSE_HIGH) return { label: p < PULSE_LOW ? 'Pulso bajo' : 'Pulso alto', labelEn: p < PULSE_LOW ? 'Pulse low' : 'Pulse high', tone: 'red', severity: 'DECISION' };
+  return { label: 'Pulso en rango', labelEn: 'Pulse in range', tone: 'green' };
 }
 
 /** Rangos posibles de un aparato de presión y una báscula. Fuera de ellos casi siempre es un error de captura. */
-export function validateVitals(v: Pick<VitalIn, 'systolic' | 'diastolic' | 'pulse' | 'weightKg'>): string | null {
+export function validateVitals(v: Pick<VitalIn, 'systolic' | 'diastolic' | 'pulse' | 'weightKg'>, lang: 'es' | 'en' = 'es'): string | null {
+  const x = (es: string, en: string) => (lang === 'en' ? en : es);
   const hasS = num(v.systolic), hasD = num(v.diastolic);
-  if (hasS !== hasD) return 'Escriba los dos números de la presión (el de arriba y el de abajo).';
-  if (!hasS && !num(v.pulse) && !num(v.weightKg)) return 'Escriba la presión, el pulso o el peso.';
-  if (hasS && (v.systolic! < 50 || v.systolic! > 260)) return 'Revise el número de arriba de la presión (sistólica).';
-  if (hasD && (v.diastolic! < 30 || v.diastolic! > 160)) return 'Revise el número de abajo de la presión (diastólica).';
-  if (hasS && hasD && v.systolic! <= v.diastolic!) return 'El número de arriba debe ser mayor que el de abajo. ¿Están al revés?';
-  if (num(v.pulse) && (v.pulse < 25 || v.pulse > 220)) return 'Revise el pulso.';
-  if (num(v.weightKg) && (v.weightKg < 25 || v.weightKg > 200)) return 'Revise el peso (en kilos).';
+  if (hasS !== hasD) return x('Escriba los dos números de la presión (el de arriba y el de abajo).', 'Enter both blood pressure numbers (the top and the bottom one).');
+  if (!hasS && !num(v.pulse) && !num(v.weightKg)) return x('Escriba la presión, el pulso o el peso.', 'Enter the blood pressure, the pulse or the weight.');
+  if (hasS && (v.systolic! < 50 || v.systolic! > 260)) return x('Revise el número de arriba de la presión (sistólica).', 'Check the top blood pressure number (systolic).');
+  if (hasD && (v.diastolic! < 30 || v.diastolic! > 160)) return x('Revise el número de abajo de la presión (diastólica).', 'Check the bottom blood pressure number (diastolic).');
+  if (hasS && hasD && v.systolic! <= v.diastolic!) return x('El número de arriba debe ser mayor que el de abajo. ¿Están al revés?', 'The top number must be higher than the bottom one. Are they swapped?');
+  if (num(v.pulse) && (v.pulse < 25 || v.pulse > 220)) return x('Revise el pulso.', 'Check the pulse.');
+  if (num(v.weightKg) && (v.weightKg < 25 || v.weightKg > 200)) return x('Revise el peso (en kilos).', 'Check the weight (in kilos).');
   return null;
 }
 
@@ -129,9 +131,9 @@ export function weightTrend(readings: readonly VitalIn[]): WeightTrend {
     out.deltaMonthPct = round1(((last.weightKg! - month.weightKg!) / month.weightKg!) * 100);
   }
   if (out.deltaMonthPct !== undefined && out.deltaMonthPct <= -WEIGHT_LOSS_PCT)
-    out.finding = { label: `Bajó ${Math.abs(out.deltaMonthKg!)} kg en un mes (${Math.abs(out.deltaMonthPct)} %)`, tone: 'red', severity: 'DECISION' };
+    out.finding = { label: `Bajó ${Math.abs(out.deltaMonthKg!)} kg en un mes (${Math.abs(out.deltaMonthPct)} %)`, labelEn: `Lost ${Math.abs(out.deltaMonthKg!)} kg in a month (${Math.abs(out.deltaMonthPct)} %)`, tone: 'red', severity: 'DECISION' };
   else if (out.deltaWeekKg !== undefined && out.deltaWeekKg >= WEIGHT_GAIN_KG_WEEK)
-    out.finding = { label: `Subió ${out.deltaWeekKg} kg en una semana`, tone: 'red', severity: 'DECISION' };
+    out.finding = { label: `Subió ${out.deltaWeekKg} kg en una semana`, labelEn: `Gained ${out.deltaWeekKg} kg in a week`, tone: 'red', severity: 'DECISION' };
   return out;
 }
 
@@ -171,17 +173,18 @@ export function vitalsAlert(
 }
 
 /** Qué decirle a la cuidadora después de guardar, según la lectura. Orientación, no diagnóstico. */
-export function vitalsAdvice(reading: VitalIn, limits: BpLimits): string | null {
+export function vitalsAdvice(reading: VitalIn, limits: BpLimits, lang: 'es' | 'en' = 'es'): string | null {
+  const x = (es: string, en: string) => (lang === 'en' ? en : es);
   if (!num(reading.systolic) || !num(reading.diastolic)) return null;
   switch (bpLevel(reading.systolic, reading.diastolic, limits)) {
     case 'MUY_ALTA':
-      return 'Presión muy alta. Ya se avisó a la familia. Que descanse 5 minutos y vuelva a medir. Si tiene dolor de pecho, falta de aire, confusión, debilidad de un lado o dolor de cabeza fuerte, llame al 911.';
+      return x('Presión muy alta. Ya se avisó a la familia. Que descanse 5 minutos y vuelva a medir. Si tiene dolor de pecho, falta de aire, confusión, debilidad de un lado o dolor de cabeza fuerte, llame al 911.', 'Blood pressure very high. The family was already notified. Let her rest for 5 minutes and measure again. If she has chest pain, shortness of breath, confusion, weakness on one side or a severe headache, call 911.');
     case 'MUY_BAJA':
-      return 'Presión muy baja. Ya se avisó a la familia. Manténgala acostada, no la levante de golpe y vuelva a medir en 5 minutos. Si está confundida, desmayada o muy pálida, llame al 911.';
+      return x('Presión muy baja. Ya se avisó a la familia. Manténgala acostada, no la levante de golpe y vuelva a medir en 5 minutos. Si está confundida, desmayada o muy pálida, llame al 911.', 'Blood pressure very low. The family was already notified. Keep her lying down, do not sit her up suddenly, and measure again in 5 minutes. If she is confused, fainted or very pale, call 911.');
     case 'ALTA':
-      return 'Presión alta. Se avisó a la familia. Que descanse 5 minutos y vuelva a medir; anote la segunda lectura.';
+      return x('Presión alta. Se avisó a la familia. Que descanse 5 minutos y vuelva a medir; anote la segunda lectura.', 'Blood pressure high. The family was notified. Let her rest for 5 minutes and measure again; log the second reading.');
     case 'BAJA':
-      return 'Presión baja. Se avisó a la familia. Ofrézcale agua si puede tomarla y vuelva a medir en 5 minutos.';
+      return x('Presión baja. Se avisó a la familia. Ofrézcale agua si puede tomarla y vuelva a medir en 5 minutos.', 'Blood pressure low. The family was notified. Offer her water if she can drink it and measure again in 5 minutes.');
     default:
       return null;
   }
@@ -200,14 +203,15 @@ export function bpToday(readings: readonly VitalIn[], now = new Date()): { state
 }
 
 /** "120/80, pulso 72, 58.4 kg" para listas y reportes. */
-export function vitalsLabel(r: VitalIn): string {
+export function vitalsLabel(r: VitalIn, lang: 'es' | 'en' = 'es', translate: (es: string) => string = (es) => es): string {
+  const x = (es: string, en: string) => (lang === 'en' ? en : es);
   const parts: string[] = [];
-  if (num(r.systolic) && num(r.diastolic)) parts.push(`Presión ${r.systolic}/${r.diastolic}`);
-  if (num(r.pulse)) parts.push(`pulso ${r.pulse}`);
-  if (num(r.weightKg)) parts.push(`peso ${r.weightKg} kg`);
+  if (num(r.systolic) && num(r.diastolic)) parts.push(`${x('Presión', 'Blood pressure')} ${r.systolic}/${r.diastolic}`);
+  if (num(r.pulse)) parts.push(`${x('pulso', 'pulse')} ${r.pulse}`);
+  if (num(r.weightKg)) parts.push(`${x('peso', 'weight')} ${r.weightKg} kg`);
   const pos = POSITIONS.find(([k]) => k === r.position)?.[1];
   const arm = ARMS.find(([k]) => k === r.arm)?.[1];
-  const how = [pos?.toLowerCase(), arm?.toLowerCase()].filter(Boolean).join(', ');
+  const how = [pos && translate(pos).toLowerCase(), arm && translate(arm).toLowerCase()].filter(Boolean).join(', ');
   const s = parts.join(', ');
   return (s.charAt(0).toUpperCase() + s.slice(1)) + (how ? ` (${how})` : '') + (r.note ? ` — ${r.note}` : '');
 }

@@ -95,39 +95,44 @@ export function logAdvice(f: QuickLogFields): string | null {
 const LEGACY: Record<string, string> = { MEAL: 'Comida', WATER: 'Agua', LIQUID: 'Líquido', MOOD: 'Ánimo', SYMPTOM: 'Síntoma', NOTE: 'Nota' };
 
 /** Texto legible de un registro: "Comida: Bien — sopa y arroz". Registros viejos: "Tipo: nota". */
-export function logLabel(l: QuickLogFields): string {
+export function logLabel(l: QuickLogFields, lang: 'es' | 'en' = 'es', tr: (es: string) => string = (es) => es): string {
+  const x = (es: string, en: string) => (lang === 'en' ? en : es);
+  const lb = (table: readonly (readonly [string, string, ...unknown[]])[], key?: string | null) => {
+    const v = lbl(table as never, key);
+    return v === undefined ? undefined : tr(v);
+  };
   const tail = (s: string) => (l.text ? `${s} — ${l.text}` : s);
   if (l.type === 'MEAL' && l.rating) {
-    const head = lbl(MEAL_MOMENTS, l.mealMoment) ?? 'Comida';
-    return `${head}: ${tail(lbl(MEAL_RATINGS, l.rating) ?? l.rating)}`;
+    const head = lb(MEAL_MOMENTS, l.mealMoment) ?? x('Comida', 'Meal');
+    return `${head}: ${tail(lb(MEAL_RATINGS, l.rating) ?? l.rating)}`;
   }
   if (l.type === 'LIQUID' && l.liquidType) {
-    const name = l.liquidType === 'OTRO' && l.text ? l.text : (lbl(LIQUID_TYPES, l.liquidType) ?? l.liquidType);
-    const amt = lbl(LIQUID_AMOUNTS, l.amount);
-    return `Líquido: ${name}${amt ? `, ${amt}` : ''}`;
+    const name = l.liquidType === 'OTRO' && l.text ? l.text : (lb(LIQUID_TYPES, l.liquidType) ?? l.liquidType);
+    const amt = lb(LIQUID_AMOUNTS, l.amount);
+    return `${x('Líquido', 'Fluid')}: ${name}${amt ? `, ${amt}` : ''}`;
   }
   if (l.type === 'MOOD' && l.moodValue) {
     if (l.moodValue === 'DOLOR') {
-      const where = lbl(PAIN_LOCATIONS, l.painLocation);
-      const how = lbl(PAIN_INTENSITIES, l.painIntensity)?.toLowerCase();
+      const where = lb(PAIN_LOCATIONS, l.painLocation);
+      const how = lb(PAIN_INTENSITIES, l.painIntensity)?.toLowerCase();
       const detail = [where, how].filter(Boolean).join(', ');
-      return `Ánimo: ${tail(`Con dolor${detail ? ` (${detail})` : ''}`)}`;
+      return `${x('Ánimo', 'Mood')}: ${tail(`${tr('Con dolor')}${detail ? ` (${detail})` : ''}`)}`;
     }
-    return `Ánimo: ${tail(lbl(MOODS, l.moodValue)?.replace(' (explica)', '') ?? l.moodValue)}`;
+    return `${x('Ánimo', 'Mood')}: ${tail(lb(MOODS, l.moodValue)?.replace(' (explica)', '').replace(' (explain)', '') ?? l.moodValue)}`;
   }
   if (l.type === 'SLEEP') {
-    const hours = SLEEP_HOURS.find(([, , h]) => h === l.sleepHours)?.[1] ?? (l.sleepHours != null ? `${l.sleepHours} h` : '');
-    return `Sueño: ${tail([hours, lbl(SLEEP_QUALITY, l.sleepQuality)?.toLowerCase()].filter(Boolean).join(', ') || 'registrado')}`;
+    const hours = tr(SLEEP_HOURS.find(([, , h]) => h === l.sleepHours)?.[1] ?? '') || (l.sleepHours != null ? `${l.sleepHours} h` : '');
+    return `${x('Sueño', 'Sleep')}: ${tail([hours, lb(SLEEP_QUALITY, l.sleepQuality)?.toLowerCase()].filter(Boolean).join(', ') || x('registrado', 'logged'))}`;
   }
   if (l.type === 'BOWEL') {
-    const parts = [lbl(BRISTOL, l.bowelType != null ? String(l.bowelType) : null) ?? 'Evacuó'];
-    if (l.blood && l.blood !== 'NO') parts.push(lbl(BLOOD, l.blood)!.toLowerCase());
-    if (l.strain) parts.push('con esfuerzo');
-    return `Evacuación: ${tail(parts.join(', '))}`;
+    const parts = [lb(BRISTOL, l.bowelType != null ? String(l.bowelType) : null) ?? x('Evacuó', 'Had a bowel movement')];
+    if (l.blood && l.blood !== 'NO') parts.push(lb(BLOOD, l.blood)!.toLowerCase());
+    if (l.strain) parts.push(x('con esfuerzo', 'with straining'));
+    return `${x('Evacuación', 'Bowel movement')}: ${tail(parts.join(', '))}`;
   }
-  if (l.type === 'URINE') return `Orina: ${tail((lbl(URINE, l.urine) ?? 'registrada').toLowerCase())}`;
-  if (l.type === 'SIGN') return `Señal: ${tail(lbl(SIGNS, l.sign) ?? 'registrada')}`;
-  return `${LEGACY[l.type] ?? 'Nota'}: ${l.note ?? l.value ?? ''}`.trim();
+  if (l.type === 'URINE') return `${x('Orina', 'Urine')}: ${tail((lb(URINE, l.urine) ?? x('registrada', 'logged')).toLowerCase())}`;
+  if (l.type === 'SIGN') return `${x('Señal', 'Sign')}: ${tail(lb(SIGNS, l.sign) ?? x('registrada', 'logged'))}`;
+  return `${tr(LEGACY[l.type] ?? 'Nota')}: ${l.note ?? l.value ?? ''}`.trim();
 }
 
 /** Voz -> registro estructurado, para las frases fáciles. Devuelve undefined si no reconoce nada. */

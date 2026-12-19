@@ -5,6 +5,7 @@ import {
 } from '../../amplify/functions/shared/vitals';
 import { attributionLabel } from '../lib/attribution';
 import { getClient } from '../lib/client';
+import { useT } from '../lib/i18n';
 import { formatTime, TZ } from '../lib/time';
 import { elderName, membersOf, type ElderLite } from '../lib/types';
 
@@ -31,6 +32,7 @@ const parseNum = (s: string): number | null => {
  */
 export default function Vitals({ elder, recorder, names, disabled, onSaved }: Props) {
   const client = getClient();
+  const { t, l, lang } = useT();
   const [readings, setReadings] = useState<Reading[]>([]);
   const [sys, setSys] = useState('');
   const [dia, setDia] = useState('');
@@ -57,8 +59,8 @@ export default function Vitals({ elder, recorder, names, disabled, onSaved }: Pr
   async function save(e: React.FormEvent) {
     e.preventDefault();
     const v = { systolic: parseNum(sys), diastolic: parseNum(dia), pulse: parseNum(pulse), weightKg: parseNum(weight) };
-    if (Object.values(v).some((n) => Number.isNaN(n))) return setStatus('Escriba solo números.');
-    const error = validateVitals(v);
+    if (Object.values(v).some((n) => Number.isNaN(n))) return setStatus(t('Escriba solo números.', 'Enter numbers only.'));
+    const error = validateVitals(v, lang);
     if (error) return setStatus(error);
     const now = new Date().toISOString();
     const hasBp = v.systolic !== null;
@@ -72,13 +74,13 @@ export default function Vitals({ elder, recorder, names, disabled, onSaved }: Pr
     setBusy(true);
     try {
       const res = await client.models.VitalReading.create({ ...membersOf(elder), ...reading, recordedBy: recorder, recordedAt: now });
-      if (res.errors?.length) return setStatus(`No se pudo guardar: ${res.errors[0].message}`);
+      if (res.errors?.length) return setStatus(`${t('No se pudo guardar', 'Could not save')}: ${res.errors[0].message}`);
       const alert = vitalsAlert(eName, reading, limits, readings);
       if (alert) {
         await client.models.Alert.create({ ...membersOf(elder), severity: alert.severity, reason: alert.reason, resolved: false });
       }
-      const advice = vitalsAdvice(reading, limits);
-      setStatus(advice ?? (alert ? 'Anotado. Se avisó a la familia.' : 'Anotado.'));
+      const advice = vitalsAdvice(reading, limits, lang);
+      setStatus(advice ?? (alert ? t('Anotado. Se avisó a la familia.', 'Logged. The family was notified.') : t('Anotado.', 'Logged.')));
       setSys('');
       setDia('');
       setPulse('');
@@ -98,10 +100,10 @@ export default function Vitals({ elder, recorder, names, disabled, onSaved }: Pr
 
   const choice = (items: [string, string][], value: string, set: (v: string) => void, label: string) => (
     <div className="quick-grid" role="group" aria-label={label}>
-      {items.map(([k, l]) => (
+      {items.map(([k, lab]) => (
         <button key={k} type="button" className={`big-btn big-btn-alt${value === k ? ' selected' : ''}`} aria-pressed={value === k} disabled={off} onClick={() => set(k)}>
           {value === k && <span aria-hidden="true">✔ </span>}
-          {l}
+          {l(lab)}
         </button>
       ))}
     </div>
@@ -112,98 +114,97 @@ export default function Vitals({ elder, recorder, names, disabled, onSaved }: Pr
       {today.state === 'DONE' && today.reading ? (
         <div className={`dose st-${todayBp?.tone ?? 'green'}`}>
           <p className="st-badge">
-            <span aria-hidden="true">{ICON[todayBp?.tone ?? 'green']}</span> Presión de hoy: {todayBp?.label ?? 'anotada'}
+            <span aria-hidden="true">{ICON[todayBp?.tone ?? 'green']}</span> {t('Presión de hoy', "Today's blood pressure")}: {todayBp ? l(todayBp.label) : t('anotada', 'logged')}
           </p>
           <p className="dose-head">
             {today.reading.systolic}/{today.reading.diastolic}
-            {today.reading.pulse != null && <span className="vitals-pulse"> · pulso {today.reading.pulse}</span>}
+            {today.reading.pulse != null && <span className="vitals-pulse"> · {t('pulso', 'pulse')} {today.reading.pulse}</span>}
           </p>
-          <p className="dose-by">{attributionLabel(today.reading.recordedBy ?? '', today.reading.measuredAt, names, eName)}</p>
+          <p className="dose-by">{attributionLabel(today.reading.recordedBy ?? '', today.reading.measuredAt, names, eName, lang)}</p>
         </div>
       ) : (
         <div className={`dose st-${today.state === 'MISSED' ? 'red' : 'yellow'}`} role={today.state === 'MISSED' ? 'alert' : undefined}>
           <p className="st-badge">
-            <span aria-hidden="true">{today.state === 'MISSED' ? ICON.red : ICON.yellow}</span> {today.state === 'MISSED' ? 'Olvidada' : 'Pendiente'}
+            <span aria-hidden="true">{today.state === 'MISSED' ? ICON.red : ICON.yellow}</span> {today.state === 'MISSED' ? t('Olvidada', 'Forgotten') : t('Pendiente', 'Pending')}
           </p>
-          <p className="dose-head">{today.state === 'MISSED' ? `Falta la presión de hoy. Tómela ahora.` : `Tome la presión de hoy antes de las ${BP_DUE_HHMM}.`}</p>
+          <p className="dose-head">{today.state === 'MISSED' ? t('Falta la presión de hoy. Tómela ahora.', "Today's blood pressure is missing. Take it now.") : t(`Tome la presión de hoy antes de las ${BP_DUE_HHMM}.`, `Take today's blood pressure before ${BP_DUE_HHMM}.`)}</p>
         </div>
       )}
 
       <div className={`dose st-${trend.finding ? 'red' : trend.latest && daysAgo(trend.latest.at) <= 10 ? 'green' : 'yellow'}`}>
         <p className="st-badge">
-          <span aria-hidden="true">{trend.finding ? ICON.red : trend.latest && daysAgo(trend.latest.at) <= 10 ? ICON.green : ICON.yellow}</span> Peso
+          <span aria-hidden="true">{trend.finding ? ICON.red : trend.latest && daysAgo(trend.latest.at) <= 10 ? ICON.green : ICON.yellow}</span> {t('Peso', 'Weight')}
         </p>
         {trend.latest ? (
           <>
             <p className="dose-head">
               {trend.latest.kg} kg{' '}
-              <span className="vitals-when">({daysAgo(trend.latest.at) === 0 ? 'hoy' : daysAgo(trend.latest.at) === 1 ? 'ayer' : `hace ${daysAgo(trend.latest.at)} días`})</span>
+              <span className="vitals-when">({daysAgo(trend.latest.at) === 0 ? t('hoy', 'today') : daysAgo(trend.latest.at) === 1 ? t('ayer', 'yesterday') : t(`hace ${daysAgo(trend.latest.at)} días`, `${daysAgo(trend.latest.at)} days ago`)})</span>
             </p>
-            {trend.finding && <p className="dose-state"><strong>{trend.finding.label}.</strong> Coméntelo con su médico.</p>}
-            {!trend.finding && trend.deltaMonthKg !== undefined && <p className="dose-state">Cambio en un mes: {trend.deltaMonthKg > 0 ? '+' : ''}{trend.deltaMonthKg} kg.</p>}
-            {daysAgo(trend.latest.at) > 10 && <p className="dose-state">Toca pesarla: una vez por semana, a la misma hora.</p>}
+            {trend.finding && <p className="dose-state"><strong>{lang === 'en' ? (trend.finding.labelEn ?? trend.finding.label) : trend.finding.label}.</strong> {t('Coméntelo con su médico.', 'Talk to her doctor about it.')}</p>}
+            {!trend.finding && trend.deltaMonthKg !== undefined && <p className="dose-state">{t('Cambio en un mes', 'Change in a month')}: {trend.deltaMonthKg > 0 ? '+' : ''}{trend.deltaMonthKg} kg.</p>}
+            {daysAgo(trend.latest.at) > 10 && <p className="dose-state">{t('Toca pesarla: una vez por semana, a la misma hora.', 'Time to weigh her: once a week, at the same time of day.')}</p>}
           </>
         ) : (
-          <p className="dose-head">Todavía no hay peso. Pésela una vez por semana, a la misma hora y con ropa ligera.</p>
+          <p className="dose-head">{t('Todavía no hay peso. Pésela una vez por semana, a la misma hora y con ropa ligera.', 'No weight yet. Weigh her once a week, at the same time of day and in light clothing.')}</p>
         )}
       </div>
 
-      <form className="vitals-form" onSubmit={save} aria-label="Anotar presión y peso">
+      <form className="vitals-form" onSubmit={save} aria-label={t('Anotar presión y peso', 'Log blood pressure and weight')}>
         <fieldset>
-          <legend>Presión arterial</legend>
+          <legend>{t('Presión arterial', 'Blood pressure')}</legend>
           <div className="vitals-grid">
             <label>
-              Número de arriba <span className="help">(sistólica)</span>
+              {t('Número de arriba', 'Top number')} <span className="help">({t('sistólica', 'systolic')})</span>
               <input inputMode="numeric" value={sys} onChange={(e) => setSys(e.target.value)} placeholder="120" disabled={off} />
             </label>
             <label>
-              Número de abajo <span className="help">(diastólica)</span>
+              {t('Número de abajo', 'Bottom number')} <span className="help">({t('diastólica', 'diastolic')})</span>
               <input inputMode="numeric" value={dia} onChange={(e) => setDia(e.target.value)} placeholder="80" disabled={off} />
             </label>
             <label>
-              Pulso <span className="help">(por minuto)</span>
+              {t('Pulso', 'Pulse')} <span className="help">({t('por minuto', 'per minute')})</span>
               <input inputMode="numeric" value={pulse} onChange={(e) => setPulse(e.target.value)} placeholder="72" disabled={off} />
             </label>
           </div>
-          {choice(POSITIONS, position, setPosition, 'Posición')}
-          {choice(ARMS, arm, setArm, 'Brazo')}
+          {choice(POSITIONS, position, setPosition, t('Posición', 'Position'))}
+          {choice(ARMS, arm, setArm, t('Brazo', 'Arm'))}
         </fieldset>
         <fieldset>
-          <legend>Peso (una vez por semana)</legend>
+          <legend>{t('Peso (una vez por semana)', 'Weight (once a week)')}</legend>
           <div className="vitals-grid">
             <label>
-              Kilos
+              {t('Kilos', 'Kilos')}
               <input inputMode="decimal" value={weight} onChange={(e) => setWeight(e.target.value)} placeholder="58.5" disabled={off} />
             </label>
           </div>
         </fieldset>
         <label className="quick-text">
-          Nota (opcional)
-          <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Ej.: estaba nerviosa, acababa de comer" disabled={off} />
+          {t('Nota (opcional)', 'Note (optional)')}
+          <input value={note} onChange={(e) => setNote(e.target.value)} placeholder={t('Ej.: estaba nerviosa, acababa de comer', 'E.g.: she was nervous, had just eaten')} disabled={off} />
         </label>
         <button type="submit" className="big-btn" disabled={off}>
-          Guardar medición
+          {t('Guardar medición', 'Save reading')}
         </button>
         <p className="hoy-status" role="status" aria-live="polite">{status}</p>
       </form>
 
       <details className="vitals-help">
-        <summary>Cómo tomar bien la presión</summary>
+        <summary>{t('Cómo tomar bien la presión', 'How to take blood pressure properly')}</summary>
         <ol>
-          <li>Que descanse 5 minutos antes, sin hablar. Sin café ni cigarro 30 minutos antes, y que haya orinado.</li>
-          <li>En cama: boca arriba, con el brazo apoyado en una almohada a la altura del corazón. Si puede sentarse: espalda apoyada y pies en el piso.</li>
-          <li>El brazalete va sobre la piel, no sobre la ropa, dos dedos arriba del codo.</li>
-          <li>Todos los días a la misma hora y en el mismo brazo, para poder comparar.</li>
-          <li>Si sale alta o baja, espere 5 minutos y mida otra vez. Anote las dos.</li>
+          <li>{t('Que descanse 5 minutos antes, sin hablar. Sin café ni cigarro 30 minutos antes, y que haya orinado.', 'Let her rest 5 minutes first, without talking. No coffee or cigarettes for 30 minutes before, and she should have used the bathroom.')}</li>
+          <li>{t('En cama: boca arriba, con el brazo apoyado en una almohada a la altura del corazón. Si puede sentarse: espalda apoyada y pies en el piso.', 'In bed: on her back, with the arm resting on a pillow at heart level. If she can sit: back supported and feet on the floor.')}</li>
+          <li>{t('El brazalete va sobre la piel, no sobre la ropa, dos dedos arriba del codo.', 'The cuff goes on bare skin, not over clothing, two fingers above the elbow.')}</li>
+          <li>{t('Todos los días a la misma hora y en el mismo brazo, para poder comparar.', 'Every day at the same time and on the same arm, so readings can be compared.')}</li>
+          <li>{t('Si sale alta o baja, espere 5 minutos y mida otra vez. Anote las dos.', 'If it comes out high or low, wait 5 minutes and measure again. Log both.')}</li>
         </ol>
         <p className="help">
-          Avisos con los límites de {eName}: alta desde {limits.highSys}/{limits.highDia}, baja por debajo de {limits.lowSys}/{limits.lowDia}. La familia
-          los ajusta en Familia &gt; Configuración, con lo que indique su médico. Esta app no diagnostica.
+          {t(`Avisos con los límites de ${eName}: alta desde ${limits.highSys}/${limits.highDia}, baja por debajo de ${limits.lowSys}/${limits.lowDia}. La familia los ajusta en Familia > Configuración, con lo que indique su médico. Esta app no diagnostica.`, `Alerts use ${eName}'s limits: high from ${limits.highSys}/${limits.highDia}, low below ${limits.lowSys}/${limits.lowDia}. The family adjusts them in Settings, with whatever her doctor says. This app does not diagnose.`)}
         </p>
       </details>
 
-      <h3>Últimas mediciones</h3>
-      {readings.length === 0 && <p className="empty">Todavía no hay mediciones.</p>}
+      <h3>{t('Últimas mediciones', 'Latest readings')}</h3>
+      {readings.length === 0 && <p className="empty">{t('Todavía no hay mediciones.', 'No readings yet.')}</p>}
       <ul className="log-list">
         {readings.slice(0, SHOWN).map((r) => {
           const bp = r.systolic != null && r.diastolic != null ? classifyBp(r.systolic, r.diastolic, limits) : undefined;
@@ -211,10 +212,10 @@ export default function Vitals({ elder, recorder, names, disabled, onSaved }: Pr
           const bad = bp?.tone === 'red' || p?.tone === 'red';
           return (
             <li key={r.id} className={bad ? 'vitals-bad' : undefined}>
-              <strong>{daysAgo(r.measuredAt) === 0 ? formatTime(r.measuredAt) : `${new Date(r.measuredAt).toLocaleDateString('es-MX', { timeZone: TZ, day: 'numeric', month: 'short' })}, ${formatTime(r.measuredAt)}`}</strong>{' '}
-              {vitalsLabel(r)}
-              {bad && <span className="vitals-flag"> · {[bp?.tone === 'red' ? `presión ${bp.label.toLowerCase()}` : '', p?.tone === 'red' ? p.label.toLowerCase() : ''].filter(Boolean).join(', ')}</span>}
-              {r.recordedBy ? ` · ${attributionLabel(r.recordedBy, null, names, eName)}` : ''}
+              <strong>{daysAgo(r.measuredAt) === 0 ? formatTime(r.measuredAt) : `${new Date(r.measuredAt).toLocaleDateString(lang === 'en' ? 'en-US' : 'es-MX', { timeZone: TZ, day: 'numeric', month: 'short' })}, ${formatTime(r.measuredAt)}`}</strong>{' '}
+              {vitalsLabel(r, lang, l)}
+              {bad && <span className="vitals-flag"> · {[bp?.tone === 'red' ? `${t('presión', 'blood pressure')} ${l(bp.label).toLowerCase()}` : '', p?.tone === 'red' ? (lang === 'en' ? (p.labelEn ?? p.label) : p.label).toLowerCase() : ''].filter(Boolean).join(', ')}</span>}
+              {r.recordedBy ? ` · ${attributionLabel(r.recordedBy, null, names, eName, lang)}` : ''}
             </li>
           );
         })}
