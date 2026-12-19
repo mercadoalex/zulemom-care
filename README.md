@@ -72,14 +72,22 @@ Amplify skill from the AWS Agent Toolkit ([proof](docs/AGENT_TOOLKIT_PROOF.md)).
 - **Only the care circle sees the data.** Every record carries its circle's member lists, and AppSync enforces them,
   not just the UI ([authorization model](docs/ARCHITECTURE.md)).
 - **One admin per circle** (whoever registered the person). Only the admin opens Settings and invites people; invites
-  create the Cognito account and send a branded email with a temporary password.
+  create the Cognito account and send a branded email with a temporary password. Admin permissions are enforced on the
+  server: the person, the medications and the team are read-only for the family and are written through Lambda
+  functions that check the admin. Anyone can still mark the pill organizer.
+- **Change history:** every edit to medications, the person's details and the team is recorded on the server with who
+  and what ([docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)).
+- **Your data is yours:** the admin can export everything as a ZIP (CSV, photos, voices) and delete the account by
+  typing "Si entiendo". Prescription scans expire after 30 days; DynamoDB backups (up to 35 days) and Lambda logs
+  outlive deletion.
 - **No diagnosis.** Insights use fixed, reviewed rules (no AI) and always point to the doctor ([docs/ANALISIS.md](docs/ANALISIS.md)).
 - **Privacy:** photos are resized and **stripped of their GPS location** before upload; files live in S3 and are only
   shown through short-lived signed URLs after a membership check.
 - **A call for help is never silenced:** help alerts have no rate limit, and no answer means urgent. The "On my way"
   link is unique per text, expires in 24 hours and only answers when the button is tapped (not when a phone previews it).
 - **Never in the way:** the screensaver, alerts and quiet hours are designed so the important thing is always visible.
-- **Spanish and English**, following each person's browser.
+- **Spanish and English**, following each person's browser. Family-written content is not translated.
+- **Informal or formal "you" (tú / usted)** chosen per person by the admin; the tablet, Alexa and reminders follow it.
 
 <p align="center">
   <img src="docs/screenshots/today.png" alt="Today dashboard: Up next, medications, blood pressure, position, meals, fluids and mood" width="49%">
@@ -164,7 +172,8 @@ aws ce get-cost-and-usage --time-period Start=2026-12-01,End=2027-01-01 --granul
 | Tablet account (linked once with a code; only opens her screen; signs in by itself) | Built; not yet tested on the real tablet |
 | Daily email (SES) | Deployed; sender verified |
 | Text alerts and "On my way" | Deployed; SMS is in sandbox, so it only reaches verified numbers |
-| Spanish / English | Sign-in, header, Today, Settings, team, tablet photos; the Family, Medications and Insights pages are still Spanish-only |
+| Spanish / English | Whole app except the printed pages (report, fact sheet, pill-organizer guide), which are Spanish-only; the voice, texts and medical report stay Spanish |
+| Admin permissions, change history, export and delete account | Built; not yet checked on the real AWS deployment |
 | Alexa skill | Development skill, tested in the Alexa console; not yet on her Echo |
 | TV routines | Built; not yet tested on a real Fire TV |
 | Home phone bridge | Prototype behind a flag (`VITE_ENABLE_PHONE`); not tested with the hardware |
