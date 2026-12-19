@@ -426,3 +426,4 @@ main label input:not([type='checkbox']), main label select, .cfg input, .cfg tex
 .help-detail > summary { cursor: pointer; padding: var(--sp-2) var(--sp-3); font-weight: 700; min-height: 44px; display: flex; align-items: center; }
 .help-body { padding: 0 var(--sp-3) var(--sp-2); }
 @media print { .help-detail:not([open]) > .help-body { display: block; } }
+.help-echo { margin-top: var(--sp-2); max-width: 100%; height: auto; border-radius: 12px; }

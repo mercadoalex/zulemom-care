@@ -102,6 +102,8 @@ Amplify skill from the AWS Agent Toolkit ([proof](docs/AGENT_TOOLKIT_PROOF.md)).
 
 ## What you need at home
 
+<img src="public/echo-dot.svg" alt="Echo Dot (photo pending)" width="240" align="right">
+
 - **An Alexa device** (an Echo Dot, Pop or Show sold in Mexico, with Alexa in Mexican Spanish) for hands-free voice. The app works without it, but she then has to touch a screen to talk to it. See [Echo Dot on amazon.com.mx](https://www.amazon.com.mx/s?k=echo+dot).
 - **A tablet or any device with a modern browser** for her screen. It is a web page, not a native app, so Android, iPad, Chromebook and laptop should all work. None has been tested on real hardware yet.
 
