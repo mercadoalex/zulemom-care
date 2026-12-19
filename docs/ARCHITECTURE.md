@@ -192,6 +192,15 @@ Qué hace el administrador hoy:
 
 El círculo (`CareCircle`) también es de solo lectura: se crea con el grupo FAMILY (quien registra a la persona), y después nadie lo cambia ni lo borra desde la API. Sus listas de miembros las cambian las Lambdas de invitación (por IAM). Los demás modelos de la persona (contactos, tele, noticias) los edita toda la familia a propósito.
 
+## Idiomas (español e inglés)
+
+La interfaz está en español e inglés (`src/lib/i18n.ts`: `t(es, en)` para textos de pantalla, `l()` para etiquetas de la lógica compartida y `dayNameIn`/`longDateIn` para fechas). El idioma sale del navegador y se recuerda. Ya están en los dos idiomas: Hoy (parcial), Familia con todas sus secciones, Medicinas, Análisis, Configuración (parcial), Mi cuenta, el historial, las notificaciones y la pantalla de la tableta. Pendiente: ver `docs/PENDIENTES.md`.
+
+- **Lo que va a la casa sigue en español:** lo que la tableta y Alexa le dicen a Zulemom (la pregunta de la pastilla, las respuestas de voz), los SMS, el correo diario y las frases que se dicen a Alexa. La tableta traduce sus botones y textos de pantalla, pero no lo que dice en voz alta.
+- **El contenido de la familia no se traduce:** nombres, indicaciones de las medicinas, noticias, pies de foto, títulos de voces y descripciones de rutinas de tele se muestran como se escribieron.
+- **Análisis:** `insights()` y `daySeries()` aceptan `lang` (`'es'` por defecto: lo usan el reporte y las Lambdas). Las observaciones, sus acciones y las etiquetas de los días salen en el idioma pedido, con los mismos ids y tonos; una prueba revisa que con casi todas las reglas activas no quede español en la versión en inglés.
+- **Historial de cambios:** cada cambio se anota en los dos idiomas (`ChangeLog.text` y `textEn`, de `shared/changes.ts`) y la pantalla muestra el del idioma de quien mira. Los registros anteriores a esto solo tienen español y se ven así.
+
 ## Eliminar la cuenta y todos los datos
 
 **Configuración › Administrador › Eliminar la cuenta y todos los datos** (solo el administrador). Pensado para que una familia pueda cerrar su cuenta y no quede nada, también si más adelante cada familia es un cliente (cada círculo ya es un inquilino aparte: todos sus registros llevan su `careCircleId` y sus listas de miembros).

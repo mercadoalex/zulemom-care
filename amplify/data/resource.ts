@@ -251,6 +251,8 @@ const schema = a
         kind: a.string().required(), // MEDICINA | PERSONA | EQUIPO
         about: a.string(), // la persona mayor, si aplica
         text: a.string().required(),
+        /** El mismo cambio en inglés (la pantalla muestra el del idioma de quien mira). Los registros viejos no lo tienen. */
+        textEn: a.string(),
         at: a.datetime().required(),
         familyMembers: a.string().array(),
       })

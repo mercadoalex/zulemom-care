@@ -16,6 +16,7 @@ import PhoneContacts from '../components/PhoneContacts';
 import TvSection from '../components/TvSection';
 import VoiceRecorder from '../components/VoiceRecorder';
 import { getClient } from '../lib/client';
+import { useT } from '../lib/i18n';
 import { useRole } from '../lib/roles';
 import { useElder } from '../lib/useElder';
 import { elderName, membersOf, type ElderLite } from '../lib/types';
@@ -31,6 +32,7 @@ type SectionId = 'noticias' | 'cobertura' | 'alertas' | 'fotos' | 'entretenimien
  */
 export default function Familia() {
   const client = getClient();
+  const { t } = useT();
   const role = useRole();
   const canEdit = role === 'FAMILY';
   const { elders, elder, elderId, setElderId } = useElder();
@@ -86,24 +88,24 @@ export default function Familia() {
 
   const nm = elder ? elderName(elder) : '';
   const sections: { id: SectionId; icon: IconName; title: string; short: string; desc: string; badge?: string }[] = [
-    { id: 'noticias', icon: 'bell', title: `Noticias para ${nm}`, short: 'Noticias', desc: `Cumpleaños y noticias que su tableta y su Alexa le dicen.`, badge: counts?.news ? `${counts.news} hoy` : undefined },
-    { id: 'cobertura', icon: 'calendar', title: 'Cuidadora y respaldo', short: 'Cuidadora', desc: 'Calendario de descansos, quién la cubre y pedir reemplazo.' },
-    { id: 'alertas', icon: 'alert', title: 'Alertas', short: 'Alertas', desc: 'Lo que pidió una decisión o fue urgente.', badge: counts?.alerts ? `${counts.alerts} sin resolver` : undefined },
-    { id: 'fotos', icon: 'image', title: 'Fotos y voces', short: 'Fotos y voces', desc: 'Lo que ve y escucha en su tableta: fotos de la familia y mensajes de voz.' },
-    { id: 'entretenimiento', icon: 'smile', title: 'Entretenimiento', short: 'Entretenimiento', desc: 'Lo que escuchó hoy, su estante, libros libres y la tele.' },
-    { id: 'telefono', icon: 'users', title: 'Teléfono', short: 'Teléfono', desc: 'Quién puede llamarle y las llamadas de hoy.' },
-    { id: 'alexa', icon: 'tablet', title: 'Alexa', short: 'Alexa', desc: 'Vincular su Echo con un código y los recordatorios de pastillas.' },
-    { id: 'historial', icon: 'list', title: 'Historial de cambios', short: 'Historial', desc: 'Quién cambió qué y cuándo: medicinas, datos y equipo.' },
+    { id: 'noticias', icon: 'bell', title: t(`Noticias para ${nm}`, `News for ${nm}`), short: t('Noticias', 'News'), desc: t('Cumpleaños y noticias que su tableta y su Alexa le dicen.', 'Birthdays and news that her tablet and her Alexa tell her.'), badge: counts?.news ? t(`${counts.news} hoy`, `${counts.news} today`) : undefined },
+    { id: 'cobertura', icon: 'calendar', title: t('Cuidadora y respaldo', 'Caregiver and backup'), short: t('Cuidadora', 'Caregiver'), desc: t('Calendario de descansos, quién la cubre y pedir reemplazo.', 'Calendar of days off, who covers, and requesting a replacement.') },
+    { id: 'alertas', icon: 'alert', title: t('Alertas', 'Alerts'), short: t('Alertas', 'Alerts'), desc: t('Lo que pidió una decisión o fue urgente.', 'What needed a decision or was urgent.'), badge: counts?.alerts ? t(`${counts.alerts} sin resolver`, `${counts.alerts} unresolved`) : undefined },
+    { id: 'fotos', icon: 'image', title: t('Fotos y voces', 'Photos and voices'), short: t('Fotos y voces', 'Photos and voices'), desc: t('Lo que ve y escucha en su tableta: fotos de la familia y mensajes de voz.', 'What she sees and hears on her tablet: family photos and voice messages.') },
+    { id: 'entretenimiento', icon: 'smile', title: t('Entretenimiento', 'Entertainment'), short: t('Entretenimiento', 'Entertainment'), desc: t('Lo que escuchó hoy, su estante, libros libres y la tele.', 'What she listened to today, her shelf, free books and TV.') },
+    { id: 'telefono', icon: 'users', title: t('Teléfono', 'Phone'), short: t('Teléfono', 'Phone'), desc: t('Quién puede llamarle y las llamadas de hoy.', 'Who can call her and today\'s calls.') },
+    { id: 'alexa', icon: 'tablet', title: 'Alexa', short: 'Alexa', desc: t('Vincular su Echo con un código y los recordatorios de pastillas.', 'Link her Echo with a code, and the pill reminders.') },
+    { id: 'historial', icon: 'list', title: t('Historial de cambios', 'Change history'), short: t('Historial', 'History'), desc: t('Quién cambió qué y cuándo: medicinas, datos y equipo.', 'Who changed what and when: medications, details and team.') },
   ];
   const current = sections.find((x) => x.id === seccion);
 
   return (
     <section aria-labelledby="t-familia">
-      <h1 id="t-familia">Familia</h1>
+      <h1 id="t-familia">{t('Familia', 'Family')}</h1>
       {elders.length > 1 && (
         <p>
           <label>
-            Persona{' '}
+            {t('Persona', 'Person')}{' '}
             <select value={elderId} onChange={(e) => { setElderId(e.target.value); setCode(''); }}>
               {elders.map((e) => (
                 <option key={e.id} value={e.id}>{elderName(e)}</option>
@@ -114,13 +116,13 @@ export default function Familia() {
       )}
       {!elder && (
         <p className="empty">
-          Todavía no hay una persona registrada. Regístrela en <Link to="/configuracion">Configuración</Link>.
+          {t('Todavía no hay una persona registrada. Regístrela en ', 'No person has been registered yet. Register her in ')}<Link to="/configuracion">{t('Configuración', 'Settings')}</Link>.
         </p>
       )}
 
       {elder && !current && (
         <>
-          <p className="cfg-intro">¿Qué quiere ver? Elija una sección. Datos de {elderName(elder)}, equipo y avisos: <Link to="/configuracion">Configuración</Link>.</p>
+          <p className="cfg-intro">{t(`¿Qué quiere ver? Elija una sección. Datos de ${elderName(elder)}, equipo y avisos: `, `What do you want to see? Pick a section. ${elderName(elder)}'s details, team and notifications: `)}<Link to="/configuracion">{t('Configuración', 'Settings')}</Link>.</p>
           <ul className="cfg-hub">
             {sections.map((x) => (
               <li key={x.id}>
@@ -141,9 +143,9 @@ export default function Familia() {
 
       {elder && current && (
         <>
-          <nav className="cfg-crumbs" aria-label="Secciones de Familia">
+          <nav className="cfg-crumbs" aria-label={t('Secciones de Familia', 'Family sections')}>
             <Link to="/familia" className="cfg-back">
-              <Icon name="chevron" size={18} className="cfg-back-ico" /> Familia
+              <Icon name="chevron" size={18} className="cfg-back-ico" /> {t('Familia', 'Family')}
             </Link>
             <ul className="cfg-tabs">
               {sections.map((x) => (
@@ -179,37 +181,37 @@ export default function Familia() {
           )}
           {current.id === 'fotos' && (
             <>
-          <h3>Fotos de la familia</h3>
+          <h3>{t('Fotos de la familia', 'Family photos')}</h3>
           <FamilyPhotos elder={elder} canEdit={canEdit} />
 
-          <h3>Voces de la familia</h3>
+          <h3>{t('Voces de la familia', 'Family voices')}</h3>
           <VoiceRecorder elder={elder} />
 
             </>
           )}
           {current.id === 'entretenimiento' && (
             <>
-          <h3>Entretenimiento de hoy</h3>
+          <h3>{t('Entretenimiento de hoy', 'Entertainment today')}</h3>
           <ListeningToday elder={elder} />
           {/* TODO: DailySummary del día (client.generations.dailySummary) con los minutos escuchados en `events`. */}
 
-          <h3>Estante de {elderName(elder)}</h3>
+          <h3>{t(`Estante de ${elderName(elder)}`, `${elderName(elder)}'s shelf`)}</h3>
           <BookShelf elder={elder} />
 
-          <h3>Libros libres</h3>
+          <h3>{t('Libros libres', 'Free books')}</h3>
           <FreeBooks elder={elder} />
 
-          <h3>Tele</h3>
+          <h3>{t('Tele', 'TV')}</h3>
           <TvSection elder={elder} />
 
             </>
           )}
           {current.id === 'telefono' && (
             <>
-          <h3>Contactos del teléfono</h3>
+          <h3>{t('Contactos del teléfono', 'Phone contacts')}</h3>
           <PhoneContacts elder={elder} />
 
-          <h3>Llamadas de hoy</h3>
+          <h3>{t('Llamadas de hoy', 'Calls today')}</h3>
           <CallsToday elder={elder} />
 
             </>
@@ -218,12 +220,12 @@ export default function Familia() {
           {current.id === 'alexa' && (
             <>
                     <p>
-            Genere un código y dígalo una vez a Alexa: “Alexa, abre mi cuidadora” y luego “mi código es…”. Vence en{' '}
-            {CODE_TTL_MIN} minutos.
+            {t('Genere un código y dígalo una vez a Alexa: “Alexa, abre mi cuidadora” y luego “mi código es…”. Vence en', 'Generate a code and say it once to Alexa: “Alexa, abre mi cuidadora” and then “mi código es…”. It expires in')}{' '}
+            {CODE_TTL_MIN} {t('minutos', 'minutes')}.
           </p>
           <p>
             <button type="button" className="btn" onClick={() => void generateCode(elder)}>
-              Generar código para {elderName(elder)}
+              {t(`Generar código para ${elderName(elder)}`, `Generate a code for ${elderName(elder)}`)}
             </button>{' '}
             {code && <strong aria-live="polite" className="code">{code}</strong>}
           </p>
@@ -231,10 +233,10 @@ export default function Familia() {
             <p>
               <label>
                 <input type="checkbox" checked={reminders.every((r) => r.enabled)} onChange={(e) => void toggleReminders(e.target.checked)} />{' '}
-                Recordatorios de pastillas en Alexa (a cada hora de toma, Alexa le dice: “{elderName(elder)}, es hora de su pastilla”)
+                {t(`Recordatorios de pastillas en Alexa (a cada hora de toma, Alexa le dice: “${elderName(elder)}, es hora de tu pastilla”)`, `Pill reminders on Alexa (at each dose time, Alexa tells her: “${elderName(elder)}, es hora de tu pastilla”, in Spanish)`)}
               </label>
               <br />
-              <small>Después de activarlos, {elderName(elder)} o usted deben aceptar el permiso en la app de Alexa (aparece una tarjeta al abrir la skill).</small>
+              <small>{t(`Después de activarlos, ${elderName(elder)} o usted deben aceptar el permiso en la app de Alexa (aparece una tarjeta al abrir la skill).`, `After turning them on, ${elderName(elder)} or you must accept the permission in the Alexa app (a card appears when the skill opens).`)}</small>
             </p>
           )}
           {error && <p role="alert">{error}</p>}

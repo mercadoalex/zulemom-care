@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { getClient } from '../lib/client';
+import { useT } from '../lib/i18n';
 import { PhotoError, preparePhoto } from '../lib/photo';
 import { uploadUserFile } from '../lib/storage';
 
@@ -9,30 +10,31 @@ import { uploadUserFile } from '../lib/storage';
  */
 export default function MedicationPhoto({ medicationId, name, url, canEdit, onChange }: { medicationId: string; name: string; url?: string; canEdit: boolean; onChange: () => void }) {
   const client = getClient();
+  const { t } = useT();
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState('');
 
   async function upload(file: File) {
     setBusy(true);
-    setStatus('Subiendo la foto…');
+    setStatus(t('Subiendo la foto…', 'Uploading the photo…'));
     try {
       const { blob } = await preparePhoto(file);
       const key = await uploadUserFile('medication-photos', `${medicationId}-${crypto.randomUUID()}.jpg`, blob, 'image/jpeg');
       const { errors } = await client.mutations.setMedicationPhoto({ medicationId, s3Key: key });
       if (errors?.length) throw new Error(errors[0].message);
-      setStatus('Foto guardada.');
+      setStatus(t('Foto guardada.', 'Photo saved.'));
       onChange();
     } catch (err) {
       const code = err instanceof PhotoError ? err.code : null;
       setStatus(
         code === 'unsupported-format'
-          ? 'Este navegador no puede leer ese formato (las fotos HEIC del iPhone solo se abren en Safari).'
+          ? t('Este navegador no puede leer ese formato (las fotos HEIC del iPhone solo se abren en Safari).', 'This browser cannot read that format (iPhone HEIC photos only open in Safari).')
           : code === 'too-big'
-            ? 'La foto pesa más de 40 MB.'
+            ? t('La foto pesa más de 40 MB.', 'The photo is larger than 40 MB.')
             : code === 'not-an-image'
-              ? 'Ese archivo no es una foto.'
-              : `No se pudo subir la foto: ${err instanceof Error ? err.message : String(err)}`,
+              ? t('Ese archivo no es una foto.', 'That file is not a photo.')
+              : `${t('No se pudo subir la foto', 'Could not upload the photo')}: ${err instanceof Error ? err.message : String(err)}`,
       );
     } finally {
       setBusy(false);
@@ -41,12 +43,12 @@ export default function MedicationPhoto({ medicationId, name, url, canEdit, onCh
   }
 
   async function remove() {
-    if (!window.confirm(`¿Quitar la foto de ${name}?`)) return;
+    if (!window.confirm(t(`¿Quitar la foto de ${name}?`, `Remove the photo of ${name}?`))) return;
     setBusy(true);
     const { errors } = await client.mutations.removeMedicationPhoto({ medicationId });
     setBusy(false);
-    if (errors?.length) return setStatus(`No se pudo quitar: ${errors[0].message}`);
-    setStatus('Foto quitada.');
+    if (errors?.length) return setStatus(`${t('No se pudo quitar', 'Could not remove it')}: ${errors[0].message}`);
+    setStatus(t('Foto quitada.', 'Photo removed.'));
     onChange();
   }
 
@@ -54,21 +56,21 @@ export default function MedicationPhoto({ medicationId, name, url, canEdit, onCh
   return (
     <div className="med-photo">
       {url ? (
-        <a href={url} target="_blank" rel="noreferrer" title={`Ver la foto de ${name} en grande`}>
-          <img src={url} alt={`Foto de ${name}`} className="med-thumb" />
+        <a href={url} target="_blank" rel="noreferrer" title={t(`Ver la foto de ${name} en grande`, `See the photo of ${name} larger`)}>
+          <img src={url} alt={t(`Foto de ${name}`, `Photo of ${name}`)} className="med-thumb" />
         </a>
       ) : (
-        <span className="med-thumb med-thumb-empty" aria-hidden="true">Sin foto</span>
+        <span className="med-thumb med-thumb-empty" aria-hidden="true">{t('Sin foto', 'No photo')}</span>
       )}
       {canEdit && (
         <span className="med-photo-actions">
           <label className={`btn file-btn${busy ? ' is-busy' : ''}`}>
-            {url ? 'Cambiar foto' : 'Agregar foto'}
+            {url ? t('Cambiar foto', 'Change photo') : t('Agregar foto', 'Add photo')}
             <input ref={input} type="file" accept="image/*" capture="environment" hidden disabled={busy} onChange={(e) => e.target.files?.[0] && void upload(e.target.files[0])} />
           </label>
           {url && (
             <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void remove()}>
-              Quitar foto
+              {t('Quitar foto', 'Remove photo')}
             </button>
           )}
         </span>

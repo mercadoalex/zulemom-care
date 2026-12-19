@@ -8,7 +8,7 @@ import { callerSub } from './auth';
  */
 export async function recordChange(
   client: DataClient,
-  args: { circle: { id: string; familyMembers?: (string | null)[] | null }; identity: unknown; kind: 'MEDICINA' | 'PERSONA' | 'EQUIPO'; text: string; about?: string | null; now?: Date },
+  args: { circle: { id: string; familyMembers?: (string | null)[] | null }; identity: unknown; kind: 'MEDICINA' | 'PERSONA' | 'EQUIPO'; text: string; textEn?: string; about?: string | null; now?: Date },
 ): Promise<void> {
   try {
     const sub = callerSub(args.identity);
@@ -21,6 +21,7 @@ export async function recordChange(
       kind: args.kind,
       about: args.about ?? null,
       text: args.text,
+      textEn: args.textEn ?? null,
       at: (args.now ?? new Date()).toISOString(),
       familyMembers: (args.circle.familyMembers ?? []).filter((x): x is string => !!x),
     });

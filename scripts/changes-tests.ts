@@ -2,7 +2,7 @@
  * Historial de cambios: los textos (shared/changes.ts) y que circle-write anote cada cambio con quién lo hizo.
  * Cliente de Data en memoria. Se llama desde logic-test.ts.
  */
-import { changedKeys, elderChangeText, listText, medicationAddedText, medicationChangeText, memberAddedText, memberChangeText } from '../amplify/functions/shared/changes';
+import { adminTransferText, changedKeys, elderChangeText, listText, medicationAddedText, medicationChangeText, memberAddedText, memberChangeText } from '../amplify/functions/shared/changes';
 import { renameMe, saveElder, saveMedication, saveMember } from '../amplify/functions/circle-write/logic';
 import { CIRCLE_MODELS } from '../amplify/functions/shared/membership';
 import { createFakeClient } from './fake-data-client';
@@ -27,6 +27,11 @@ export async function changesTests(check: Check) {
   check('equipo: agregar', memberAddedText('Rosa', 'CAREGIVER') === 'agregó a Rosa al equipo (cuidadora)' && memberAddedText('Paco', 'FAMILY') === 'agregó a Paco al equipo (familia)');
   check('equipo: el teléfono y el horario se anotan sin el número', memberChangeText({ phoneE164: '+525511111111', workFrom: '09:00', workTo: '16:00', workDays: [1] }, { phoneE164: '+525670003895', workFrom: '10:00', workTo: '16:00', workDays: [1] }, 'Rosa') === 'cambió el teléfono y el horario de Rosa');
   check('equipo: desactivar y reactivar', memberChangeText({ active: true }, { active: false }, 'Rosa') === 'desactivó a Rosa' && memberChangeText({ active: false }, { active: true }, 'Rosa') === 'reactivó a Rosa' && memberChangeText({ active: true, role: 'FAMILY' }, { active: true, role: 'FAMILY' }, 'Rosa') === null);
+  // --- Los mismos textos en inglés ---
+  check('inglés: lista y medicina nueva', listText(['08:00', '14:00', '21:00'], 'en') === '08:00, 14:00 and 21:00' && listText([], 'en') === 'no schedule' && medicationAddedText({ ...los, schedule: ['09:00', '21:00'] }, 'en') === 'added the medication Losartán (50 mg, 09:00 and 21:00)');
+  check('inglés: "Gaby changed the dose of Losartán"', medicationChangeText(los, { ...los, dose: '100 mg' }, 'en') === 'changed the dose of Losartán: 50 mg → 100 mg' && medicationChangeText(los, { ...los, dose: '' }, 'en') === 'changed the dose of Losartán: 50 mg → no dose');
+  check('inglés: horario, baja, reactivar y varios cambios', medicationChangeText(los, { ...los, schedule: ['09:00', '21:00'] }, 'en') === 'changed the schedule of Losartán: 09:00 → 09:00 and 21:00' && medicationChangeText(los, { ...los, active: false }, 'en') === 'stopped Losartán (no longer taken)' && medicationChangeText({ ...los, active: false }, los, 'en') === 'restarted Losartán' && medicationChangeText(los, { ...los, dose: '100 mg', purpose: 'x' }, 'en') === 'changed the dose of Losartán: 50 mg → 100 mg; changed what Losartán is for');
+  check('inglés: persona, pastillero, equipo y ceder el papel', elderChangeText('Zulemom', ['allergies', 'doctorName'], null, 'en') === "changed Zulemom's details: the allergies and the doctor" && elderChangeText('Zulemom', ['pillbox'], true, 'en') === 'turned the pillbox on' && memberAddedText('Rosa', 'CAREGIVER', 'en') === 'added Rosa to the team (caregiver)' && memberChangeText({ phoneE164: '1', workFrom: '09:00' }, { phoneE164: '2', workFrom: '10:00' }, 'Rosa', 'en') === 'changed the phone and the schedule of Rosa' && memberChangeText({ active: true }, { active: false }, 'Rosa', 'en') === 'deactivated Rosa' && adminTransferText('Gaby', 'en') === 'handed the admin role to Gaby' && adminTransferText('Gaby') === 'cedió el papel de administrador a Gaby');
   check('ChangeLog entra a los cambios de membresía (solo familia)', CIRCLE_MODELS.some((m) => m.model === 'ChangeLog' && m.familyOnly));
 
   // --- circle-write anota cada cambio, con quién ---
@@ -48,6 +53,7 @@ export async function changesTests(check: Check) {
   const created = (await med(asGaby, { name: 'Losartán', dose: '50 mg', schedule: ['09:00'], compartments: ['MANANA'], active: true })) as { id: string };
   check('medicina nueva: la familia la agrega, hereda las listas y queda anotada con su nombre', !!created.id && (() => { const r = db.rows('Medication').find((x) => x.id === created.id)!; return JSON.stringify(r.familyMembers) === JSON.stringify(F) && r.elderId === elder.id; })() && logs().length === 1 && logs()[0].actorName === 'Gaby' && logs()[0].text === 'agregó la medicina Losartán (50 mg, 09:00)' && logs()[0].kind === 'MEDICINA' && logs()[0].about === 'Zulemom');
   await med(asGaby, { dose: '100 mg' }, created.id);
+  check('el cambio se anota también en inglés', logs()[0].textEn === 'added the medication Losartán (50 mg, 09:00)');
   check('"Gaby cambió la dosis de Losartán": se guarda y se anota', db.rows('Medication').find((x) => x.id === created.id)!.dose === '100 mg' && logs().length === 2 && logs()[1].actorName === 'Gaby' && logs()[1].text === 'cambió la dosis de Losartán: 50 mg → 100 mg' && !!logs()[1].at && JSON.stringify(logs()[1].familyMembers) === JSON.stringify(F));
   await med(asGaby, { dose: '100 mg' }, created.id);
   check('guardar sin cambiar nada no llena el historial', logs().length === 2);

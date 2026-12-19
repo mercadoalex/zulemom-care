@@ -14,6 +14,7 @@ import { createRecognition, playUrl, speakText, stopAudio } from '../lib/voice';
 import { elderName, membersOf } from '../lib/types';
 import { useElder } from '../lib/useElder';
 import { useRole } from '../lib/roles';
+import { useT } from '../lib/i18n';
 
 /** Segundos de espera antes de avisar, para poder cancelar un toque sin querer. */
 const SOS_SECONDS = 5;
@@ -35,10 +36,11 @@ type Suggestion = { id: string; title: string; suggestedByName: string; suggeste
  */
 export default function Zulemom() {
   const client = getClient();
+  const { t } = useT();
   const { elders, elderId } = useElder();
   const role = useRole();
   const [phase, setPhase] = useState<Phase>('idle');
-  const [message, setMessage] = useState('Toca el botón y habla.');
+  const [message, setMessage] = useState(t('Toca el botón y habla.', 'Tap the button and speak.'));
   const [typed, setTyped] = useState('');
   // Demo mode only: type phrases even when the browser can speak (handy for demos and recordings).
   const [typing, setTyping] = useState(false);
@@ -202,11 +204,11 @@ export default function Zulemom() {
     const rec = createRecognition();
     if (!rec) return;
     setPhase('listening');
-    setMessage('Te escucho…');
+    setMessage(t('Te escucho…', "I'm listening…"));
     rec.onresult = (e) => void send(e.results[0][0].transcript);
     rec.onerror = () => {
       setPhase('idle');
-      setMessage('No te escuché bien. Toca otra vez.');
+      setMessage(t('No te escuché bien. Toca otra vez.', "I didn't hear you well. Tap again."));
     };
     rec.onend = () => setPhase((p) => (p === 'listening' ? 'idle' : p));
     rec.start();
@@ -361,13 +363,13 @@ export default function Zulemom() {
 
   const onSosCancel = () => {
     setSos(null);
-    setMessage('Listo, no avisé a nadie. Aquí estoy.');
+    setMessage(t('Listo, no avisé a nadie. Aquí estoy.', "Done, I didn't notify anyone. I'm here."));
   };
 
   const onStop = () => {
     stopAudio();
     setPhase('idle');
-    setMessage('Listo. Aquí estoy.');
+    setMessage(t('Listo. Aquí estoy.', "Done. I'm here."));
   };
 
   // Recordatorios proactivos: dosis PENDING en la hora actual y libro sugerido a su hora.
@@ -430,33 +432,33 @@ export default function Zulemom() {
     <main className={`zulemom${ask !== null || help !== null ? ' has-question' : ''}`} aria-live="polite">
       {/* Misma posición que "Salir" en el resto de la app: arriba a la derecha. */}
       {/* La tableta (cuenta TABLET) no sale de aquí: sin "Salir". */}
-      {role !== 'TABLET' && <Link className="z-exit" to="/hoy">Salir</Link>}
+      {role !== 'TABLET' && <Link className="z-exit" to="/hoy">{t('Salir', 'Exit')}</Link>}
       {/* Un mensaje largo (varias noticias) baja un poco de tamaño para que "Hablar" no quede fuera de la pantalla. */}
       <p className={message.length > 110 ? 'z-message z-message-long' : 'z-message'}>{message}</p>
 
       {ask && (
-        <div className="z-buttons z-dose" role="group" aria-label="Tu pastilla">
+        <div className="z-buttons z-dose" role="group" aria-label={t('Tu pastilla', 'Your pill')}>
           <button type="button" className="z-wide z-yes" onClick={() => onDoseButton('sí, ya me la tomé')} disabled={phase === 'thinking'}>
-            Sí, ya me la tomé
+            {t('Sí, ya me la tomé', 'Yes, I took it')}
           </button>
           <button type="button" className="z-wide" onClick={() => onDoseButton('todavía no')} disabled={phase === 'thinking'}>
-            Todavía no
+            {t('Todavía no', 'Not yet')}
           </button>
         </div>
       )}
 
       {help !== null && (
-        <div className="z-buttons z-dose z-help" role="group" aria-label="¿Qué necesitas?">
+        <div className="z-buttons z-dose z-help" role="group" aria-label={t('¿Qué necesitas?', 'What do you need?')}>
           <button type="button" className="z-wide z-yes" onClick={() => onHelpButton('necesito algo')} disabled={phase === 'thinking'}>
-            Necesito algo
+            {t('Necesito algo', 'I need something')}
           </button>
           <button type="button" className="z-wide" onClick={() => onHelpButton('me siento mal')} disabled={phase === 'thinking'}>
-            Me siento mal
+            {t('Me siento mal', 'I feel sick')}
           </button>
           <button type="button" className="z-wide z-urgent" onClick={() => onHelpButton('es urgente')} disabled={phase === 'thinking'}>
-            Es urgente
+            {t('Es urgente', "It's urgent")}
           </button>
-          <p className="z-small">Si no me contestas, aviso a tu familia en {help}…</p>
+          <p className="z-small">{t(`Si no me contestas, aviso a tu familia en ${help}…`, `If you don't answer, I'll notify your family in ${help}…`)}</p>
         </div>
       )}
 
@@ -468,17 +470,17 @@ export default function Zulemom() {
       <div className="z-buttons z-secondary">
         {photos.length > 0 && (
           <button type="button" className="z-wide z-photos" onClick={() => setSaver(true)} disabled={busy}>
-            Ver fotos de mi familia
+            {t('Ver fotos de mi familia', 'See my family photos')}
           </button>
         )}
         {/* La medicina va primero: mientras se pregunta por una toma, no se ofrecen las noticias. */}
         {todayNews > 0 && !ask && (
           <button type="button" className="z-wide z-news" onClick={() => { unlock(); void send('¿qué hay de nuevo?'); }} disabled={busy}>
-            {todayNews === 1 ? 'Noticia de hoy' : 'Noticias de hoy'}
+            {todayNews === 1 ? t('Noticia de hoy', "Today's news item") : t('Noticias de hoy', "Today's news")}
           </button>
         )}
         <button type="button" className="z-wide z-change" onClick={() => { unlock(); void send('necesito que me cambien'); }} disabled={busy}>
-          Necesito que me cambien
+          {t('Necesito que me cambien', 'I need to be changed')}
         </button>
       </div>
 
@@ -488,19 +490,19 @@ export default function Zulemom() {
       <div className={`z-buttons z-main${questionOpen ? ' is-question' : ''}`}>
         {phase === 'playing' ? (
           <button type="button" className="z-wide" onClick={onStop}>
-            Parar
+            {t('Parar', 'Stop')}
           </button>
         ) : (
           !questionOpen && (
             <button type="button" className="z-wide" onClick={onFamily} disabled={busy}>
-              Escuchar a mi familia
+              {t('Escuchar a mi familia', 'Listen to my family')}
             </button>
           )
         )}
 
         {hasSpeech.current && !typing ? (
           <button type="button" className="z-talk" onClick={onTalk} disabled={busy}>
-            {phase === 'listening' ? 'Escuchando' : phase === 'thinking' ? 'Pensando' : 'Hablar'}
+            {phase === 'listening' ? t('Escuchando', 'Listening') : phase === 'thinking' ? t('Pensando', 'Thinking') : t('Hablar', 'Speak')}
           </button>
         ) : (
           <form
@@ -512,10 +514,10 @@ export default function Zulemom() {
               setTyped('');
             }}
           >
-            <label htmlFor="z-text">Escribe aquí</label>
+            <label htmlFor="z-text">{t('Escribe aquí', 'Type here')}</label>
             <input id="z-text" value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" />
             <button type="submit" className="z-wide" disabled={busy}>
-              Enviar
+              {t('Enviar', 'Send')}
             </button>
           </form>
         )}
@@ -523,25 +525,25 @@ export default function Zulemom() {
 
       {sos !== null ? (
         <div className="z-sos-confirm" role="alert">
-          <p className="z-sos-count">Avisando a tu familia en {sos}…</p>
+          <p className="z-sos-count">{t(`Avisando a tu familia en ${sos}…`, `Notifying your family in ${sos}…`)}</p>
           <button type="button" className="z-wide z-sos-cancel" onClick={onSosCancel}>
-            Cancelar
+            {t('Cancelar', 'Cancel')}
           </button>
         </div>
       ) : (
         <button type="button" className="z-sos" onClick={onSos} disabled={busy || sosSent}>
-          {sosSent ? 'Tu familia ya está avisada' : 'URGENCIA'}
+          {sosSent ? t('Tu familia ya está avisada', 'Your family has been notified') : t('URGENCIA', 'EMERGENCY')}
         </button>
       )}
 
       {/* Sin menú de persona: la tableta es de UNA persona (la elegida al entrar al modo). Un menú pequeño confunde y, tocado
           por error, le preguntaría por las pastillas de otra persona. Para cambiarla, la familia sale y elige a otra. */}
-      {elders.length === 0 && <p className="z-small">Aún no hay una persona registrada. Pide ayuda a tu familia.</p>}
+      {elders.length === 0 && <p className="z-small">{t('Aún no hay una persona registrada. Pide ayuda a tu familia.', 'No person has been registered yet. Ask your family for help.')}</p>}
       {phoneEnabled && elderId && <IncomingCall elderId={elderId} onActiveChange={setCallActive} />}
       {saver && !important && photos.length > 0 && <PhotoScreensaver photos={photos} onDismiss={dismissSaver} />}
       {__DEMO__ && hasSpeech.current && (
         <button type="button" className="z-small z-toggle" onClick={() => setTyping((t) => !t)}>
-          {typing ? 'Usar la voz' : 'Escribir una frase'}
+          {typing ? t('Usar la voz', 'Use voice') : t('Escribir una frase', 'Type a phrase')}
         </button>
       )}
     </main>

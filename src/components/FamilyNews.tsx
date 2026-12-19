@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { appliesOn, birthdayText, NEWS_FROM_HHMM } from '../../amplify/functions/shared/news';
-import { dayName } from '../../amplify/functions/shared/coverage';
 import { mxNow } from '../../amplify/functions/shared/time';
 import { getClient } from '../lib/client';
-import { useT } from '../lib/i18n';
+import { dayNameIn, useT } from '../lib/i18n';
 import { useSession } from '../lib/session';
 import { elderName, membersOf, type ElderLite } from '../lib/types';
 
@@ -26,7 +25,8 @@ function nextBirthday(md: string, today: string): string {
  */
 export default function FamilyNews({ elder, canCreate, canDelete }: { elder: ElderLite; canCreate: boolean; canDelete: boolean }) {
   const client = getClient();
-  const { t } = useT();
+  const { t, lang } = useT();
+  const dn = (ymd: string) => dayNameIn(lang, ymd);
   const { displayName } = useSession();
   const [items, setItems] = useState<News[]>([]);
   const [form, setForm] = useState<Form | null>(null);
@@ -100,10 +100,10 @@ export default function FamilyNews({ elder, canCreate, canDelete }: { elder: Eld
         {shown.map((n) => {
           const isToday = appliesOn(n, today);
           const dates = n.kind === 'CUMPLEANOS'
-            ? t(`Cada año, ${dayName(nextBirthday(n.startDate.slice(5), today)).replace(/^\S+ /, '')}`, `Every year on ${n.startDate.slice(5)}`)
+            ? t(`Cada año, ${dn(nextBirthday(n.startDate.slice(5), today)).replace(/^\S+ /, '')}`, `Every year on ${new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'long', day: 'numeric' }).format(new Date(`2000-${n.startDate.slice(5)}T12:00:00Z`))}`)
             : n.endDate && n.endDate !== n.startDate
-              ? t(`Del ${dayName(n.startDate)} al ${dayName(n.endDate)}`, `${n.startDate} to ${n.endDate}`)
-              : dayName(n.startDate);
+              ? t(`Del ${dn(n.startDate)} al ${dn(n.endDate)}`, `${dn(n.startDate)} to ${dn(n.endDate)}`)
+              : dn(n.startDate);
           return (
             <li key={n.id} className="med">
               <p className="dose-head">

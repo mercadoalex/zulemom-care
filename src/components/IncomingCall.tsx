@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { classifyCall } from '../../amplify/functions/voice-brain/callIntent';
 import { getClient } from '../lib/client';
+import { useT } from '../lib/i18n';
 import { createPhoneClient, voiceHangupEnabled, type PhoneClient } from '../lib/phone';
 import { createRecognition, speakText } from '../lib/voice';
 
@@ -37,6 +38,7 @@ function listenOnce(ms: number): Promise<string | null> {
 /** `onActiveChange`: avisa cuando suena o hay una llamada en curso (el modo Zulemom quita las fotos). */
 export default function IncomingCall({ elderId, onActiveChange }: { elderId: string; onActiveChange?: (active: boolean) => void }) {
   const client = getClient();
+  const { t } = useT();
   const phone = useRef<PhoneClient | null>(null);
   const flow = useRef(0); // invalida escuchas de llamadas anteriores
   const startedAt = useRef(0);
@@ -119,7 +121,7 @@ export default function IncomingCall({ elderId, onActiveChange }: { elderId: str
       // Pide el permiso del micrófono con un toque (los navegadores lo exigen).
       (await navigator.mediaDevices.getUserMedia({ audio: true })).getTracks().forEach((t) => t.stop());
       const p = createPhoneClient();
-      if (!p) return setError('Falta configurar el teléfono de esta tableta. Pídele ayuda a tu familia.');
+      if (!p) return setError(t('Falta configurar el teléfono de esta tableta. Pídele ayuda a tu familia.', 'This tablet\'s phone is not set up yet. Ask your family for help.'));
       phone.current = p;
       p.onIncoming((i) => void handleIncoming(i.fromNumber));
       p.onEnded((reason) => {
@@ -133,7 +135,7 @@ export default function IncomingCall({ elderId, onActiveChange }: { elderId: str
       await p.start();
       setStage('ready');
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'No se pudo conectar el teléfono');
+      setError(e instanceof Error ? e.message : t('No se pudo conectar el teléfono', 'Could not connect the phone'));
     }
   };
 
@@ -165,24 +167,24 @@ export default function IncomingCall({ elderId, onActiveChange }: { elderId: str
     return (
       <div className="call-activate">
         <button type="button" className="z-wide" onClick={() => void activate()}>
-          Activar llamadas
+          {t('Activar llamadas', 'Turn on calls')}
         </button>
         {error && <p role="alert">{error}</p>}
       </div>
     );
   }
-  if (stage === 'ready') return <p className="z-small">Teléfono listo</p>;
+  if (stage === 'ready') return <p className="z-small">{t('Teléfono listo', 'Phone ready')}</p>;
 
   return (
-    <div className="call-screen" role="alertdialog" aria-live="assertive" aria-label="Llamada">
+    <div className="call-screen" role="alertdialog" aria-live="assertive" aria-label={t('Llamada', 'Call')}>
       <p className="call-text">{text}</p>
       {stage === 'asking' && (
         <div className="call-buttons">
           <button type="button" className="call-yes" onClick={() => void answerNow()}>
-            Contestar
+            {t('Contestar', 'Answer')}
           </button>
           <button type="button" className="call-no" onClick={() => void declineNow()}>
-            No contestar
+            {t('No contestar', "Don't answer")}
           </button>
         </div>
       )}
@@ -192,7 +194,7 @@ export default function IncomingCall({ elderId, onActiveChange }: { elderId: str
             {String(Math.floor(seconds / 60)).padStart(2, '0')}:{String(seconds % 60).padStart(2, '0')}
           </p>
           <button type="button" className="call-no" onClick={() => void phone.current?.hangup()}>
-            Colgar
+            {t('Colgar', 'Hang up')}
           </button>
         </>
       )}

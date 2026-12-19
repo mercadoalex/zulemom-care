@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useT } from '../lib/i18n';
 import type { PhotoView } from '../../amplify/functions/media-url/logic';
 
 /** Segundos que se ve cada foto. */
@@ -21,6 +22,7 @@ const clock = () => {
  * que nunca los tapa. Zulemom.tsx además lo cierra en cuanto hay una pregunta de pastilla, una llamada o una voz.
  */
 export default function PhotoScreensaver({ photos, onDismiss }: { photos: PhotoView[]; onDismiss: () => void }) {
+  const { t } = useT();
   const [index, setIndex] = useState(0);
   const [now, setNow] = useState(clock);
 
@@ -54,7 +56,7 @@ export default function PhotoScreensaver({ photos, onDismiss }: { photos: PhotoV
       className="z-saver"
       role="button"
       tabIndex={0}
-      aria-label="Fotos de tu familia. Toca para volver."
+      aria-label={t('Fotos de tu familia. Toca para volver.', 'Photos of your family. Tap to go back.')}
       onPointerDown={(e) => {
         e.preventDefault();
         onDismiss();
@@ -64,14 +66,14 @@ export default function PhotoScreensaver({ photos, onDismiss }: { photos: PhotoV
       {/* key: cada foto nueva vuelve a montar las capas y arranca su animación (aparecer y acercarse despacio). */}
       <div key={p.id} className="z-saver-slide">
         <img className="z-saver-bg" src={p.url} alt="" aria-hidden="true" />
-        <img className={`z-saver-img ${index % 2 ? 'is-left' : 'is-right'}`} src={p.url} alt={p.caption ?? 'Foto de la familia'} />
+        <img className={`z-saver-img ${index % 2 ? 'is-left' : 'is-right'}`} src={p.url} alt={p.caption ?? t('Foto de la familia', 'Family photo')} />
       </div>
       <p className="z-saver-clock">
         <span className="z-saver-time">{now.time}</span>
         <span className="z-saver-date">{now.date}</span>
       </p>
       {p.caption && <p className="z-saver-caption">{p.caption}</p>}
-      <p className="z-saver-hint">Toca la pantalla para volver</p>
+      <p className="z-saver-hint">{t('Toca la pantalla para volver', 'Tap the screen to go back')}</p>
     </div>
   );
 }
