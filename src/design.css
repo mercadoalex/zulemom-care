@@ -414,3 +414,15 @@ main label input:not([type='checkbox']), main label select, .cfg input, .cfg tex
 .tablet-code-card { padding: var(--sp-5); margin: var(--sp-4) 0; }
 .tablet-code { margin: var(--sp-2) 0 var(--sp-3); font-size: clamp(2.2rem, 7vw, 3.4rem); font-weight: 900; letter-spacing: 0.12em; font-variant-numeric: tabular-nums; }
 .tablet-steps { margin: 0 0 var(--sp-3); padding-left: 1.3rem; line-height: 1.6; }
+/* /ayuda */
+.help { max-width: 52rem; margin: 0 auto; padding: var(--sp-4); line-height: 1.6; }
+.help h2 { margin-top: var(--sp-5); }
+.help-top { display: flex; justify-content: space-between; align-items: center; gap: var(--sp-3); }
+.help-need { border: 2px solid var(--line); border-radius: 12px; padding: var(--sp-3) var(--sp-4); background: var(--surface, #fff); }
+.help-need h2 { margin-top: 0; }
+.help-dl dt { font-weight: 700; margin-top: var(--sp-2); }
+.help-dl dd { margin: 0; }
+.help-detail { border: 1px solid var(--line); border-radius: 10px; margin: var(--sp-2) 0; }
+.help-detail > summary { cursor: pointer; padding: var(--sp-2) var(--sp-3); font-weight: 700; min-height: 44px; display: flex; align-items: center; }
+.help-body { padding: 0 var(--sp-3) var(--sp-2); }
+@media print { .help-detail:not([open]) > .help-body { display: block; } }

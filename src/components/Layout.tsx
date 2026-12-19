@@ -53,6 +53,9 @@ export default function Layout() {
               <Icon name="settings" size={20} /> {t('Configuración', 'Settings')}
             </NavLink>
           )}
+          <NavLink to="/ayuda" className={({ isActive }) => `role${isActive ? ' active' : ''}`}>
+            {t('Ayuda', 'Help')}
+          </NavLink>
           <LangSwitch />
           {/* Mi cuenta: los datos y los avisos de cada quien, también de quien no administra. */}
           <NavLink to="/cuenta" className={({ isActive }) => `role account-link${isActive ? ' active' : ''}`} title={t('Mi cuenta', 'My account')}>

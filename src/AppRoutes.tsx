@@ -10,6 +10,7 @@ import Reporte from './pages/Reporte';
 import Ficha from './pages/Ficha';
 import Pastillero from './pages/Pastillero';
 import Tableta from './pages/Tableta';
+import Ayuda from './pages/Ayuda';
 import Zulemom from './pages/Zulemom';
 import YaVoy from './pages/YaVoy';
 import { useLocation, useParams } from 'react-router-dom';
@@ -46,6 +47,7 @@ export default function AppRoutes() {
         <Route path="configuracion" element={<Configuracion />} />
         <Route path="configuracion/:seccion" element={<Configuracion />} />
         <Route path="cuenta" element={<Cuenta />} />
+        <Route path="ayuda" element={<Ayuda />} />
         <Route path="reporte" element={<Reporte />} />
         <Route path="ficha" element={<Ficha />} />
         <Route path="pastillero" element={<Pastillero />} />
