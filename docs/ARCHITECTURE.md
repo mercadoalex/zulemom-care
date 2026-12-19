@@ -1,5 +1,7 @@
 # Arquitectura
 
+> Qué hardware hace falta (un aparato con Alexa y una tableta o navegador) y el diagrama de capas: [DESACOPLAMIENTO.md](DESACOPLAMIENTO.md).
+
 ## Diagrama
 
 ```mermaid

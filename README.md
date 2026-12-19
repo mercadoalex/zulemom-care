@@ -100,6 +100,13 @@ Amplify skill from the AWS Agent Toolkit ([proof](docs/AGENT_TOOLKIT_PROOF.md)).
   <img src="docs/screenshots/guia-pastillero.png" alt="Printable guide to fill the weekly pill organizer" width="49%">
 </p>
 
+## What you need at home
+
+- **An Alexa device** (an Echo Dot, Pop or Show sold in Mexico, with Alexa in Mexican Spanish) for hands-free voice. The app works without it, but she then has to touch a screen to talk to it. See [Echo Dot on amazon.com.mx](https://www.amazon.com.mx/s?k=echo+dot).
+- **A tablet or any device with a modern browser** for her screen. It is a web page, not a native app, so Android, iPad, Chromebook and laptop should all work. None has been tested on real hardware yet.
+
+Layers diagram and alternatives: [docs/DESACOPLAMIENTO.md](docs/DESACOPLAMIENTO.md).
+
 <a id="try-it"></a>
 ## Try it
 
