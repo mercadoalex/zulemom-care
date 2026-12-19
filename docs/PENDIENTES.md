@@ -7,6 +7,8 @@ Lista viva de lo que falta, por prioridad. Al terminar algo, se borra de aquí y
 - **Administrador: la insignia** en el equipo de cuidado. El servidor ya impone sus permisos sobre la persona, el equipo,
   las medicinas, los avisos y el círculo (ver ARCHITECTURE.md).
 - **Tú o usted: la skill sin vincular** ("Primero hay que vincularme con una persona…") habla siempre de tú, porque todavía no hay persona a quien mirar. Si un día se ofrece a otras familias, podría preguntarse al vincular.
+- **Formulario de contacto en /ayuda** para quien tiene sesión. Hoy /ayuda solo tiene un enlace de correo a `mercadoalex@gmail.com` (constante `SUPPORT_EMAIL` en `src/pages/Ayuda.tsx`). Diseño acordado: una Lambda manda el mensaje por SES (remitente `SES_SENDER_EMAIL`, ya en producción y con el destino verificado) con el correo de quien escribe en "Responder a"; solo con sesión iniciada; límite de largo y de envíos por minuto. Para el público general se queda el enlace de correo hasta que haya dominio propio.
+- **Foto real del Echo Dot:** reemplazar `public/echo-dot.svg` (marcador) en `/ayuda` y en ambos README cuando llegue la foto.
 - **Aviso de privacidad** con las solicitudes de acceso, rectificación, cancelación y oposición (ARCO) si se ofrece como servicio.
 - **Historial de cambios: ampliarlo** a las fotos de medicinas, los contactos del teléfono, la tele, las noticias y las
   invitaciones (hoy cubre medicinas, datos de la persona y equipo; ver ARCHITECTURE.md).
