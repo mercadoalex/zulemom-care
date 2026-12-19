@@ -104,6 +104,7 @@ export function createDemoClient(store: Store, deps: { identity: () => Identity;
     saveNotificationPrefs: (args: Args<M['saveNotificationPrefs']>) => wrap(() => saveNotificationPrefs(self, event('saveNotificationPrefs', args))),
     saveElder: (args: Args<M['saveElder']>) => wrap(() => saveElder(self, event('saveElder', args))),
     saveMedication: (args: Args<M['saveMedication']>) => wrap(() => saveMedication(self, event('saveMedication', args))),
+    deleteCircle: async () => fail('En la demo no se puede eliminar la cuenta.'),
     transferAdmin: (args: Args<M['transferAdmin']>) => wrap(() => transferAdmin(self, event('transferAdmin', args))),
     saveMember: (args: Args<M['saveMember']>) => wrap(() => saveMember(self, event('saveMember', args))),
     renameMe: (args: Args<M['renameMe']>) => wrap(() => renameMe(self, event('renameMe', args))),

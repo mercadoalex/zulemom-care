@@ -291,6 +291,8 @@ main label input:not([type='checkbox']), main label select, .cfg input, .cfg tex
 .cfg-people-list li.is-current { border-color: var(--coral); }
 .cfg-people-list strong { flex: 1; font-size: var(--fs-lg); }
 .cfg-admin { max-width: 46rem; padding: var(--sp-5); }
+.cfg-danger { max-width: 46rem; padding: var(--sp-5); margin-top: var(--sp-5); border: 2px solid var(--bad); }
+.cfg-danger h3 { color: var(--bad); display: flex; align-items: center; gap: var(--sp-2); margin-top: 0; }
 .cfg-admin-cede select { min-height: 44px; font: inherit; }
 .cfg-me { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-5); max-width: 46rem; padding: var(--sp-5); }
 .cfg-me .cfg-account { flex: 1; margin: 0; }
