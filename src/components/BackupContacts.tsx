@@ -3,6 +3,7 @@ import { isE164 } from '../../amplify/functions/shared/notify';
 import { websiteUrl } from '../../amplify/functions/shared/coverage';
 import { getClient } from '../lib/client';
 import { useT } from '../lib/i18n';
+import { useFocusOnOpen } from '../lib/useFocusOnOpen';
 import { type ElderLite } from '../lib/types';
 
 type Backup = { id: string; name: string; kind?: 'AGENCIA' | 'PERSONA' | null; phoneE164?: string | null; email?: string | null; website?: string | null; notes?: string | null; active?: boolean | null };
@@ -20,6 +21,7 @@ export default function BackupContacts({ elder }: { elder: ElderLite }) {
   const [form, setForm] = useState<Form | null>(null);
   const [status, setStatus] = useState('');
   const [version, setVersion] = useState(0);
+  const formRef = useFocusOnOpen<HTMLFormElement>(form ? (form.id ?? 'nuevo') : null);
   const reload = useCallback(() => setVersion((v) => v + 1), []);
 
   useEffect(() => {
@@ -80,7 +82,7 @@ export default function BackupContacts({ elder }: { elder: ElderLite }) {
         ))}
       </ul>
       {form ? (
-        <form onSubmit={save} aria-label={t('Agencia o suplente', 'Agency or backup caregiver')}>
+        <form ref={formRef} onSubmit={save} aria-label={t('Agencia o suplente', 'Agency or backup caregiver')}>
           <p>
             <label>{t('Nombre', 'Name')} <input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder={t('Agencia Cuidarte, Doña Mary…', 'Agency name, person…')} /></label>{' '}
             <label>
