@@ -2,7 +2,7 @@
  * Quién puede cambiar los datos de la persona y del equipo (circle-write) y las preferencias de aviso de otros.
  * Cliente de Data en memoria: se prueba la lógica de la Lambda, NO las reglas de AppSync. Se llama desde logic-test.ts.
  */
-import { cleanFields, ELDER_SPEC, MEMBER_SPEC, renameMe, saveElder, saveMember } from '../amplify/functions/circle-write/logic';
+import { cleanFields, ELDER_SPEC, MEMBER_SPEC, renameMe, saveElder, saveMember, transferAdmin } from '../amplify/functions/circle-write/logic';
 import { saveNotificationPrefs } from '../amplify/functions/notification-prefs/logic';
 import { createFakeClient } from './fake-data-client';
 
@@ -74,4 +74,18 @@ export async function circleWriteTests(check: Check) {
   check('avisos: otro miembro de la familia NO activa los de otra persona', (await prefs(asGaby, adminM.id)) === 'No autorizado');
   check('avisos: el administrador sí los cambia a cualquiera', (await prefs(asAdmin, gabyM.id)) === 'ok');
   check('avisos: cada quien cambia los suyos', (await prefs(asGaby, gabyM.id)) === 'ok');
+
+  // --- Ceder el papel de administrador ---
+  const transfer = (identity: unknown, memberId: unknown, careCircleId: unknown = circle.id) => run(transferAdmin, 'transferAdmin', identity, { careCircleId, memberId });
+  const circleRow = () => db.rows('CareCircle').find((c) => c.id === circle.id)!;
+  check('ceder: otro familiar NO puede quedarse con el papel', /administrador/.test(await transfer(asGaby, gabyM.id)) && circleRow().adminIdentity === ADMIN);
+  check('ceder: la cuidadora y un extraño tampoco', /administrador/.test(await transfer(asRosa, gabyM.id)) && /administrador/.test(await transfer(asOther, gabyM.id)));
+  check('ceder: no se puede ceder a una cuidadora ni a quien no existe', /familia que ya tiene acceso/.test(await transfer(asAdmin, rosaM.id)) && /familia que ya tiene acceso/.test(await transfer(asAdmin, 'no-existe')) && circleRow().adminIdentity === ADMIN);
+  const sinCuenta = db.seed('CareMember', { ...m, displayName: 'Paco', role: 'FAMILY', active: true });
+  check('ceder: no se puede ceder a quien todavía no tiene cuenta', /familia que ya tiene acceso/.test(await transfer(asAdmin, sinCuenta.id)));
+  const aleM = db.rows('CareMember').find((x) => x.cognitoSub === 'ale-sub' && x.role === 'FAMILY');
+  check('ceder: no se puede ceder a uno mismo', !!aleM && /ya es el administrador/.test(String(await transfer(asAdmin, aleM.id))));
+  const ceded = await transfer(asAdmin, gabyM.id);
+  check('ceder: el administrador cede a Gaby (ya se llama Gabriela) y queda anotado', circleRow().adminIdentity === GABY && db.rows('ChangeLog').at(-1)?.text === 'cedió el papel de administrador a Gabriela', JSON.stringify([ceded, circleRow().adminIdentity, db.rows('ChangeLog').at(-1)?.text]));
+  check('ceder: ya cedido, el anterior pierde sus permisos y Gaby los gana', /administrador/.test(await elderSave(asAdmin, { notes: 'x' })) && (await elderSave(asGaby, { notes: 'y' })) === 'ok' && /administrador/.test(await transfer(asAdmin, gabyM.id)));
 }

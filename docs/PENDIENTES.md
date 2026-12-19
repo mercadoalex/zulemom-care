@@ -4,9 +4,8 @@ Lista viva de lo que falta, por prioridad. Al terminar algo, se borra de aquí y
 
 ## Producto
 
-- **Administrador: lo que falta.** Ya hay uno solo y el servidor impone sus permisos sobre la persona, el equipo y los
-  avisos (ver ARCHITECTURE.md). Falta que la demás familia no pueda cambiar ni borrar el círculo (`CareCircle`) llamando
-  a la API directamente, y la insignia de administrador en el equipo de cuidado.
+- **Administrador: la insignia** en el equipo de cuidado. El servidor ya impone sus permisos sobre la persona, el equipo,
+  las medicinas, los avisos y el círculo (ver ARCHITECTURE.md).
 - **Historial de cambios: ampliarlo** a las fotos de medicinas, los contactos del teléfono, la tele, las noticias y las
   invitaciones (hoy cubre medicinas, datos de la persona y equipo; ver ARCHITECTURE.md).
 

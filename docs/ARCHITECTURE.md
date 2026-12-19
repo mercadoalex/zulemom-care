@@ -164,13 +164,13 @@ Consecuencias y TODO:
 
 ## Administrador del círculo
 
-Uno solo: quien registró a la persona. Se guarda en `CareCircle.adminIdentity` ("sub::username"). La regla de campo `ownerDefinedIn('adminIdentity')` hace que solo él pueda cambiarlo (y así ceder el papel); al crear el círculo exige que sea la identidad de quien lo crea. Los círculos anteriores no lo tienen: entonces es `familyMembers[0]`, que es quien los registró (`circleAdmin` en `amplify/functions/shared/membership.ts`).
+Uno solo: quien registró a la persona. Se guarda en `CareCircle.adminIdentity` ("sub::username"). La regla de campo `ownerDefinedIn('adminIdentity')` solo deja fijarlo al CREAR el círculo y exige que sea la identidad de quien lo crea; después solo se lee. Ceder el papel pasa por `transferAdmin`. Los círculos anteriores no lo tienen: entonces es `familyMembers[0]`, que es quien los registró (`circleAdmin` en `amplify/functions/shared/membership.ts`).
 
 Qué hace el administrador hoy:
 - **Configuración** (`/configuracion`) solo aparece y solo abre para él (`src/lib/useAdmin.ts`). La excepción es alguien de la familia que todavía no ha registrado a nadie: entra para registrar a la primera persona y queda como administrador. Configuración es un tablero de secciones con ícono (Datos de la persona, Equipo e invitaciones, Avisos de la familia, Personas que cuidamos, Administrador), cada una en `/configuracion/<sección>` con el menú de secciones arriba, más accesos a lo que vive en otras pantallas (medicinas, fotos y voces, tele y Alexa).
 - **Invitar** (`inviteCareMember`): solo él; lo comprueba la Lambda.
 - **Borrar cualquier foto** (`removeFamilyPhoto`); los demás, solo las suyas.
-- **Ceder el papel** (Configuración › Administrador) a alguien de la familia que ya tiene acceso.
+- **Ceder el papel** (Configuración › Administrador; mutación `transferAdmin`) a alguien de la familia que ya tiene acceso.
 - **Quitar a una persona** (Configuración › Personas que cuidamos; mutación `removeElder`, Lambda `remove-elder`): borra a la persona con todo su historial (los modelos de `ELDER_MODELS`) y sus fotos y voces de S3. Se confirma escribiendo su nombre. No se puede quitar a la única persona del círculo. Es idempotente: si se corta, repetir termina. Una prueba revisa que `ELDER_MODELS` tenga todos los modelos con `elderId`.
 - **Una persona por tableta:** el modo Zulemom ya no tiene menú de persona; muestra a la que está elegida al entrar.
 - **Mi cuenta** (`/cuenta`, el enlace "Hola, …" del encabezado) es para todos: datos, papel y sus propios avisos.
@@ -184,11 +184,12 @@ Qué hace el administrador hoy:
 | `saveMember` (`circle-write`): agregar o cambiar a un miembro del equipo, su horario, reactivarlo | Solo el administrador |
 | `renameMe` (`circle-write`): cambiar su propio nombre | Cada quien, solo el suyo |
 | `saveNotificationPrefs` (`notification-prefs`) | El administrador (de cualquiera) o el propio miembro (`CareMember.cognitoSub` = su sub) |
+| `transferAdmin` (`circle-write`): ceder el papel de administrador | Solo el administrador actual, a un familiar activo que ya tiene acceso (la identidad nueva sale del propio círculo, no de lo que mande la pantalla). Queda en el historial |
 | `inviteCareMember`, `removeElder`, `unlinkTablet` | Solo el administrador |
 
 `circle-write` valida los campos contra una lista cerrada (`ELDER_SPEC`, `MEMBER_SPEC`): un campo desconocido es un error, y nadie puede cambiar por esta vía las listas de miembros, el círculo ni `cognitoSub` (solo al registrarse el administrador se liga a sí mismo). Una persona o un miembro nuevo heredan las listas del círculo. Las pruebas de `scripts/circle-write-tests.ts` usan un cliente en memoria: prueban la lógica de las Lambdas, no las reglas de AppSync.
 
-Pendiente: el círculo (`CareCircle`) todavía lo puede cambiar o borrar la familia directamente en la API (la interfaz no lo ofrece), y los demás modelos de la persona (contactos, tele, noticias) los edita toda la familia a propósito.
+El círculo (`CareCircle`) también es de solo lectura: se crea con el grupo FAMILY (quien registra a la persona), y después nadie lo cambia ni lo borra desde la API. Sus listas de miembros las cambian las Lambdas de invitación (por IAM). Los demás modelos de la persona (contactos, tele, noticias) los edita toda la familia a propósito.
 
 ## Historial de cambios
 

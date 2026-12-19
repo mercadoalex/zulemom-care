@@ -77,30 +77,43 @@ const membersCreate = {
 };
 
 /**
- * Administrador del círculo (uno solo: quien lo registró). Solo él puede cambiar este campo (y así ceder el papel); la
- * familia y la cuidadora lo leen. Al crear el círculo, la regla exige que sea la identidad de quien lo crea.
+ * Administrador del círculo (uno solo: quien lo registró). Se fija al crear el círculo (la regla exige que sea la identidad
+ * de quien lo crea) y después solo se lee; ceder el papel pasa por transferAdmin, que comprueba al administrador actual.
  */
 const adminField = (allow: FieldAllow) => [
-  allow.ownerDefinedIn('adminIdentity'),
+  allow.ownerDefinedIn('adminIdentity').to(['read', 'create']),
   allow.ownersDefinedIn('familyMembers').to(['read']),
   allow.ownersDefinedIn('caregiverMembers').to(['read']),
 ];
+/**
+ * Campos del círculo: se fijan al CREARLO (quien lo registra) y después solo se leen. Ceder el papel de administrador
+ * pasa por transferAdmin (circle-write); las listas de miembros las cambian las Lambdas de invitación (por IAM).
+ */
+const circleFields = (allow: FieldAllow) => [
+  allow.ownersDefinedIn('familyMembers').to(['read', 'create']),
+  allow.ownersDefinedIn('caregiverMembers').to(['read']),
+];
+const circleMembers = {
+  familyMembers: a.string().array().authorization(circleFields),
+  caregiverMembers: a.string().array().authorization(circleFields),
+};
 
 const schema = a
   .schema({
     CareCircle: a
       .model({
         // Con una regla de campo en el modelo, Amplify exige reglas en los campos requeridos: las mismas del modelo.
-        name: a.string().required().authorization((allow) => [...careRead(allow), allow.ownerDefinedIn('adminIdentity').to(['read'])]),
+        name: a.string().required().authorization((allow) => [...circleFields(allow), allow.ownerDefinedIn('adminIdentity').to(['read', 'create'])]),
         // "sub::username" del administrador. Los círculos viejos no lo tienen: entonces es familyMembers[0], quien lo
         // registró (ver circleAdmin en amplify/functions/shared/membership.ts).
         adminIdentity: a.string().authorization(adminField),
-        ...members,
+        ...circleMembers,
       })
       .authorization((allow) => [
-        // Crear un círculo: solo el grupo FAMILY. Después, la familia del círculo lo administra.
+        // Crear un círculo: solo el grupo FAMILY. Después se lee y nada más: cambiar o borrar el círculo no se puede
+        // desde la API (ceder el papel pasa por transferAdmin; los miembros, por las Lambdas de invitación).
         allow.group('FAMILY').to(['create']),
-        allow.ownersDefinedIn('familyMembers').to(['read', 'update', 'delete']),
+        allow.ownersDefinedIn('familyMembers').to(['read']),
         allow.ownersDefinedIn('caregiverMembers').to(['read']),
       ]),
 
@@ -808,6 +821,14 @@ const schema = a
     saveMember: a
       .mutation()
       .arguments({ careCircleId: a.id(), memberId: a.id(), fields: a.json().required() })
+      .returns(a.json())
+      .handler(a.handler.function(circleWrite))
+      .authorization((allow) => [allow.group('FAMILY')]),
+
+    /** Cede el papel de administrador a otro miembro de la familia que ya tiene acceso. Solo el administrador actual. */
+    transferAdmin: a
+      .mutation()
+      .arguments({ careCircleId: a.id().required(), memberId: a.id().required() })
       .returns(a.json())
       .handler(a.handler.function(circleWrite))
       .authorization((allow) => [allow.group('FAMILY')]),

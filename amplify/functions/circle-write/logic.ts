@@ -16,6 +16,7 @@ import { changedKeys, elderChangeText, medicationAddedText, medicationChangeText
  *  - saveElder / saveMember: solo el administrador del círculo. Excepción: cualquier miembro de la familia puede
  *    prender o apagar el pastillero (`pillbox`), que se usa desde Medicinas.
  *  - saveMedication: cualquier miembro de la familia (así era antes, desde Medicinas).
+ *  - transferAdmin: solo el administrador actual cede el papel (a alguien de la familia con acceso).
  *  - renameMe: cada quien, solo su propio nombre.
  * Cada cambio de la persona, de una medicina o del equipo queda en el historial (ChangeLog), con quién lo hizo.
  * Los campos se validan contra una lista cerrada: nadie puede cambiar las listas de miembros ni la identidad (`cognitoSub`,
@@ -257,6 +258,25 @@ export async function saveMember(client: DataClient, event: Event) {
   const text = memberChangeText(member as Record<string, unknown>, fields, String(fields.displayName || member.displayName));
   if (text) await recordChange(client, { circle, identity: event.identity, kind: 'EQUIPO', text });
   return { id: member.id };
+}
+
+/** Cede el papel de administrador. La identidad nueva sale del propio círculo, no de lo que mande la pantalla. */
+export async function transferAdmin(client: DataClient, event: Event) {
+  const { careCircleId, memberId } = event.arguments;
+  if (!careCircleId || !memberId) throw new Error('Faltan datos.');
+  const circle = await getCircle(client, careCircleId);
+  assertAdmin(circle, event, 'transferAdmin');
+  const { data: member } = must(await client.models.CareMember.get({ id: memberId }), 'CareMember.get');
+  if (!member || member.careCircleId !== circle.id || member.role !== 'FAMILY' || member.active === false || !member.cognitoSub) {
+    throw new Error('Solo se puede ceder a alguien de la familia que ya tiene acceso.');
+  }
+  const identity = (circle.familyMembers ?? []).find((x) => !!x && x.startsWith(`${member.cognitoSub}::`));
+  if (!identity) throw new Error('Esa persona todavía no tiene acceso al círculo.');
+  if (isCaller(identity, event.identity)) throw new Error('Usted ya es el administrador.');
+  const res = await client.models.CareCircle.update({ id: circle.id, adminIdentity: identity });
+  if (res.errors?.length) throw new Error(res.errors[0].message);
+  await recordChange(client, { circle, identity: event.identity, kind: 'EQUIPO', text: `cedió el papel de administrador a ${member.displayName}` });
+  return { adminIdentity: identity };
 }
 
 /** Cada quien cambia su propio nombre (en todos los círculos donde está). */

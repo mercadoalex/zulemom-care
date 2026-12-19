@@ -264,8 +264,8 @@ function People({ elders, elder, onAdded }: { elders: ElderLite[]; elder: ElderL
 }
 
 /**
- * Ceder el papel de administrador a alguien de la familia que ya tiene acceso. La regla de campo de
- * CareCircle.adminIdentity solo deja que el administrador actual lo cambie.
+ * Ceder el papel de administrador a alguien de la familia que ya tiene acceso (mutación transferAdmin: solo el
+ * administrador actual puede).
  */
 function AdminSection({ elder, members }: { elder: ElderLite; members: Member[] }) {
   const { t } = useT();
@@ -288,7 +288,8 @@ function AdminSection({ elder, members }: { elder: ElderLite; members: Member[] 
     const id = m && identityOf(m);
     if (!m || !id) return;
     if (!window.confirm(t(`¿Ceder la administración a ${m.displayName}? Usted seguirá en la familia, pero ya no entrará a Configuración.`, `Hand the admin role to ${m.displayName}? You'll stay in the family but will no longer open Settings.`))) return;
-    const { errors } = await client.models.CareCircle.update({ id: elder.careCircleId, adminIdentity: id });
+    // El servidor comprueba que usted sea el administrador y saca la identidad nueva del propio círculo.
+    const { errors } = await client.mutations.transferAdmin({ careCircleId: elder.careCircleId, memberId: m.id });
     if (errors?.length) return setStatus(`${t('No se pudo ceder', 'Could not hand it over')}: ${errors[0].message}`);
     window.dispatchEvent(new Event(ADMIN_CHANGED));
     navigate('/cuenta');
