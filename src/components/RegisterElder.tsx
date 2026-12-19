@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { getClient } from '../lib/client';
 import { myIdentity } from '../lib/identity';
+import { idOf } from '../lib/jsonResult';
 import { useSession } from '../lib/session';
 import type { ElderLite } from '../lib/types';
 
@@ -33,10 +34,10 @@ export default function RegisterElder({ onDone, circleOf, onCancel }: { onDone: 
       const shown = displayName.trim() || name.trim();
       // Otra persona en el mismo círculo: hereda el círculo y sus listas de miembros (familia y cuidadora).
       if (circleOf) {
-        const base = { careCircleId: circleOf.careCircleId, familyMembers: circleOf.familyMembers, caregiverMembers: circleOf.caregiverMembers };
-        const elder = await client.models.Elder.create({ ...base, name: name.trim(), displayName: shown, birthYear: year });
-        if (elder.errors?.length || !elder.data) return setStatus(`No se pudo registrar a la persona: ${elder.errors?.[0]?.message ?? 'sin respuesta'}`);
-        return onDone(elder.data.id);
+        const elder = await client.mutations.saveElder({ careCircleId: circleOf.careCircleId, fields: JSON.stringify({ name: name.trim(), displayName: shown, birthYear: year }) });
+        const id = idOf(elder.data);
+        if (elder.errors?.length || !id) return setStatus(`No se pudo registrar a la persona: ${elder.errors?.[0]?.message ?? 'sin respuesta'}`);
+        return onDone(id);
       }
       const identity = await myIdentity(session);
       if (!identity) return setStatus('No se pudo leer su sesión. Cierre sesión y vuelva a entrar.');
@@ -45,20 +46,23 @@ export default function RegisterElder({ onDone, circleOf, onCancel }: { onDone: 
       // Quien registra a la persona es el administrador del círculo (uno solo; ver docs/ARCHITECTURE.md).
       const circle = await client.models.CareCircle.create({ name: `Familia de ${shown}`, adminIdentity: identity, familyMembers, caregiverMembers });
       if (circle.errors?.length || !circle.data) return setStatus(`No se pudo crear el círculo: ${circle.errors?.[0]?.message ?? 'sin respuesta'}`);
-      const base = { careCircleId: circle.data.id, familyMembers, caregiverMembers };
-      const elder = await client.models.Elder.create({ ...base, name: name.trim(), displayName: shown, birthYear: year });
-      if (elder.errors?.length || !elder.data) return setStatus(`No se pudo registrar a la persona: ${elder.errors?.[0]?.message ?? 'sin respuesta'}`);
-      const member = await client.models.CareMember.create({
-        ...base,
-        displayName: me.trim(),
-        role: 'FAMILY',
-        relationship: relationship.trim() || null,
-        email: session.email ?? null,
-        cognitoSub: session.sub ?? null,
-        active: true,
+      // El servidor comprueba que quien llama sea el administrador del círculo recién creado y copia las listas de miembros.
+      const elder = await client.mutations.saveElder({ careCircleId: circle.data.id, fields: JSON.stringify({ name: name.trim(), displayName: shown, birthYear: year }) });
+      const elderId = idOf(elder.data);
+      if (elder.errors?.length || !elderId) return setStatus(`No se pudo registrar a la persona: ${elder.errors?.[0]?.message ?? 'sin respuesta'}`);
+      const member = await client.mutations.saveMember({
+        careCircleId: circle.data.id,
+        fields: JSON.stringify({
+          displayName: me.trim(),
+          role: 'FAMILY',
+          relationship: relationship.trim() || null,
+          email: session.email ?? null,
+          cognitoSub: session.sub ?? null,
+          active: true,
+        }),
       });
       if (member.errors?.length) return setStatus(`Se registró a ${shown}, pero no se pudo agregarlo a usted al equipo: ${member.errors[0].message}`);
-      onDone(elder.data.id);
+      onDone(elderId);
     } finally {
       setBusy(false);
     }

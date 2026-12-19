@@ -1,25 +1,27 @@
 import type { AppSyncResolverEvent } from 'aws-lambda';
 import type { DataClient } from '../shared/notify-log';
 import { must } from '../shared/data';
-import { callerSub, isListed, logDenied } from '../shared/auth';
+import { callerSub, isCaller, isListed, logDenied } from '../shared/auth';
+import { circleAdmin } from '../shared/membership';
 import { isE164, validatePrefs } from '../shared/notify';
 
 export type SavePrefsArgs = { memberId: string; dailyEmail: boolean; smsAlerts: boolean; quietStart?: string | null; quietEnd?: string | null };
 
 /**
  * Guarda las preferencias de aviso de `memberId`. Quién puede:
- *  - cualquier miembro de la FAMILIA del círculo, para cualquier miembro;
+ *  - el ADMINISTRADOR del círculo, para cualquier miembro;
  *  - el propio miembro (identity.sub = CareMember.cognitoSub), sea familia o cuidador/a.
- * Nadie más: una cuidadora no puede activar avisos a otra persona. La Lambda accede a Data por IAM, así que esta
+ * Nadie más: ni la demás familia ni una cuidadora pueden activar avisos a otra persona. La Lambda accede a Data por IAM, así que esta
  * comprobación es la única barrera.
  */
 export async function saveNotificationPrefs(client: DataClient, event: AppSyncResolverEvent<SavePrefsArgs>) {
   const a = event.arguments;
   const { data: member } = must(await client.models.CareMember.get({ id: a.memberId }), 'CareMember.get');
   if (!member) throw new Error('Miembro no encontrado');
-  const isFamily = isListed([member.familyMembers], event.identity);
+  const { data: circle } = must(await client.models.CareCircle.get({ id: member.careCircleId }), 'CareCircle.get');
+  const isAdmin = !!circle && isCaller(circleAdmin(circle), event.identity);
   const isSelf = !!member.cognitoSub && member.cognitoSub === callerSub(event.identity) && isListed([member.familyMembers, member.caregiverMembers], event.identity);
-  if (!isFamily && !isSelf) {
+  if (!isAdmin && !isSelf) {
     logDenied('saveNotificationPrefs', event.identity, [member.familyMembers?.length ?? 0, member.caregiverMembers?.length ?? 0]);
     throw new Error('No autorizado');
   }

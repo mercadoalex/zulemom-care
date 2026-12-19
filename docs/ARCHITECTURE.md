@@ -175,7 +175,19 @@ Qué hace el administrador hoy:
 - **Una persona por tableta:** el modo Zulemom ya no tiene menú de persona; muestra a la que está elegida al entrar.
 - **Mi cuenta** (`/cuenta`, el enlace "Hola, …" del encabezado) es para todos: datos, papel y sus propios avisos.
 
-Límite actual: editar los datos de la persona, el equipo y los avisos de otros sigue permitido en AppSync a toda la familia (la interfaz solo se lo muestra al administrador). Llevarlo al servidor necesita la identidad del administrador en esos registros; va con el historial de cambios.
+**Qué impone el servidor** (no solo la interfaz). Los modelos `Elder`, `CareMember` y `NotificationPreference` son de solo lectura para la familia y la cuidadora (también sus listas de miembros). Todo cambio pasa por una Lambda que entra por IAM y comprueba quién llama:
+
+| Mutación (Lambda) | Quién puede |
+|---|---|
+| `saveElder` (`circle-write`): registrar a una persona o cambiar sus datos | Solo el administrador. Excepción: cualquier miembro de la familia puede prender o apagar el pastillero (`pillbox`, desde Medicinas) |
+| `saveMember` (`circle-write`): agregar o cambiar a un miembro del equipo, su horario, reactivarlo | Solo el administrador |
+| `renameMe` (`circle-write`): cambiar su propio nombre | Cada quien, solo el suyo |
+| `saveNotificationPrefs` (`notification-prefs`) | El administrador (de cualquiera) o el propio miembro (`CareMember.cognitoSub` = su sub) |
+| `inviteCareMember`, `removeElder`, `unlinkTablet` | Solo el administrador |
+
+`circle-write` valida los campos contra una lista cerrada (`ELDER_SPEC`, `MEMBER_SPEC`): un campo desconocido es un error, y nadie puede cambiar por esta vía las listas de miembros, el círculo ni `cognitoSub` (solo al registrarse el administrador se liga a sí mismo). Una persona o un miembro nuevo heredan las listas del círculo. Las pruebas de `scripts/circle-write-tests.ts` usan un cliente en memoria: prueban la lógica de las Lambdas, no las reglas de AppSync.
+
+Pendiente: el círculo (`CareCircle`) todavía lo puede cambiar o borrar la familia directamente en la API (la interfaz no lo ofrece), y los demás modelos de la persona (medicinas, contactos, tele) los edita toda la familia a propósito.
 
 ## Funciones
 

@@ -35,9 +35,8 @@ export default function Cuenta() {
     const name = (editing ?? '').trim();
     if (!name) return setNameStatus(t('Escriba su nombre.', 'Type your name.'));
     // La misma persona puede estar en varios círculos: se cambia en todos.
-    const results = await Promise.all(mine.map((m) => client.models.CareMember.update({ id: m.id, displayName: name })));
-    const failed = results.find((r) => r.errors?.length);
-    if (failed) return setNameStatus(`${t('No se pudo guardar', 'Could not save')}: ${failed.errors![0].message}`);
+    const res = await client.mutations.renameMe({ name });
+    if (res.errors?.length) return setNameStatus(`${t('No se pudo guardar', 'Could not save')}: ${res.errors[0].message}`);
     setMine(mine.map((m) => ({ ...m, displayName: name })));
     setEditing(null);
     setNameStatus(t('Nombre guardado.', 'Name saved.'));

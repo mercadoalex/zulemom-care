@@ -79,10 +79,8 @@ export default function CareTeam({ elder, canEdit = true }: { elder: ElderLite; 
       workTo: caregiver && form.workTo ? form.workTo : null,
     };
     const before = items.find((m) => m.id === form.id);
-    const res = form.id
-      ? await client.models.CareMember.update({ id: form.id, ...fields })
-      // CareMember no tiene elderId (es del círculo): solo el círculo y las listas de miembros.
-      : await client.models.CareMember.create({ careCircleId: elder.careCircleId, familyMembers: elder.familyMembers, caregiverMembers: elder.caregiverMembers, ...fields });
+    // Solo el administrador puede (lo comprueba el servidor). Las listas de miembros las copia el servidor del círculo.
+    const res = await client.mutations.saveMember({ careCircleId: elder.careCircleId, memberId: form.id ?? null, fields: JSON.stringify(fields) });
     if (res.errors?.length) return setStatus(`${t('No se pudo guardar', 'Could not save')}: ${res.errors[0].message}`);
     // Si ya tenía acceso y cambió el rol o el correo, el acceso no cambia solo: hay que volver a invitar.
     const needsReinvite = before?.cognitoSub && (before.role !== fields.role || (before.email ?? '').toLowerCase() !== fields.email);
@@ -94,7 +92,7 @@ export default function CareTeam({ elder, canEdit = true }: { elder: ElderLite; 
   async function toggle(m: Member) {
     if (m.active === false) {
       // Reactivar no devuelve el acceso por sí solo: hay que volver a invitar (así se confirma quién entra).
-      const res = await client.models.CareMember.update({ id: m.id, active: true });
+      const res = await client.mutations.saveMember({ careCircleId: elder.careCircleId, memberId: m.id, fields: JSON.stringify({ active: true }) });
       if (res.errors?.length) return setStatus(`${t('No se pudo cambiar', 'Could not change it')}: ${res.errors[0].message}`);
       setStatus(t(`${m.displayName} vuelve a estar en el equipo. Para que pueda entrar a la app, oprima "Invitar por correo".`, `${m.displayName} is back on the team. To let them sign in, press "Invite by email".`));
       return void load();

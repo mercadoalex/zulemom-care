@@ -6,6 +6,7 @@
  *     logCall         -> amplify/functions/phone-bridge/logic.ts (phoneBridge)
  *   - saveNotificationPrefs -> amplify/functions/notification-prefs/logic.ts
  *   - familyPhotos, removeFamilyPhoto -> amplify/functions/media-url/logic.ts, with photos kept in the browser
+ *   - saveElder, saveMember, renameMe -> amplify/functions/circle-write/logic.ts
  *   - removeElder -> amplify/functions/remove-elder/logic.ts (files kept in the browser are left in place)
  *   - inviteCareMember -> amplify/functions/invite-member/logic.ts, with Cognito in memory (the demo people already
  *                        have accounts) and the email not sent
@@ -21,6 +22,7 @@
 import { phoneBridge } from '../../amplify/functions/phone-bridge/logic';
 import { escalateHelp, notifyAlert } from '../../amplify/functions/alert-notifier/logic';
 import { saveNotificationPrefs } from '../../amplify/functions/notification-prefs/logic';
+import { renameMe, saveElder, saveMember } from '../../amplify/functions/circle-write/logic';
 import { respond } from '../../amplify/functions/voice-brain/logic';
 import { deactivateCareMember, inviteCareMember, makeTempPassword, type CognitoPort } from '../../amplify/functions/invite-member/logic';
 import { mediaUrl } from '../../amplify/functions/media-url/logic';
@@ -100,6 +102,9 @@ export function createDemoClient(store: Store, deps: { identity: () => Identity;
     voiceBrain: (args: Args<M['voiceBrain']>) =>
       wrap(() => respond(self, event('voiceBrain', args), { signAudioUrl: deps.audioUrl })),
     saveNotificationPrefs: (args: Args<M['saveNotificationPrefs']>) => wrap(() => saveNotificationPrefs(self, event('saveNotificationPrefs', args))),
+    saveElder: (args: Args<M['saveElder']>) => wrap(() => saveElder(self, event('saveElder', args))),
+    saveMember: (args: Args<M['saveMember']>) => wrap(() => saveMember(self, event('saveMember', args))),
+    renameMe: (args: Args<M['renameMe']>) => wrap(() => renameMe(self, event('renameMe', args))),
     removeElder: (args: Args<M['removeElder']>) => wrap(() => removeElderFromCircle(self, media, event('removeElder', args))),
     removeFamilyPhoto: (args: Args<M['removeFamilyPhoto']>) => wrap(() => mediaUrl(self, media, event('removeFamilyPhoto', args))),
     removeFamilyVoice: (args: Args<M['removeFamilyVoice']>) => wrap(() => mediaUrl(self, media, event('removeFamilyVoice', args))),
