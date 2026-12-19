@@ -224,6 +224,25 @@ const schema = a
       .secondaryIndexes((i) => [i('elderId').sortKeys(['sentAt'])])
       .authorization((allow) => [allow.ownersDefinedIn('familyMembers').to(['read'])]),
 
+    /**
+     * Historial de cambios de la familia: quién cambió qué y cuándo ("Gaby cambió la dosis de Losartán: 50 mg → 100 mg").
+     * Lo escriben solo las Lambdas (circle-write), junto con el cambio, así que no se puede cambiar sin que quede
+     * anotado. La familia lo lee en /familia/historial. El texto no lleva teléfonos, correos ni datos de salud.
+     */
+    ChangeLog: a
+      .model({
+        careCircleId: a.id().required(),
+        actorName: a.string().required(),
+        actorSub: a.string(),
+        kind: a.string().required(), // MEDICINA | PERSONA | EQUIPO
+        about: a.string(), // la persona mayor, si aplica
+        text: a.string().required(),
+        at: a.datetime().required(),
+        familyMembers: a.string().array(),
+      })
+      .secondaryIndexes((i) => [i('careCircleId').sortKeys(['at'])])
+      .authorization((allow) => [allow.ownersDefinedIn('familyMembers').to(['read'])]),
+
     Medication: a
       .model({
         careCircleId: a.id().required(),
@@ -244,11 +263,12 @@ const schema = a
         compartments: a.string().array(),
         active: a.boolean().default(true),
         sourcePrescriptionKey: a.string(),
-        ...members,
+        ...membersReadOnly,
       })
       .secondaryIndexes((i) => [i('elderId')])
+      // La familia solo lee: agregar y cambiar pasa por saveMedication (circle-write), que lo anota en el historial.
       .authorization((allow) => [
-        allow.ownersDefinedIn('familyMembers'),
+        allow.ownersDefinedIn('familyMembers').to(['read']),
         allow.ownersDefinedIn('caregiverMembers').to(['read']),
       ]),
 
@@ -769,6 +789,17 @@ const schema = a
     saveElder: a
       .mutation()
       .arguments({ careCircleId: a.id(), elderId: a.id(), fields: a.json().required() })
+      .returns(a.json())
+      .handler(a.handler.function(circleWrite))
+      .authorization((allow) => [allow.group('FAMILY')]),
+
+    /**
+     * Agrega (`medicationId` vacío) o cambia una medicina (nombre, dosis, horario, pastillero, baja). Cualquier miembro de
+     * la familia; queda anotado en el historial.
+     */
+    saveMedication: a
+      .mutation()
+      .arguments({ elderId: a.id().required(), medicationId: a.id(), fields: a.json().required() })
       .returns(a.json())
       .handler(a.handler.function(circleWrite))
       .authorization((allow) => [allow.group('FAMILY')]),

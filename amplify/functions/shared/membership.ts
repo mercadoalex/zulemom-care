@@ -67,11 +67,12 @@ export const ELDER_MODELS: { model: string; query: string; familyOnly?: boolean 
   { model: 'NotificationLog', query: 'listNotificationLogByElderIdAndSentAt', familyOnly: true },
 ];
 /** Modelos ligados al círculo (no a una persona), con su consulta por careCircleId. */
-export const CIRCLE_MODELS: { model: string; query: string }[] = [
+export const CIRCLE_MODELS: { model: string; query: string; familyOnly?: boolean }[] = [
   { model: 'Elder', query: 'listElderByCareCircleId' },
   { model: 'CareMember', query: 'listCareMemberByCareCircleId' },
   { model: 'NotificationPreference', query: 'listNotificationPreferenceByCareCircleId' },
   { model: 'BackupContact', query: 'listBackupContactByCareCircleId' },
+  { model: 'ChangeLog', query: 'listChangeLogByCareCircleIdAndAt', familyOnly: true },
 ];
 
 const fail = (what: string, res: Page) => {
@@ -117,7 +118,7 @@ export async function syncCircleMembership(client: unknown, careCircleId: string
   for (const m of CIRCLE_MODELS) {
     const rows = await listAll(models, m.model, m.query, { careCircleId });
     if (m.model === 'Elder') elders = rows;
-    for (const row of rows) consider(m.model, row);
+    for (const row of rows) consider(m.model, row, m.familyOnly);
   }
   for (const elder of elders)
     for (const m of ELDER_MODELS) for (const row of await listAll(models, m.model, m.query, { elderId: elder.id })) consider(m.model, row, m.familyOnly);

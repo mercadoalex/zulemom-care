@@ -175,11 +175,12 @@ Qué hace el administrador hoy:
 - **Una persona por tableta:** el modo Zulemom ya no tiene menú de persona; muestra a la que está elegida al entrar.
 - **Mi cuenta** (`/cuenta`, el enlace "Hola, …" del encabezado) es para todos: datos, papel y sus propios avisos.
 
-**Qué impone el servidor** (no solo la interfaz). Los modelos `Elder`, `CareMember` y `NotificationPreference` son de solo lectura para la familia y la cuidadora (también sus listas de miembros). Todo cambio pasa por una Lambda que entra por IAM y comprueba quién llama:
+**Qué impone el servidor** (no solo la interfaz). Los modelos `Elder`, `CareMember`, `Medication` y `NotificationPreference` son de solo lectura para la familia y la cuidadora (también sus listas de miembros). Todo cambio pasa por una Lambda que entra por IAM y comprueba quién llama:
 
 | Mutación (Lambda) | Quién puede |
 |---|---|
 | `saveElder` (`circle-write`): registrar a una persona o cambiar sus datos | Solo el administrador. Excepción: cualquier miembro de la familia puede prender o apagar el pastillero (`pillbox`, desde Medicinas) |
+| `saveMedication` (`circle-write`): agregar o cambiar una medicina (nombre, dosis, horario, pastillero, baja) | Cualquier miembro de la familia |
 | `saveMember` (`circle-write`): agregar o cambiar a un miembro del equipo, su horario, reactivarlo | Solo el administrador |
 | `renameMe` (`circle-write`): cambiar su propio nombre | Cada quien, solo el suyo |
 | `saveNotificationPrefs` (`notification-prefs`) | El administrador (de cualquiera) o el propio miembro (`CareMember.cognitoSub` = su sub) |
@@ -187,7 +188,17 @@ Qué hace el administrador hoy:
 
 `circle-write` valida los campos contra una lista cerrada (`ELDER_SPEC`, `MEMBER_SPEC`): un campo desconocido es un error, y nadie puede cambiar por esta vía las listas de miembros, el círculo ni `cognitoSub` (solo al registrarse el administrador se liga a sí mismo). Una persona o un miembro nuevo heredan las listas del círculo. Las pruebas de `scripts/circle-write-tests.ts` usan un cliente en memoria: prueban la lógica de las Lambdas, no las reglas de AppSync.
 
-Pendiente: el círculo (`CareCircle`) todavía lo puede cambiar o borrar la familia directamente en la API (la interfaz no lo ofrece), y los demás modelos de la persona (medicinas, contactos, tele) los edita toda la familia a propósito.
+Pendiente: el círculo (`CareCircle`) todavía lo puede cambiar o borrar la familia directamente en la API (la interfaz no lo ofrece), y los demás modelos de la persona (contactos, tele, noticias) los edita toda la familia a propósito.
+
+## Historial de cambios
+
+Quién cambió qué y cuándo ("Gaby cambió la dosis de Losartán: 50 mg → 100 mg"), visible para la familia en **Familia › Historial** (`/familia/historial`). Se anota **en el servidor, junto con el cambio**: `circle-write` (saveElder, saveMedication, saveMember) escribe un registro `ChangeLog` después de guardar, con el nombre de quien llama (su `CareMember` por `cognitoSub`; si no se encuentra, "Alguien de la familia"). Como las medicinas, la persona y el equipo ya no se pueden escribir desde la pantalla directamente, un cambio no puede saltarse el historial.
+
+- **Qué se anota:** medicinas (agregar, dosis, horario, nombre, para qué es, indicaciones, compartimento, baja y reactivar), datos de la persona (qué campos, no sus valores; prender o apagar el pastillero; registrar a una persona) y equipo (agregar, cambiar teléfono, horario, rol, desactivar y reactivar). Una medicina guardada sin cambios no deja rastro, ni un cambio que se niega.
+- **Qué no:** teléfonos, correos ni datos de salud (solo "cambió las alergias"), el registro del propio administrador al crear el círculo, ni el cambio de nombre propio. No incluye lo que anota la cuidadora (tomas, cuidados), que ya tiene su propia bitácora.
+- **Si falla al anotar,** el cambio ya guardado se queda y el error solo va al registro de la Lambda: el historial no frena el cuidado.
+- `ChangeLog` es de solo lectura para la familia (`familyMembers`), se actualiza con la membresía (`CIRCLE_MODELS`, solo familia) y se consulta por `careCircleId` y `at`. La pantalla trae hasta 1,000 y los muestra de 10 o 20 con búsqueda (`shared/list-view.ts`). Los textos están en `shared/changes.ts`, con pruebas en `scripts/changes-tests.ts`.
+- **Lo que no cubre:** fotos de medicinas, contactos del teléfono, rutinas de tele, noticias y la gente invitada o quitada (`inviteCareMember`).
 
 ## Funciones
 
