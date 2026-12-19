@@ -192,6 +192,17 @@ Qué hace el administrador hoy:
 
 El círculo (`CareCircle`) también es de solo lectura: se crea con el grupo FAMILY (quien registra a la persona), y después nadie lo cambia ni lo borra desde la API. Sus listas de miembros las cambian las Lambdas de invitación (por IAM). Los demás modelos de la persona (contactos, tele, noticias) los edita toda la familia a propósito.
 
+## Tú o usted
+
+A cada persona se le habla de **tú** o de **usted**, y lo decide el administrador en Configuración › Datos de la persona › "Cómo le hablamos" (`Elder.address`: `TU` o `USTED`). Al registrar a una persona nueva se pregunta, con **usted** por defecto (lo más seguro con quien no se conoce). Una persona que ya existía y no tiene el ajuste sigue de **tú**, para que no cambie nada. Cambiar el ajuste queda en el historial.
+
+- **Qué cambia:** todo lo que ELLA oye o lee: las respuestas de voz (`voice-brain`), la pregunta de la pastilla, "¿Qué necesitas?" y sus respuestas, la tele, los recordatorios diarios de Alexa, las frases de la skill de Alexa y los textos de la pantalla de la tableta (sus botones, mensajes y la llamada entrante).
+- **Qué no:** los avisos y mensajes para la familia y las cuidadoras (SMS, correo, alertas, historial) van siempre de usted, y el texto que escribe la familia se muestra como lo escribió (noticias, notas de las voces, recomendaciones de libros).
+- **Cómo está hecho:** `shared/address.ts` (`addressOf(elder)` y `pick`). Cada frase para ella se escribe junta en las dos formas, `u('te tomaste tu pastilla', 'se tomó su pastilla')`, y la forma sale del `Elder` que ya se leía en cada lugar; no se adivina ninguna conjugación. En Alexa, `AddressInterceptor` lee el ajuste una vez por petición. En la tableta, la pantalla lo pasa a sus componentes. Un aparato de Alexa sin vincular (todavía no hay persona) habla de tú.
+- **Recordatorios de Alexa:** guardan su texto, así que cuando cambia el ajuste se borran y se vuelven a crear la próxima vez que se abre la skill.
+- **Pruebas:** `scripts/address-tests.ts` repite las frases de usted de antes del cambio a tú y corre la voz completa con una persona de usted, una de tú y una sin ajuste, y falla si alguna respuesta mezcla las formas.
+- **Para agregar una frase nueva para ella:** escribirla con `u(tú, usted)` y agregarla a esas pruebas; una sola forma haría que a una de las dos se le hable mal.
+
 ## Idiomas (español e inglés)
 
 La interfaz está en español e inglés (`src/lib/i18n.ts`: `t(es, en)` para textos de pantalla, `l()` para etiquetas de la lógica compartida y `dayNameIn`/`longDateIn` para fechas). El idioma sale del navegador y se recuerda. Ya están en los dos idiomas: Hoy (parcial), Familia con todas sus secciones, Medicinas, Análisis, Configuración (parcial), Mi cuenta, el historial, las notificaciones y la pantalla de la tableta. Pendiente: ver `docs/PENDIENTES.md`.

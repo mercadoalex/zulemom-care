@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useT } from '../lib/i18n';
+import { pick, type Address } from '../../amplify/functions/shared/address';
 import type { PhotoView } from '../../amplify/functions/media-url/logic';
 
 /** Segundos que se ve cada foto. */
@@ -21,8 +22,9 @@ const clock = () => {
  * Capas (index.css): queda DEBAJO del botón de URGENCIA (z 40), de su cuenta regresiva (45) y de la llamada (50), así
  * que nunca los tapa. Zulemom.tsx además lo cierra en cuanto hay una pregunta de pastilla, una llamada o una voz.
  */
-export default function PhotoScreensaver({ photos, onDismiss }: { photos: PhotoView[]; onDismiss: () => void }) {
+export default function PhotoScreensaver({ photos, onDismiss, address = 'TU' }: { photos: PhotoView[]; onDismiss: () => void; address?: Address }) {
   const { t } = useT();
+  const u = pick(address);
   const [index, setIndex] = useState(0);
   const [now, setNow] = useState(clock);
 
@@ -56,7 +58,7 @@ export default function PhotoScreensaver({ photos, onDismiss }: { photos: PhotoV
       className="z-saver"
       role="button"
       tabIndex={0}
-      aria-label={t('Fotos de tu familia. Toca para volver.', 'Photos of your family. Tap to go back.')}
+      aria-label={t(u('Fotos de tu familia. Toca para volver.', 'Fotos de su familia. Toque para volver.'), 'Photos of your family. Tap to go back.')}
       onPointerDown={(e) => {
         e.preventDefault();
         onDismiss();
@@ -73,7 +75,7 @@ export default function PhotoScreensaver({ photos, onDismiss }: { photos: PhotoV
         <span className="z-saver-date">{now.date}</span>
       </p>
       {p.caption && <p className="z-saver-caption">{p.caption}</p>}
-      <p className="z-saver-hint">{t('Toca la pantalla para volver', 'Tap the screen to go back')}</p>
+      <p className="z-saver-hint">{t(u('Toca la pantalla para volver', 'Toque la pantalla para volver'), 'Tap the screen to go back')}</p>
     </div>
   );
 }

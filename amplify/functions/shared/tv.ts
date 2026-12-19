@@ -2,6 +2,7 @@
  * Programa de tele de Zulemom (rutinas de Alexa). TypeScript puro: lo usan voice-brain, alexa-handler
  * y la web. Todas las horas se interpretan en America/Mexico_City.
  */
+import { type Address } from './address';
 import { TZ, minutesOf, mxNow } from './time';
 export { TZ, minutesOf, mxNow };
 
@@ -47,18 +48,19 @@ export const alexaPhrase = (phrase: string): string => {
   return /^alexa[, ]/i.test(p) ? p : `Alexa, ${p}`;
 };
 
-const LABEL: Record<TvCategory, string> = {
-  NEWS: 'las noticias',
-  NOVELA: 'tu novela',
-  MUSIC: 'tu música',
-  MOVIE: 'tu película',
-  OTHER: 'tu programa',
+const LABEL: Record<TvCategory, [string, string]> = {
+  NEWS: ['las noticias', 'las noticias'],
+  NOVELA: ['tu novela', 'su novela'],
+  MUSIC: ['tu música', 'su música'],
+  MOVIE: ['tu película', 'su película'],
+  OTHER: ['tu programa', 'su programa'],
 };
-export const programLabel = (c?: TvCategory | null): string => LABEL[c ?? 'OTHER'];
+/** "tu novela" (de tú) o "su novela" (de usted y, para la familia, siempre). */
+export const programLabel = (c?: TvCategory | null, a: Address = 'TU'): string => LABEL[c ?? 'OTHER'][a === 'USTED' ? 1 : 0];
 
 /** "Ya va a empezar tu novela" / "Ya van a empezar las noticias". */
-export const startingText = (c?: TvCategory | null): string =>
-  c === 'NEWS' ? 'Ya van a empezar las noticias' : `Ya va a empezar ${programLabel(c)}`;
+export const startingText = (c?: TvCategory | null, a: Address = 'TU'): string =>
+  c === 'NEWS' ? 'Ya van a empezar las noticias' : `Ya va a empezar ${programLabel(c, a)}`;
 
 /** "19:00" -> "las 7 de la noche", "13:30" -> "la 1 y 30 de la tarde". Pensado para voz. */
 export function spokenTime(hhmm: string): string {

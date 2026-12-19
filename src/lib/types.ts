@@ -27,6 +27,7 @@ export type ElderLite = {
   diaperHours?: number | null;
   bathEveryDays?: number | null;
   pillbox?: boolean | null;
+  address?: 'TU' | 'USTED' | null;
 };
 
 /** Miembros que se copian a cada registro hijo (ver docs/ARCHITECTURE.md). */

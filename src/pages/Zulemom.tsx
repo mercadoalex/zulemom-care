@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { getClient } from '../lib/client';
 import IncomingCall from '../components/IncomingCall';
@@ -15,6 +15,7 @@ import { elderName, membersOf } from '../lib/types';
 import { useElder } from '../lib/useElder';
 import { useRole } from '../lib/roles';
 import { useT } from '../lib/i18n';
+import { addressOf, pick } from '../../amplify/functions/shared/address';
 
 /** Segundos de espera antes de avisar, para poder cancelar un toque sin querer. */
 const SOS_SECONDS = 5;
@@ -38,9 +39,12 @@ export default function Zulemom() {
   const client = getClient();
   const { t } = useT();
   const { elders, elderId } = useElder();
+  // De tú o de usted, según el ajuste de la persona (Configuración › Datos de la persona). u(tú, usted).
+  const a = addressOf(elders.find((e) => e.id === elderId));
+  const u = useMemo(() => pick(a), [a]);
   const role = useRole();
   const [phase, setPhase] = useState<Phase>('idle');
-  const [message, setMessage] = useState(t('Toca el botón y habla.', 'Tap the button and speak.'));
+  const [message, setMessage] = useState(t(u('Toca el botón y habla.', 'Toque el botón y hable.'), 'Tap the button and speak.'));
   const [typed, setTyped] = useState('');
   // Demo mode only: type phrases even when the browser can speak (handy for demos and recordings).
   const [typing, setTyping] = useState(false);
@@ -78,9 +82,9 @@ export default function Zulemom() {
     if (!elderId) return;
     client.models.FamilyVoice.listFamilyVoiceByElderId({ elderId }, { filter: { playCount: { eq: 0 } } }).then(({ data }) => {
       const v = data.sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
-      if (v) setMessage(`${v.recordedByName} te mandó un mensaje. Toca “Escuchar a mi familia”.`);
+      if (v) setMessage(u(`${v.recordedByName} te mandó un mensaje. Toca “Escuchar a mi familia”.`, `${v.recordedByName} le mandó un mensaje. Toque “Escuchar a mi familia”.`));
     });
-  }, [client, elderId]);
+  }, [client, elderId, u]);
 
   useEffect(() => {
     if (!elderId) return;
@@ -163,12 +167,12 @@ export default function Zulemom() {
           if (unlocked.current) await playUrl(play.url);
         }
       } catch {
-        await say('Perdón, no pude hacerlo. Inténtalo otra vez.');
+        await say(u('Perdón, no pude hacerlo. Inténtalo otra vez.', 'Perdón, no pude hacerlo. Inténtelo otra vez.'));
       } finally {
         setPhase('idle');
       }
     },
-    [client, elderId, say],
+    [client, elderId, say, u],
   );
 
   // Noticias del día (para el botón "Noticias de hoy").
@@ -204,11 +208,11 @@ export default function Zulemom() {
     const rec = createRecognition();
     if (!rec) return;
     setPhase('listening');
-    setMessage(t('Te escucho…', "I'm listening…"));
+    setMessage(t(u('Te escucho…', 'La escucho…'), "I'm listening…"));
     rec.onresult = (e) => void send(e.results[0][0].transcript);
     rec.onerror = () => {
       setPhase('idle');
-      setMessage(t('No te escuché bien. Toca otra vez.', "I didn't hear you well. Tap again."));
+      setMessage(t(u('No te escuché bien. Toca otra vez.', 'No la escuché bien. Toque otra vez.'), "I didn't hear you well. Tap again."));
     };
     rec.onend = () => setPhase((p) => (p === 'listening' ? 'idle' : p));
     rec.start();
@@ -266,12 +270,12 @@ export default function Zulemom() {
         setAsk(null);
         await say(data.replyText);
       } catch {
-        await say('Perdón, no pude anotarlo. Toca el botón otra vez.');
+        await say(u('Perdón, no pude anotarlo. Toca el botón otra vez.', 'Perdón, no pude anotarlo. Toque el botón otra vez.'));
       } finally {
         setPhase((p) => (p === 'listening' ? p : 'idle'));
       }
     },
-    [client, elderId, say, listenForDose],
+    [client, elderId, say, listenForDose, u],
   );
 
   const onDoseButton = (utterance: string) => {
@@ -300,13 +304,13 @@ export default function Zulemom() {
       if (errors?.length) throw new Error('Alert.create falló');
       setSosSent(true);
       setTimeout(() => setSosSent(false), 30_000); // evita avisos repetidos por toques seguidos
-      await say('Ya avisé a tu familia. Quédate tranquila, alguien se va a comunicar pronto.');
+      await say(u('Ya avisé a tu familia. Quédate tranquila, alguien se va a comunicar pronto.', 'Ya avisé a su familia. Quédese tranquila, alguien se comunicará pronto.'));
     } catch {
-      await say('No pude avisar a tu familia. Pide ayuda en voz alta o llama a emergencias.');
+      await say(u('No pude avisar a tu familia. Pide ayuda en voz alta o llama a emergencias.', 'No pude avisar a su familia. Pida ayuda en voz alta o llame a emergencias.'));
     } finally {
       setSos(null);
     }
-  }, [client, elders, elderId, say]);
+  }, [client, elders, elderId, say, u]);
 
   useEffect(() => {
     if (sos === null) return;
@@ -410,20 +414,20 @@ export default function Zulemom() {
       );
       if (show) {
         announced.current.add(`${show.id}@${today.ymd}`);
-        await say(`${startingText(show.category)}. Di: ${alexaPhrase(show.phrase)}`);
+        await say(`${startingText(show.category, a)}. ${u('Di', 'Diga')}: ${alexaPhrase(show.phrase)}`);
         return;
       }
 
       const book = (books as Suggestion[]).find((b) => b.suggestedForTime && nowWindow.has(b.suggestedForTime) && !announced.current.has(b.id));
       if (book) {
         announced.current.add(book.id);
-        await say(`${book.suggestedByName} te recomendó ${book.title}. Para escucharlo, di: Alexa, lee ${book.title}.`);
+        await say(u(`${book.suggestedByName} te recomendó ${book.title}. Para escucharlo, di: Alexa, lee ${book.title}.`, `${book.suggestedByName} le recomendó ${book.title}. Para escucharlo, diga: Alexa, lee ${book.title}.`));
       }
     };
     void check();
     const t = setInterval(() => void check(), 60_000);
     return () => clearInterval(t);
-  }, [client, elderId, elders, say, listenForDose, answerDose]);
+  }, [client, elderId, elders, say, listenForDose, answerDose, u, a]);
 
   const busy = phase !== 'idle' || !elderId;
   const questionOpen = ask !== null || help !== null;
@@ -437,7 +441,7 @@ export default function Zulemom() {
       <p className={message.length > 110 ? 'z-message z-message-long' : 'z-message'}>{message}</p>
 
       {ask && (
-        <div className="z-buttons z-dose" role="group" aria-label={t('Tu pastilla', 'Your pill')}>
+        <div className="z-buttons z-dose" role="group" aria-label={t(u('Tu pastilla', 'Su pastilla'), 'Your pill')}>
           <button type="button" className="z-wide z-yes" onClick={() => onDoseButton('sí, ya me la tomé')} disabled={phase === 'thinking'}>
             {t('Sí, ya me la tomé', 'Yes, I took it')}
           </button>
@@ -448,7 +452,7 @@ export default function Zulemom() {
       )}
 
       {help !== null && (
-        <div className="z-buttons z-dose z-help" role="group" aria-label={t('¿Qué necesitas?', 'What do you need?')}>
+        <div className="z-buttons z-dose z-help" role="group" aria-label={t(u('¿Qué necesitas?', '¿Qué necesita?'), 'What do you need?')}>
           <button type="button" className="z-wide z-yes" onClick={() => onHelpButton('necesito algo')} disabled={phase === 'thinking'}>
             {t('Necesito algo', 'I need something')}
           </button>
@@ -458,7 +462,7 @@ export default function Zulemom() {
           <button type="button" className="z-wide z-urgent" onClick={() => onHelpButton('es urgente')} disabled={phase === 'thinking'}>
             {t('Es urgente', "It's urgent")}
           </button>
-          <p className="z-small">{t(`Si no me contestas, aviso a tu familia en ${help}…`, `If you don't answer, I'll notify your family in ${help}…`)}</p>
+          <p className="z-small">{t(u(`Si no me contestas, aviso a tu familia en ${help}…`, `Si no me contesta, aviso a su familia en ${help}…`), `If you don't answer, I'll notify your family in ${help}…`)}</p>
         </div>
       )}
 
@@ -514,7 +518,7 @@ export default function Zulemom() {
               setTyped('');
             }}
           >
-            <label htmlFor="z-text">{t('Escribe aquí', 'Type here')}</label>
+            <label htmlFor="z-text">{t(u('Escribe aquí', 'Escriba aquí'), 'Type here')}</label>
             <input id="z-text" value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" />
             <button type="submit" className="z-wide" disabled={busy}>
               {t('Enviar', 'Send')}
@@ -525,22 +529,22 @@ export default function Zulemom() {
 
       {sos !== null ? (
         <div className="z-sos-confirm" role="alert">
-          <p className="z-sos-count">{t(`Avisando a tu familia en ${sos}…`, `Notifying your family in ${sos}…`)}</p>
+          <p className="z-sos-count">{t(u(`Avisando a tu familia en ${sos}…`, `Avisando a su familia en ${sos}…`), `Notifying your family in ${sos}…`)}</p>
           <button type="button" className="z-wide z-sos-cancel" onClick={onSosCancel}>
             {t('Cancelar', 'Cancel')}
           </button>
         </div>
       ) : (
         <button type="button" className="z-sos" onClick={onSos} disabled={busy || sosSent}>
-          {sosSent ? t('Tu familia ya está avisada', 'Your family has been notified') : t('URGENCIA', 'EMERGENCY')}
+          {sosSent ? t(u('Tu familia ya está avisada', 'Su familia ya fue avisada'), 'Your family has been notified') : t('URGENCIA', 'EMERGENCY')}
         </button>
       )}
 
       {/* Sin menú de persona: la tableta es de UNA persona (la elegida al entrar al modo). Un menú pequeño confunde y, tocado
           por error, le preguntaría por las pastillas de otra persona. Para cambiarla, la familia sale y elige a otra. */}
-      {elders.length === 0 && <p className="z-small">{t('Aún no hay una persona registrada. Pide ayuda a tu familia.', 'No person has been registered yet. Ask your family for help.')}</p>}
-      {phoneEnabled && elderId && <IncomingCall elderId={elderId} onActiveChange={setCallActive} />}
-      {saver && !important && photos.length > 0 && <PhotoScreensaver photos={photos} onDismiss={dismissSaver} />}
+      {elders.length === 0 && <p className="z-small">{t(u('Aún no hay una persona registrada. Pide ayuda a tu familia.', 'Aún no hay una persona registrada. Pida ayuda a su familia.'), 'No person has been registered yet. Ask your family for help.')}</p>}
+      {phoneEnabled && elderId && <IncomingCall elderId={elderId} address={a} onActiveChange={setCallActive} />}
+      {saver && !important && photos.length > 0 && <PhotoScreensaver photos={photos} address={a} onDismiss={dismissSaver} />}
       {__DEMO__ && hasSpeech.current && (
         <button type="button" className="z-small z-toggle" onClick={() => setTyping((t) => !t)}>
           {typing ? t('Usar la voz', 'Use voice') : t('Escribir una frase', 'Type a phrase')}

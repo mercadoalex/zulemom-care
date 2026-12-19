@@ -69,6 +69,7 @@ const ELDER_LABELS: Record<string, [string, string]> = {
   emergencyContacts: ['los contactos de emergencia', 'the emergency contacts'], notes: ['las notas', 'the notes'], phoneAllowlistOnly: ['quién puede llamarle', 'who can call her'],
   bpHighSystolic: ['los límites de presión', 'the blood pressure limits'], bpHighDiastolic: ['los límites de presión', 'the blood pressure limits'],
   bpLowSystolic: ['los límites de presión', 'the blood pressure limits'], bpLowDiastolic: ['los límites de presión', 'the blood pressure limits'],
+  address: ['cómo se le habla (de tú o de usted)', 'how she is addressed (tú or usted)'],
   repositionHours: ['cada cuánto cambiarle de postura', 'how often to change her position'], diaperHours: ['cada cuánto cambiar el pañal', 'how often to change the diaper'], bathEveryDays: ['cada cuánto bañarla', 'how often to bathe her'],
 };
 

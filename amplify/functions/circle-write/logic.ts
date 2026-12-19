@@ -33,7 +33,7 @@ export type CircleAdminArgs = {
 };
 type Event = AppSyncResolverEvent<CircleAdminArgs>;
 
-type Kind = 'string' | 'int' | 'bool' | 'contacts' | 'days' | 'time' | 'role' | 'times' | 'boxes';
+type Kind = 'string' | 'int' | 'bool' | 'contacts' | 'days' | 'time' | 'role' | 'times' | 'boxes' | 'address';
 type Spec = Record<string, Kind>;
 type Fields = Record<string, unknown>;
 
@@ -41,7 +41,7 @@ export const ELDER_SPEC: Spec = {
   name: 'string', displayName: 'string', fullName: 'string', birthYear: 'int', healthConditions: 'string', allergies: 'string',
   doctorName: 'string', doctorPhone: 'string', emergencyContacts: 'contacts', notes: 'string', phoneAllowlistOnly: 'bool',
   bpHighSystolic: 'int', bpHighDiastolic: 'int', bpLowSystolic: 'int', bpLowDiastolic: 'int',
-  repositionHours: 'int', diaperHours: 'int', bathEveryDays: 'int', pillbox: 'bool',
+  repositionHours: 'int', diaperHours: 'int', bathEveryDays: 'int', pillbox: 'bool', address: 'address',
 };
 /** Lo único de la persona que cualquier miembro de la familia puede cambiar (Medicinas). */
 export const FAMILY_ELDER_FIELDS = ['pillbox'];
@@ -86,6 +86,10 @@ export function cleanFields(spec: Spec, input: Fields): Fields {
         break;
       case 'bool':
         if (typeof value !== 'boolean') throw new Error(`Valor no válido: ${key}`);
+        out[key] = value;
+        break;
+      case 'address':
+        if (value !== 'TU' && value !== 'USTED') throw new Error('Forma de trato no válida.');
         out[key] = value;
         break;
       case 'role':
