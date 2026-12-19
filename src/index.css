@@ -350,3 +350,10 @@ h3 { font-size: 1.25rem; margin: 1.5rem 0 0.5rem; }
 .list-tools { display: flex; flex-wrap: wrap; gap: var(--sp-3, 12px); align-items: center; margin: 12px 0; }
 .list-tools input[type='search'] { min-width: 16rem; }
 .pager { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; margin: 16px 0; }
+
+/* Insignia de novedades (fotos y mensajes nuevos) en la esquina del botón. Rojo con borde blanco: se ve sobre el negro. */
+.z-photos, .z-main .z-wide { position: relative; }
+.z-badge { position: absolute; top: -0.7rem; right: -0.7rem; min-width: 2.6rem; height: 2.6rem; padding: 0 0.5rem; box-sizing: border-box; display: flex; align-items: center; justify-content: center; border-radius: 999px; background: #d62828; color: #fff; border: 3px solid #fff; font-size: 1.5rem; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; pointer-events: none; }
+.zulemom .z-secondary .z-badge { min-width: 2.2rem; height: 2.2rem; font-size: 1.2rem; top: -0.6rem; right: -0.6rem; }
+@media (prefers-reduced-motion: no-preference) { .z-badge { animation: z-badge-pop 0.35s ease-out; } }
+@keyframes z-badge-pop { from { transform: scale(0.3); } 60% { transform: scale(1.2); } to { transform: scale(1); } }
