@@ -15,6 +15,8 @@ import { elderName, membersOf } from '../lib/types';
 import { useElder } from '../lib/useElder';
 import { useRole } from '../lib/roles';
 import { useT } from '../lib/i18n';
+import NewBadge from '../components/NewBadge';
+import { newPhotoCount, unheardVoiceCount } from '../../amplify/functions/shared/badges';
 import { addressOf, pick } from '../../amplify/functions/shared/address';
 
 /** Segundos de espera antes de avisar, para poder cancelar un toque sin querer. */
@@ -63,6 +65,9 @@ export default function Zulemom() {
   // Fotos de la familia como salvapantallas.
   const [photos, setPhotos] = useState<PhotoView[]>([]);
   const [saver, setSaver] = useState(false);
+  // Insignias: fotos que ella todavía no ha visto y mensajes de voz que todavía no ha oído.
+  const [unheard, setUnheard] = useState(0);
+  const [seenAt, setSeenAt] = useState<string | null>(null);
   const [callActive, setCallActive] = useState(false);
   const lastTouch = useRef(0);
   // Noticias de la familia: hay que decirlas en su primera interacción desde las 11:30 (voice-brain lo decide).
@@ -86,14 +91,55 @@ export default function Zulemom() {
     });
   }, [client, elderId, u]);
 
+  // Mensajes de voz sin oír: al abrir y cada minuto (no hace falta recargar la tableta cuando llega uno).
+  const loadUnheard = useCallback(() => {
+    if (!elderId) return;
+    client.models.FamilyVoice.listFamilyVoiceByElderId({ elderId }, { filter: { playCount: { eq: 0 } } }).then(({ data }) => setUnheard(unheardVoiceCount(data)));
+  }, [client, elderId]);
+  useEffect(() => {
+    loadUnheard();
+    const timer = setInterval(loadUnheard, 60_000);
+    return () => clearInterval(timer);
+  }, [loadUnheard]);
+
+  // Fotos nuevas: se comparan con la última vez que se mostraron en esta tableta. La primera vez no se marca nada.
+  const seenKey = `zc.photosSeenAt.${elderId ?? ''}`;
+  const newPhotos = newPhotoCount(photos, seenAt);
+  const markSeen = useCallback(() => {
+    // Al mostrarse las fotos (ella las pidió o salió el salvapantallas), ya las vio.
+    const now = new Date().toISOString();
+    try {
+      localStorage.setItem(seenKey, now);
+    } catch {
+      /* sin almacenamiento: la insignia vuelve a aparecer, no pasa nada grave */
+    }
+    setSeenAt(now);
+  }, [seenKey]);
+  const markSeenRef = useRef(markSeen);
+  useEffect(() => {
+    markSeenRef.current = markSeen;
+  }, [markSeen]);
+
   useEffect(() => {
     if (!elderId) return;
     const load = () =>
-      client.queries.familyPhotos({ elderId }).then(({ data }) => setPhotos(((typeof data === 'string' ? JSON.parse(data) : data) as PhotoView[] | null) ?? []));
+      client.queries.familyPhotos({ elderId }).then(({ data }) => {
+        setPhotos(((typeof data === 'string' ? JSON.parse(data) : data) as PhotoView[] | null) ?? []);
+        try {
+          let at = localStorage.getItem(seenKey);
+          if (!at) {
+            at = new Date().toISOString();
+            localStorage.setItem(seenKey, at);
+          }
+          setSeenAt(at);
+        } catch {
+          setSeenAt(null);
+        }
+      });
     void load();
     const t = setInterval(() => void load(), PHOTOS_REFRESH_MS);
     return () => clearInterval(t);
-  }, [client, elderId]);
+  }, [client, elderId, seenKey]);
 
   // Cualquier toque o tecla reinicia la espera. Cada 5 s se revisa si ya pasó el tiempo y no hay nada importante.
   // Si hay algo importante (la pregunta de la pastilla, una llamada...), las fotos se quitan y la espera vuelve a empezar
@@ -122,7 +168,10 @@ export default function Zulemom() {
           newsDue.current = false;
           lastNewsCheck.current = Date.now();
           void tellNews.current();
-        } else if (Date.now() - lastTouch.current >= IDLE_MS) setSaver(true);
+        } else if (Date.now() - lastTouch.current >= IDLE_MS) {
+          markSeenRef.current();
+          setSaver(true);
+        }
       }
     }, 5_000);
     return () => {
@@ -286,7 +335,7 @@ export default function Zulemom() {
 
   const onFamily = () => {
     unlock();
-    void send('quiero oír a mi familia');
+    void send('quiero oír a mi familia').then(loadUnheard);
   };
 
   const sendSos = useCallback(async () => {
@@ -473,8 +522,9 @@ export default function Zulemom() {
       {/* Fila de botones secundarios, más bajos: fotos y pedir que la cambien (también por voz: "necesito que me cambien"). */}
       <div className="z-buttons z-secondary">
         {photos.length > 0 && (
-          <button type="button" className="z-wide z-photos" onClick={() => setSaver(true)} disabled={busy}>
+          <button type="button" className="z-wide z-photos" onClick={() => { markSeen(); setSaver(true); }} disabled={busy}>
             {t('Ver fotos de mi familia', 'See my family photos')}
+            <NewBadge n={newPhotos} label={(n) => t(`${n} fotos nuevas`, `${n} new photos`)} />
           </button>
         )}
         {/* La medicina va primero: mientras se pregunta por una toma, no se ofrecen las noticias. */}
@@ -500,6 +550,7 @@ export default function Zulemom() {
           !questionOpen && (
             <button type="button" className="z-wide" onClick={onFamily} disabled={busy}>
               {t('Escuchar a mi familia', 'Listen to my family')}
+              <NewBadge n={unheard} label={(n) => t(`${n} mensajes nuevos`, `${n} new messages`)} />
             </button>
           )
         )}
