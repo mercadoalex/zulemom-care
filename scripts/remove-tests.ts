@@ -33,7 +33,10 @@ export async function removeTests(check: Check) {
     db.seed('FamilyPhoto', { ...e, s3Key: `family-photos/a/${el.name}.jpg`, uploadedByName: 'Ale', uploaderIdentity: ADMIN });
     db.seed('FamilyVoice', { ...e, title: 'Hola', recordedByName: 'Ale', s3Key: `family-voices/a/${el.name}.mp3` });
     // Una clave fuera de las carpetas permitidas: el registro se borra, el archivo no se toca.
-    db.seed('FamilyPhoto', { ...e, s3Key: `prescriptions/a/${el.name}.jpg`, uploadedByName: 'Ale', uploaderIdentity: ADMIN });
+    db.seed('FamilyPhoto', { ...e, s3Key: `otras-carpetas/a/${el.name}.jpg`, uploadedByName: 'Ale', uploaderIdentity: ADMIN });
+    db.seed('FamilyPhoto', { ...e, s3Key: `family-photos/../prescriptions/a/${el.name}.jpg`, uploadedByName: 'Ale', uploaderIdentity: ADMIN });
+    // La receta de la que salió una medicina también se borra (datos de salud).
+    db.seed('Medication', { ...e, name: 'Metformina', sourcePrescriptionKey: `prescriptions/a/${el.name}.jpg` });
   }
   const files: string[] = [];
   const run = (elderId: string, who: string) =>
@@ -43,7 +46,7 @@ export async function removeTests(check: Check) {
   const r = await run(test.id, ADMIN);
   const left = (m: string) => db.rows(m).filter((x) => x.elderId === test.id).length;
   check('quitar persona: el administrador borra a Fertts y todo lo suyo', typeof r === 'object' && r.done && !db.rows('Elder').some((x) => x.id === test.id) && ['Medication', 'CareLog', 'FamilyPhoto', 'FamilyVoice'].every((m) => left(m) === 0), JSON.stringify(r));
-  check('quitar persona: borra sus fotos, voces y fotos de medicinas de S3, nada fuera de esas carpetas', files.sort().join() === 'family-photos/a/Fertts.jpg,family-voices/a/Fertts.mp3,medication-photos/a/Fertts.jpg', files.join());
-  check('quitar persona: lo de Zulemom queda intacto', db.rows('Medication').filter((x) => x.elderId === mom.id).length === 1 && db.rows('FamilyPhoto').filter((x) => x.elderId === mom.id).length === 2);
+  check('quitar persona: borra sus fotos, voces, fotos de medicinas y recetas de S3, nada fuera de esas carpetas (ni con ..)', files.sort().join() === 'family-photos/a/Fertts.jpg,family-voices/a/Fertts.mp3,medication-photos/a/Fertts.jpg,prescriptions/a/Fertts.jpg', files.join());
+  check('quitar persona: lo de Zulemom queda intacto', db.rows('Medication').filter((x) => x.elderId === mom.id).length === 2 && db.rows('FamilyPhoto').filter((x) => x.elderId === mom.id).length === 3);
   check('quitar persona: no se puede quitar a la única del círculo', /única persona/.test(String(await run(mom.id, ADMIN))) && db.rows('Elder').some((x) => x.id === mom.id));
 }

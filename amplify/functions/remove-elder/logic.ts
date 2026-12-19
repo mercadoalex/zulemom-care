@@ -8,13 +8,13 @@ export type RemoveElderArgs = { elderId: string };
 export type RemoveElderDeps = { deleteObject: (key: string) => Promise<void> };
 export type RemoveElderResult = { elderId: string; name: string; deletedRecords: number; deletedFiles: number; done: boolean };
 
-/** Carpetas de S3 cuyos archivos se borran con la persona (fotos y voces). La Lambda solo puede borrar ahí. */
-const FILE_PREFIXES = ['family-photos/', 'family-voices/', 'medication-photos/'];
-const fileOf = (row: Record<string, unknown>) => {
-  // s3Key: fotos y voces; photoKey: foto de una medicina.
-  const key = typeof row.s3Key === 'string' ? row.s3Key : typeof row.photoKey === 'string' ? row.photoKey : '';
-  return FILE_PREFIXES.some((p) => key.startsWith(p)) && !key.includes('..') ? key : null;
-};
+/** Carpetas de S3 cuyos archivos se borran con la persona (fotos, voces y recetas). La Lambda solo puede borrar ahí. */
+export const FILE_PREFIXES = ['family-photos/', 'family-voices/', 'medication-photos/', 'prescriptions/'];
+/** Los archivos de S3 de un registro: s3Key (fotos y voces), photoKey (foto de una medicina) y sourcePrescriptionKey (la receta). */
+export const filesOf = (row: Record<string, unknown>): string[] =>
+  ['s3Key', 'photoKey', 'sourcePrescriptionKey']
+    .map((k) => row[k])
+    .filter((key): key is string => typeof key === 'string' && FILE_PREFIXES.some((p) => key.startsWith(p)) && !key.includes('..'));
 
 type Row = { id: string } & Record<string, unknown>;
 type Page = { data: Row[] | null; errors?: readonly { message: string }[] | null; nextToken?: string | null };
@@ -37,20 +37,39 @@ export async function removeElderFromCircle(client: DataClient, deps: RemoveElde
   const { data: siblings } = must(await client.models.Elder.listElderByCareCircleId({ careCircleId: elder.careCircleId }), 'Elder');
   if (siblings.filter((e) => e.id !== elder.id).length === 0) throw new Error('Es la única persona del círculo: no se puede quitar.');
 
+  const purged = await purgeElderData(client, deps, elder.id);
+  const deletedRecords = purged.deletedRecords;
+  const deletedFiles = purged.deletedFiles;
+  const res = await client.models.Elder.delete({ id: elder.id });
+  if (res.errors?.length) throw new Error(res.errors[0].message);
+  return { elderId: elder.id, name: elder.displayName || elder.name, deletedRecords: deletedRecords + 1, deletedFiles, done: true };
+}
+
+/**
+ * Borra TODO lo ligado a una persona (cada modelo de ELDER_MODELS) y sus archivos, sin borrar a la persona misma (eso lo
+ * hace quien llama, al final). `stop`: si devuelve true se corta entre lotes y `finished` es false; repetir termina el
+ * trabajo (borrar es idempotente). Lo usan removeElder y deleteCircle.
+ */
+export async function purgeElderData(
+  client: DataClient,
+  deps: RemoveElderDeps,
+  elderId: string,
+  stop: () => boolean = () => false,
+): Promise<{ deletedRecords: number; deletedFiles: number; finished: boolean }> {
   const models = (client as unknown as { models: Models }).models;
   let deletedRecords = 0;
   let deletedFiles = 0;
   for (const m of ELDER_MODELS) {
     let nextToken: string | null | undefined;
     do {
-      const res = await models[m.model][m.query]({ elderId: elder.id }, { limit: 200, ...(nextToken ? { nextToken } : {}) });
+      const res = await models[m.model][m.query]({ elderId }, { limit: 200, ...(nextToken ? { nextToken } : {}) });
       if (res.errors?.length) throw new Error(`Data error (${m.model}): ${res.errors[0].message}`);
       const rows = res.data ?? [];
       for (let k = 0; k < rows.length; k += 10) {
+        if (stop()) return { deletedRecords, deletedFiles, finished: false };
         await Promise.all(
           rows.slice(k, k + 10).map(async (row) => {
-            const key = fileOf(row);
-            if (key) {
+            for (const key of filesOf(row)) {
               await deps.deleteObject(key);
               deletedFiles++;
             }
@@ -60,10 +79,9 @@ export async function removeElderFromCircle(client: DataClient, deps: RemoveElde
           }),
         );
       }
+      // Se borró esta página: la siguiente consulta (sin token) trae lo que falta.
       nextToken = res.nextToken;
     } while (nextToken);
   }
-  const res = await client.models.Elder.delete({ id: elder.id });
-  if (res.errors?.length) throw new Error(res.errors[0].message);
-  return { elderId: elder.id, name: elder.displayName || elder.name, deletedRecords: deletedRecords + 1, deletedFiles, done: true };
+  return { deletedRecords, deletedFiles, finished: true };
 }

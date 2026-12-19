@@ -6,6 +6,8 @@ Lista viva de lo que falta, por prioridad. Al terminar algo, se borra de aquí y
 
 - **Administrador: la insignia** en el equipo de cuidado. El servidor ya impone sus permisos sobre la persona, el equipo,
   las medicinas, los avisos y el círculo (ver ARCHITECTURE.md).
+- **Exportar los datos antes de eliminar la cuenta** (reporte médico, medicinas, historial, voces y fotos), y aviso de
+  privacidad con las solicitudes de acceso, rectificación, cancelación y oposición (ARCO) si se ofrece como servicio.
 - **Historial de cambios: ampliarlo** a las fotos de medicinas, los contactos del teléfono, la tele, las noticias y las
   invitaciones (hoy cubre medicinas, datos de la persona y equipo; ver ARCHITECTURE.md).
 

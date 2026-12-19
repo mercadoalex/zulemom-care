@@ -16,6 +16,7 @@ import { notificationPrefs } from '../functions/notification-prefs/resource';
 import { helpAck } from '../functions/help-ack/resource';
 import { tabletLink } from '../functions/tablet-link/resource';
 import { circleWrite } from '../functions/circle-write/resource';
+import { deleteCircle } from '../functions/delete-circle/resource';
 import { DAILY_SUMMARY_MAX_TOKENS, DAILY_SUMMARY_PROMPT } from '../functions/shared/summary-prompt';
 
 /**
@@ -825,6 +826,18 @@ const schema = a
       .handler(a.handler.function(circleWrite))
       .authorization((allow) => [allow.group('FAMILY')]),
 
+    /**
+     * Elimina el círculo completo con todos sus datos, archivos y cuentas de acceso. No se puede deshacer. Solo el
+     * administrador, y solo con la frase "Si entiendo" (se comprueba en el servidor). Devuelve `done: false` si no
+     * alcanzó en el tiempo de AppSync: se vuelve a llamar hasta `done: true`.
+     */
+    deleteCircle: a
+      .mutation()
+      .arguments({ careCircleId: a.id().required(), confirm: a.string().required() })
+      .returns(a.json())
+      .handler(a.handler.function(deleteCircle))
+      .authorization((allow) => [allow.group('FAMILY')]),
+
     /** Cede el papel de administrador a otro miembro de la familia que ya tiene acceso. Solo el administrador actual. */
     transferAdmin: a
       .mutation()
@@ -1038,6 +1051,7 @@ const schema = a
     allow.resource(inviteMember),
     allow.resource(removeElder),
     allow.resource(circleWrite),
+    allow.resource(deleteCircle),
   ]); // acceso por IAM a toda la API; voiceBrain verifica pertenencia a mano
 
 export type Schema = ClientSchema<typeof schema>;

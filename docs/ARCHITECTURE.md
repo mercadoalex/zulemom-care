@@ -185,11 +185,26 @@ Qué hace el administrador hoy:
 | `renameMe` (`circle-write`): cambiar su propio nombre | Cada quien, solo el suyo |
 | `saveNotificationPrefs` (`notification-prefs`) | El administrador (de cualquiera) o el propio miembro (`CareMember.cognitoSub` = su sub) |
 | `transferAdmin` (`circle-write`): ceder el papel de administrador | Solo el administrador actual, a un familiar activo que ya tiene acceso (la identidad nueva sale del propio círculo, no de lo que mande la pantalla). Queda en el historial |
+| `deleteCircle` (`delete-circle`): eliminar la cuenta y todos los datos | Solo el administrador, y solo con la frase "Si entiendo" (el servidor la vuelve a comprobar) |
 | `inviteCareMember`, `removeElder`, `unlinkTablet` | Solo el administrador |
 
 `circle-write` valida los campos contra una lista cerrada (`ELDER_SPEC`, `MEMBER_SPEC`): un campo desconocido es un error, y nadie puede cambiar por esta vía las listas de miembros, el círculo ni `cognitoSub` (solo al registrarse el administrador se liga a sí mismo). Una persona o un miembro nuevo heredan las listas del círculo. Las pruebas de `scripts/circle-write-tests.ts` usan un cliente en memoria: prueban la lógica de las Lambdas, no las reglas de AppSync.
 
 El círculo (`CareCircle`) también es de solo lectura: se crea con el grupo FAMILY (quien registra a la persona), y después nadie lo cambia ni lo borra desde la API. Sus listas de miembros las cambian las Lambdas de invitación (por IAM). Los demás modelos de la persona (contactos, tele, noticias) los edita toda la familia a propósito.
+
+## Eliminar la cuenta y todos los datos
+
+**Configuración › Administrador › Eliminar la cuenta y todos los datos** (solo el administrador). Pensado para que una familia pueda cerrar su cuenta y no quede nada, también si más adelante cada familia es un cliente (cada círculo ya es un inquilino aparte: todos sus registros llevan su `careCircleId` y sus listas de miembros).
+
+- **Confirmación:** hay que ESCRIBIR "Si entiendo" (no se puede pegar: la pantalla bloquea el pegado y soltar texto) y tocar el botón rojo **Eliminar**. No distingue mayúsculas, acentos ni espacios de más. Es inmediato, sin plazo. El servidor vuelve a comprobar la frase, así que llamar a la API sin ella no borra nada.
+- **Qué borra (`deleteCircle`, Lambda `delete-circle`):** cada persona con todo su historial (`ELDER_MODELS`) y sus archivos de S3 (fotos y voces de la familia, fotos de medicinas y las recetas de las que salieron); las cuentas de inicio de sesión de las tabletas; los avisos, contactos de respaldo e historial de cambios; las cuentas de la familia y la cuidadora; el equipo; y, al final, el círculo.
+- **Cuentas compartidas:** si alguien también está en otro círculo, su cuenta se conserva (solo se borra la parte de este círculo).
+- **Se puede repetir sin riesgo:** AppSync corta a los 30 s, así que la Lambda trabaja unos 20 s y devuelve `done: false`; la pantalla vuelve a llamar hasta `done: true`. Las cuentas de las tabletas se borran antes que sus registros, y las de las personas antes que el equipo, para que un corte a la mitad se pueda terminar. Si el círculo ya no existe, responde `done: true`.
+- **Lo que no borra:** los recordatorios que se crearon dentro de Alexa (se quitan desde la app de Alexa); las copias de seguridad de las tablas de DynamoDB (recuperación a un punto en el tiempo, hasta 35 días, y caducan solas); los registros de las Lambdas (1 mes); y lo que AWS conserve para facturación.
+- **Recetas:** las fotos de recetas solo sirven para leer la receta, así que el bucket las borra solas a los 30 días (regla de ciclo de vida de `prescriptions/`, en `backend.ts`).
+- **Demo:** no se puede eliminar; la pantalla lo explica.
+- **Pendiente:** exportar los datos antes de borrar (reporte, medicinas, historial, voces y fotos). Para un servicio con clientes también harían falta un aviso de privacidad y atender las solicitudes de acceso, rectificación, cancelación y oposición.
+- **Más adelante (casas de retiro y geriátricos):** hoy el círculo tiene un solo administrador, pocas personas y una lista simple de cuidadoras. Una institución necesitaría muchas personas por círculo, varios administradores, turnos, familiares que solo vean a su familiar y facturación por cliente.
 
 ## Historial de cambios
 

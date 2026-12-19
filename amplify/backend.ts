@@ -24,6 +24,7 @@ import { notificationPrefs } from './functions/notification-prefs/resource';
 import { alertNotifier } from './functions/alert-notifier/resource';
 import { helpAck } from './functions/help-ack/resource';
 import { tabletLink } from './functions/tablet-link/resource';
+import { deleteCircle } from './functions/delete-circle/resource';
 
 const backend = defineBackend({
   auth,
@@ -45,6 +46,7 @@ const backend = defineBackend({
   alertNotifier,
   helpAck,
   tabletLink,
+  deleteCircle,
 });
 
 // Etiqueta en TODOS los recursos (todas las pilas): permite encontrarlos, ver su costo y comprobar que no quede nada al borrar.
@@ -130,10 +132,28 @@ for (const fn of [backend.voiceBrain, backend.mediaUrl]) {
   backend.storage.resources.bucket.grantRead(fn.resources.lambda, 'family-voices/*');
   fn.addEnvironment('STORAGE_BUCKET_NAME', backend.storage.resources.bucket.bucketName);
 }
-// Quitar a una persona: remove-elder borra sus fotos y voces de S3 (solo esos dos prefijos).
+// Quitar a una persona: remove-elder borra sus fotos, voces, fotos de medicinas y recetas de S3 (solo esos prefijos).
 backend.storage.resources.bucket.grantDelete(backend.removeElder.resources.lambda, 'family-photos/*');
 backend.storage.resources.bucket.grantDelete(backend.removeElder.resources.lambda, 'family-voices/*');
+backend.storage.resources.bucket.grantDelete(backend.removeElder.resources.lambda, 'prescriptions/*');
 backend.removeElder.addEnvironment('STORAGE_BUCKET_NAME', backend.storage.resources.bucket.bucketName);
+
+// Eliminar la cuenta (deleteCircle): borra los mismos archivos que removeElder, y solo en el user pool de la app puede
+// buscar y borrar usuarios (las cuentas de las tabletas y de quienes no están en otro círculo).
+for (const prefix of ['family-photos/*', 'family-voices/*', 'medication-photos/*', 'prescriptions/*']) {
+  backend.storage.resources.bucket.grantDelete(backend.deleteCircle.resources.lambda, prefix);
+}
+backend.deleteCircle.addEnvironment('STORAGE_BUCKET_NAME', backend.storage.resources.bucket.bucketName);
+backend.deleteCircle.addEnvironment('USER_POOL_ID', backend.auth.resources.userPool.userPoolId);
+backend.deleteCircle.resources.lambda.addToRolePolicy(
+  new PolicyStatement({ actions: ['cognito-idp:ListUsers', 'cognito-idp:AdminDeleteUser'], resources: [backend.auth.resources.userPool.userPoolArn] }),
+);
+
+// Las fotos de recetas solo sirven para leer la receta (parsePrescription): se borran solas a los 30 días. Así no se
+// quedan datos de salud guardados para siempre si nadie quita a la persona.
+backend.storage.resources.cfnResources.cfnBucket.lifecycleConfiguration = {
+  rules: [{ id: 'recetas-30-dias', status: 'Enabled', prefix: 'prescriptions/', expirationInDays: 30 }],
+};
 
 // Fotos de la familia: media-url las firma (familyPhotos) y las borra (deleteFamilyPhoto). Solo ese prefijo.
 backend.storage.resources.bucket.grantRead(backend.mediaUrl.resources.lambda, 'family-photos/*');
