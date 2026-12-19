@@ -9,6 +9,7 @@ Dos canales, ambos opcionales y por miembro del equipo (se activan en **/familia
 
 Todos los textos están en español y nombran a la persona mayor con su `displayName` (nunca un nombre fijo).
 Cada envío (o intento, o salto) queda en el modelo `NotificationLog`, que /familia muestra como **Notificaciones enviadas**.
+La lista (Configuración › Avisos) trae las 1,000 más recientes, las más nuevas primero, y se ve de 10 o 20 por página. Un cuadro de búsqueda filtra por persona, canal (SMS, Correo), estado (Enviado, No se envió, Falló), teléfono o texto, sin importar acentos ni mayúsculas; con varias palabras, todas deben aparecer. La lógica está en `shared/list-view.ts`.
 
 ## Preferencias
 
