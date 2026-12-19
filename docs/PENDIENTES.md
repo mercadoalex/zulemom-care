@@ -11,6 +11,8 @@ Lista viva de lo que falta, por prioridad. Al terminar algo, se borra de aquí y
 - **Historial de cambios: ampliarlo** a las fotos de medicinas, los contactos del teléfono, la tele, las noticias y las
   invitaciones (hoy cubre medicinas, datos de la persona y equipo; ver ARCHITECTURE.md).
 
+- **Otros aparatos** (otro altavoz, otra tableta, aparato propio): ver [DESACOPLAMIENTO.md](DESACOPLAMIENTO.md). Incluye una pantalla "Probar la tableta" y el modo quiosco.
+
 ## Para el hackathon (fecha límite: 15 de enero de 2027)
 
 - Costo real en el README y el artículo (comando de Cost Explorer en el README).
