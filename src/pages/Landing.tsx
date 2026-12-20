@@ -18,7 +18,6 @@ export default function Landing() {
     { href: REPO_URL, label: t('Código en GitHub (Apache-2.0)', 'Code on GitHub (Apache-2.0)') },
     { href: `${REPO_URL}#readme`, label: t('README, con la guía para quien evalúa', 'README, with the reviewer guide') },
     { href: '/ayuda', label: t('Ayuda y cómo comenzar', 'Help and getting started') },
-    { href: '/', label: t('Entrar a la app real (con cuenta)', 'Open the real app (needs an account)') },
   ];
   return (
     <main className="landing" aria-labelledby="t-landing">
@@ -35,10 +34,22 @@ export default function Landing() {
         )}
       </p>
 
-      <a className="landing-cta" href="/demo/">
-        {t('Probar el demo', 'Try the demo')}
-        <small>{t('Sin cuenta · dos minutos · datos de ejemplo', 'No account · two minutes · sample data')}</small>
-      </a>
+      <div className="landing-ctas">
+        <a className="landing-cta" href="/?cuenta=family-test">
+          {t('Entrar como familiar', 'Sign in as family')}
+          <small>{t('Ver el día completo, alertas e historial', 'See the whole day, alerts and history')}</small>
+        </a>
+        <a className="landing-cta" href="/?cuenta=caregiver-test">
+          {t('Entrar como cuidadora', 'Sign in as caregiver')}
+          <small>{t('Anotar tomas, posturas y comidas', 'Log doses, repositioning and meals')}</small>
+        </a>
+      </div>
+      <p className="landing-note">
+        {t(
+          'Sin crear cuenta: el formulario ya trae la cuenta de prueba, solo pulse Entrar. Son cuentas compartidas, con datos de ejemplo y sin permisos de administrador.',
+          'No sign-up: the form already has the test account filled in, just press Sign in. They are shared accounts with sample data and no admin permissions.',
+        )}
+      </p>
 
       <h2>{t('Qué verás', 'What you will see')}</h2>
       <ul>
@@ -48,8 +59,8 @@ export default function Landing() {
       </ul>
       <p className="landing-note">
         {t(
-          'El demo corre en su navegador con datos de ejemplo y no envía nada. La app real corre en AWS (Amplify, AppSync, DynamoDB, Lambda y más) y pide cuenta.',
-          'The demo runs in your browser with sample data and sends nothing. The real app runs on AWS (Amplify, AppSync, DynamoDB, Lambda and more) and needs an account.',
+          'Es la app real, en AWS (Amplify, AppSync, DynamoDB, Lambda y más). Los datos de ejemplo son inventados, y las cuentas de prueba no mandan SMS ni correos.',
+          'This is the real app, on AWS (Amplify, AppSync, DynamoDB, Lambda and more). The sample data is made up, and the test accounts do not send texts or emails.',
         )}
       </p>
 

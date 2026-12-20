@@ -2,6 +2,7 @@ import { Authenticator } from '@aws-amplify/ui-react';
 import Icon, { type IconName } from './Icon';
 import { LangSwitch } from './LangProvider';
 import { useT } from '../lib/i18n';
+import { REVIEWER_ACCOUNTS, REVIEWER_PASSWORD, reviewerFromSearch } from '../lib/reviewer';
 
 /**
  * Inicio de sesión de la app real: panel de marca a la izquierda y el formulario de Amplify a la derecha, con los
@@ -9,7 +10,12 @@ import { useT } from '../lib/i18n';
  * no tiene rol ni acceso a ninguna persona; las cuentas se crean por invitación de la familia.
  */
 export default function SignInPage() {
-  const { t } = useT();
+  const { t, lang } = useT();
+  // Llegar desde /AmplifyYourIdeas con ?cuenta=family-test (o caregiver-test): el formulario trae la cuenta de prueba puesta.
+  const reviewer = reviewerFromSearch(window.location.search);
+  const formFields = reviewer
+    ? { signIn: { username: { defaultValue: REVIEWER_ACCOUNTS[reviewer].email }, password: { defaultValue: REVIEWER_PASSWORD } } }
+    : undefined;
   const points: [IconName, string, string][] = [
     ['checkCircle', t('La cuidadora anota en segundos', 'The caregiver logs in seconds'), t('Tomas, presión, cambios de postura y comidas, con botones grandes.', 'Doses, blood pressure, repositioning and meals, with big buttons.')],
     ['alert', t('La familia se entera cuando importa', 'The family hears when it matters'), t('Avisos por SMS solo si hay que decidir o es urgente, y un resumen cada noche.', 'Text alerts only when a decision is needed or it is urgent, plus a summary every night.')],
@@ -39,12 +45,18 @@ export default function SignInPage() {
         <LangSwitch className="auth-lang" />
         <Authenticator
           hideSignUp
+          formFields={formFields}
           components={{
             SignIn: {
               Header: () => (
                 <div className="auth-form-head">
                   <h1>{t('Entrar', 'Sign in')}</h1>
                   <p>{t('Con el correo con el que la familia lo invitó.', 'With the email address the family invited you with.')}</p>
+                  {reviewer && (
+                    <p className="auth-reviewer" role="note">
+                      <strong>{REVIEWER_ACCOUNTS[reviewer][lang]}</strong>. {t('Cuenta compartida con datos de ejemplo, sin permisos de administrador. Solo pulse Entrar.', 'Shared account with sample data, without admin permissions. Just press Sign in.')}
+                    </p>
+                  )}
                 </div>
               ),
               Footer: () => (
