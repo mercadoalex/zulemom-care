@@ -11,7 +11,7 @@ Sugerencias para publicarlo:
   barra "MODO DEMO" o tómelas otra vez en la app real.)
 - **Enlaces (el artículo debe llevar los tres, y la categoría):** la app (https://main.d146fhslf32hq0.amplifyapp.com/AmplifyYourIdeas), el
   repositorio (https://github.com/mercadoalex/zulemom-care) y el video de YouTube. Antes de publicar, llene lo que está entre
-  `[corchetes]` (el precio del dominio y el enlace del video) y confirme el costo medido con Cost Explorer.
+  `[corchetes]` (el enlace del video) y confirme el costo medido con Cost Explorer.
 - **Qué pide el concurso del artículo:** más de 500 palabras con una visión general y por qué importa, el momento "aha", un
   consejo para la comunidad, lo aprendido y lo que haría distinto, el costo de correr la app, la categoría, y los tres
   enlaces. Todo está en las secciones de abajo.
@@ -213,8 +213,8 @@ Lo separo en tres, porque no es lo mismo.
 
 **Único.** El logo, que generé con un modelo de imágenes de Bedrock: $0.16.
 
-**Fijo (cada año o cada mes).** El dominio `zulemom.care`, [USD por año según lo pagado], y una zona hospedada en Route 53,
-$0.50 al mes. Todo lo demás es por uso.
+**Fijo (cada año o cada mes).** El dominio `zulemom.care`, **$49 USD al año** (es una terminación de nicho con precio de dominio premium), y una zona
+hospedada en Route 53, $0.50 al mes: unos $4.60 al mes en total. Todo lo demás es por uso.
 
 **Por uso (medido).** En diciembre de 2026, con una sola familia de pruebas, el costo de usar la app fue de **centavos**:
 casi todo cae dentro del nivel gratuito. Eso no dice mucho de lo que costaría con más gente, así que calculé qué pasaría.
@@ -462,8 +462,8 @@ I split it in three, because they are not the same.
 
 **One-time.** The logo, which I generated with a Bedrock image model: $0.16.
 
-**Fixed (per year or per month).** The `zulemom.care` domain, [USD per year as paid], and a Route 53 hosted zone, $0.50 a
-month. Everything else is pay-per-use.
+**Fixed (per year or per month).** The `zulemom.care` domain, **$49 USD a year** (a niche extension with premium-domain pricing), and a Route 53 hosted
+zone, $0.50 a month: about $4.60 a month in total. Everything else is pay-per-use.
 
 **Pay-per-use (measured).** In December 2026, with a single test family, the cost of using the app was **cents**: almost
 everything falls within the free tier. That doesn't say much about what it would cost with more people, so I worked out
