@@ -50,7 +50,7 @@ export async function circleWriteTests(check: Check) {
   check('persona: la cuidadora y un extraño NO pueden tocar el pastillero', (await elderSave(asRosa, { pillbox: false })) === 'No autorizado' && (await elderSave(asOther, { pillbox: false })) === 'No autorizado' && elderRow().pillbox === true);
   check('persona: pastillero junto con otro dato ya es cosa del administrador', /administrador/.test(await elderSave(asGaby, { pillbox: false, notes: 'x' })) && elderRow().pillbox === true);
   check('persona: nadie reasigna listas de miembros ni el círculo (ni el administrador)', /no permitido/.test(await elderSave(asAdmin, { familyMembers: ['x::x'] })) && /no permitido/.test(await elderSave(asAdmin, { careCircleId: 'otro' })) && JSON.stringify(elderRow().familyMembers) === JSON.stringify(F));
-  check('persona: el nombre no queda vacío', /vacío/.test(await elderSave(asAdmin, { name: '  ' })));
+  check('persona: el nombre no queda vacío', /Escriba el nombre/.test(await elderSave(asAdmin, { name: '  ' })));
 
   const before = db.rows('Elder').length;
   check('persona nueva: solo el administrador del círculo la registra', /administrador/.test(await elderSave(asGaby, { name: 'Otra' }, { careCircleId: circle.id })) && db.rows('Elder').length === before);
