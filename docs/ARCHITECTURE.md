@@ -437,7 +437,9 @@ Para una persona que falleció. Se ofrece al darla de baja (motivo "Falleció"),
 - **Cómo se guarda:** modelo `Memorial` (solo lo escriben las Lambdas; la familia lo lee). Las fotos elegidas se COPIAN a `memorials/<círculo>/<uuid>.jpg` antes de la baja, y solo las que son de esa persona y de `family-photos/` (nunca una clave que mande la pantalla). Si una copia falla, se borran las ya hechas y no se crea nada ni se da de baja.
 - **Operaciones** (en `media-url/memorial.ts`): `buildMemorial`, `setMemorialShared` y `removeMemorial` solo el administrador; `addMemorialTribute` cualquier miembro del círculo; `removeMemorialTribute`, el administrador o quien lo escribió; `memorialView`, la familia.
 - **Cuánto dura:** vive con el círculo. Se borra cuando el administrador lo borra o al eliminar la cuenta (`deleteCircle` borra sus fotos y registros).
-- **Dónde se ve:** Familia › Memoriales (aparece solo si hay alguno). El enlace público para compartir y las velas de quien lo abre se agregan en la siguiente entrega.
+- **Dónde se ve:** Familia › Memoriales (aparece solo si hay alguno).
+- **Compartir:** cada memorial tiene un enlace `/memorial/<token>` (24 bytes al azar) que se abre **sin iniciar sesión**. La Lambda `memorial-public` (Function URL, CORS solo la app) devuelve el memorial con fotos firmadas, sin el token y sin quién escribió cada mensaje; si el enlace está apagado o el token no existe, responde lo mismo (no revela cuál). El administrador lo enciende o apaga; la familia lo copia, lo manda por WhatsApp o con el menú de compartir del teléfono. No se indexa (`customHttp.yml`: `X-Robots-Tag` y `Referrer-Policy`, y `meta robots`).
+- **Velas:** quien abre el enlace puede encender una por día. Se guarda un resumen irreversible del visitante (no su identificador), hasta 300 velas recientes y un tope de 200 por día por memorial. No hay nombres ni textos de visitantes, para no tener que moderar.
 
 ## Foto de la persona
 

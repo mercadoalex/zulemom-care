@@ -14,6 +14,7 @@ import { dailyReport } from '../functions/daily-report/resource';
 import { alertNotifier } from '../functions/alert-notifier/resource';
 import { notificationPrefs } from '../functions/notification-prefs/resource';
 import { helpAck } from '../functions/help-ack/resource';
+import { memorialPublic } from '../functions/memorial-public/resource';
 import { tabletLink } from '../functions/tablet-link/resource';
 import { circleWrite } from '../functions/circle-write/resource';
 import { deleteCircle } from '../functions/delete-circle/resource';
@@ -1152,6 +1153,7 @@ const schema = a
     allow.resource(notificationPrefs),
     allow.resource(alertNotifier),
     allow.resource(helpAck),
+    allow.resource(memorialPublic),
     allow.resource(tabletLink),
     allow.resource(inviteMember),
     allow.resource(removeElder),

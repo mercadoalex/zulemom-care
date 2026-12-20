@@ -42,6 +42,8 @@ const asTributes = (v: unknown): Tribute[] => {
   const x = typeof v === 'string' ? (JSON.parse(v) as unknown) : v;
   return Array.isArray(x) ? (x as Tribute[]) : [];
 };
+/** Lo que se muestra de un mensaje: nunca la identidad (sub) de quien lo escribió. */
+const publicTribute = (t: Tribute & { sub?: unknown }): Tribute => ({ id: t.id, author: t.author, text: t.text, at: t.at });
 
 /** Arma lo que se ve del memorial (con URLs firmadas). `withToken`: para la familia; el enlace público no lo incluye. */
 export async function buildMemorialView(m: Row, signUrl: (k: string) => Promise<string>, withToken: boolean): Promise<MemorialView> {
@@ -56,7 +58,7 @@ export async function buildMemorialView(m: Row, signUrl: (k: string) => Promise<
     message: (m.message as string | null) ?? null,
     profilePhotoUrl: profile ? await signUrl(profile) : null,
     photoUrls: await Promise.all(keys.map((k) => signUrl(k))),
-    tributes: asTributes(m.tributes),
+    tributes: asTributes(m.tributes).map(publicTribute),
     candleCount: Number(m.candleCount ?? 0),
     shared: m.shared !== false,
     ...(withToken ? { shareToken: String(m.shareToken) } : {}),
