@@ -221,15 +221,14 @@ async function main() {
   const famUpdate = await run(() => client.models.DoseEvent.update({ id: doseId, familyMembers: F }));
   check('FAMILY SÍ puede actualizar familyMembers (control positivo)', !!famUpdate.data && !famUpdate.error, famUpdate.error);
 
-  // FamilyVoice: el cuidador solo actualiza playCount y lastPlayedAt
-  const voice = await run(() => client.models.FamilyVoice.create({ ...members, elderId, title: 'Mensaje de prueba', recordedByName: 'Sofi', relationship: 'nieta', s3Key: 'family-voices/prueba.mp3', durationSec: 5, playCount: 0 }));
-  await login(users.caregiver.email);
-  const vOk = await run(() => client.models.FamilyVoice.update({ id: voice.data!.id, playCount: 1 }));
-  check('CAREGIVER SÍ puede actualizar playCount (FamilyVoice)', !!vOk.data && !vOk.error, vOk.error);
-  const vBad = await run(() => client.models.FamilyVoice.update({ id: voice.data!.id, title: 'cambiado' }));
-  check('CAREGIVER NO puede cambiar el título (FamilyVoice)', isDenied(vBad.error), vBad.error || 'FUE PERMITIDO');
-  const vBad2 = await run(() => client.models.FamilyVoice.update({ id: voice.data!.id, familyMembers: C }));
-  check('CAREGIVER NO puede modificar familyMembers (FamilyVoice)', isDenied(vBad2.error), vBad2.error || 'FUE PERMITIDO');
+  // FamilyVoice: la familia ya no crea directo (addFamilyVoice revisa el archivo); el cuidador solo actualiza playCount y lastPlayedAt
+  const direct = await run(() => client.models.FamilyVoice.create({ ...members, elderId, title: 'Mensaje de prueba', recordedByName: 'Sofi', relationship: 'nieta', s3Key: 'family-voices/prueba.mp3', durationSec: 5, playCount: 0 }));
+  check('FAMILY NO crea FamilyVoice directo (debe pasar por addFamilyVoice)', isDenied(direct.error), direct.error || 'FUE PERMITIDO');
+  const noFile = await run(() => client.mutations.addFamilyVoice({ elderId, fields: JSON.stringify({ name: 'Sofi', relationship: 'nieta', durationSec: 5, s3Key: 'family-voices/prueba/no-existe.mp3' }) }));
+  check('addFamilyVoice rechaza un audio que no está en S3', !!noFile.error && !noFile.data, noFile.error || 'FUE ACEPTADO');
+  const badVoice = await run(() => client.mutations.addFamilyVoice({ elderId, fields: JSON.stringify({ name: 'Ale123', s3Key: 'family-voices/prueba/x.mp3' }) }));
+  check('addFamilyVoice rechaza un nombre con números', /letras|Solo/i.test(badVoice.error), badVoice.error || 'FUE ACEPTADO');
+  record('playCount y campos protegidos de FamilyVoice (cuidador)', 'SKIP', 'hace falta un MP3 subido a S3 para crear el registro con addFamilyVoice; probar a mano desde la tableta');
 
   // 6. Telefonía: resolveCaller y logCall (tableta = CAREGIVER)
   await login(users.family.email);

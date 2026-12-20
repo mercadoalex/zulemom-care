@@ -530,24 +530,25 @@ const schema = a
     /** Mensaje de voz grabado por la familia. El audio vive en S3 (family-voices/). */
     FamilyVoice: a
       .model({
-        careCircleId: a.id().required().authorization(careRead),
-        elderId: a.id().required().authorization(careRead),
-        title: a.string().required().authorization(careRead),
-        recordedByName: a.string().required().authorization(careRead),
-        relationship: a.string().authorization(careRead), // "nieta", "hijo"...
-        durationSec: a.integer().authorization(careRead),
-        s3Key: a.string().required().authorization(careRead),
-        message: a.string().authorization(careRead),
+        careCircleId: a.id().required().authorization(readOnly),
+        elderId: a.id().required().authorization(readOnly),
+        title: a.string().required().authorization(readOnly),
+        recordedByName: a.string().required().authorization(readOnly),
+        relationship: a.string().authorization(readOnly), // "nieta", "hijo"...
+        durationSec: a.integer().authorization(readOnly),
+        s3Key: a.string().required().authorization(readOnly),
+        message: a.string().authorization(readOnly),
         /** "sub::username" de quien lo grabó: puede borrarlo (removeFamilyVoice), igual que el administrador. */
-        uploaderIdentity: a.string().authorization(careRead),
+        uploaderIdentity: a.string().authorization(readOnly),
         playCount: a.integer().default(0),
         lastPlayedAt: a.datetime(),
         // createdAt lo genera Amplify.
-        ...members,
+        ...membersReadOnly,
       })
       .secondaryIndexes((i) => [i('elderId')])
       .authorization((allow) => [
-        allow.ownersDefinedIn('familyMembers'),
+        // Crear pasa por la mutación addFamilyVoice (valida en el servidor) y borrar por removeFamilyVoice: la familia solo lee.
+        allow.ownersDefinedIn('familyMembers').to(['read']),
         // Lectura y actualización (playCount). TODO: limitar el update a playCount/lastPlayedAt con reglas por campo.
         allow.ownersDefinedIn('caregiverMembers').to(['read', 'update']),
       ]),
@@ -571,7 +572,8 @@ const schema = a
       })
       .secondaryIndexes((i) => [i('elderId')])
       .authorization((allow) => [
-        allow.ownersDefinedIn('familyMembers').to(['create', 'read']),
+        // Crear pasa por la mutación addFamilyPhoto (revisa el archivo y valida en el servidor); la familia solo lee.
+        allow.ownersDefinedIn('familyMembers').to(['read']),
         allow.ownersDefinedIn('caregiverMembers').to(['read']),
       ]),
 
@@ -1098,6 +1100,22 @@ const schema = a
       .authorization((allow) => [allow.group('FAMILY'), allow.group('TABLET'), allow.group('CAREGIVER')]),
 
     /** Borra una foto (registro y archivo). Solo quien la subió o el administrador del círculo. */
+    /** Registra una foto ya subida a family-photos/: revisa el archivo (JPEG, tamaño), el pie y el límite por persona. Solo la familia. */
+    addFamilyPhoto: a
+      .mutation()
+      .arguments({ elderId: a.id().required(), s3Key: a.string().required(), caption: a.string(), uploadedByName: a.string(), width: a.integer(), height: a.integer() })
+      .returns(a.json())
+      .handler(a.handler.function(mediaUrl))
+      .authorization((allow) => [allow.group('FAMILY')]),
+
+    /** Registra un mensaje de voz ya subido a family-voices/: revisa el archivo (MP3, tamaño) y los datos. Solo la familia. */
+    addFamilyVoice: a
+      .mutation()
+      .arguments({ elderId: a.id().required(), fields: a.json().required() })
+      .returns(a.json())
+      .handler(a.handler.function(mediaUrl))
+      .authorization((allow) => [allow.group('FAMILY')]),
+
     /** Borra un mensaje de voz y su archivo. Quien lo grabó o el administrador del círculo (media-url lo comprueba). */
     removeFamilyVoice: a
       .mutation()

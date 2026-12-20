@@ -5,7 +5,7 @@
  *   - resolveCaller,
  *     logCall         -> amplify/functions/phone-bridge/logic.ts (phoneBridge)
  *   - saveNotificationPrefs -> amplify/functions/notification-prefs/logic.ts
- *   - familyPhotos, removeFamilyPhoto -> amplify/functions/media-url/logic.ts, with photos kept in the browser
+ *   - familyPhotos, addFamilyPhoto, addFamilyVoice, removeFamilyPhoto -> amplify/functions/media-url/logic.ts, with photos kept in the browser
  *   - saveElder, saveMedication, saveMember, saveNews, savePhoneContact, transferAdmin, renameMe -> amplify/functions/circle-write/logic.ts
  *   - removeElder -> amplify/functions/remove-elder/logic.ts (files kept in the browser are left in place)
  *   - inviteCareMember -> amplify/functions/invite-member/logic.ts, with Cognito in memory (the demo people already
@@ -113,6 +113,8 @@ export function createDemoClient(store: Store, deps: { identity: () => Identity;
     saveMember: (args: Args<M['saveMember']>) => wrap(() => saveMember(self, event('saveMember', args))),
     renameMe: (args: Args<M['renameMe']>) => wrap(() => renameMe(self, event('renameMe', args))),
     removeElder: (args: Args<M['removeElder']>) => wrap(() => removeElderFromCircle(self, media, event('removeElder', args))),
+    addFamilyPhoto: (args: Args<M['addFamilyPhoto']>) => wrap(() => mediaUrl(self, media, event('addFamilyPhoto', args))),
+    addFamilyVoice: (args: Args<M['addFamilyVoice']>) => wrap(() => mediaUrl(self, media, event('addFamilyVoice', args))),
     removeFamilyPhoto: (args: Args<M['removeFamilyPhoto']>) => wrap(() => mediaUrl(self, media, event('removeFamilyPhoto', args))),
     removeFamilyVoice: (args: Args<M['removeFamilyVoice']>) => wrap(() => mediaUrl(self, media, event('removeFamilyVoice', args))),
     setMedicationPhoto: (args: Args<M['setMedicationPhoto']>) => wrap(() => mediaUrl(self, media, event('setMedicationPhoto', args))),

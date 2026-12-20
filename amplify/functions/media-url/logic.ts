@@ -1,9 +1,10 @@
 import type { AppSyncResolverEvent } from 'aws-lambda';
 import type { DataClient } from '../shared/notify-log';
 import { must } from '../shared/data';
-import { assertMember, isCaller, isListed } from '../shared/auth';
+import { assertMember, callerSub, isCaller, isListed } from '../shared/auth';
 import { circleAdmin } from '../shared/membership';
 import { fieldNameOf } from '../shared/appsync';
+import { firstError, isFamilyPhotoKey, isFamilyVoiceKey, isMp3, MAX_FAMILY_PHOTOS, MAX_FAMILY_VOICES, PHOTO_LIMITS, PHOTOS_LIMIT_MESSAGE, validatePhoto, validateVoice, VOICE_LIMITS, VOICES_LIMIT_MESSAGE } from '../shared/media-validation';
 import { MEMORIAL_FIELDS, memorialOp } from './memorial';
 
 export type MediaDeps = {
@@ -53,6 +54,8 @@ export const isElderPhotoKey = (key: string, elderId?: string) =>
  * Operaciones de media-url. La Lambda entra a Data y a S3 por IAM, así que aquí se comprueba quién llama.
  *  - voiceUrl(voiceId):          URL de una voz de la familia. Miembros del círculo.
  *  - familyPhotos(elderId):      fotos de la persona con su URL, de la más nueva a la más vieja. Miembros del círculo.
+ *  - addFamilyPhoto(elderId, s3Key, caption, ...): registra una foto ya subida a S3, tras revisar el archivo. La familia.
+ *  - addFamilyVoice(elderId, fields): registra un mensaje de voz ya subido a S3, tras revisar el archivo. La familia.
  *  - removeFamilyPhoto(photoId): borra el registro y el archivo. Quien la subió o el administrador del círculo.
  *  - removeFamilyVoice(voiceId): igual, para un mensaje de voz.
  *  - medicationPhotos(elderId):  { [medicationId]: url } de las fotos de sus medicinas. Miembros del círculo.
@@ -178,6 +181,104 @@ export async function mediaUrl(client: DataClient, deps: MediaDeps, event: AppSy
     if (res.errors?.length) throw new Error(res.errors[0].message);
     if (elder.photoKey && elder.photoKey !== next && isElderPhotoKey(elder.photoKey)) await deps.deleteObject(elder.photoKey).catch((e) => console.error('media-url: no se pudo borrar la foto anterior', e));
     return { id: elder.id, photoKey: next };
+  }
+
+  if (field === 'addFamilyPhoto') {
+    const { data: elder } = must(await client.models.Elder.get({ id: a.elderId }), 'Elder.get');
+    if (!elder) throw new Error('Persona no encontrada');
+    assertMember(elder, event.identity, true);
+    const bad = firstError(validatePhoto({ caption: a.caption }));
+    if (bad) throw new Error(bad);
+    const width = Number(a.width) || null;
+    const height = Number(a.height) || null;
+    if ([width, height].some((n) => n !== null && (!Number.isInteger(n) || n < 1 || n > PHOTO_LIMITS.maxSide))) throw new Error('Medidas de la foto no válidas.');
+    if (!isFamilyPhotoKey(a.s3Key ?? '')) throw new Error('Foto no válida');
+    const existing = [];
+    let nextToken: string | null | undefined;
+    do {
+      const res = must(await client.models.FamilyPhoto.listFamilyPhotoByElderId({ elderId: elder.id }, { limit: 200, ...(nextToken ? { nextToken } : {}) }), 'FamilyPhoto');
+      existing.push(...res.data);
+      nextToken = res.nextToken;
+    } while (nextToken);
+    if (existing.length >= MAX_FAMILY_PHOTOS) throw new Error(PHOTOS_LIMIT_MESSAGE.es);
+    if (existing.some((p) => p.s3Key === a.s3Key)) throw new Error('Esa foto ya está registrada.');
+    // Que el archivo exista, sea un JPEG y no pese de más (la app lo prepara así; esto cubre a quien la salte).
+    if (deps.inspectObject) {
+      const info = await deps.inspectObject(a.s3Key);
+      if (!info) throw new Error('No se encontró la foto. Vuelva a subirla.');
+      const problem = info.size > PHOTO_LIMITS.maxBytes ? 'La foto pesa más de 4 MB.' : !isJpeg(info.head) ? 'La foto no es un JPEG.' : null;
+      if (problem) {
+        await deps.deleteObject(a.s3Key).catch((e) => console.error('media-url: no se pudo borrar la foto rechazada', e));
+        throw new Error(problem);
+      }
+    }
+    const sub = callerSub(event.identity);
+    const username = (event.identity as { username?: string } | null)?.username ?? '';
+    const res = await client.models.FamilyPhoto.create({
+      careCircleId: elder.careCircleId,
+      elderId: elder.id,
+      s3Key: a.s3Key,
+      caption: (a.caption ?? '').trim() || null,
+      uploadedByName: (a.uploadedByName ?? '').trim().slice(0, 60) || 'Familia',
+      uploaderIdentity: `${sub}::${username}`,
+      width,
+      height,
+      familyMembers: elder.familyMembers ?? [],
+      caregiverMembers: elder.caregiverMembers ?? [],
+    });
+    if (res.errors?.length || !res.data) throw new Error(res.errors?.[0]?.message ?? 'No se pudo guardar.');
+    return { id: res.data.id };
+  }
+
+  if (field === 'addFamilyVoice') {
+    const { data: elder } = must(await client.models.Elder.get({ id: a.elderId }), 'Elder.get');
+    if (!elder) throw new Error('Persona no encontrada');
+    assertMember(elder, event.identity, true);
+    const raw = (typeof a.fields === 'string' ? JSON.parse(a.fields) : a.fields) as Record<string, unknown> | null;
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('Datos no válidos.');
+    const extra = Object.keys(raw).find((k) => !['name', 'relationship', 'message', 'durationSec', 's3Key'].includes(k));
+    if (extra) throw new Error(`Campo no permitido: ${extra}`);
+    const bad = firstError(validateVoice(raw));
+    if (bad) throw new Error(bad);
+    const key = typeof raw.s3Key === 'string' ? raw.s3Key : '';
+    if (!isFamilyVoiceKey(key)) throw new Error('Audio no válido');
+    const existing = [];
+    let nextToken: string | null | undefined;
+    do {
+      const res = must(await client.models.FamilyVoice.listFamilyVoiceByElderId({ elderId: elder.id }, { limit: 200, ...(nextToken ? { nextToken } : {}) }), 'FamilyVoice');
+      existing.push(...res.data);
+      nextToken = res.nextToken;
+    } while (nextToken);
+    if (existing.length >= MAX_FAMILY_VOICES) throw new Error(VOICES_LIMIT_MESSAGE.es);
+    if (existing.some((v) => v.s3Key === key)) throw new Error('Ese audio ya está registrado.');
+    if (deps.inspectObject) {
+      const info = await deps.inspectObject(key);
+      if (!info) throw new Error('No se encontró el audio. Vuelva a subirlo.');
+      const problem = info.size > VOICE_LIMITS.maxBytes ? 'El audio pesa más de 3 MB.' : !isMp3(info.head) ? 'El audio no es un MP3.' : null;
+      if (problem) {
+        await deps.deleteObject(key).catch((e) => console.error('media-url: no se pudo borrar el audio rechazado', e));
+        throw new Error(problem);
+      }
+    }
+    const name = String(raw.name).trim();
+    const sub = callerSub(event.identity);
+    const username = (event.identity as { username?: string } | null)?.username ?? '';
+    const res = await client.models.FamilyVoice.create({
+      careCircleId: elder.careCircleId,
+      elderId: elder.id,
+      title: `Mensaje de ${name}`, // se guarda en español: es dato de la casa (lo oye ella), no texto de pantalla
+      recordedByName: name,
+      relationship: String(raw.relationship ?? '').trim() || null,
+      durationSec: typeof raw.durationSec === 'number' ? Math.round(raw.durationSec) : null,
+      s3Key: key,
+      message: String(raw.message ?? '').trim() || null,
+      uploaderIdentity: `${sub}::${username}`,
+      playCount: 0,
+      familyMembers: elder.familyMembers ?? [],
+      caregiverMembers: elder.caregiverMembers ?? [],
+    });
+    if (res.errors?.length || !res.data) throw new Error(res.errors?.[0]?.message ?? 'No se pudo guardar.');
+    return { id: res.data.id };
   }
 
   if (field === 'removeFamilyVoice') {
