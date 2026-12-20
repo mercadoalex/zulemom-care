@@ -1,8 +1,16 @@
 import { useState } from 'react';
+import { notifyEldersChanged } from '../lib/useElder';
 import { getClient } from '../lib/client';
 import { useT } from '../lib/i18n';
 import { type ElderLite, type EmergencyContact } from '../lib/types';
-import { DEFAULT_BP, validateLimits } from '../../amplify/functions/shared/vitals';
+import { DEFAULT_BP } from '../../amplify/functions/shared/vitals';
+import Modal from './Modal';
+import Field from './Field';
+import SubmitButton from './SubmitButton';
+import FormStatus, { type Result } from './FormStatus';
+import { friendlyError } from '../lib/friendlyError';
+import { ELDER_LIMITS, validateElder, type ElderErrors, type ElderField } from '../../amplify/functions/shared/elder-validation';
+import { normalizePhone } from '../../amplify/functions/shared/member-validation';
 import { addressOf, type Address } from '../../amplify/functions/shared/address';
 
 type Contact = { name: string; relationship: string; phone: string };
@@ -28,7 +36,6 @@ type Form = {
 };
 
 const NOW_YEAR = new Date().getFullYear();
-const YEAR = NOW_YEAR - 130;
 
 const fromElder = (e?: ElderLite | null): Form => ({
   name: e?.name ?? '',
@@ -51,100 +58,155 @@ const fromElder = (e?: ElderLite | null): Form => ({
   contacts: (e?.emergencyContacts ?? []).filter((c): c is EmergencyContact => !!c).map((c) => ({ name: c.name, relationship: c.relationship ?? '', phone: c.phone })),
 });
 
-const field = (label: string, value: string, onChange: (v: string) => void, type = 'text', hint?: string) => (
-  <label className="cfg-field">
-    <span className="cfg-label">{label}</span>
-    <input type={type} value={value} onChange={(e) => onChange(e.target.value)} inputMode={type === 'number' ? 'numeric' : undefined} />
-    {hint && <span className="cfg-hint">{hint}</span>}
-  </label>
-);
 
 /**
- * "Configuración" de la persona mayor (/familia). Solo FAMILY edita: el resto ve un resumen
- * de solo lectura. Etiquetas grandes y contraste AA (ver .cfg-* en index.css).
+ * "Datos de la persona" (Configuración). La página muestra un resumen; "Editar datos" abre una ventana con el formulario
+ * (regla de formularios, .kiro/steering/formularios.md): se valida antes de enviar, con el error junto al campo, y al
+ * guardar hay progreso y resultado. El servidor repite las mismas reglas (shared/elder-validation.ts).
  */
 export default function ElderConfig({ elder }: { elder?: ElderLite | null }) {
   const client = getClient();
   const { t, lang } = useT();
   const [form, setForm] = useState<Form>(fromElder(elder));
-  const [status, setStatus] = useState('');
-  const [busy, setBusy] = useState(false);
+  const [open, setOpen] = useState(false);
+  const [errors, setErrors] = useState<ElderErrors>({});
+  const [formError, setFormError] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [result, setResult] = useState<Result>(null);
   const set = (patch: Partial<Form>) => setForm((f) => ({ ...f, ...patch }));
+  const msg = (e?: { es: string; en: string }) => (e ? (lang === 'en' ? e.en : e.es) : '');
+
+  const asInput = (f: Form) => ({
+    name: f.name, displayName: f.displayName, fullName: f.fullName, birthYear: f.birthYear, healthConditions: f.healthConditions, allergies: f.allergies,
+    doctorName: f.doctorName, doctorPhone: f.doctorPhone, notes: f.notes, contacts: f.contacts,
+    bpHighSystolic: f.bpHighSystolic, bpHighDiastolic: f.bpHighDiastolic, bpLowSystolic: f.bpLowSystolic, bpLowDiastolic: f.bpLowDiastolic,
+  });
+  function checkField(f: Form, field: ElderField) {
+    const e = validateElder(asInput(f), { partial: true })[field];
+    setErrors((prev) => {
+      const next = { ...prev };
+      if (e) next[field] = e;
+      else delete next[field];
+      return next;
+    });
+  }
+  function openForm() {
+    setForm(fromElder(elder));
+    setErrors({});
+    setFormError('');
+    setOpen(true);
+  }
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
-    if (!elder) return;
-    if (!form.name.trim() || !form.displayName.trim()) return setStatus(t('Escriba el nombre y cómo la llamamos.', 'Enter the name and what we call her.'));
-    const year = Number(form.birthYear);
-    if (form.birthYear && (!Number.isInteger(year) || year < YEAR || year > new Date().getFullYear()))
-      return setStatus(t('Revise el año de nacimiento.', 'Check the birth year.'));
+    if (!elder || saving) return;
+    // Primero se valida aquí, antes de enviar: el servidor repite las mismas reglas.
+    const found = validateElder(asInput(form), { partial: true });
+    if (Object.keys(found).length) {
+      setErrors(found);
+      setFormError(t(`Revise ${Object.keys(found).length === 1 ? 'el campo marcado' : 'los campos marcados'} antes de guardar.`, `Please fix ${Object.keys(found).length === 1 ? 'the field marked' : 'the fields marked'} before saving.`));
+      const first = (['displayName', 'fullName', 'birthYear', 'healthConditions', 'allergies', 'doctorName', 'doctorPhone', 'notes', 'bp', 'contacts'] as ElderField[]).find((k) => found[k]);
+      document.getElementById(first === 'bp' ? 'f-bpHighSystolic' : first === 'contacts' ? 'f-contact-0' : `f-${first}`)?.focus();
+      return;
+    }
+    setFormError('');
     const bp = (s: string) => (s.trim() ? Number(s) : null);
-    const limits = {
-      bpHighSystolic: bp(form.bpHighSystolic),
-      bpHighDiastolic: bp(form.bpHighDiastolic),
-      bpLowSystolic: bp(form.bpLowSystolic),
-      bpLowDiastolic: bp(form.bpLowDiastolic),
-    };
-    const limitsError = validateLimits({
-      highSys: limits.bpHighSystolic ?? DEFAULT_BP.highSys,
-      highDia: limits.bpHighDiastolic ?? DEFAULT_BP.highDia,
-      lowSys: limits.bpLowSystolic ?? DEFAULT_BP.lowSys,
-      lowDia: limits.bpLowDiastolic ?? DEFAULT_BP.lowDia,
-    }, lang);
-    if (limitsError) return setStatus(limitsError);
     const contacts = form.contacts
-      .filter((c) => c.name.trim() && c.phone.trim())
-      .map((c) => ({ name: c.name.trim(), relationship: c.relationship.trim() || null, phone: c.phone.trim() }));
-    setBusy(true);
+      .filter((c) => c.name.trim() || c.phone.trim() || c.relationship.trim())
+      .map((c) => ({ name: c.name.trim(), relationship: c.relationship.trim() || null, phone: normalizePhone(c.phone) }));
+    const fields = {
+      name: form.name.trim(),
+      displayName: form.displayName.trim(),
+      fullName: form.fullName.trim() || null,
+      birthYear: form.birthYear ? Number(form.birthYear) : null,
+      healthConditions: form.healthConditions.trim() || null,
+      allergies: form.allergies.trim() || null,
+      doctorName: form.doctorName.trim() || null,
+      doctorPhone: normalizePhone(form.doctorPhone) || null,
+      notes: form.notes.trim() || null,
+      emergencyContacts: contacts,
+      bpHighSystolic: bp(form.bpHighSystolic), bpHighDiastolic: bp(form.bpHighDiastolic), bpLowSystolic: bp(form.bpLowSystolic), bpLowDiastolic: bp(form.bpLowDiastolic),
+      repositionHours: Number(form.repositionHours),
+      diaperHours: Number(form.diaperHours),
+      bathEveryDays: Number(form.bathEveryDays),
+      address: form.address,
+    };
+    setSaving(true);
     try {
-      const fields = {
-        name: form.name.trim(),
-        displayName: form.displayName.trim(),
-        fullName: form.fullName.trim() || null,
-        birthYear: form.birthYear ? year : null,
-        healthConditions: form.healthConditions.trim() || null,
-        allergies: form.allergies.trim() || null,
-        doctorName: form.doctorName.trim() || null,
-        doctorPhone: form.doctorPhone.trim() || null,
-        notes: form.notes.trim() || null,
-        emergencyContacts: contacts,
-        ...limits,
-        repositionHours: Number(form.repositionHours),
-        diaperHours: Number(form.diaperHours),
-        bathEveryDays: Number(form.bathEveryDays),
-        address: form.address,
-      };
-      const res = await client.mutations.saveElder({ elderId: elder!.id, fields: JSON.stringify(fields) });
-      setStatus(res.errors?.length ? `${t('No se pudo guardar', 'Could not save')}: ${res.errors[0].message}` : t('Guardado.', 'Saved.'));
+      const res = await client.mutations.saveElder({ elderId: elder.id, fields: JSON.stringify(fields) });
+      if (res.errors?.length) return setFormError(`${t('No se pudo guardar', 'Could not save')}: ${friendlyError(res.errors[0].message, t)}`);
+      setResult({ kind: 'ok', text: t('Guardado. Los datos de la persona ya están al día.', "Saved. The person's details are up to date.") });
+      setOpen(false);
+      notifyEldersChanged();
+    } catch (err) {
+      setFormError(`${t('No se pudo guardar', 'Could not save')}: ${friendlyError(err instanceof Error ? err.message : undefined, t)}`);
     } finally {
-      setBusy(false);
+      setSaving(false);
     }
   }
 
   const setContact = (i: number, patch: Partial<Contact>) =>
     set({ contacts: form.contacts.map((c, j) => (j === i ? { ...c, ...patch } : c)) });
+  const onBlur = (k: ElderField) => () => checkField(form, k);
+  const txt = (name: ElderField, label: string, value: string, onChange: (v: string) => void, opts: { required?: boolean; hint?: string; max?: number; tel?: boolean; numeric?: boolean } = {}) => (
+    <Field name={name} label={label} required={opts.required} hint={opts.hint} error={msg(errors[name])}>
+      {(p) => <input {...p} name={name} value={value} maxLength={opts.max} autoComplete="off" inputMode={opts.tel ? 'tel' : opts.numeric ? 'numeric' : undefined} onChange={(e) => onChange(e.target.value)} onBlur={onBlur(name)} />}
+    </Field>
+  );
+
+  // ---- Resumen en la página ----
+  const row = (label: string, value?: string | number | null) => (
+    <>
+      <dt>{label}</dt>
+      <dd>{value || value === 0 ? value : '—'}</dd>
+    </>
+  );
+  const contacts = (elder?.emergencyContacts ?? []).filter((c): c is EmergencyContact => !!c);
+  const hasBp = elder && (elder.bpHighSystolic || elder.bpHighDiastolic || elder.bpLowSystolic || elder.bpLowDiastolic);
 
   return (
-    <form className="cfg" onSubmit={save} aria-labelledby="t-cfg">
+    <section className="cfg" aria-labelledby="t-cfg">
       <h2 id="t-cfg">{t('Datos de la persona', "Person's details")}</h2>
       <p className="cfg-intro">
         {t('Cómo la app se dirige a la persona mayor y sus datos de salud. Solo la familia puede cambiarlos.', 'How the app addresses the older person, and her health details. Only the family can change them.')}
       </p>
+      <FormStatus result={result} />
+      {elder && (
+        <>
+          <dl className="cfg-summary">
+            {row(t('Nombre corto', 'Short name'), elder.displayName)}
+            {row(t('Nombre completo', 'Full name'), elder.fullName)}
+            {row(t('Año de nacimiento', 'Birth year'), elder.birthYear ? `${elder.birthYear} (${NOW_YEAR - elder.birthYear} ${t('años', 'years old')})` : null)}
+            {row(t('Padecimientos', 'Health conditions'), elder.healthConditions)}
+            {row(t('Alergias', 'Allergies'), elder.allergies)}
+            {row(t('Doctor(a)', 'Doctor'), [elder.doctorName, elder.doctorPhone].filter(Boolean).join(' · '))}
+            {row(t('Notas', 'Notes'), elder.notes)}
+            {row(t('Cómo le hablamos', 'How we address her'), addressOf(elder) === 'USTED' ? t('De usted', 'Formal (usted)') : t('De tú', 'Informal (tú)'))}
+            {row(t('Postura', 'Position'), t(`Cada ${elder.repositionHours === 3 ? 3 : 2} horas`, `Every ${elder.repositionHours === 3 ? 3 : 2} hours`))}
+            {row(t('Aseo', 'Hygiene'), t(`Pañal cada ${elder.diaperHours === 2 || elder.diaperHours === 4 ? elder.diaperHours : 3} horas; baño cada ${elder.bathEveryDays === 1 || elder.bathEveryDays === 3 ? elder.bathEveryDays : 2} días`, `Diaper every ${elder.diaperHours === 2 || elder.diaperHours === 4 ? elder.diaperHours : 3} hours; bath every ${elder.bathEveryDays === 1 || elder.bathEveryDays === 3 ? elder.bathEveryDays : 2} days`))}
+            {row(t('Límites de presión', 'Blood pressure limits'), hasBp ? `${t('alta', 'high')} ${elder.bpHighSystolic ?? DEFAULT_BP.highSys}/${elder.bpHighDiastolic ?? DEFAULT_BP.highDia} · ${t('baja', 'low')} ${elder.bpLowSystolic ?? DEFAULT_BP.lowSys}/${elder.bpLowDiastolic ?? DEFAULT_BP.lowDia}` : t('los de siempre', 'defaults'))}
+            {row(t('Contactos de emergencia', 'Emergency contacts'), contacts.length ? contacts.map((c) => `${c.name}${c.relationship ? ` (${c.relationship})` : ''} ${c.phone}`).join('; ') : null)}
+          </dl>
+          <p><button type="button" className="btn" onClick={openForm}>{t('Editar datos', 'Edit details')}</button></p>
+        </>
+      )}
 
-      <div className="cfg-grid">
-        {field(t('Nombre corto (cómo la llamamos)', 'Short name (what we call her)'), form.displayName, (v) => set({ displayName: v }), 'text', t('Aparece en saludos, respuestas de voz y avisos. Ejemplo: Zulemom o Doña Lupe.', 'Shown in greetings, voice replies and alerts. Example: Zulemom or Doña Lupe.'))}
-        {field(t('Nombre completo', 'Full name'), form.fullName, (v) => set({ fullName: v }))}
-        {field(t('Año de nacimiento', 'Birth year'), form.birthYear, (v) => set({ birthYear: v.replace(/\D/g, '').slice(0, 4) }), 'text', form.birthYear ? t(`Edad: ${NOW_YEAR - Number(form.birthYear)} años.`, `Age: ${NOW_YEAR - Number(form.birthYear)}.`) : t('Ejemplo: 1939', 'Example: 1939'))}
-        {field(t('Padecimientos', 'Health conditions'), form.healthConditions, (v) => set({ healthConditions: v }), 'text', t('Ejemplo: diabetes, hipertensión, baja visión.', 'Example: diabetes, hypertension, low vision.'))}
-        {field(t('Alergias', 'Allergies'), form.allergies, (v) => set({ allergies: v }))}
-        {field(t('Doctor(a)', 'Doctor'), form.doctorName, (v) => set({ doctorName: v }))}
-        {field(t('Teléfono del doctor(a)', "Doctor's phone"), form.doctorPhone, (v) => set({ doctorPhone: v }), 'text', t('Ejemplo: +525511112222', 'Example: +525511112222'))}
-      </div>
-
-      <label className="cfg-field">
-        <span className="cfg-label">{t('Notas', 'Notes')}</span>
-        <textarea rows={3} value={form.notes} onChange={(e) => set({ notes: e.target.value })} />
-      </label>
+      <Modal open={open} title={t('Editar datos de la persona', "Edit the person's details")} onClose={() => !saving && setOpen(false)} busy={saving}>
+        <form onSubmit={save} noValidate className="modal-form cfg" aria-label={t('Datos de la persona', "Person's details")}>
+          <p className="cfg-hint"><span className="req" aria-hidden="true">*</span> {t('Obligatorio.', 'Required.')}</p>
+          {formError && <p className="form-error" role="alert">{formError}</p>}
+          <div className="cfg-grid">
+            {txt('displayName', t('Nombre corto (cómo la llamamos)', 'Short name (what we call her)'), form.displayName, (v) => set({ displayName: v }), { required: true, max: ELDER_LIMITS.displayName, hint: t('Aparece en saludos, respuestas de voz y avisos. Ejemplo: Zulemom o Doña Lupe.', 'Shown in greetings, voice replies and alerts. Example: Zulemom or Doña Lupe.') })}
+            {txt('fullName', t('Nombre completo', 'Full name'), form.fullName, (v) => set({ fullName: v }), { max: ELDER_LIMITS.fullName, hint: t('Opcional.', 'Optional.') })}
+            {txt('birthYear', t('Año de nacimiento', 'Birth year'), form.birthYear, (v) => set({ birthYear: v.replace(/\D/g, '').slice(0, 4) }), { numeric: true, max: 4, hint: form.birthYear.length === 4 ? t(`Edad: ${NOW_YEAR - Number(form.birthYear)} años.`, `Age: ${NOW_YEAR - Number(form.birthYear)}.`) : t('Opcional. Cuatro cifras, por ejemplo 1939.', 'Optional. Four digits, for example 1939.') })}
+            {txt('healthConditions', t('Padecimientos', 'Health conditions'), form.healthConditions, (v) => set({ healthConditions: v }), { max: ELDER_LIMITS.text, hint: t('Opcional. Ejemplo: diabetes, hipertensión, baja visión.', 'Optional. Example: diabetes, hypertension, low vision.') })}
+            {txt('allergies', t('Alergias', 'Allergies'), form.allergies, (v) => set({ allergies: v }), { max: ELDER_LIMITS.text, hint: t('Opcional.', 'Optional.') })}
+            {txt('doctorName', t('Doctor(a)', 'Doctor'), form.doctorName, (v) => set({ doctorName: v }), { max: ELDER_LIMITS.doctorName, hint: t('Opcional.', 'Optional.') })}
+            {txt('doctorPhone', t('Teléfono del doctor(a)', "Doctor's phone"), form.doctorPhone, (v) => set({ doctorPhone: v }), { tel: true, max: 24, hint: t('Opcional. Con + y el código del país, por ejemplo +525511112222.', 'Optional. With + and the country code, for example +525511112222.') })}
+          </div>
+          <Field name="notes" label={t('Notas', 'Notes')} hint={t(`Opcional. Hasta ${ELDER_LIMITS.notes} caracteres (${form.notes.length}).`, `Optional. Up to ${ELDER_LIMITS.notes} characters (${form.notes.length}).`)} error={msg(errors.notes)}>
+            {(p) => <textarea {...p} name="notes" rows={3} maxLength={ELDER_LIMITS.notes} value={form.notes} onChange={(e) => set({ notes: e.target.value })} onBlur={onBlur('notes')} />}
+          </Field>
 
       <fieldset className="cfg-contacts">
         <legend>{t('Cómo le hablamos', 'How we address her')}</legend>
@@ -199,45 +261,52 @@ export default function ElderConfig({ elder }: { elder?: ElderLite | null }) {
           {t('Pregúntele a su médico. Si una medición sale de estos límites, la familia recibe un aviso. Vacío = valor por defecto. Siempre es urgente arriba de 180/120 o con el número de arriba por debajo de 80.', 'Ask her doctor. If a reading goes outside these limits, the family gets an alert. Empty = default value. It is always urgent above 180/120 or with the top number below 80.')}
         </p>
         <div className="cfg-grid">
-          {field(t('Alta: número de arriba desde', 'High: top number from'), form.bpHighSystolic, (v) => set({ bpHighSystolic: v.replace(/\D/g, '').slice(0, 3) }), 'text', t(`Por defecto ${DEFAULT_BP.highSys}`, `Default ${DEFAULT_BP.highSys}`))}
-          {field(t('Alta: número de abajo desde', 'High: bottom number from'), form.bpHighDiastolic, (v) => set({ bpHighDiastolic: v.replace(/\D/g, '').slice(0, 3) }), 'text', t(`Por defecto ${DEFAULT_BP.highDia}`, `Default ${DEFAULT_BP.highDia}`))}
-          {field(t('Baja: número de arriba menor a', 'Low: top number below'), form.bpLowSystolic, (v) => set({ bpLowSystolic: v.replace(/\D/g, '').slice(0, 3) }), 'text', t(`Por defecto ${DEFAULT_BP.lowSys}`, `Default ${DEFAULT_BP.lowSys}`))}
-          {field(t('Baja: número de abajo menor a', 'Low: bottom number below'), form.bpLowDiastolic, (v) => set({ bpLowDiastolic: v.replace(/\D/g, '').slice(0, 3) }), 'text', t(`Por defecto ${DEFAULT_BP.lowDia}`, `Default ${DEFAULT_BP.lowDia}`))}
+          {([['bpHighSystolic', 'Alta: número de arriba desde', 'High: top number from', DEFAULT_BP.highSys], ['bpHighDiastolic', 'Alta: número de abajo desde', 'High: bottom number from', DEFAULT_BP.highDia], ['bpLowSystolic', 'Baja: número de arriba menor a', 'Low: top number below', DEFAULT_BP.lowSys], ['bpLowDiastolic', 'Baja: número de abajo menor a', 'Low: bottom number below', DEFAULT_BP.lowDia]] as const).map(([k, es, en, def]) => (
+            <label className="cfg-field" key={k}>
+              <span className="cfg-label">{t(es, en)}</span>
+              <input id={`f-${k}`} name={k} inputMode="numeric" value={form[k]} maxLength={3} autoComplete="off" aria-invalid={!!errors.bp} aria-describedby={errors.bp ? 'f-bp-err' : undefined}
+                onChange={(e) => set({ [k]: e.target.value.replace(/\D/g, '').slice(0, 3) } as Partial<Form>)} onBlur={onBlur('bp')} />
+              <span className="cfg-hint">{t(`Por defecto ${def}`, `Default ${def}`)}</span>
+            </label>
+          ))}
         </div>
+        {errors.bp && <p id="f-bp-err" className="field-error" role="alert">{msg(errors.bp)}</p>}
       </fieldset>
 
       <fieldset className="cfg-contacts">
         <legend>{t('Contactos de emergencia', 'Emergency contacts')}</legend>
+        <p className="cfg-hint">{t(`Nombre y teléfono con + y el código del país. Hasta ${ELDER_LIMITS.contacts} contactos.`, `Name and phone with + and the country code. Up to ${ELDER_LIMITS.contacts} contacts.`)}</p>
         {form.contacts.map((c, i) => (
           <div className="cfg-contact" key={i}>
             <label>
-              {t('Nombre', 'Name')}
-              <input value={c.name} onChange={(e) => setContact(i, { name: e.target.value })} />
+              {t('Nombre', 'Name')} <span className="req" aria-hidden="true">*</span>
+              <input id={`f-contact-${i}`} value={c.name} maxLength={ELDER_LIMITS.name} autoComplete="off" aria-invalid={!!errors.contacts} onChange={(e) => setContact(i, { name: e.target.value })} onBlur={onBlur('contacts')} />
             </label>
             <label>
               {t('Parentesco', 'Relationship')}
-              <input value={c.relationship} onChange={(e) => setContact(i, { relationship: e.target.value })} placeholder={t('hijo, vecina…', 'son, neighbor…')} />
+              <input value={c.relationship} maxLength={ELDER_LIMITS.relationship} autoComplete="off" onChange={(e) => setContact(i, { relationship: e.target.value })} placeholder={t('hijo, vecina…', 'son, neighbor…')} onBlur={onBlur('contacts')} />
             </label>
             <label>
-              {t('Teléfono', 'Phone')}
-              <input value={c.phone} onChange={(e) => setContact(i, { phone: e.target.value })} inputMode="tel" />
+              {t('Teléfono', 'Phone')} <span className="req" aria-hidden="true">*</span>
+              <input value={c.phone} maxLength={24} autoComplete="off" onChange={(e) => setContact(i, { phone: e.target.value })} inputMode="tel" placeholder="+525512345678" aria-invalid={!!errors.contacts} onBlur={onBlur('contacts')} />
             </label>
             <button type="button" className="btn btn-secondary" onClick={() => set({ contacts: form.contacts.filter((_, j) => j !== i) })}>
               {t('Quitar', 'Remove')}
             </button>
           </div>
         ))}
-        <button type="button" className="btn btn-secondary" onClick={() => set({ contacts: [...form.contacts, { name: '', relationship: '', phone: '' }] })}>
+        <button type="button" className="btn btn-secondary" disabled={form.contacts.length >= ELDER_LIMITS.contacts} onClick={() => set({ contacts: [...form.contacts, { name: '', relationship: '', phone: '' }] })}>
           {t('Agregar contacto', 'Add contact')}
         </button>
+        {errors.contacts && <p className="field-error" role="alert">{msg(errors.contacts)}</p>}
       </fieldset>
 
-      <p>
-        <button type="submit" className="btn" disabled={busy}>
-          {t('Guardar configuración', 'Save settings')}
-        </button>{' '}
-        <span role="status" aria-live="polite">{status}</span>
-      </p>
-    </form>
+          <div className="modal-actions">
+            <SubmitButton busy={saving}>{t('Guardar', 'Save')}</SubmitButton>
+            <button type="button" className="btn btn-secondary" disabled={saving} onClick={() => setOpen(false)}>{t('Cancelar', 'Cancel')}</button>
+          </div>
+        </form>
+      </Modal>
+    </section>
   );
 }

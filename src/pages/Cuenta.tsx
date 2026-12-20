@@ -7,6 +7,12 @@ import { useRole } from '../lib/roles';
 import { MEMBER_NAME_CHANGED, useSession } from '../lib/session';
 import { elderName } from '../lib/types';
 import { useAdmin } from '../lib/useAdmin';
+import Modal from '../components/Modal';
+import Field from '../components/Field';
+import SubmitButton from '../components/SubmitButton';
+import FormStatus, { type Result } from '../components/FormStatus';
+import { friendlyError } from '../lib/friendlyError';
+import { MEMBER_LIMITS, validateMember } from '../../amplify/functions/shared/member-validation';
 import { useElder } from '../lib/useElder';
 
 /**
@@ -14,14 +20,16 @@ import { useElder } from '../lib/useElder';
  * propios avisos (correo diario, SMS, horas de silencio). Lo del círculo vive en Configuración (solo el administrador).
  */
 export default function Cuenta() {
-  const { t } = useT();
+  const { t, lang } = useT();
   const role = useRole();
   const { displayName, email, signOut, sub } = useSession();
   const client = getClient();
   // Su nombre en el equipo de cuidado. La familia lo cambia aquí; a la cuidadora se lo cambia el administrador.
   const [mine, setMine] = useState<{ id: string; displayName: string }[]>([]);
   const [editing, setEditing] = useState<string | null>(null);
-  const [nameStatus, setNameStatus] = useState('');
+  const [result, setResult] = useState<Result>(null);
+  const [nameError, setNameError] = useState('');
+  const [saving, setSaving] = useState(false);
   useEffect(() => {
     if (!sub) return;
     let alive = true;
@@ -30,17 +38,31 @@ export default function Cuenta() {
       alive = false;
     };
   }, [client, sub]);
+  const checkName = (v: string) => {
+    const e = validateMember({ displayName: v }, { partial: true }).displayName;
+    setNameError(e ? (lang === 'en' ? e.en : e.es) : '');
+    return !e;
+  };
   async function saveName(e: React.FormEvent) {
     e.preventDefault();
+    if (saving) return;
     const name = (editing ?? '').trim();
-    if (!name) return setNameStatus(t('Escriba su nombre.', 'Type your name.'));
-    // La misma persona puede estar en varios círculos: se cambia en todos.
-    const res = await client.mutations.renameMe({ name });
-    if (res.errors?.length) return setNameStatus(`${t('No se pudo guardar', 'Could not save')}: ${res.errors[0].message}`);
-    setMine(mine.map((m) => ({ ...m, displayName: name })));
-    setEditing(null);
-    setNameStatus(t('Nombre guardado.', 'Name saved.'));
-    window.dispatchEvent(new Event(MEMBER_NAME_CHANGED));
+    // Se valida antes de enviar (el servidor repite las mismas reglas).
+    if (!checkName(name)) return document.getElementById('f-myname')?.focus();
+    setSaving(true);
+    try {
+      // La misma persona puede estar en varios círculos: se cambia en todos.
+      const res = await client.mutations.renameMe({ name });
+      if (res.errors?.length) return setNameError(`${t('No se pudo guardar', 'Could not save')}: ${friendlyError(res.errors[0].message, t)}`);
+      setMine(mine.map((m) => ({ ...m, displayName: name })));
+      setEditing(null);
+      setResult({ kind: 'ok', text: t('Nombre guardado.', 'Name saved.') });
+      window.dispatchEvent(new Event(MEMBER_NAME_CHANGED));
+    } catch (err) {
+      setNameError(`${t('No se pudo guardar', 'Could not save')}: ${friendlyError(err instanceof Error ? err.message : undefined, t)}`);
+    } finally {
+      setSaving(false);
+    }
   }
   const { elder, elders, elderId, setElderId } = useElder();
   const { isAdmin } = useAdmin();
@@ -49,27 +71,29 @@ export default function Cuenta() {
   return (
     <section className="config" aria-labelledby="t-cuenta">
       <h1 id="t-cuenta">{t('Mi cuenta', 'My account')}</h1>
+      <FormStatus result={result} />
+      <Modal open={editing !== null} title={t('Cambiar mi nombre', 'Change my name')} onClose={() => !saving && setEditing(null)} busy={saving}>
+        <form onSubmit={(e) => void saveName(e)} noValidate className="modal-form" aria-label={t('Mi nombre', 'My name')}>
+          <p className="cfg-hint"><span className="req" aria-hidden="true">*</span> {t('Obligatorio.', 'Required.')}</p>
+          <Field name="myname" label={t('Nombre', 'Name')} required error={nameError} hint={t(`Solo letras. Hasta ${MEMBER_LIMITS.name} caracteres.`, `Letters only. Up to ${MEMBER_LIMITS.name} characters.`)}>
+            {(p) => <input {...p} name="myname" value={editing ?? ''} maxLength={MEMBER_LIMITS.name} autoComplete="off" onChange={(e) => setEditing(e.target.value)} onBlur={() => checkName((editing ?? '').trim())} />}
+          </Field>
+          <div className="modal-actions">
+            <SubmitButton busy={saving}>{t('Guardar', 'Save')}</SubmitButton>
+            <button type="button" className="btn btn-secondary" disabled={saving} onClick={() => setEditing(null)}>{t('Cancelar', 'Cancel')}</button>
+          </div>
+        </form>
+      </Modal>
 
       <div className="ui-card cfg-me">
         <span className="cfg-me-ico" aria-hidden="true"><Icon name="user" size={32} /></span>
         <dl className="cfg-account">
           <dt>{t('Nombre', 'Name')}</dt>
           <dd>
-            {editing !== null ? (
-              <form onSubmit={(e) => void saveName(e)} className="cfg-name-form">
-                <input aria-label={t('Nombre', 'Name')} value={editing} maxLength={80} onChange={(e) => setEditing(e.target.value)} autoFocus />{' '}
-                <button type="submit" className="ui-btn ui-btn-primary">{t('Guardar', 'Save')}</button>{' '}
-                <button type="button" className="ui-btn ui-btn-ghost" onClick={() => setEditing(null)}>{t('Cancelar', 'Cancel')}</button>
-              </form>
-            ) : (
-              <>
-                {mine[0]?.displayName || displayName || '—'}{' '}
-                {role === 'FAMILY' && mine.length > 0 && (
-                  <button type="button" className="ui-btn ui-btn-ghost" onClick={() => { setNameStatus(''); setEditing(mine[0].displayName); }}>{t('Cambiar', 'Change')}</button>
-                )}
-              </>
+            {mine[0]?.displayName || displayName || '—'}{' '}
+            {role === 'FAMILY' && mine.length > 0 && (
+              <button type="button" className="ui-btn ui-btn-ghost" onClick={() => { setResult(null); setNameError(''); setEditing(mine[0].displayName); }}>{t('Cambiar', 'Change')}</button>
             )}
-            {nameStatus && <span role="status" className="cfg-hint"> {nameStatus}</span>}
             {role === 'CAREGIVER' && <span className="cfg-hint"> {t('Si su nombre está mal, pídale al administrador que lo cambie.', 'If your name is wrong, ask the admin to change it.')}</span>}
           </dd>
           {email && (

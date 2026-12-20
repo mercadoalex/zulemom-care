@@ -425,7 +425,7 @@ El PDF lo hace el navegador: "Descargar o imprimir" abre su ventana de impresió
 
 Vale para todos los formularios (texto completo en `.kiro/steering/formularios.md`): agregar o editar un registro de una lista se hace en una ventana modal; se valida antes de enviar (obligatorios, largo, formato, caracteres) con el error junto al campo; el servidor repite las mismas reglas desde un módulo compartido (`shared/*-validation.ts`); y al guardar siempre hay progreso (botón bloqueado con indicador) y resultado (`FormStatus`, anunciado a lectores de pantalla). Componentes compartidos: `Modal`, `Field`, `SubmitButton`, `FormStatus`.
 
-Ya cumplen: Equipo de cuidado y Medicinas. Faltan los demás, anotados en `docs/PENDIENTES.md`.
+Todo formulario que agrega o edita datos abre en la ventana, también los de una sola persona o cuenta (Datos de la persona, Mi cuenta, registrar a una persona): la página muestra un resumen o un botón. Ya cumplen: Equipo de cuidado, Medicinas, Datos de la persona, Registrar a una persona y Mi cuenta (nombre). Faltan los demás, anotados en `docs/PENDIENTES.md`. Reglas de la persona en `shared/elder-validation.ts`.
 
 ## Equipo de cuidado: formulario, filtros y límite
 

@@ -472,3 +472,7 @@ main label input:not([type='checkbox']), main label select, .cfg input, .cfg tex
 @media (prefers-reduced-motion: reduce) { .spin { animation-duration: 2.5s; } }
 body:has(dialog.modal[open]) { overflow: hidden; }
 .team-status.is-error { border-left-color: #b3261e; background: #fdecea; color: #7a1a14; }
+.cfg-summary { display: grid; grid-template-columns: minmax(9rem, 14rem) 1fr; gap: var(--sp-2) var(--sp-4); margin: var(--sp-3) 0; }
+.cfg-summary dt { font-weight: 700; color: var(--navy); }
+.cfg-summary dd { margin: 0; overflow-wrap: anywhere; }
+@media (max-width: 34rem) { .cfg-summary { grid-template-columns: 1fr; gap: 0; } .cfg-summary dd { margin-bottom: var(--sp-2); } }

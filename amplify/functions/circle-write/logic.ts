@@ -6,6 +6,7 @@ import { callerSub, isCaller, isListed, logDenied } from '../shared/auth';
 import { circleAdmin } from '../shared/membership';
 import { recordChange } from '../shared/change-log';
 import { firstMemberError, LIMIT_MESSAGE, MAX_ACTIVE_MEMBERS, normalizePhone, validateMember } from '../shared/member-validation';
+import { firstElderError, validateElder } from '../shared/elder-validation';
 import { firstMedError, validateMedication } from '../shared/medication-validation';
 import { adminTransferText, changedKeys, elderChangeText, medicationAddedText, medicationChangeText, memberAddedText, memberChangeText } from '../shared/changes';
 
@@ -153,7 +154,8 @@ export async function saveElder(client: DataClient, event: Event) {
     if (!circleId) throw new Error('Falta el círculo.');
     const circle = await getCircle(client, circleId);
     assertAdmin(circle, event, 'saveElder.create');
-    if (typeof fields.name !== 'string' || !fields.name.trim()) throw new Error('Escriba el nombre de la persona.');
+    const bad = firstElderError(validateElder({ ...fields, contacts: fields.emergencyContacts }));
+    if (bad) throw new Error(bad);
     const res = await client.models.Elder.create({
       ...(fields as { name: string }),
       careCircleId: circle.id,
@@ -167,7 +169,8 @@ export async function saveElder(client: DataClient, event: Event) {
 
   const { data: elder } = must(await client.models.Elder.get({ id: elderId }), 'Elder.get');
   if (!elder) throw new Error('Persona no encontrada');
-  if ('name' in fields && (typeof fields.name !== 'string' || !fields.name.trim())) throw new Error('El nombre no puede quedar vacío.');
+  const bad = firstElderError(validateElder({ ...fields, contacts: fields.emergencyContacts }, { partial: true }));
+  if (bad) throw new Error(bad);
   const circle = await getCircle(client, elder.careCircleId);
   const onlyFamilyFields = Object.keys(fields).every((k) => FAMILY_ELDER_FIELDS.includes(k));
   if (onlyFamilyFields) {
@@ -309,7 +312,8 @@ export async function renameMe(client: DataClient, event: Event) {
   const sub = callerSub(event.identity);
   const name = (event.arguments.name ?? '').trim();
   if (!sub) throw new Error('No autorizado');
-  if (!name || name.length > 100) throw new Error('Escriba su nombre.');
+  const bad = firstMemberError(validateMember({ displayName: name }, { partial: true }));
+  if (bad) throw new Error(bad);
   const mine = await listAll(
     (nextToken) => client.models.CareMember.list({ filter: { cognitoSub: { eq: sub } }, nextToken }),
     'CareMember',
