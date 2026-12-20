@@ -1,0 +1,119 @@
+1
+00:00:00,300 --> 00:00:01,187
+My mom is 86.
+
+2
+00:00:01,237 --> 00:00:07,670
+Glaucoma has taken most of her sight, she has diabetes, and she no longer gets out of bed.
+
+3
+00:00:07,720 --> 00:00:13,650
+Rosa cares for her three days a week; the rest, we take turns.
+
+4
+00:00:14,300 --> 00:00:19,803
+Alexa reminds her of her medications, but it can't know if she took them.
+
+5
+00:00:19,853 --> 00:00:24,292
+Everything went through messages and the answers came late.
+
+6
+00:00:24,342 --> 00:00:26,650
+What hurts most is not knowing.
+
+7
+00:00:27,300 --> 00:00:33,589
+This is her tablet: huge letters and giant buttons.
+
+8
+00:00:33,639 --> 00:00:44,650
+At each medication time it asks out loud, and tells her which pill-organizer box it's in.
+
+9
+00:00:45,300 --> 00:00:50,841
+When she says "I need help", it first asks what she needs.
+
+10
+00:00:50,891 --> 00:00:56,046
+If it's her ointment, it alerts Rosa, who is on shift.
+
+11
+00:00:56,096 --> 00:01:00,673
+If nobody answers in five minutes, it alerts us.
+
+12
+00:01:00,723 --> 00:01:03,854
+If it's urgent, everyone at once.
+
+13
+00:01:03,904 --> 00:01:07,902
+Rosa taps "On my way" and my mom hears it.
+
+14
+00:01:07,952 --> 00:01:14,650
+For someone who can't see, knowing someone is coming means everything.
+
+15
+00:01:15,300 --> 00:01:21,572
+When nobody is using it, the tablet fills with family.
+
+16
+00:01:21,622 --> 00:01:29,650
+And when a new photo or message arrives, she sees it in a red circle.
+
+17
+00:01:30,300 --> 00:01:42,650
+She asks: "is Rosa coming tomorrow?" The app knows her schedule, and tells her the family's news.
+
+18
+00:01:43,300 --> 00:01:50,742
+Rosa sees which pill is due, with its photo and its box, and logs in seconds.
+
+19
+00:01:50,792 --> 00:01:57,650
+If three hours pass without repositioning her, the app flags it in red.
+
+20
+00:01:58,300 --> 00:02:05,946
+We siblings share the days in a calendar, and if a day has nobody, the app warns us.
+
+21
+00:02:05,996 --> 00:02:11,810
+Every night a written summary arrives, made with Amazon Bedrock.
+
+22
+00:02:11,860 --> 00:02:14,650
+It guides, it doesn't diagnose.
+
+23
+00:02:15,300 --> 00:02:18,037
+Only the family sees the data.
+
+24
+00:02:18,087 --> 00:02:21,103
+Every change goes into a history.
+
+25
+00:02:21,153 --> 00:02:24,819
+And it can all be downloaded or deleted.
+
+26
+00:02:24,869 --> 00:02:29,650
+It works in Spanish and English, formal or informal.
+
+27
+00:02:30,300 --> 00:02:43,621
+Made for the AWS Amplify Your Ideas Competition, in the social good category, with AWS Amplify, Kiro and the Amplify skill from the Agent Toolkit.
+
+28
+00:02:43,671 --> 00:02:47,650
+So far, it costs less than a dollar a month.
+
+29
+00:02:48,300 --> 00:02:49,736
+Zulemom Care.
+
+30
+00:02:49,786 --> 00:02:54,650
+Caring together for those who cared for us.

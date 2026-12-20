@@ -2,240 +2,202 @@
 
 Hackathon **Amplify Your Ideas** · categoría #social-good · entrega: 15 de enero de 2027.
 
-Dos versiones con la misma estructura y los mismos tiempos: **español** (la del demo) y **English** (para subtítulos o
-para una segunda toma). Cada escena tiene **PANTALLA** (qué grabar) y **VOZ** (qué decir). Lo que está entre corchetes
-`[así]` se ajusta a la historia real antes de grabar.
+Versión con la voz en **español** (la tuya) y **subtítulos en inglés**: las reglas no piden un idioma para el video. Los
+subtítulos están listos en [`video/subtitulos-es.srt`](video/subtitulos-es.srt) y [`video/subtitulos-en.srt`](video/subtitulos-en.srt);
+los tiempos son aproximados y se ajustan al audio real al editar. Abajo está también el texto en inglés.
 
-Duración meta: **2:55**. Unas 365 palabras habladas (unos 2 minutos y 30 segundos de voz a ritmo tranquilo); el resto son
-pausas para que se vean las pantallas. El momento central es la escena 4: "Necesito ayuda" y "Ya voy".
+Duración meta: **2:55**. Unas **312 palabras** habladas en español (cerca de 2 minutos y 20 segundos de voz a ritmo
+tranquilo, unas 1.9 palabras por segundo); el resto son pausas para que se vean las pantallas. El momento central es la escena 4.
 
----
+## Lo que las reglas exigen del video
+
+- **Decir en voz alta el nombre del concurso.** Está en la escena 10: "AWS Amplify Your Ideas Competition".
+- **Poner `#AWSAmplifyCompetition` al inicio de la descripción** del video.
+- Subirlo **público** a YouTube, Vimeo, Facebook Video o Youku, y poner el enlace en la entrega.
+- **Menos de 3 minutos** (los jueces no están obligados a ver más).
+- **Marcas y música:** nada de logos ni interfaces de terceros (por eso la conversación de la escena 2 se recrea sin
+  WhatsApp) y nada de música con derechos de autor, salvo que tengas permiso. Alexa, Echo y AWS son de Amazon, el
+  organizador; aparecen porque son parte del proyecto.
 
 ## Antes de grabar
 
-- **Cuentas:** `user-family@aroundk8s.com` (familia, administrador) y `user-caregiver@aroundk8s.com` (cuidadora).
-  Contraseña: la de `SEED_PASSWORD`.
+- **Cuentas:** la app real con `family-test@aroundk8s.com` (familiar, no administradora) y `caregiver-test@aroundk8s.com`
+  (cuidadora), o la tuya de administrador para la escena 9. Se entra desde `/AmplifyYourIdeas` (ver `docs/EVALUACION.md`).
 - **Rosa:** en Configuración › Equipo, su horario (Lun, Mié, Vie, 09:00 a 16:00) y su teléfono `+52`, verificado en el
-  sandbox de SMS. Grabe un lunes, miércoles o viernes entre 9 y 4, para que el aviso le llegue a ella.
-- **Pastillero y fotos:** en Medicinas, active el pastillero y suba la foto de 2 o 3 medicinas. Ponga una medicina con
-  una hora cercana a la de la grabación, para que salga la pregunta de la pastilla.
-- **Noticias:** en Familia › Noticias, una noticia de hoy ("Hoy es el examen profesional de Fernanda") y, si cae cerca,
-  un cumpleaños. Grabe la escena 6 después de las 11:30.
-- **Calendario:** en Familia › Cuidadora y respaldo, marque un descanso de Rosa con "Por definir" y otro cubierto por
-  alguien de la familia.
-- **Fotos reales:** 3 o 4 fotos de la familia con su pie ("Sofi, tu nieta") en Familia › Fotos y voces.
-- **Echo:** grabe el recordatorio real de Alexa ("Mamá, tómate las medicinas") a la hora en que suena.
-- **Tableta:** Modo Zulemom en una tableta o en una ventana vertical. **Celular de Rosa** (o uno de prueba con su número)
-  para grabar el SMS y la página "Ya voy". Ventana de 390 px para la vista de la cuidadora.
-- **Correo:** el reporte diario abierto (o la vista previa en Configuración › Avisos › Notificaciones enviadas).
-- Grabe la voz aparte, con calma. Los cortes de pantalla van al ritmo de la voz.
+  sandbox de SMS. Si los SMS siguen en sandbox, usa el plan B de la escena 4.
+- **Foto de la persona:** súbela en Configuración › Datos; sale en Hoy y en la Ficha.
+- **Pastillero y fotos de medicinas:** en Medicinas, activa el pastillero y sube la foto de 2 o 3. Pon una medicina con una
+  hora cercana a la grabación para que salga la pregunta de la pastilla.
+- **Noticias:** en Familia › Noticias, una de hoy ("Hoy es el examen profesional de Fernanda"). Graba la escena 6 después de las 11:30.
+- **Calendario:** en Familia › Cuidadora y respaldo, un descanso de Rosa con "Por definir" y otro cubierto.
+- **Fotos reales:** 3 o 4 fotos de la familia con su pie ("Sofi, tu nieta"). Para la escena 5, sube una foto nueva justo antes
+  de grabar y no abras "Ver fotos de mi familia" hasta que se vea el círculo rojo.
+- **Echo:** graba el recordatorio real de Alexa ("Mamá, tómate las medicinas") a la hora en que suena.
+- **Tableta:** Modo de la persona en una tableta o en una ventana vertical. **Celular de Rosa** (o uno de prueba) para el SMS y "Ya voy".
+- **Correo:** el resumen diario abierto (o la vista previa en Configuración › Avisos › Notificaciones enviadas).
+- Graba la voz aparte, con calma. Los cortes de pantalla van al ritmo de la voz.
+- **Al subirlo:** sube también los dos archivos `.srt` como subtítulos y pon en la descripción un resumen en texto de lo que se ve.
 
 ---
 
-# Versión en español
+# Versión en español (voz)
 
-### 1. El golpe · 0:00 – 0:15
+### 1. El golpe · 0:00 – 0:14
 
-**PANTALLA:** negro. Aparece una foto real de su mamá (o sus manos). Luego, el logo.
-
-**VOZ:**
-> Mi mamá tiene 86 años. Por el glaucoma, casi no ve. Tiene diabetes. Ya no se levanta de la cama.
-> Rosa, su cuidadora, viene tres días a la semana. El resto del tiempo nos turnamos tres hermanos… y a veces está sola.
-
-### 2. El problema · 0:15 – 0:30
-
-**PANTALLA:** su Echo junto a la cama; se oye el recordatorio de Alexa: "Mamá, tómate las medicinas". Luego, el grupo de
-WhatsApp de la familia con mensajes reales (o una recreación) apareciendo uno tras otro: "¿Ya se las tomó?", "¿Saben si
-comió algo?", "¿Quién la cambió de postura?".
+**PANTALLA:** Negro. Una foto real de su mamá (o sus manos) aparece. Luego, el logo.
 
 **VOZ:**
-> Alexa le recuerda sus medicinas. Pero un recordatorio no sabe si se las tomó.
-> Todo pasaba por WhatsApp… y las respuestas llegaban tarde. Lo que más duele es no saber.
+> Mi mamá tiene 86 años. Casi no ve por el glaucoma, tiene diabetes y ya no se levanta de la cama. Rosa la cuida tres días; el resto, nos turnamos.
 
-### 3. Su tableta · 0:30 – 0:50
+### 2. El problema · 0:14 – 0:27
 
-**PANTALLA:** Modo Zulemom en la tableta. Sale la pregunta en letra gigante: "Es hora de tus pastillas de la tarde, en la
-cajita del jueves. ¿Ya te las tomaste?". Corte rápido al pastillero real de colores. Se toca **"Sí, ya me la tomé"**.
+**PANTALLA:** Su Echo junto a la cama; se oye el recordatorio de Alexa. Luego una conversación de mensajes recreada, **sin logos ni la interfaz de ninguna app** (ver "Marcas y música"): "¿Ya se las tomó?", "¿Quién la cambió de postura?".
 
 **VOZ:**
-> Esta es su tableta. Letras enormes, botones gigantes.
-> A la hora de cada medicina le pregunta en voz alta… y hasta le dice en qué cajita del pastillero está.
+> Alexa le recuerda sus medicinas, pero no sabe si se las tomó. Todo iba por mensajes y las respuestas llegaban tarde. Lo que más duele es no saber.
 
-### 4. "Necesito ayuda" · 0:50 – 1:20 (el momento del video)
+### 3. Su tableta · 0:27 – 0:45
 
-**PANTALLA:** en la tableta se dice "necesito ayuda". Sale la pregunta "¿Qué necesitas?" con tres botones grandes. Se dice
-"mi pomada". Corte al celular de Rosa: llega el SMS "Zulemom necesita algo: «mi pomada»…". Rosa toca el enlace y luego
-**Ya voy**. Corte a la tableta, que dice en voz alta: **"Rosa ya viene en camino."**
+**PANTALLA:** Modo Zulemom en la tableta. Sale la pregunta en letra gigante: "Es hora de tus pastillas de la tarde, en la cajita del jueves. ¿Ya te las tomaste?". Corte al pastillero de colores. Se toca **"Sí, ya me la tomé"**.
 
 **VOZ:**
-> Cuando dice "necesito ayuda", primero le pregunta qué necesita.
-> Si es su pomada, le avisa a Rosa, que está de turno. Si en cinco minutos nadie contesta, nos avisa a nosotros.
-> Si es urgente, o no contesta, nos avisa a todos de inmediato.
-> Rosa toca "Ya voy"… y mi mamá lo oye. Para alguien que no ve, saber que alguien viene lo es todo.
+> Esta es su tableta: letras enormes y botones gigantes. A cada medicina le pregunta en voz alta, y le dice en qué cajita del pastillero está.
 
-### 5. Las fotos · 1:20 – 1:35
+### 4. "Necesito ayuda" (el momento del video) · 0:45 – 1:15
 
-**PANTALLA:** se deja la tableta quieta. Aparecen las fotos de la familia a pantalla completa, con la hora, el día y el
-pie: "Sofi, tu nieta". Un toque las quita.
+**PANTALLA:** En la tableta se dice "necesito ayuda". Sale "¿Qué necesitas?" con tres botones. Se dice "mi pomada". Corte al celular de Rosa: llega el SMS. Rosa toca el enlace y luego **Ya voy**. Corte a la tableta: **"Rosa ya viene en camino."** *Si los SMS aún no salen del modo de pruebas, mostrar solo la página "Ya voy" abierta desde el enlace.*
 
 **VOZ:**
-> Cuando nadie la usa, la tableta se llena de familia: sus nietas, la hora y el día.
-> Ella es la vida que dio la vida.
+> Cuando dice "necesito ayuda", primero le pregunta qué necesita. Si es su pomada, avisa a Rosa, que está de turno. Si en cinco minutos nadie contesta, nos avisa a nosotros. Si es urgente, a todos de inmediato. Rosa toca "Ya voy" y mi mamá lo oye. Para quien no ve, saber que alguien viene lo es todo.
 
-### 6. Lo que ella pregunta · 1:35 – 1:50
+### 5. Las fotos y lo nuevo · 1:15 – 1:30
 
-**PANTALLA:** en la tableta o con Alexa: "¿Mañana viene Rosa?" → "Mañana no le toca a Rosa. Viene el lunes de las 9 de
-la mañana a las 4 de la tarde." Luego, la noticia del día: "Hoy es el examen profesional de Fernanda."
+**PANTALLA:** La tableta quieta: aparecen las fotos de la familia a pantalla completa con la hora y el pie ("Sofi, tu nieta"). Luego llega una foto nueva y el botón "Ver fotos de mi familia" muestra **el círculo rojo con el 1**.
 
 **VOZ:**
-> Y ella también pregunta: "¿Mañana viene Rosa?".
-> La app conoce su horario. Y le cuenta las noticias de la familia, como el examen de su nieta.
+> Cuando nadie la usa, la tableta se llena de familia. Y si llega una foto o un mensaje nuevo, lo ve en un círculo rojo.
 
-### 7. La cuidadora · 1:50 – 2:05
+### 6. Lo que ella pregunta · 1:30 – 1:43
 
-**PANTALLA:** celular de la cuidadora. En "Ahora toca", la dosis con la **foto de la medicina** y la cajita de color con
-su compartimento. Registra con dos toques un cambio de postura. Se ve el aviso en rojo "sin cambio de postura hace 3 h".
+**PANTALLA:** En la tableta o con Alexa: "¿Mañana viene Rosa?" → "Mañana no le toca a Rosa. Viene el lunes de las 9 de la mañana a las 4 de la tarde." Luego la noticia: "Hoy es el examen profesional de Fernanda."
 
 **VOZ:**
-> Rosa ve qué pastilla toca, con su foto y su cajita. Anota en segundos.
-> Y si pasan tres horas sin moverla, la app lo marca en rojo.
+> Ella pregunta: "¿mañana viene Rosa?". La app conoce su horario, y le cuenta las noticias de la familia.
 
-### 8. La familia · 2:05 – 2:25
+### 7. La cuidadora · 1:43 – 1:58
 
-**PANTALLA:** escritorio con la cuenta de familia. El calendario de Cuidadora y respaldo (días rayados, un día "por
-definir", uno cubierto). Luego "Hoy" y el correo del reporte de las 8 de la noche.
+**PANTALLA:** Celular de la cuidadora (390 px). En "Ahora toca", la dosis con la **foto de la medicina** y la cajita de color. Registra un cambio de postura con dos toques. Se ve el aviso en rojo "sin cambio de postura hace 3 h".
 
 **VOZ:**
-> Los hermanos nos repartimos los días en un calendario, y si un día queda sin nadie, la app avisa.
-> Cada noche llega un resumen escrito con Amazon Bedrock. Orienta, no diagnostica.
+> Rosa ve qué pastilla toca, con su foto y su cajita, y anota en segundos. Si pasan tres horas sin moverla, la app lo marca en rojo.
 
-### 9. Responsable · 2:25 – 2:35
+### 8. La familia · 1:58 – 2:15
 
-**PANTALLA:** Configuración › Administrador (Exportar tus datos y Eliminar la cuenta), el Historial de cambios, y un cambio de idioma a inglés.
-
-**VOZ:**
-> Solo el círculo de cuidado ve los datos, y los permisos del administrador se cumplen en el servidor. Todo cambio queda en un historial.
-> Tus datos son tuyos: se descargan o se eliminan. Y todo funciona en español e inglés, de tú o de usted.
-
-### 10. Cómo se hizo · 2:35 – 2:45
-
-**PANTALLA:** el diagrama de `docs/ARCHITECTURE.md` y un vistazo a Kiro con el skill de Amplify activo.
+**PANTALLA:** Escritorio, cuenta de familia. El calendario de Cuidadora y respaldo (un día "por definir", uno cubierto). Luego "Hoy" y el correo del resumen de las 8 de la noche.
 
 **VOZ:**
-> Está hecha con AWS Amplify Gen 2 y Kiro, con el skill de Amplify del Agent Toolkit… y cuesta casi nada al mes.
+> Los hermanos nos repartimos los días en un calendario, y si un día queda sin nadie, la app avisa. Cada noche llega un resumen escrito con Amazon Bedrock. Orienta, no diagnostica.
 
-### 11. Cierre · 2:45 – 2:55
+### 9. Responsable · 2:15 – 2:30
 
-**PANTALLA:** de nuevo la tableta con una foto de la familia. Fundido al logo y al lema.
+**PANTALLA:** Configuración › Administrador (copia de los datos y eliminar la cuenta), el historial de cambios, y un cambio de idioma a inglés. *Opcional, sin voz: unos segundos del memorial (foto, palabras y velas).*
 
 **VOZ:**
-> Zulemom Care.
-> Cuidar juntos a quien nos cuidó.
+> Solo la familia ve los datos. Cada cambio queda en un historial. Y se pueden descargar o eliminar. Funciona en español e inglés, de tú o de usted.
 
-**TEXTO EN PANTALLA:** Zulemom Care · Cuidar juntos a quien nos cuidó. · #social-good
+### 10. Cómo se hizo y el concurso · 2:30 – 2:48
+
+**PANTALLA:** El diagrama de capas de `docs/DESACOPLAMIENTO.md` y un vistazo a Kiro con el skill de Amplify. Texto en pantalla: **AWS Amplify Your Ideas Competition · #social-good**.
+
+**VOZ:**
+> Hecha para el AWS Amplify Your Ideas Competition, en la categoría social good, con AWS Amplify, Kiro y el skill de Amplify del Agent Toolkit. Hasta hoy, cuesta menos de un dólar al mes.
+
+### 11. Cierre · 2:48 – 2:55
+
+**PANTALLA:** La tableta con una foto de la familia. Fundido al logo y al lema.
+
+**VOZ:**
+> Zulemom Care. Cuidar juntos a quien nos cuidó.
 
 ---
 
-# English version
+# English version (subtitles / text)
 
-### 1. The hook · 0:00 – 0:15
+### 1. The hook · 0:00 – 0:14
 
-**SCREEN:** black. A real photo of your mom (or her hands) fades in. Then the logo.
+**SCREEN:** Black. A real photo of your mom (or her hands) fades in. Then the logo.
 
-**VOICE:**
-> My mom is 86. Glaucoma has taken most of her sight. She has diabetes. She no longer gets out of bed.
-> Rosa, her caregiver, comes three days a week. The rest of the time three of us siblings take turns… and sometimes
-> she's alone.
+**VOICE / SUBTITLES:**
+> My mom is 86. Glaucoma has taken most of her sight, she has diabetes, and she no longer gets out of bed. Rosa cares for her three days a week; the rest, we take turns.
 
-### 2. The problem · 0:15 – 0:30
+### 2. The problem · 0:14 – 0:27
 
-**SCREEN:** her Echo by the bed; Alexa's reminder plays: "Mamá, tómate las medicinas" (subtitle: "Mom, take your
-medicine"). Then the family WhatsApp group with real messages (or a recreation) appearing one by one: "Did she take
-them?", "Does anyone know if she ate anything?", "Who turned her?".
+**SCREEN:** Her Echo by the bed; the Alexa reminder plays. Then a recreated message thread, **with no logos or any app's interface** (see "Brands and music"): "Did she take them?", "Who repositioned her?".
 
-**VOICE:**
-> Alexa reminds her to take her medicine. But a reminder doesn't know whether she took it.
-> It all went through WhatsApp… and the answers came late. Not knowing is what hurts most.
+**VOICE / SUBTITLES:**
+> Alexa reminds her of her medications, but it can't know if she took them. Everything went through messages and the answers came late. What hurts most is not knowing.
 
-### 3. Her tablet · 0:30 – 0:50
+### 3. Her tablet · 0:27 – 0:45
 
-**SCREEN:** Zulemom mode on the tablet. The question appears in giant letters: "It's time for your afternoon pills, in
-Thursday's box. Did you take them?". Quick cut to the real colored pill organizer. Tap **"Yes, I took it"**.
+**SCREEN:** Her tablet screen. The question appears in giant type: "Time for your afternoon pills, in Thursday's box. Did you take them?". Cut to the colored pill organizer. Tap **"Yes, I took it"**.
 
-**VOICE:**
-> This is her tablet. Huge letters, giant buttons.
-> At each medication time it asks her out loud… and even tells her which box of the pill organizer to use.
+**VOICE / SUBTITLES:**
+> This is her tablet: huge letters and giant buttons. At each medication time it asks out loud, and tells her which pill-organizer box it's in.
 
-### 4. "I need help" · 0:50 – 1:20 (the moment of the video)
+### 4. "I need help" (the moment of the video) · 0:45 – 1:15
 
-**SCREEN:** on the tablet she says "I need help". The question "What do you need?" appears with three big buttons. She
-says "my ointment". Cut to Rosa's phone: the text arrives, "Zulemom needs something: 'my ointment'…". Rosa taps the link
-and then **On my way**. Cut to the tablet, which says out loud: **"Rosa is on her way."**
+**SCREEN:** On the tablet she says "I need help". "What do you need?" appears with three buttons. She says "my ointment". Cut to Rosa's phone: the text arrives. Rosa taps the link, then **On my way**. Cut to the tablet: **"Rosa is on her way."** *If texts are still in the SMS sandbox, show only the "On my way" page opened from the link.*
 
-**VOICE:**
-> When she says "I need help", it first asks what she needs.
-> If it's her ointment, it texts Rosa, who is on shift. If nobody answers in five minutes, it texts us.
-> If it's urgent, or she doesn't answer, it alerts all of us at once.
-> Rosa taps "On my way"… and my mom hears it. For someone who can't see, knowing someone is coming is everything.
+**VOICE / SUBTITLES:**
+> When she says "I need help", it first asks what she needs. If it's her ointment, it alerts Rosa, who is on shift. If nobody answers in five minutes, it alerts us. If it's urgent, everyone at once. Rosa taps "On my way" and my mom hears it. For someone who can't see, knowing someone is coming means everything.
 
-### 5. The photos · 1:20 – 1:35
+### 5. Photos and what's new · 1:15 – 1:30
 
-**SCREEN:** leave the tablet alone. Family photos fill the screen, with the time, the day and the caption: "Sofi, your
-granddaughter". One tap dismisses them.
+**SCREEN:** The tablet at rest: family photos fill the screen with the time and a caption ("Sofi, your granddaughter"). Then a new photo arrives and the "See my family photos" button shows **the red circle with a 1**.
 
-**VOICE:**
-> When nobody is using it, the tablet fills with family: her granddaughters, the time and the day.
-> She is the life that gave life.
+**VOICE / SUBTITLES:**
+> When nobody is using it, the tablet fills with family. And when a new photo or message arrives, she sees it in a red circle.
 
-### 6. What she asks · 1:35 – 1:50
+### 6. What she asks · 1:30 – 1:43
 
-**SCREEN:** on the tablet or with Alexa: "Is Rosa coming tomorrow?" → "Tomorrow is not Rosa's day. She comes Monday from
-9 in the morning to 4 in the afternoon." Then today's news: "Today is Fernanda's thesis defense."
+**SCREEN:** On the tablet or with Alexa: "Is Rosa coming tomorrow?" → "Rosa is off tomorrow. She comes Monday from 9 a.m. to 4 p.m." Then the news item: "Today is Fernanda's final exam."
 
-**VOICE:**
-> And she asks too: "Is Rosa coming tomorrow?".
-> The app knows her schedule. And it tells her the family news, like her granddaughter's big exam.
+**VOICE / SUBTITLES:**
+> She asks: "is Rosa coming tomorrow?" The app knows her schedule, and tells her the family's news.
 
-### 7. The caregiver · 1:50 – 2:05
+### 7. The caregiver · 1:43 – 1:58
 
-**SCREEN:** the caregiver's phone. In "Up next", the dose with the **medication photo** and the colored box with its
-compartment. Two taps to log repositioning. The red warning "not repositioned for 3 h" shows.
+**SCREEN:** The caregiver's phone (390 px). In "Up next", the dose with the **medication photo** and the colored box. She logs a repositioning in two taps. The red "no repositioning for 3 h" warning shows.
 
-**VOICE:**
-> Rosa sees which pill is due, with its photo and its box. She logs in seconds.
-> And if three hours go by without turning her, the app flags it in red.
+**VOICE / SUBTITLES:**
+> Rosa sees which pill is due, with its photo and its box, and logs in seconds. If three hours pass without repositioning her, the app flags it in red.
 
-### 8. The family · 2:05 – 2:25
+### 8. The family · 1:58 – 2:15
 
-**SCREEN:** desktop with the family account. The caregiver calendar (striped days, one "to be decided", one covered).
-Then "Today" and the 8 p.m. report email.
+**SCREEN:** Desktop, family account. The caregiver-and-backup calendar (one day "to be defined", one covered). Then "Today" and the 8 p.m. summary email.
 
-**VOICE:**
-> We siblings split the days on a calendar, and if a day is left with nobody, the app warns us.
-> Every night a summary arrives, drafted with Amazon Bedrock. It guides; it does not diagnose.
+**VOICE / SUBTITLES:**
+> We siblings share the days in a calendar, and if a day has nobody, the app warns us. Every night a written summary arrives, made with Amazon Bedrock. It guides, it doesn't diagnose.
 
-### 9. Responsible · 2:25 – 2:35
+### 9. Responsible · 2:15 – 2:30
 
-**SCREEN:** Settings › Administrator (Export your data and Delete the account), the Change history, and a switch to English.
+**SCREEN:** Settings › Admin (data copy and delete the account), the change history, and a switch to English. *Optional, no voice: a few seconds of the memorial (photo, words and candles).*
 
-**VOICE:**
-> Only the care circle sees the data, and the admin's permissions are enforced on the server. Every change goes into a history.
-> Your data is yours: download it or delete it. And everything works in Spanish and English, formal or informal.
+**VOICE / SUBTITLES:**
+> Only the family sees the data. Every change goes into a history. And it can all be downloaded or deleted. It works in Spanish and English, formal or informal.
 
-### 10. How it was built · 2:35 – 2:45
+### 10. How it was built, and the contest · 2:30 – 2:48
 
-**SCREEN:** the diagram in `docs/ARCHITECTURE.md` and a glimpse of Kiro with the Amplify skill active.
+**SCREEN:** The layers diagram from `docs/DESACOPLAMIENTO.md` and a glimpse of Kiro with the Amplify skill. On-screen text: **AWS Amplify Your Ideas Competition · #social-good**.
 
-**VOICE:**
-> It's built with AWS Amplify Gen 2 and Kiro, using the Amplify skill from the Agent Toolkit… and it costs almost nothing
-> a month.
+**VOICE / SUBTITLES:**
+> Made for the AWS Amplify Your Ideas Competition, in the social good category, with AWS Amplify, Kiro and the Amplify skill from the Agent Toolkit. So far, it costs less than a dollar a month.
 
-### 11. Close · 2:45 – 2:55
+### 11. Close · 2:48 – 2:55
 
-**SCREEN:** back to the tablet with a family photo. Fade to the logo and the tagline.
+**SCREEN:** The tablet with a family photo. Fade to the logo and the tagline.
 
-**VOICE:**
-> Zulemom Care.
-> Caring together for those who cared for us.
+**VOICE / SUBTITLES:**
+> Zulemom Care. Caring together for those who cared for us.
 
-**ON-SCREEN TEXT:** Zulemom Care · Caring together for those who cared for us. · #social-good
+**ON-SCREEN TEXT (end):** Zulemom Care · Caring together for those who cared for us. · #social-good
