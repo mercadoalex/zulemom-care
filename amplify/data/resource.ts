@@ -723,8 +723,9 @@ const schema = a
       })
       .secondaryIndexes((i) => [i('elderId')])
       .authorization((allow) => [
-        allow.ownersDefinedIn('familyMembers'),
-        allow.ownersDefinedIn('caregiverMembers').to(['create', 'read']),
+        // Crear pasa por la mutación saveNews (valida en el servidor); la familia solo lee y borra.
+        allow.ownersDefinedIn('familyMembers').to(['read', 'delete']),
+        allow.ownersDefinedIn('caregiverMembers').to(['read']),
       ]),
 
     /** Contacto que puede llamar a Zulemom. phoneE164 en formato "+525512345678". */
@@ -851,6 +852,14 @@ const schema = a
       .returns(a.json())
       .handler(a.handler.function(circleWrite))
       .authorization((allow) => [allow.group('FAMILY')]),
+
+    /** Agrega una noticia o cumpleaños para la persona. Familia o cuidadora; valida en el servidor. */
+    saveNews: a
+      .mutation()
+      .arguments({ elderId: a.id().required(), fields: a.json().required() })
+      .returns(a.json())
+      .handler(a.handler.function(circleWrite))
+      .authorization((allow) => [allow.group('FAMILY'), allow.group('CAREGIVER')]),
 
     /** Agrega (`memberId` vacío) o cambia a un miembro del equipo. Solo el administrador del círculo. */
     saveMember: a

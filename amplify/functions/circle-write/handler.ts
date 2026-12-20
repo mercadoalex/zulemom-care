@@ -5,13 +5,13 @@ import { getAmplifyDataClientConfig } from '@aws-amplify/backend/function/runtim
 import { env } from '$amplify/env/circle-write';
 import type { Schema } from '../../data/resource';
 import { fieldNameOf } from '../shared/appsync';
-import { renameMe, saveElder, saveMedication, saveMember, transferAdmin, type CircleAdminArgs } from './logic';
+import { renameMe, saveElder, saveMedication, saveMember, saveNews, transferAdmin, type CircleAdminArgs } from './logic';
 
 const { resourceConfig, libraryOptions } = await getAmplifyDataClientConfig(env);
 Amplify.configure(resourceConfig, libraryOptions);
 const client = generateClient<Schema>();
 
-/** Una sola Lambda para cinco mutaciones: el campo que se llamó decide cuál. */
+/** Una sola Lambda para seis mutaciones: el campo que se llamó decide cuál. */
 export const handler = (event: AppSyncResolverEvent<CircleAdminArgs>) => {
   // Amplify Gen 2 manda `fieldName` arriba, sin `info` (ver shared/appsync.ts): leer el campo desde `info` truena.
   const field = fieldNameOf(event);
@@ -20,6 +20,8 @@ export const handler = (event: AppSyncResolverEvent<CircleAdminArgs>) => {
       return saveElder(client, event);
     case 'saveMedication':
       return saveMedication(client, event);
+    case 'saveNews':
+      return saveNews(client, event);
     case 'saveMember':
       return saveMember(client, event);
     case 'transferAdmin':
