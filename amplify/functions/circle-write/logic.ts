@@ -6,6 +6,7 @@ import { callerSub, isCaller, isListed, logDenied } from '../shared/auth';
 import { circleAdmin } from '../shared/membership';
 import { recordChange } from '../shared/change-log';
 import { firstMemberError, LIMIT_MESSAGE, MAX_ACTIVE_MEMBERS, normalizePhone, validateMember } from '../shared/member-validation';
+import { firstMedError, validateMedication } from '../shared/medication-validation';
 import { adminTransferText, changedKeys, elderChangeText, medicationAddedText, medicationChangeText, memberAddedText, memberChangeText } from '../shared/changes';
 
 /**
@@ -202,7 +203,8 @@ export async function saveMedication(client: DataClient, event: Event) {
   const shown = elder.displayName || elder.name;
 
   if (!medicationId) {
-    if (typeof fields.name !== 'string' || !fields.name.trim()) throw new Error('Escriba el nombre de la medicina.');
+    const bad = firstMedError(validateMedication(fields));
+    if (bad) throw new Error(bad);
     const res = await client.models.Medication.create({
       ...(fields as { name: string }),
       careCircleId: elder.careCircleId,
@@ -217,7 +219,8 @@ export async function saveMedication(client: DataClient, event: Event) {
 
   const { data: med } = must(await client.models.Medication.get({ id: medicationId }), 'Medication.get');
   if (!med || med.elderId !== elder.id) throw new Error('Medicina no encontrada');
-  if ('name' in fields && (typeof fields.name !== 'string' || !fields.name.trim())) throw new Error('El nombre no puede quedar vacío.');
+  const bad = firstMedError(validateMedication(fields, { partial: true }));
+  if (bad) throw new Error(bad);
   const res = await client.models.Medication.update({ id: med.id, ...fields });
   if (res.errors?.length) throw new Error(res.errors[0].message);
   const after = { ...med, ...fields } as typeof med;

@@ -421,6 +421,12 @@ El PDF lo hace el navegador: "Descargar o imprimir" abre su ventana de impresió
 - Gráficas: `src/components/Chart.tsx`, SVG sin dependencias (líneas y barras). Se dibujan al ancho real con `ResizeObserver` para que el texto no se encoja en el celular. Incluyen la tabla de datos en `<details>`.
 - Reglas, umbrales y fuentes: `docs/ANALISIS.md`.
 
+## Regla de UX para formularios
+
+Vale para todos los formularios (texto completo en `.kiro/steering/formularios.md`): agregar o editar un registro de una lista se hace en una ventana modal; se valida antes de enviar (obligatorios, largo, formato, caracteres) con el error junto al campo; el servidor repite las mismas reglas desde un módulo compartido (`shared/*-validation.ts`); y al guardar siempre hay progreso (botón bloqueado con indicador) y resultado (`FormStatus`, anunciado a lectores de pantalla). Componentes compartidos: `Modal`, `Field`, `SubmitButton`, `FormStatus`.
+
+Ya cumplen: Equipo de cuidado y Medicinas. Faltan los demás, anotados en `docs/PENDIENTES.md`.
+
 ## Equipo de cuidado: formulario, filtros y límite
 
 Configuración › Equipo (`src/components/CareTeam.tsx`).
