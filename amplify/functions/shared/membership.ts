@@ -73,6 +73,7 @@ export const CIRCLE_MODELS: { model: string; query: string; familyOnly?: boolean
   { model: 'NotificationPreference', query: 'listNotificationPreferenceByCareCircleId' },
   { model: 'BackupContact', query: 'listBackupContactByCareCircleId' },
   { model: 'ChangeLog', query: 'listChangeLogByCareCircleIdAndAt', familyOnly: true },
+  { model: 'Memorial', query: 'listMemorialByCareCircleId', familyOnly: true },
 ];
 
 const fail = (what: string, res: Page) => {

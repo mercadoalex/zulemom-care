@@ -1,0 +1,76 @@
+/** Memorial (media-url: memorialOp): quién lo crea y lo cambia, qué se copia, mensajes y borrado. S3 en memoria. Se llama desde logic-test.ts. */
+import { buildMemorialView, type MemorialView } from '../amplify/functions/media-url/memorial';
+import { mediaUrl } from '../amplify/functions/media-url/logic';
+import { isMemorialKey, validateMemorial, validateTribute } from '../amplify/functions/shared/memorial-validation';
+import { createFakeClient } from './fake-data-client';
+
+type Check = (name: string, ok: boolean, detail?: string) => void;
+
+export async function memorialTests(check: Check) {
+  const ADMIN = 'ale-sub::ale', GABY = 'gaby-sub::gaby', ROSA = 'rosa-sub::rosa';
+  const as = (id: string) => ({ sub: id.split('::')[0], username: id.split('::')[1] });
+  const db = createFakeClient();
+  const circle = db.seed('CareCircle', { name: 'Casa', adminIdentity: ADMIN, familyMembers: [ADMIN, GABY], caregiverMembers: [ROSA] });
+  const base = { careCircleId: circle.id, familyMembers: [ADMIN, GABY], caregiverMembers: [ROSA] };
+  const elder = db.seed('Elder', { ...base, name: 'Cleotilde', displayName: 'Abue Cleo', fullName: 'Cleotilde de los Ángeles', birthYear: 1938, photoKey: 'elder-photos/a/' + 'x-1.jpg' });
+  const other = db.seed('Elder', { ...base, name: 'Otra' });
+  db.seed('CareMember', { ...base, displayName: 'Gaby', role: 'FAMILY', cognitoSub: 'gaby-sub', active: true });
+  db.seed('CareMember', { ...base, displayName: 'Rosa', role: 'CAREGIVER', cognitoSub: 'rosa-sub', active: true });
+  const mine = db.seed('FamilyPhoto', { ...base, elderId: elder.id, s3Key: 'family-photos/g/1.jpg', uploadedByName: 'Gaby', uploaderIdentity: GABY });
+  const mine2 = db.seed('FamilyPhoto', { ...base, elderId: elder.id, s3Key: 'family-photos/g/2.jpg', uploadedByName: 'Gaby', uploaderIdentity: GABY });
+  const sneaky = db.seed('FamilyPhoto', { ...base, elderId: elder.id, s3Key: 'prescriptions/x/receta.jpg', uploadedByName: 'Gaby', uploaderIdentity: GABY });
+  const theirs = db.seed('FamilyPhoto', { ...base, elderId: other.id, s3Key: 'family-photos/o/9.jpg', uploadedByName: 'Gaby', uploaderIdentity: GABY });
+
+  check('clave del memorial: carpeta, círculo y extensión', isMemorialKey('memorials/c1/a.jpg', 'c1') && !isMemorialKey('memorials/c1/a.jpg', 'c2') && !isMemorialKey('family-photos/c1/a.jpg') && !isMemorialKey('memorials/c1/../a.jpg'));
+  const future = new Date(Date.now() + 5 * 86_400_000).toISOString().slice(0, 10);
+  check('memorial: fecha futura, anterior al nacimiento o mal escrita; mensaje con símbolos o largo; demasiadas fotos', !!validateMemorial({ deathDate: future }).deathDate && !!validateMemorial({ deathDate: '1900-01-01', birthYear: 1938 }).deathDate && !!validateMemorial({ deathDate: '31/12/2026' }).deathDate && !!validateMemorial({ message: '<b>x</b>' }).message && !!validateMemorial({ message: 'x'.repeat(1501) }).message && !!validateMemorial({ photoCount: 13 }).photos && Object.keys(validateMemorial({ deathDate: '2026-12-19', message: 'Te queremos.', photoCount: 12 })).length === 0);
+  check('mensaje: vacío, largo o con símbolos', !!validateTribute('') && !!validateTribute('x'.repeat(501)) && !!validateTribute('<script>') && !validateTribute('Te extrañamos, abue.'));
+
+  const files = new Set<string>(['family-photos/g/1.jpg', 'family-photos/g/2.jpg', 'family-photos/o/9.jpg', 'prescriptions/x/receta.jpg', 'elder-photos/a/x-1.jpg']);
+  let n = 0;
+  const deps = {
+    signUrl: async (k: string) => `https://s3.test/${k}?firma`,
+    deleteObject: async (k: string) => void files.delete(k),
+    copyObject: async (from: string, to: string) => {
+      if (!files.has(from)) throw new Error('no existe');
+      files.add(to);
+    },
+    token: () => 'TOKEN-ABC',
+    uuid: () => `u${++n}`,
+  };
+  const call = (field: string, args: Record<string, unknown>, who: string, d = deps) =>
+    mediaUrl(db.client, d as never, { arguments: args, identity: as(who), info: { fieldName: field } } as never).then((r) => r, (e: Error) => e.message);
+  const make = (who: string, extra: Record<string, unknown> = {}) => call('buildMemorial', { elderId: elder.id, deathDate: '2026-12-19', message: 'Nos enseñó a querer.', photoIds: [mine.id, mine2.id, sneaky.id, theirs.id], ...extra }, who);
+
+  check('crear: solo el administrador (ni otro familiar ni la cuidadora)', /administrador|autorizado/i.test(String(await make(GABY))) && /administrador|autorizado/i.test(String(await make(ROSA))) && db.rows('Memorial').length === 0);
+  check('crear: un mensaje con símbolos o una fecha futura se rechaza y no copia nada', /< > \{ \}/.test(String(await make(ADMIN, { message: '<b>' }))) && /futura/.test(String(await make(ADMIN, { deathDate: future }))) && db.rows('Memorial').length === 0 && ![...files].some((f) => f.startsWith('memorials/')));
+  const made = (await make(ADMIN)) as { id: string; shareToken: string; photos: number };
+  const row = db.rows('Memorial')[0];
+  check('crear: copia solo sus fotos de family-photos/ (no la receta ni la de otra persona) y su foto de perfil', made.photos === 3 && (row.photoKeys as string[]).length === 2 && (row.photoKeys as string[]).every((k) => isMemorialKey(k, String(circle.id)) && files.has(k)) && isMemorialKey(String(row.profilePhotoKey), String(circle.id)), JSON.stringify(row.photoKeys));
+  check('crear: guarda nombre, años, fecha, mensaje y el enlace (token); queda anotado en el historial', row.name === 'Abue Cleo' && row.birthYear === 1938 && row.deathDate === '2026-12-19' && row.shareToken === 'TOKEN-ABC' && row.shared === true && db.rows('ChangeLog').at(-1)?.text === 'creó un memorial para Abue Cleo');
+  check('crear: las fotos originales siguen ahí (las borra la baja, no el memorial)', files.has('family-photos/g/1.jpg') && files.has('elder-photos/a/x-1.jpg'));
+
+  // Si una copia falla, no quedan archivos huérfanos ni registro.
+  const before = [...files].filter((f) => f.startsWith('memorials/')).length;
+  let calls = 0;
+  const flaky = { ...deps, copyObject: async (from: string, to: string) => { if (++calls === 2) throw new Error('falló'); await deps.copyObject(from, to); } };
+  check('crear: si una copia falla, borra las que ya hizo y no crea el memorial', /falló/.test(String(await call('buildMemorial', { elderId: elder.id, photoIds: [mine.id, mine2.id] }, ADMIN, flaky))) && [...files].filter((f) => f.startsWith('memorials/')).length === before && db.rows('Memorial').length === 1);
+
+  const view = (await call('memorialView', { memorialId: made.id }, GABY)) as MemorialView;
+  check('ver: la familia lo ve con fotos firmadas y el enlace; la cuidadora y un extraño no', view.name === 'Abue Cleo' && view.photoUrls.length === 2 && view.photoUrls.every((u) => u.startsWith('https://s3.test/memorials/')) && view.shareToken === 'TOKEN-ABC' && /autorizado/i.test(String(await call('memorialView', { memorialId: made.id }, ROSA))) && /autorizado/i.test(String(await call('memorialView', { memorialId: made.id }, 'x-sub::x'))));
+  check('ver (vista pública): sin el token de la familia', !('shareToken' in (await buildMemorialView(row as never, deps.signUrl, false))));
+
+  check('enlace: solo el administrador lo apaga', /administrador/.test(String(await call('setMemorialShared', { memorialId: made.id, shared: false }, GABY))) && db.rows('Memorial')[0].shared === true && (await call('setMemorialShared', { memorialId: made.id, shared: false }, ADMIN)) !== undefined && db.rows('Memorial')[0].shared === false);
+
+  await call('addMemorialTribute', { memorialId: made.id, text: 'Gracias por todo, abue.' }, GABY);
+  await call('addMemorialTribute', { memorialId: made.id, text: 'La recordaremos siempre.' }, ROSA);
+  const tributes = db.rows('Memorial')[0].tributes as { id: string; author: string; text: string }[];
+  check('mensajes: la familia y la cuidadora pueden; el nombre sale de su registro; un extraño no', tributes.length === 2 && tributes[0].author === 'Gaby' && tributes[1].author === 'Rosa' && /autorizado/i.test(String(await call('addMemorialTribute', { memorialId: made.id, text: 'hola' }, 'x-sub::x'))));
+  check('mensajes: vacío o con símbolos se rechaza', /mensaje/i.test(String(await call('addMemorialTribute', { memorialId: made.id, text: '  ' }, GABY))) && /< > \{ \}/.test(String(await call('addMemorialTribute', { memorialId: made.id, text: '<img>' }, GABY))));
+  check('mensajes: lo borra su autora o el administrador, no otra persona', /escribió/.test(String(await call('removeMemorialTribute', { memorialId: made.id, tributeId: tributes[0].id }, ROSA))) && (await call('removeMemorialTribute', { memorialId: made.id, tributeId: tributes[1].id }, ROSA)) !== undefined && (await call('removeMemorialTribute', { memorialId: made.id, tributeId: tributes[0].id }, ADMIN)) !== undefined && (db.rows('Memorial')[0].tributes as unknown[]).length === 0);
+
+  check('borrar: solo el administrador', /administrador/.test(String(await call('removeMemorial', { memorialId: made.id }, GABY))) && db.rows('Memorial').length === 1);
+  const kept = [...files].filter((f) => f.startsWith('memorials/'));
+  await call('removeMemorial', { memorialId: made.id }, ADMIN);
+  check('borrar: borra el registro y sus archivos copiados, no los demás', db.rows('Memorial').length === 0 && kept.length > 0 && ![...files].some((f) => f.startsWith('memorials/')) && files.has('family-photos/o/9.jpg') && db.rows('ChangeLog').at(-1)?.text === 'borró el memorial de Abue Cleo');
+}

@@ -1,4 +1,7 @@
 import { useState } from 'react';
+import type { PhotoView } from '../../amplify/functions/media-url/logic';
+import { MEMORIAL_LIMITS, validateMemorial, type MemorialErrors } from '../../amplify/functions/shared/memorial-validation';
+import Field from './Field';
 import { type BajaReason } from '../../amplify/functions/remove-elder/logic';
 import { CONFIRM_PHRASE, isConfirmed } from '../../amplify/functions/shared/confirm';
 import { getClient } from '../lib/client';
@@ -21,7 +24,15 @@ export default function BajaPersona({ elder, open, onClose, onDone }: { elder: E
   const { t, lang } = useT();
   const client = getClient();
   const name = elderName(elder);
-  const [step, setStep] = useState<1 | 2>(1);
+  const [step, setStep] = useState<'reason' | 'memorial' | 'confirm'>('reason');
+  // Memorial (solo si falleció): se crea ANTES de la baja porque la baja borra todo lo suyo.
+  const [makeMemorial, setMakeMemorial] = useState(true);
+  const [deathDate, setDeathDate] = useState('');
+  const [message, setMessage] = useState('');
+  const [photoIds, setPhotoIds] = useState<string[]>([]);
+  const [photos, setPhotos] = useState<PhotoView[] | null>(null);
+  const [memErrors, setMemErrors] = useState<MemorialErrors>({});
+  const [memorialId, setMemorialId] = useState('');
   const [reason, setReason] = useState<BajaReason | ''>('');
   const [reasonError, setReasonError] = useState('');
   const [copy, setCopy] = useState<ExportResult | null>(null);
@@ -32,7 +43,14 @@ export default function BajaPersona({ elder, open, onClose, onDone }: { elder: E
   const [busy, setBusy] = useState(false);
 
   const reset = () => {
-    setStep(1);
+    setStep('reason');
+    setMakeMemorial(true);
+    setDeathDate('');
+    setMessage('');
+    setPhotoIds([]);
+    setPhotos(null);
+    setMemErrors({});
+    setMemorialId('');
     setReason('');
     setReasonError('');
     setCopy(null);
@@ -51,7 +69,35 @@ export default function BajaPersona({ elder, open, onClose, onDone }: { elder: E
     e.preventDefault();
     if (!reason) return setReasonError(t('Elija el motivo de la baja.', 'Choose the reason for the removal.'));
     setReasonError('');
-    setStep(2);
+    if (reason === 'DECEASED') return void openMemorial();
+    setStep('confirm');
+  }
+
+  async function openMemorial() {
+    setStep('memorial');
+    if (photos) return;
+    try {
+      const { data } = await client.queries.familyPhotos({ elderId: elder.id });
+      setPhotos((typeof data === 'string' ? JSON.parse(data) : (data as PhotoView[] | null)) ?? []);
+    } catch {
+      setPhotos([]);
+    }
+  }
+
+  const msg = (e?: { es: string; en: string }) => (e ? (lang === 'en' ? e.en : e.es) : '');
+  const memInput = () => ({ deathDate, message, photoCount: photoIds.length, birthYear: elder.birthYear ?? null });
+
+  function memNext(e: React.FormEvent) {
+    e.preventDefault();
+    if (makeMemorial) {
+      const found = validateMemorial(memInput());
+      if (Object.keys(found).length) {
+        setMemErrors(found);
+        return document.getElementById(found.deathDate ? 'f-deathDate' : found.message ? 'f-message' : 'f-photos')?.focus();
+      }
+    }
+    setMemErrors({});
+    setStep('confirm');
   }
 
   async function download() {
@@ -79,6 +125,13 @@ export default function BajaPersona({ elder, open, onClose, onDone }: { elder: E
     setError('');
     setBusy(true);
     try {
+      // Primero el memorial (copia las fotos elegidas); si falla, no se borra nada.
+      if (reason === 'DECEASED' && makeMemorial && !memorialId) {
+        const m = await client.mutations.buildMemorial({ elderId: elder.id, deathDate: deathDate || null, message: message.trim() || null, photoIds });
+        if (m.errors?.length) return setError(`${t('No se pudo crear el memorial. No se borró nada', 'Could not create the memorial. Nothing was deleted')}: ${friendlyError(m.errors[0].message, t)}`);
+        const made = (typeof m.data === 'string' ? JSON.parse(m.data) : m.data) as { id?: string } | null;
+        setMemorialId(made?.id ?? 'ok');
+      }
       const res = await client.mutations.removeElder({ elderId: elder.id, reason, confirm: text });
       if (res.errors?.length) return setError(`${t('No se pudo dar de baja', 'Could not remove')}: ${friendlyError(res.errors[0].message, t)} ${t('Puede intentarlo de nuevo.', 'You can try again.')}`);
       reset();
@@ -92,7 +145,7 @@ export default function BajaPersona({ elder, open, onClose, onDone }: { elder: E
 
   return (
     <Modal open={open} title={t(`Dar de baja a ${name}`, `Remove ${name}`)} onClose={close} busy={busy || !!exporting}>
-      {step === 1 ? (
+      {step === 'reason' ? (
         <form onSubmit={next} noValidate className="modal-form" aria-label={t('Motivo de la baja', 'Reason for the removal')}>
           <p className="cfg-hint"><span className="req" aria-hidden="true">*</span> {t('Obligatorio.', 'Required.')}</p>
           <fieldset className={`baja-reasons${reasonError ? ' has-error' : ''}`} aria-describedby={reasonError ? 'baja-reason-err' : undefined}>
@@ -115,10 +168,53 @@ export default function BajaPersona({ elder, open, onClose, onDone }: { elder: E
             <button type="button" className="btn btn-secondary" onClick={close}>{t('Cancelar', 'Cancel')}</button>
           </div>
         </form>
+      ) : step === 'memorial' ? (
+        <form onSubmit={memNext} noValidate className="modal-form" aria-label={t('Memorial', 'Memorial')}>
+          <p className="baja-condolence" role="note">{t(`Un memorial es un lugar para recordar a ${name}. Se queda mientras la cuenta esté activa, y la familia puede dejar mensajes. Se crea antes de dar de baja, porque la baja borra todo lo demás.`, `A memorial is a place to remember ${name}. It stays as long as the account is active, and the family can leave messages. It is created before the removal, because the removal deletes everything else.`)}</p>
+          <label className="baja-skip">
+            <input type="checkbox" checked={makeMemorial} onChange={(e) => setMakeMemorial(e.target.checked)} /> {t('Crear un memorial', 'Create a memorial')}
+          </label>
+          {makeMemorial && (
+            <>
+              <Field name="deathDate" label={t('Fecha en que nos dejó', 'Date she left us')} error={msg(memErrors.deathDate)} hint={t('Opcional.', 'Optional.')}>
+                {(p) => <input {...p} type="date" name="deathDate" value={deathDate} max={new Date().toISOString().slice(0, 10)} onChange={(e) => setDeathDate(e.target.value)} />}
+              </Field>
+              <Field name="message" label={t('Unas palabras de la familia', 'A few words from the family')} error={msg(memErrors.message)} hint={t(`Opcional. Hasta ${MEMORIAL_LIMITS.message} caracteres (${message.length}).`, `Optional. Up to ${MEMORIAL_LIMITS.message} characters (${message.length}).`)}>
+                {(p) => <textarea {...p} name="message" rows={5} maxLength={MEMORIAL_LIMITS.message} value={message} onChange={(e) => setMessage(e.target.value)} />}
+              </Field>
+              <fieldset className={`baja-photos${memErrors.photos ? ' has-error' : ''}`}>
+                <legend>{t(`Fotos (hasta ${MEMORIAL_LIMITS.photos})`, `Photos (up to ${MEMORIAL_LIMITS.photos})`)}</legend>
+                <p className="cfg-hint">{t('Elija entre las fotos de la familia. Su foto de perfil se incluye sola, si la tiene.', 'Choose among the family photos. Her profile photo is included automatically, if she has one.')}</p>
+                {photos === null ? <p className="cfg-hint"><span className="spin" aria-hidden="true" /> {t('Cargando fotos…', 'Loading photos…')}</p> : photos.length === 0 ? <p className="cfg-hint">{t('No hay fotos de la familia todavía.', 'There are no family photos yet.')}</p> : (
+                  <ul className="baja-photo-grid">
+                    {photos.map((p) => {
+                      const on = photoIds.includes(p.id);
+                      return (
+                        <li key={p.id}>
+                          <label className={on ? 'on' : undefined}>
+                            <input id={photoIds[0] === p.id ? 'f-photos' : undefined} type="checkbox" checked={on} onChange={() => setPhotoIds(on ? photoIds.filter((x) => x !== p.id) : [...photoIds, p.id])} />
+                            <img src={p.url} alt={p.caption ?? t('Foto de la familia', 'Family photo')} loading="lazy" />
+                          </label>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+                <p className="cfg-hint">{t(`${photoIds.length} elegidas.`, `${photoIds.length} chosen.`)}</p>
+                {memErrors.photos && <p className="field-error" role="alert">{msg(memErrors.photos)}</p>}
+              </fieldset>
+            </>
+          )}
+          <div className="modal-actions">
+            <button type="submit" className="btn">{t('Continuar', 'Continue')}</button>
+            <button type="button" className="btn btn-secondary" onClick={() => setStep('reason')}>{t('Atrás', 'Back')}</button>
+            <button type="button" className="btn btn-secondary" onClick={close}>{t('Cancelar', 'Cancel')}</button>
+          </div>
+        </form>
       ) : (
         <form onSubmit={remove} noValidate className="modal-form" aria-label={t('Confirmar la baja', 'Confirm the removal')}>
           <p>
-            <strong>{t(`Se borrará a ${name} con todo lo suyo y ya no estará disponible en la aplicación:`, `${name} will be deleted with everything about her and will no longer be available in the app:`)}</strong>
+            <strong>{t(`Se borrará a ${name} con todo lo suyo y ya no estará disponible en la aplicación${reason === 'DECEASED' && makeMemorial ? ' (menos su memorial)' : ''}:`, `${name} will be deleted with everything about her and will no longer be available in the app${reason === 'DECEASED' && makeMemorial ? ' (except her memorial)' : ''}:`)}</strong>
           </p>
           <ul className="baja-list">
             <li>{t('medicinas, tomas, bitácora, presión y peso, cuidados en cama y aseo', 'medications, doses, log, blood pressure and weight, bed care and hygiene')}</li>
@@ -149,7 +245,7 @@ export default function BajaPersona({ elder, open, onClose, onDone }: { elder: E
           </label>
           <div className="modal-actions">
             <SubmitButton danger busy={busy} busyLabel={t('Dando de baja…', 'Removing…')}>{t(`Dar de baja a ${name}`, `Remove ${name}`)}</SubmitButton>
-            <button type="button" className="btn btn-secondary" disabled={busy || !!exporting} onClick={() => setStep(1)}>{t('Atrás', 'Back')}</button>
+            <button type="button" className="btn btn-secondary" disabled={busy || !!exporting} onClick={() => setStep(reason === 'DECEASED' ? 'memorial' : 'reason')}>{t('Atrás', 'Back')}</button>
             <button type="button" className="btn btn-secondary" disabled={busy || !!exporting} onClick={close}>{t('Cancelar', 'Cancel')}</button>
           </div>
         </form>

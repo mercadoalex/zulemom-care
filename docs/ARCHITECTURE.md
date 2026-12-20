@@ -429,6 +429,16 @@ Configuración › Personas › "Dar de baja" (`BajaPersona.tsx`, solo el admini
 2. **Aviso y copia:** dice qué se borra y que ya no estará disponible en la app, y ofrece bajar un ZIP solo de esa persona (`exportCircleData(..., { elderId })`: tablas, `datos.json`, fotos, voces, fotos de medicinas y su foto de perfil; sin el equipo ni lo de otras personas). Hay que bajar la copia o marcar que se continúa sin ella.
 3. **Confirmación:** escribir "Si entiendo" (no se puede pegar). `removeElder` exige el motivo y la frase en el servidor, borra a la persona con todo lo suyo (incluida su foto) y anota en el historial "dio de baja a X (motivo)", sin más detalle. No se puede dar de baja a la única persona del círculo.
 
+## Memorial
+
+Para una persona que falleció. Se ofrece al darla de baja (motivo "Falleció"), porque la baja borra todo lo suyo.
+
+- **Qué lleva:** su nombre y años, la fecha (opcional), unas palabras de la familia, hasta 12 fotos elegidas entre las de la familia, su foto de perfil, mensajes de otros familiares y velas.
+- **Cómo se guarda:** modelo `Memorial` (solo lo escriben las Lambdas; la familia lo lee). Las fotos elegidas se COPIAN a `memorials/<círculo>/<uuid>.jpg` antes de la baja, y solo las que son de esa persona y de `family-photos/` (nunca una clave que mande la pantalla). Si una copia falla, se borran las ya hechas y no se crea nada ni se da de baja.
+- **Operaciones** (en `media-url/memorial.ts`): `buildMemorial`, `setMemorialShared` y `removeMemorial` solo el administrador; `addMemorialTribute` cualquier miembro del círculo; `removeMemorialTribute`, el administrador o quien lo escribió; `memorialView`, la familia.
+- **Cuánto dura:** vive con el círculo. Se borra cuando el administrador lo borra o al eliminar la cuenta (`deleteCircle` borra sus fotos y registros).
+- **Dónde se ve:** Familia › Memoriales (aparece solo si hay alguno). El enlace público para compartir y las velas de quien lo abre se agregan en la siguiente entrega.
+
 ## Foto de la persona
 
 Opcional, en Configuración › Datos de la persona (`ElderPhotoControl`). Sirve para que quien llega a cuidar sepa de antemano a quién va a atender, y para el memorial. Se ve en Hoy y en la Ficha para la cuidadora de reemplazo.

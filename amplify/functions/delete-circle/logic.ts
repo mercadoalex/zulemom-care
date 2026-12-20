@@ -106,6 +106,19 @@ export async function deleteCircleAndData(client: DataClient, deps: DeleteCircle
     await remove('Elder', [elder]);
   }
 
+  // 1b. Los memoriales viven con el círculo: sus fotos (copias en memorials/) y sus registros se borran con la cuenta.
+  await listPages('Memorial', 'listMemorialByCareCircleId', { careCircleId }, async (rows) => {
+    for (const m of rows) {
+      const keys = [...(Array.isArray(m.photoKeys) ? (m.photoKeys as unknown[]) : []), m.profilePhotoKey].filter((k): k is string => typeof k === 'string' && k.startsWith('memorials/') && !k.includes('..'));
+      for (const key of keys) {
+        await deps.deleteObject(key);
+        out.deletedFiles++;
+      }
+    }
+    await remove('Memorial', rows);
+  });
+  if (stop()) return out;
+
   // 2. Lo que cuelga del círculo, menos el equipo (de ahí salen las cuentas, que van después).
   for (const [model, query] of [['NotificationPreference', 'listNotificationPreferenceByCareCircleId'], ['BackupContact', 'listBackupContactByCareCircleId'], ['ChangeLog', 'listChangeLogByCareCircleIdAndAt']] as const) {
     await listPages(model, query, { careCircleId }, (rows) => remove(model, rows));

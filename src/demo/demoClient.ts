@@ -66,7 +66,7 @@ function createDemoCognito(): CognitoPort {
 }
 const demoCognito = createDemoCognito();
 
-export function createDemoClient(store: Store, deps: { identity: () => Identity; audioUrl: (s3Key: string) => Promise<string>; appUrl?: string }): DataClient {
+export function createDemoClient(store: Store, deps: { identity: () => Identity; audioUrl: (s3Key: string) => Promise<string>; copyFile?: (from: string, to: string) => Promise<void>; appUrl?: string }): DataClient {
   // `self` is the full client, passed to the real logic so it reads and writes the same store.
   const self = {} as DataClient;
   // The browser keeps the files (see DemoRoot): signing is a lookup and deleting is a no-op.
@@ -77,7 +77,7 @@ export function createDemoClient(store: Store, deps: { identity: () => Identity;
     const bytes = Uint8Array.from(atob(url.slice(url.indexOf(',') + 1)), (c) => c.charCodeAt(0));
     return { size: bytes.length, head: bytes.slice(0, 16) };
   };
-  const media = { signUrl: deps.audioUrl, deleteObject: async () => {}, inspectObject };
+  const media = { signUrl: deps.audioUrl, deleteObject: async () => {}, inspectObject, copyObject: deps.copyFile };
   const event = <A>(fieldName: string, args: A) => ({ arguments: args, identity: deps.identity(), info: { fieldName } }) as never;
 
   const queries = {
@@ -92,6 +92,7 @@ export function createDemoClient(store: Store, deps: { identity: () => Identity;
     familyPhotos: (args: Args<Q['familyPhotos']>) => wrap(() => mediaUrl(self, media, event('familyPhotos', args))),
     medicationPhotos: (args: Args<Q['medicationPhotos']>) => wrap(() => mediaUrl(self, media, event('medicationPhotos', args))),
     elderPhoto: (args: Args<Q['elderPhoto']>) => wrap(() => mediaUrl(self, media, event('elderPhoto', args))),
+    memorialView: (args: Args<Q['memorialView']>) => wrap(() => mediaUrl(self, media, event('memorialView', args))),
     searchFreeBooks: (args: Args<Q['searchFreeBooks']>) =>
       wrap(async () => {
         const q = args.query.trim().toLowerCase();
@@ -114,6 +115,11 @@ export function createDemoClient(store: Store, deps: { identity: () => Identity;
     removeFamilyVoice: (args: Args<M['removeFamilyVoice']>) => wrap(() => mediaUrl(self, media, event('removeFamilyVoice', args))),
     setMedicationPhoto: (args: Args<M['setMedicationPhoto']>) => wrap(() => mediaUrl(self, media, event('setMedicationPhoto', args))),
     unlinkTablet: (args: Args<M['unlinkTablet']>) => wrap(() => unlinkTablet(self, { cognito: { createDevice: async () => ({ username: 'x', sub: 'x' }), addToTabletGroup: async () => {}, deleteUser: async () => {} }, password: () => 'x' }, event('unlinkTablet', args))),
+    buildMemorial: (args: Args<M['buildMemorial']>) => wrap(() => mediaUrl(self, media, event('buildMemorial', args))),
+    setMemorialShared: (args: Args<M['setMemorialShared']>) => wrap(() => mediaUrl(self, media, event('setMemorialShared', args))),
+    removeMemorial: (args: Args<M['removeMemorial']>) => wrap(() => mediaUrl(self, media, event('removeMemorial', args))),
+    addMemorialTribute: (args: Args<M['addMemorialTribute']>) => wrap(() => mediaUrl(self, media, event('addMemorialTribute', args))),
+    removeMemorialTribute: (args: Args<M['removeMemorialTribute']>) => wrap(() => mediaUrl(self, media, event('removeMemorialTribute', args))),
     setElderPhoto: (args: Args<M['setElderPhoto']>) => wrap(() => mediaUrl(self, media, event('setElderPhoto', args))),
     removeElderPhoto: (args: Args<M['removeElderPhoto']>) => wrap(() => mediaUrl(self, media, event('removeElderPhoto', args))),
     removeMedicationPhoto: (args: Args<M['removeMedicationPhoto']>) => wrap(() => mediaUrl(self, media, event('removeMedicationPhoto', args))),

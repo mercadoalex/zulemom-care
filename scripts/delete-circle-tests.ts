@@ -38,6 +38,9 @@ export async function deleteCircleTests(check: Check) {
   db.seed('ChangeLog', { careCircleId: circle.id, actorName: 'Gaby', kind: 'MEDICINA', text: 'x', at: '2026-12-01T00:00:00Z', familyMembers: F });
   db.seed('ChangeLog', { careCircleId: circle.id, actorName: 'Gaby', kind: 'MEDICINA', text: 'y', at: '2026-12-02T00:00:00Z', familyMembers: F });
 
+  // Un memorial (de alguien que ya se dio de baja): sus fotos copiadas y su registro se borran con la cuenta.
+  db.seed('Memorial', { careCircleId: circle.id, name: 'Abue Cleo', shareToken: 'tok', photoKeys: [`memorials/${circle.id}/f1.jpg`, `memorials/${circle.id}/f2.jpg`], profilePhotoKey: `memorials/${circle.id}/p.jpg`, familyMembers: F });
+
   // Otra familia en la misma plataforma: no se toca. Gaby también está en ese círculo (su cuenta se conserva).
   const other = db.seed('CareCircle', { name: 'Otra familia', adminIdentity: OTRO, familyMembers: [OTRO, GABY], caregiverMembers: [] });
   const om = { careCircleId: other.id, familyMembers: [OTRO, GABY], caregiverMembers: [] };
@@ -64,7 +67,7 @@ export async function deleteCircleTests(check: Check) {
     deleteCircleAndData(db.client, deps(over), { arguments: { careCircleId: id, confirm }, identity, info: { fieldName: 'deleteCircle' } } as never).then((r) => r, (e: Error) => e.message);
   const asAdmin = { sub: 'ale-sub', username: 'ale' }, asGaby = { sub: 'gaby-sub', username: 'gaby' }, asRosa = { sub: 'rosa-sub', username: 'rosa' };
   const count = (model: string, careCircleId = circle.id) => db.rows(model).filter((r) => r.careCircleId === careCircleId).length;
-  const MODELS = ['CareCircle', 'Elder', 'CareMember', 'NotificationPreference', 'BackupContact', 'ChangeLog', 'Medication', 'FamilyPhoto', 'FamilyVoice', 'CareLog', 'TabletLink'];
+  const MODELS = ['CareCircle', 'Elder', 'CareMember', 'NotificationPreference', 'BackupContact', 'ChangeLog', 'Memorial', 'Medication', 'FamilyPhoto', 'FamilyVoice', 'CareLog', 'TabletLink'];
   const totalBefore = MODELS.reduce((n, mo) => n + (mo === 'CareCircle' ? db.rows(mo).filter((r) => r.id === circle.id).length : count(mo)), 0);
 
   // --- Lo que NO borra ---
@@ -86,7 +89,7 @@ export async function deleteCircleTests(check: Check) {
   check('al repetir termina: done: true', last.done === true);
   check('borró todo lo del círculo, modelo por modelo', MODELS.every((mo) => (mo === 'CareCircle' ? !db.rows(mo).some((r) => r.id === circle.id) : count(mo) === 0)), MODELS.map((mo) => `${mo}:${mo === 'CareCircle' ? db.rows(mo).filter((r) => r.id === circle.id).length : count(mo)}`).join(' '));
   check('contó los registros borrados (todos)', totals.records === totalBefore, `${totals.records} vs ${totalBefore}`);
-  check('borró los archivos de las dos personas: fotos, voces, fotos de medicinas y recetas', files.sort().join() === ['family-photos/a/Don Pepe.jpg', 'family-photos/a/Zulemom.jpg', 'family-voices/a/Don Pepe.mp3', 'family-voices/a/Zulemom.mp3', 'medication-photos/a/Don Pepe.jpg', 'medication-photos/a/Zulemom.jpg', 'prescriptions/a/Don Pepe.jpg', 'prescriptions/a/Zulemom.jpg'].sort().join(), files.join());
+  check('borró los archivos de las dos personas y los del memorial: fotos, voces, fotos de medicinas y recetas', files.sort().join() === ['family-photos/a/Don Pepe.jpg', 'family-photos/a/Zulemom.jpg', 'family-voices/a/Don Pepe.mp3', 'family-voices/a/Zulemom.mp3', 'medication-photos/a/Don Pepe.jpg', 'medication-photos/a/Zulemom.jpg', `memorials/${circle.id}/f1.jpg`, `memorials/${circle.id}/f2.jpg`, `memorials/${circle.id}/p.jpg`, 'prescriptions/a/Don Pepe.jpg', 'prescriptions/a/Zulemom.jpg'].sort().join(), files.join());
   check('borró las cuentas de la tableta, de Alejandro y de Rosa', ['tablet-1', 'u-ale', 'u-rosa'].every((u) => deleted.includes(u)) && new Set(deleted).size === deleted.length, deleted.join());
   check('conservó la cuenta de Gaby porque también está en otra familia', !deleted.includes('u-gaby') && users.has('gaby-sub'));
 

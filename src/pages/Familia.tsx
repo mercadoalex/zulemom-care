@@ -18,12 +18,14 @@ import VoiceRecorder from '../components/VoiceRecorder';
 import { getClient } from '../lib/client';
 import { useT } from '../lib/i18n';
 import { useRole } from '../lib/roles';
+import { useAdmin } from '../lib/useAdmin';
+import Memorials from '../components/Memorials';
 import { useElder } from '../lib/useElder';
 import { elderName, membersOf, type ElderLite } from '../lib/types';
 
 const CODE_TTL_MIN = 15;
 
-type SectionId = 'noticias' | 'cobertura' | 'alertas' | 'fotos' | 'entretenimiento' | 'telefono' | 'alexa' | 'historial';
+type SectionId = 'memoriales' | 'noticias' | 'cobertura' | 'alertas' | 'fotos' | 'entretenimiento' | 'telefono' | 'alexa' | 'historial';
 
 /**
  * Familia: antes era una sola página muy larga. Ahora es un tablero de secciones con ícono (como Configuración):
@@ -36,20 +38,23 @@ export default function Familia() {
   const role = useRole();
   const canEdit = role === 'FAMILY';
   const { elders, elder, elderId, setElderId } = useElder();
+  const circleId = elder?.careCircleId;
+  const { isAdmin } = useAdmin();
   const { seccion } = useParams();
   // Resumen en las tarjetas: alertas sin resolver y noticias de hoy.
-  const [counts, setCounts] = useState<{ alerts: number; news: number } | null>(null);
+  const [counts, setCounts] = useState<{ alerts: number; news: number; memorials: number } | null>(null);
   useEffect(() => {
     if (!elderId) return;
     let alive = true;
     void Promise.all([
       client.models.Alert.listAlertByElderId({ elderId }, { filter: { resolved: { ne: true } } }),
       client.models.FamilyNews.listFamilyNewsByElderId({ elderId }),
-    ]).then(([a, n]) => alive && setCounts({ alerts: a.data.length, news: newsOn(n.data, mxNow().ymd).length }));
+      circleId ? client.models.Memorial.listMemorialByCareCircleId({ careCircleId: circleId }) : Promise.resolve({ data: [] as unknown[] }),
+    ]).then(([a, n, m]) => alive && setCounts({ alerts: a.data.length, news: newsOn(n.data, mxNow().ymd).length, memorials: m.data.length }));
     return () => {
       alive = false;
     };
-  }, [client, elderId, seccion]);
+  }, [client, elderId, circleId, seccion]);
   const [code, setCode] = useState('');
   const [error, setError] = useState('');
   const [reminders, setReminders] = useState<{ id: string; enabled: boolean }[]>([]);
@@ -95,6 +100,7 @@ export default function Familia() {
     { id: 'entretenimiento', icon: 'smile', title: t('Entretenimiento', 'Entertainment'), short: t('Entretenimiento', 'Entertainment'), desc: t('Lo que escuchó hoy, su estante, libros libres y la tele.', 'What she listened to today, her shelf, free books and TV.') },
     { id: 'telefono', icon: 'users', title: t('Teléfono', 'Phone'), short: t('Teléfono', 'Phone'), desc: t('Quién puede llamarle y las llamadas de hoy.', 'Who can call her and today\'s calls.') },
     { id: 'alexa', icon: 'tablet', title: 'Alexa', short: 'Alexa', desc: t('Vincular su Echo con un código y los recordatorios de pastillas.', 'Link her Echo with a code, and the pill reminders.') },
+    ...(counts?.memorials ? [{ id: 'memoriales' as const, icon: 'heart' as const, title: t('Memoriales', 'Memorials'), short: t('Memoriales', 'Memorials'), desc: t('El recuerdo de quienes ya no están, y un lugar para dejarles un mensaje.', 'In memory of those who are no longer with us, and a place to leave a message.'), badge: t(`${counts.memorials}`, `${counts.memorials}`) }] : []),
     { id: 'historial', icon: 'list', title: t('Historial de cambios', 'Change history'), short: t('Historial', 'History'), desc: t('Quién cambió qué y cuándo: medicinas, datos y equipo.', 'Who changed what and when: medications, details and team.') },
   ];
   const current = sections.find((x) => x.id === seccion);
@@ -161,6 +167,7 @@ export default function Familia() {
             <span className="cfg-h1-ico" aria-hidden="true"><Icon name={current.icon} size={28} /></span> {current.title}
           </h2>
 
+          {current.id === 'memoriales' && <Memorials elder={elder} isAdmin={isAdmin} />}
           {current.id === 'noticias' && (
             <>
                     <FamilyNews elder={elder} canCreate={role === 'FAMILY' || role === 'CAREGIVER'} canDelete={canEdit} />
