@@ -32,7 +32,7 @@ export default function Tableta() {
 
   return (
     <main className="voy tableta">
-      <img src="/logo.svg" alt="ZuleMom Care" className="voy-logo" />
+      <img src="/logo.png" alt="ZuleMom Care" className="voy-logo" />
       <h1 className="voy-title">{t('Vincular esta tableta', 'Link this tablet')}</h1>
       {__DEMO__ ? (
         <p className="voy-msg">{t('En el modo demo no hay cuentas: abra directamente la pantalla de Zulemom (/zulemom).', "In demo mode there are no accounts: open Zulemom's screen directly (/zulemom).")}</p>

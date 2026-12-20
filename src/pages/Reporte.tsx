@@ -118,7 +118,7 @@ export default function Reporte() {
       ) : (
         <article className="rep-doc" lang="es" aria-label="Reporte">
           <header className="rep-head">
-            <img src="/logo.svg" alt="" className="rep-logo" />
+            <img src="/logo.png" alt="" className="rep-logo" />
             <div>
               <p className="rep-kicker">ZuleMom Care · Reporte para la consulta médica</p>
               <h2 className="rep-name">{report.name}</h2>

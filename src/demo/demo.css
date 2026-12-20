@@ -6,7 +6,7 @@
 .demo-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .demo-btn { min-height: 44px; padding: 0 1rem; font: inherit; font-weight: 700; background: #fff; color: #000; border: 3px solid #000; border-radius: 10px; cursor: pointer; }
 .demo-picker { max-width: 60rem; margin: 0 auto; padding: 2rem 1rem 3rem; text-align: center; }
-.demo-logo { width: min(80vw, 320px); height: auto; }
+.demo-logo { width: auto; max-width: 80vw; max-height: 300px; height: auto; }
 .demo-tagline { margin: 0.25rem 0 0.75rem; font-size: 1.3rem; font-weight: 700; color: var(--navy); }
 .demo-pill { display: inline-block; margin: 0 0 1rem; padding: 0.3rem 0.9rem; background: var(--navy); color: var(--cream); border-radius: 999px; font-size: 0.9rem; font-weight: 700; }
 .demo-group { display: flex; align-items: center; justify-content: center; gap: 0.5rem; margin: 1.75rem 0 0.75rem; font-size: 1.4rem; }

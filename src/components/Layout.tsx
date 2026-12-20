@@ -32,7 +32,7 @@ export default function Layout() {
       </a>
       <header className="app-header">
         <p className="brand">
-          <img className="app-logo" src="/logo-mark.svg" alt="" />
+          <img className="app-logo" src="/logo-mark.png" alt="" />
           Zulemom Care
         </p>
         <nav aria-label={t('Principal', 'Main')}>

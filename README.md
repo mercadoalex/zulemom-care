@@ -1,7 +1,7 @@
 English | [Español](READMEspanish.md)
 
 <p align="center">
-  <img src="public/logo.svg" alt="Zulemom Care" width="300">
+  <img src="public/logo.png" alt="Zulemom Care" width="300">
 </p>
 
 <h3 align="center">Caring together for those who cared for us.</h3>

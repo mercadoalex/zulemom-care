@@ -59,7 +59,7 @@ export default function Ficha() {
 
       <article className="rep-doc" lang="es" aria-label="Ficha">
         <header className="rep-head">
-          <img src="/logo.svg" alt="" className="rep-logo" />
+          <img src="/logo.png" alt="" className="rep-logo" />
           <div>
             <p className="rep-kicker">ZuleMom Care · Ficha para la cuidadora</p>
             <h2 className="rep-name">{elder.fullName || elder.name}</h2>
