@@ -42,23 +42,6 @@ h2 { font-size: var(--fs-xl); margin: var(--sp-8) 0 var(--sp-4); }
 h3 { font-size: var(--fs-lg); }
 .icon { flex: none; vertical-align: -0.2em; }
 
-/* ---------- Encabezado ---------- */
-.app-header { gap: var(--sp-3) var(--sp-5); padding: var(--sp-3) var(--sp-5); border-bottom-width: 4px; }
-.brand { font-size: var(--fs-lg); letter-spacing: 0.01em; }
-.app-logo { height: 40px; width: 40px; padding: 2px; }
-.app-header ul { gap: var(--sp-1); }
-.app-header nav a { gap: var(--sp-2); min-height: 44px; padding: 0 var(--sp-4); border-radius: 999px; font-size: var(--fs-md); }
-.app-header nav a.active { box-shadow: var(--shadow-sm); }
-.session { font-size: var(--fs-sm); }
-.app-header .btn-secondary { min-height: 44px; border-radius: 999px; border-width: 2px; display: inline-flex; align-items: center; gap: var(--sp-2); }
-@media (max-width: 44rem) {
-  /* Celular: el menú en una sola línea que se desliza, sin ocupar tres renglones. */
-  .app-header nav ul { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 calc(var(--sp-5) * -1); padding: 0 var(--sp-5) var(--sp-1); }
-  .app-header nav ul::-webkit-scrollbar { display: none; }
-  .app-header nav li { flex: none; }
-  .session .email { display: none; }
-}
-
 /* ---------- Botones: tres niveles ---------- */
 .ui-btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--sp-2); min-height: 48px; padding: 0 var(--sp-5); font: inherit; font-size: var(--fs-md); font-weight: 700; line-height: 1.2; border-radius: 12px; border: 2px solid transparent; cursor: pointer; text-decoration: none; transition: background 0.15s, box-shadow 0.15s, transform 0.05s; }
 .ui-btn:active { transform: translateY(1px); }
@@ -167,12 +150,9 @@ main label input:not([type='checkbox']), main label select, .cfg input, .cfg tex
   h1 { font-size: var(--fs-2xl); }
 }
 /* Sin desbordes: el menú y el programa se ajustan al ancho de la pantalla. */
-.app-header nav { min-width: 0; }
 .tl-item, .tl-now { grid-template-columns: 4.5rem minmax(0, 1fr); }
 .tl-body { min-width: 0; }
 @media (max-width: 34rem) { .tl-item, .tl-now { grid-template-columns: 3.4rem minmax(0, 1fr); gap: 0 var(--sp-3); } .tl-item .dose { padding: var(--sp-3); } }
-.app-header .role .icon, .app-header nav .icon { opacity: 0.9; }
-@media (max-width: 34rem) { .role-text { display: none; } }
 
 /* ---------- Inicio de sesión ---------- */
 /* Panel de marca en crema (como el logo); el lado del formulario en un crema más oscuro para separar las dos mitades. */
@@ -332,7 +312,7 @@ main label input:not([type='checkbox']), main label select, .cfg input, .cfg tex
 @media print {
   @page { size: letter; margin: 14mm 12mm; }
   body { background: #fff !important; }
-  .app-header, .app-footer, .demo-banner, .skip-link, .no-print { display: none !important; }
+  .topbar, .bottom-tabs, .drawer, .app-footer, .demo-banner, .skip-link, .no-print { display: none !important; }
   main, #contenido { padding: 0 !important; margin: 0 !important; max-width: none !important; }
   .rep-doc { max-width: none; padding: 0; border: 0; box-shadow: none; border-radius: 0; font-size: 10.5pt; }
   .rep-section, .rep-table tr, .chart, .rep-patient div { break-inside: avoid; }
@@ -476,3 +456,68 @@ body:has(dialog.modal[open]) { overflow: hidden; }
 .cfg-summary dt { font-weight: 700; color: var(--navy); }
 .cfg-summary dd { margin: 0; overflow-wrap: anywhere; }
 @media (max-width: 34rem) { .cfg-summary { grid-template-columns: 1fr; gap: 0; } .cfg-summary dd { margin-bottom: var(--sp-2); } }
+
+
+/* ---------- Encabezado (topbar), menú de usuario, panel del celular y pestañas de abajo ---------- */
+.topbar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: var(--sp-4); padding: var(--sp-2) var(--sp-5); background: var(--navy); color: var(--cream); border-bottom: 4px solid var(--coral); }
+.brand { display: flex; align-items: center; gap: var(--sp-2); margin: 0; font-weight: 800; font-size: var(--fs-lg); letter-spacing: 0.01em; flex: none; }
+.app-logo { height: 44px; width: 44px; padding: 2px; border-radius: 50%; background: var(--cream); flex: none; }
+.topnav { flex: 1 1 auto; min-width: 0; }
+.topnav ul { display: flex; align-items: center; gap: var(--sp-1); margin: 0; padding: 0; list-style: none; }
+.topnav a, .bottom-tabs a { color: var(--cream); text-decoration: none; }
+.topnav a { display: inline-flex; align-items: center; gap: var(--sp-2); min-height: 44px; padding: 0 var(--sp-4); border-radius: 999px; border: 2px solid transparent; font-weight: 700; font-size: var(--fs-md); white-space: nowrap; }
+.topnav a:hover { border-color: var(--cream); }
+.topnav a.active { background: var(--cream); color: var(--navy); box-shadow: var(--shadow-sm); }
+/* "Modo <persona>" es otra pantalla (la de ella): se distingue con el color de la marca. */
+.topnav-mode { margin-left: auto; min-width: 0; }
+@media (max-width: 64rem) { .brand-name { display: none; } }
+.topnav a.mode-link { background: var(--coral); color: #fff; border-color: var(--coral); }
+.topnav a.mode-link:hover { border-color: #fff; }
+.topnav a.mode-link.active { background: #fff; color: var(--coral-ink); border-color: var(--coral); }
+.mode-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 14ch; }
+.topbar-right { display: flex; align-items: center; gap: var(--sp-3); flex: none; margin-left: auto; }
+.topnav + .topbar-right { margin-left: 0; }
+.menu-btn { display: none; align-items: center; justify-content: center; min-width: 48px; min-height: 48px; border: 2px solid var(--cream); border-radius: 12px; background: transparent; color: var(--cream); cursor: pointer; }
+.usermenu { position: relative; }
+.usermenu-btn { display: inline-flex; align-items: center; gap: var(--sp-2); min-height: 44px; padding: 0 var(--sp-3); border: 2px solid var(--cream); border-radius: 999px; background: transparent; color: var(--cream); font: inherit; font-weight: 700; cursor: pointer; }
+.usermenu-btn[aria-expanded="true"] { background: var(--cream); color: var(--navy); }
+.usermenu-name { max-width: 12ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.usermenu-role { padding: 0.1rem 0.5rem; border-radius: 999px; background: var(--coral); color: #fff; font-size: var(--fs-sm); font-weight: 700; }
+.usermenu-list { position: absolute; right: 0; top: calc(100% + 0.4rem); z-index: 30; min-width: 14rem; margin: 0; padding: var(--sp-1); list-style: none; background: #fff; color: var(--navy); border: 2px solid var(--line); border-radius: 14px; box-shadow: var(--shadow-lg, 0 12px 32px rgba(0,0,0,0.25)); }
+.usermenu-list a, .usermenu-list button { display: flex; align-items: center; gap: var(--sp-2); width: 100%; min-height: 44px; padding: 0 var(--sp-3); border: 0; border-radius: 10px; background: transparent; color: var(--navy); font: inherit; font-weight: 600; text-align: left; text-decoration: none; cursor: pointer; box-sizing: border-box; }
+.usermenu-list a:hover, .usermenu-list button:hover, .usermenu-list a.active { background: var(--cream); }
+.bottom-tabs { display: none; }
+.drawer { margin: 0 0 0 auto; padding: 0; width: min(22rem, 92vw); height: 100%; max-height: none; border: 0; background: #fff; color: var(--navy); }
+.drawer::backdrop { background: rgba(20, 28, 48, 0.55); }
+.drawer-card { display: flex; flex-direction: column; min-height: 100%; padding: var(--sp-3) var(--sp-4); box-sizing: border-box; }
+.drawer-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); }
+.drawer-head .menu-btn { display: inline-flex; color: var(--navy); border-color: var(--line); }
+.drawer-who { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2); margin: 0; font-weight: 800; }
+.drawer-list { margin: var(--sp-3) 0; padding: 0; list-style: none; display: grid; gap: var(--sp-1); }
+.drawer-list a { display: flex; align-items: center; gap: var(--sp-3); min-height: 52px; padding: 0 var(--sp-3); border-radius: 12px; color: var(--navy); text-decoration: none; font-weight: 700; font-size: var(--fs-md); }
+.drawer-list a.active { background: var(--cream); box-shadow: inset 4px 0 0 var(--coral); }
+.drawer-list a.mode-link { background: var(--coral); color: #fff; }
+.drawer-sep { height: 1px; margin: var(--sp-2) 0; background: var(--line); }
+.drawer-foot { margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); padding-top: var(--sp-3); border-top: 1px solid var(--line); }
+.drawer-foot .btn-secondary { color: var(--navy); }
+body:has(dialog.drawer[open]) { overflow: hidden; }
+@media (max-width: 51.99rem) {
+  .topbar { padding: var(--sp-2) var(--sp-3); justify-content: space-between; }
+  .topnav, .topbar-lang, .usermenu { display: none; }
+  .menu-btn { display: inline-flex; }
+  .brand-name { font-size: var(--fs-md); }
+  .bottom-tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; display: grid; grid-template-columns: repeat(4, 1fr); background: var(--navy); border-top: 4px solid var(--coral); padding-bottom: env(safe-area-inset-bottom); }
+  .bottom-tabs a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 60px; padding: var(--sp-1); font-size: var(--fs-sm); font-weight: 700; border-top: 4px solid transparent; margin-top: -4px; }
+  .bottom-tabs a.active { background: var(--cream); color: var(--navy); border-top-color: var(--coral); }
+  main { padding-bottom: calc(5.5rem + env(safe-area-inset-bottom)); }
+  .app-footer { padding-bottom: calc(4.5rem + env(safe-area-inset-bottom)); }
+}
+@media (max-width: 22.5rem) { .brand-name { display: none; } }
+/* Pantalla ancha pero no tanto: sin íconos ni etiqueta de rol, para que todo quepa en una fila. */
+@media (min-width: 52rem) and (max-width: 72rem) { .usermenu-role { display: none; } .topnav a .icon { display: none; } }
+@media (min-width: 52rem) and (max-width: 84rem) { .topnav a { padding: 0 var(--sp-3); } .topbar { gap: var(--sp-3); padding-left: var(--sp-4); padding-right: var(--sp-4); } }
+.drawer-foot { flex-wrap: wrap; }
+.drawer-foot .lang-switch, .usermenu-lang .lang-switch { color: var(--navy); border-color: var(--navy); background: #fff; }
+.usermenu-lang { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); min-height: 44px; padding: 0 var(--sp-3); font-weight: 600; }
+.drawer-foot .drawer-out { flex: 1 1 auto; white-space: nowrap; justify-content: center; display: inline-flex; align-items: center; gap: var(--sp-2); }
+.topnav { overflow: hidden; }
