@@ -9,8 +9,12 @@ Sugerencias para publicarlo:
   en "Cuando dice necesito ayuda", `guia-pastillero.png` en "El pastillero", `calendario.png` en "El plan B" y
   `docs/screenshots/today.png` en "La familia". (Las capturas nuevas salen del modo demo: recórtelas para quitar la
   barra "MODO DEMO" o tómelas otra vez en la app real.)
-- **Enlaces:** la app (https://main.d146fhslf32hq0.amplifyapp.com), el repositorio
-  (https://github.com/mercadoalex/zulemom-care) y el video.
+- **Enlaces (el artículo debe llevar los tres, y la categoría):** la app (https://main.d146fhslf32hq0.amplifyapp.com/AmplifyYourIdeas), el
+  repositorio (https://github.com/mercadoalex/zulemom-care) y el video de YouTube. Antes de publicar, llene lo que está entre
+  `[corchetes]` (el precio del dominio y el enlace del video) y confirme el costo medido con Cost Explorer.
+- **Qué pide el concurso del artículo:** más de 500 palabras con una visión general y por qué importa, el momento "aha", un
+  consejo para la comunidad, lo aprendido y lo que haría distinto, el costo de correr la app, la categoría, y los tres
+  enlaces. Todo está en las secciones de abajo.
 - **Etiquetas:** #social-good, #amplify, #kiro, #aws-agent-toolkit.
 
 ---
@@ -135,51 +139,133 @@ la expone?
 
 ### Cómo está hecha
 
-El frontend es React con Vite y TypeScript. El backend es **AWS Amplify Gen 2** en `us-east-1`: Cognito para el
-inicio de sesión, AppSync y DynamoDB para los datos, S3 para fotos y voces, Lambda para la lógica (revisar las tomas
-cada 15 minutos, el reporte diario, las invitaciones), Bedrock Nova Lite para el resumen, Polly para la voz de la
-tableta, SES para los correos y AWS End User Messaging SMS para los avisos. Cuando le avisa a Rosa, EventBridge
-Scheduler deja programada la revisión de los cinco minutos. El botón "Ya voy" es una Lambda con su propia URL. Todo se
-cobra por uso; para una familia, el costo es [de unos pocos dólares al mes].
+El frontend es React con Vite y TypeScript. El backend es **AWS Amplify Gen 2** en `us-east-1`: Cognito para el inicio de
+sesión, AppSync y DynamoDB para los datos, S3 para fotos y voces, Lambda para la lógica (revisar las tomas cada 15
+minutos, el reporte diario, las invitaciones, los permisos del administrador), Bedrock para el resumen del día, Polly
+para la voz de la tableta, SES para los correos y AWS End User Messaging SMS para los avisos. Cuando le avisa a Rosa,
+EventBridge Scheduler deja programada la revisión de los cinco minutos. Los enlaces públicos ("Ya voy" y el memorial)
+son Lambdas con su propia URL. En Alexa, la voz es la de Alexa: nuestra función solo responde con texto.
 
-La idea, el plan, los diagramas y las especificaciones los maduré primero con **Amazon Quick**, para generar la
-documentación. Luego **Kiro** escribió el código conmigo, PR por PR. El proyecto incluye el **skill de Amplify del AWS
-Agent Toolkit**, las guías oficiales que le dicen
-al agente cómo trabajar con Amplify Gen 2. Antes de entregar, revisé el backend contra esas guías. Encontré dos cosas
-que se me habían pasado: las identidades de invitado venían encendidas sin necesidad, y las tablas no tenían respaldo
-continuo. Las dos quedaron corregidas, y la revisión completa está en el repositorio.
+Tiene **701 pruebas de lógica y 36 del demo**, una verificación de que el backend se puede desplegar antes de cada cambio, y
+todo en español e inglés. Las reglas de seguridad no viven en la pantalla: el servidor decide quién puede cambiar a la
+persona, las medicinas y el equipo, y cada cambio queda en un historial.
 
-### Lo que aprendí
+La idea, el plan, los diagramas y las especificaciones los maduré primero con **Amazon Quick**. Luego **Kiro** escribió el
+código conmigo, PR por PR. El proyecto incluye el **skill de Amplify del AWS Agent Toolkit**, las guías oficiales que le
+dicen al agente cómo trabajar con Amplify Gen 2. Antes de entregar, revisé el backend contra esas guías. Encontré dos
+cosas que se me habían pasado: las identidades de invitado venían encendidas sin necesidad, y las tablas no tenían
+respaldo continuo. Las dos quedaron corregidas, y la revisión completa está en el repositorio.
+
+### Cuando llega el momento de despedirse
+
+Una app de cuidado también tiene que saber terminar. Cuando una persona deja de necesitar cuidado, el administrador puede
+**darla de baja**: elige el motivo, la app le avisa con claridad que su información ya no estará disponible, le ofrece
+descargar una copia completa (tablas que abre Excel, fotos y voces) y pide escribir "Si entiendo". Si la persona falleció,
+puede crear antes un **memorial**: su foto, unas palabras de la familia, fotos elegidas, mensajes de otros familiares y
+velas que cualquiera puede encender. Se comparte con un enlace que se puede apagar cuando se quiera, y se queda mientras
+la cuenta exista. No lo pidió ningún concurso; lo puse porque cuidar también es acompañar hasta el final.
+
+### Para quién es, y cómo sabré si sirve
+
+Es para personas mayores con baja visión que se cuidan en casa, y para las familias dispersas que las acompañan: una
+comunidad que casi no tiene herramientas hechas para ella. Elegí **#social-good** por la salud y el cuidado en casa.
+Todavía no tengo cifras de impacto, porque la app aún no está en uso diario; lo que sí hice es que **registre lo que se
+puede medir**: cuánto tarda alguien en contestar un pedido de ayuda, cuántas tomas se confirman el mismo día y cuántos
+días quedaron sin cuidadora y se detectaron a tiempo.
+
+### Mi momento "aha"
+
+Empecé con un botón de pánico que avisaba a todos. En cuanto lo imaginé funcionando, vi el problema: avisar a todos por
+todo cansa a la familia, y pronto nadie hace caso. Lo que cuida de verdad es otra cosa: preguntar primero qué necesita,
+avisar a la persona correcta (la cuidadora que está de turno), esperar cinco minutos y solo entonces avisar a la familia,
+y, cuando alguien toca "Ya voy", **decírselo a mi mamá en voz alta**. Para quien no ve, saber que alguien viene lo es todo.
+Pedir ayuda no es un botón: es un circuito que se cierra.
+
+### Un consejo para quien construya algo parecido
+
+- **Prueba cómo se despliega el backend en cada cambio, no solo la lógica.** Una verificación de la plantilla de AWS me
+  atrapó un nombre de mutación que Amplify ya genera solo, antes de que llegara a producción.
+- **Escribe las reglas de validación una vez** y úsalas en la pantalla y en el servidor: así el formulario avisa antes de
+  enviar y el servidor no confía en la pantalla.
+- **Haz que las pruebas manden el mismo formato que manda la nube.** Un error mío llegó a producción porque mis pruebas
+  enviaban un formato de evento distinto al de Amplify; ahora una prueba lo vigila.
+
+### Lo que aprendí y lo que haría distinto
 
 - **La región importa.** Quería desplegar en México, pero la región de México todavía no tiene Amplify Hosting.
 - **Dar acceso no es un solo cambio.** Como cada registro lleva su lista de miembros, invitar a alguien significa
-  agregarlo a todos los registros del círculo. Lo resolví con una función que lo hace de forma segura y que se puede
-  repetir sin problema.
+  agregarlo a todos los registros del círculo. Lo resolví con una función segura que se puede repetir sin problema.
 - **La accesibilidad no es un extra.** Para alguien que casi no ve, el tamaño de la letra y el contraste deciden si la
   app sirve o no.
-- **Pedir ayuda no es un botón.** Avisar a todos por todo cansa a la familia, y pronto nadie hace caso. Avisar a la
-  persona correcta, en su horario, y decirle a mi mamá quién viene, es lo que de verdad cuida.
+- **Lo haría distinto:** empezaría por la tableta real y una prueba con la familia antes de sumar funciones, y probaría
+  contra AWS real más seguido, en lugar de acumular cambios. También definiría desde el primer día cómo se ven todos los
+  formularios (ventana, validación antes de enviar, progreso y resultado): tuve que volver a hacerlos.
+
+### Dónde estamos hoy
+
+Con honestidad: todavía no es mi rutina diaria. Falta la tableta Android y contratar a otra persona que ayude, y enseñarle
+a usar la app. Los SMS están en el modo de pruebas de AWS y se ha probado Alexa en su consola, no en el Echo de mi mamá. Lo
+que ves en el demo es la app real con datos de ejemplo.
+
+### Cuánto cuesta
+
+Lo separo en tres, porque no es lo mismo.
+
+**Único.** El logo, que generé con un modelo de imágenes de Bedrock: $0.16.
+
+**Fijo (cada año o cada mes).** El dominio `zulemom.care`, [USD por año según lo pagado], y una zona hospedada en Route 53,
+$0.50 al mes. Todo lo demás es por uso.
+
+**Por uso (medido).** En diciembre de 2026, con una sola familia de pruebas, el costo de usar la app fue de **centavos**:
+casi todo cae dentro del nivel gratuito. Eso no dice mucho de lo que costaría con más gente, así que calculé qué pasaría.
+
+**Por uso (estimado).** Con precios de lista de AWS en `us-east-1` (Polly neural, $16 por millón de caracteres; AppSync,
+$4 por millón de operaciones; DynamoDB bajo demanda, $0.125 por millón de lecturas y $0.625 por millón de escrituras;
+Lambda y SES) y estas suposiciones por familia al mes: la tableta habla unas 60 frases al día (126 mil caracteres),
+45 mil operaciones de datos, 6 mil invocaciones de funciones y 90 correos. **No incluye SMS ni el soporte.**
+
+| Familias | Por mes, sin caché de voz | Por mes, con caché de voz (80 %) |
+|---|---|---|
+| 1 | $2.3 | $0.7 |
+| 100 | ~$230 | ~$70 |
+| 1,000 | ~$2,300 | ~$700 |
+| 10,000 | orden de magnitud: ~$23,000 | ~$7,000 |
+
+Es decir, unos **$2.3 por familia al mes** sin caché, y unos **$0.7** con ella.
+
+Para 10,000 familias son solo cifras de orden de magnitud: habría precios por volumen, usuarios activos de Cognito más
+allá del nivel gratuito, SMS y soporte que no estoy contando. Lo importante es la forma de la curva: **casi todo el costo
+es la voz de la tableta**. Un dato que me gustó: en el Echo la voz es la de Alexa y no cuesta nada.
+
+### Cómo escalaría
+
+1. **Guardar en caché las frases habladas.** "¿Ya te tomaste tu pastilla?" se repite todos los días; guardarla en S3 con su
+   resumen como nombre evita volver a pagarla. Es el ahorro más grande, de más o menos el 70 %.
+2. **La revisión de dosis cada 15 minutos recorre a todas las personas.** Con miles de familias convendría consultar solo
+   lo que toca en esos minutos.
+3. **Límites que ya existen:** 30 miembros por círculo y 3 personas por círculo, para que una cuenta no pueda crecer sin control.
+4. **Presupuestos y alertas** en AWS Budgets, y salir del modo de pruebas de SMS para poder cobrar un servicio.
+
+Y si algún día el uso fuera enorme y constante, o hubiera requisitos de cumplimiento, reevaluaría la arquitectura (por
+ejemplo, contenedores). Hoy no hace falta: la arquitectura sin servidores crece sola y cobra por uso.
 
 ### Lo que sigue
 
 WhatsApp de dos vías para "Ya voy". Hoy Rosa contesta con un enlace en el SMS. Con
-[AWS End User Messaging Social](https://aws.amazon.com/end-user-messaging/whatsapp/), el aviso le llegaría por WhatsApp
-con un botón, y su respuesta regresaría a la app para que la tableta le diga a mi mamá que ya viene.
+[AWS End User Messaging Social](https://aws.amazon.com/end-user-messaging/whatsapp/), el aviso le llegaría por WhatsApp con
+un botón, y su respuesta regresaría a la app para que la tableta le diga a mi mamá que ya viene.
 
-
-Encontrar quién cubra, más rápido. Hoy "Pedir reemplazo" abre WhatsApp y el mensaje se manda a una agencia a la vez.
-Quiero que sea más parecido a pedir un viaje: con el mismo servicio, que conecta la API de WhatsApp Business con AWS ([guía](https://docs.aws.amazon.com/end-user-messaging/latest/userguide/nx-whatsapp.html)), la app
-podría mandar la solicitud a varias agencias al mismo tiempo y recibir sus cotizaciones y confirmaciones directo en el
-tablero de la familia. La decisión y el trato seguirían siendo de la familia con la agencia.
+Encontrar quién cubra, más rápido. Hoy "Pedir reemplazo" abre WhatsApp y el mensaje se manda a una agencia a la vez. Quiero
+que sea más parecido a pedir un viaje: la app podría mandar la solicitud a varias agencias al mismo tiempo y recibir sus
+cotizaciones directo en el tablero de la familia. La decisión y el trato seguirían siendo de la familia.
 
 Y conectar su casa. Con Alexa ya en su cuarto, el siguiente paso son dispositivos que le den independencia desde la cama:
-apagar y prender la luz, prender el calentador, un portero automático con cámara para saber quién toca, y cualquier otro
-que le mejore la calidad de vida. Si cuidas a alguien, me encantaría saber qué te haría falta.
+la luz, el calentador, un portero automático con cámara. Si cuidas a alguien, me encantaría saber qué te haría falta.
 
-**Pruébala:** https://main.d146fhslf32hq0.amplifyapp.com · **Código:** https://github.com/mercadoalex/zulemom-care ·
-**Video:** [enlace]
+**Pruébala:** https://main.d146fhslf32hq0.amplifyapp.com/AmplifyYourIdeas (entra con una cuenta de prueba en un clic) ·
+**Código:** https://github.com/mercadoalex/zulemom-care (Apache-2.0) · **Video:** [enlace] · **Categoría:** #social-good
 
-*Cuidar juntos a quien nos cuidó.* #social-good
+*Cuidar juntos a quien nos cuidó.* Hecho para el AWS Amplify Your Ideas Competition.
 
 ---
 
@@ -303,46 +389,130 @@ or expose her?
 
 ### How it's built
 
-The frontend is React with Vite and TypeScript. The backend is **AWS Amplify Gen 2** in `us-east-1`: Cognito for
-sign-in, AppSync and DynamoDB for data, S3 for photos and voices, Lambda for the logic (checking doses every 15 minutes,
-the daily report, invitations), Bedrock Nova Lite for the summary, Polly for the tablet's voice, SES for email and AWS End
-User Messaging SMS for alerts. When Rosa is alerted, EventBridge Scheduler sets up the five-minute check. The "On my
-way" button is a Lambda with its own URL. Everything is pay-per-use; for one family the cost is [a few dollars a month].
+The frontend is React with Vite and TypeScript. The backend is **AWS Amplify Gen 2** in `us-east-1`: Cognito for sign-in,
+AppSync and DynamoDB for data, S3 for photos and voices, Lambda for the logic (dose checks every 15 minutes, the daily
+report, invitations, the admin's permissions), Bedrock for the day's summary, Polly for the tablet's voice, SES for email
+and AWS End User Messaging SMS for alerts. When it alerts Rosa, EventBridge Scheduler sets up the five-minute check. The
+public links ("On my way" and the memorial) are Lambdas with their own URL. On Alexa, the voice is Alexa's own: our function
+only answers with text.
 
-I shaped the idea, the plan, the diagrams and the specs first with **Amazon Quick**, to produce the documentation. Then
-**Kiro** wrote the code with me, one pull request at a time. The project includes the **Amplify skill from the AWS
-Agent Toolkit**, the official guides that tell
-the agent how to work with Amplify Gen 2. Before submitting, I reviewed the backend against those guides. It caught two
-things I had missed: guest identities were on for no reason, and the tables had no continuous backup. Both are fixed,
-and the full review is in the repository.
+It has **701 logic tests and 36 demo tests**, a check that the backend can be deployed before every change, and everything
+in Spanish and English. The security rules don't live on the screen: the server decides who can change the person, the
+medications and the team, and every change goes into a history.
 
-### What I learned
+I first matured the idea, the plan, the diagrams and the specs with **Amazon Quick**. Then **Kiro** wrote the code with me,
+PR by PR. The project includes the **Amplify skill from the AWS Agent Toolkit**, the official guides that tell the agent how
+to work with Amplify Gen 2. Before submitting I reviewed the backend against those guides. I found two things I had missed:
+guest identities were on for no reason, and the tables had no continuous backup. Both are fixed, and the full review is in
+the repository.
 
-- **Region matters.** I wanted to deploy in Mexico, but the Mexico region doesn't have Amplify Hosting yet.
-- **Granting access isn't one change.** Because every record carries its member list, inviting someone means adding
-  them to every record in the circle. I solved it with a function that does it safely and can be re-run without harm.
-- **Accessibility isn't an extra.** For someone who can barely see, type size and contrast decide whether the app works
-  at all.
-- **Asking for help isn't a button.** Alerting everyone about everything wears the family out, and soon nobody pays
-  attention. Alerting the right person, on their shift, and telling my mom who is coming is what really takes care of her.
+### When it is time to say goodbye
+
+A care app also has to know how to end. When a person no longer needs care, the admin can **remove her**: choose the reason,
+the app clearly warns that her information will no longer be available, offers a complete copy to download (tables Excel
+opens, photos and voices) and asks them to type "Si entiendo". If the person passed away, they can first create a
+**memorial**: her photo, a few words from the family, chosen photos, messages from other relatives and candles anyone can
+light. It is shared with a link that can be turned off whenever you want, and it stays as long as the account exists. No
+contest asked for it; I added it because caring also means accompanying someone to the end.
+
+### Who it is for, and how I'll know it works
+
+It is for older adults with low vision who are cared for at home, and for the scattered families that accompany them: a
+community with almost no tools made for it. I chose **#social-good** because of health and home care. I don't have impact
+figures yet, because the app is not in daily use; what I did was make it **record what can be measured**: how long someone
+takes to answer a help request, how many doses are confirmed the same day, and how many days were left without a caregiver
+and caught in time.
+
+### My "aha" moment
+
+I started with a panic button that alerted everyone. As soon as I imagined it working, I saw the problem: alerting everyone
+about everything wears the family out, and soon nobody pays attention. What truly cares is something else: ask first what
+she needs, alert the right person (the caregiver on shift), wait five minutes and only then alert the family, and, when
+someone taps "On my way", **tell my mom out loud**. For someone who can't see, knowing someone is coming means everything.
+Asking for help isn't a button: it's a loop that closes.
+
+### A tip for anyone building something similar
+
+- **Test how the backend deploys on every change, not just the logic.** A check of the AWS template caught a mutation name
+  that Amplify already generates by itself, before it reached production.
+- **Write the validation rules once** and use them on the screen and on the server: the form warns before sending and the
+  server doesn't trust the screen.
+- **Make your tests send the same format the cloud sends.** One of my bugs reached production because my tests sent a
+  different event shape than Amplify does; now a test watches for it.
+
+### What I learned and what I'd do differently
+
+- **The region matters.** I wanted to deploy in Mexico, but the Mexico region doesn't have Amplify Hosting yet.
+- **Granting access isn't a single change.** Since each record carries its member list, inviting someone means adding them to
+  every record in the circle. I solved it with a safe function that can be repeated.
+- **Accessibility isn't an extra.** For someone who can barely see, type size and contrast decide whether the app works.
+- **I'd do it differently:** I'd start with the real tablet and a trial with the family before adding features, and I'd test
+  against real AWS more often instead of piling up changes. I'd also define from day one how every form looks (window,
+  validation before sending, progress and result): I had to redo them.
+
+### Where we are today
+
+Honestly: it is not my daily routine yet. I still need the Android tablet, to hire another person to help, and to teach
+them the app. Texts are in AWS's test mode and I have tested Alexa in its console, not on my mom's Echo. What you see in the
+demo is the real app with sample data.
+
+### What it costs
+
+I split it in three, because they are not the same.
+
+**One-time.** The logo, which I generated with a Bedrock image model: $0.16.
+
+**Fixed (per year or per month).** The `zulemom.care` domain, [USD per year as paid], and a Route 53 hosted zone, $0.50 a
+month. Everything else is pay-per-use.
+
+**Pay-per-use (measured).** In December 2026, with a single test family, the cost of using the app was **cents**: almost
+everything falls within the free tier. That doesn't say much about what it would cost with more people, so I worked out
+what would happen.
+
+**Pay-per-use (estimated).** Using AWS list prices in `us-east-1` (Polly neural, $16 per million characters; AppSync, $4
+per million operations; DynamoDB on-demand, $0.125 per million reads and $0.625 per million writes; Lambda and SES) and
+these assumptions per family per month: the tablet speaks about 60 phrases a day (126 thousand characters), 45 thousand
+data operations, 6 thousand function invocations and 90 emails. **It does not include SMS or support.**
+
+| Families | Per month, no voice cache | Per month, with voice cache (80%) |
+|---|---|---|
+| 1 | $2.3 | $0.7 |
+| 100 | ~$230 | ~$70 |
+| 1,000 | ~$2,300 | ~$700 |
+| 10,000 | order of magnitude: ~$23,000 | ~$7,000 |
+
+That is about **$2.3 per family per month** without a cache, and about **$0.7** with one.
+
+For 10,000 families these are order-of-magnitude figures only: there would be volume pricing, Cognito active users beyond
+the free tier, SMS and support that I'm not counting. What matters is the shape of the curve: **almost all of the cost is the
+tablet's voice**. One thing I liked: on the Echo, the voice is Alexa's and costs nothing.
+
+### How it would scale
+
+1. **Cache the spoken phrases.** "Did you take your pill?" repeats every day; storing it in S3 under its hash avoids paying
+   for it again. It is the biggest saving, around 70%.
+2. **The dose check every 15 minutes scans every person.** With thousands of families it should query only what is due in
+   those minutes.
+3. **Limits that already exist:** 30 members per circle and 3 people per circle, so an account can't grow without bounds.
+4. **Budgets and alerts** in AWS Budgets, and leaving the SMS test mode in order to charge for a service.
+
+And if one day usage were huge and steady, or there were compliance requirements, I would re-evaluate the architecture (for
+example, containers). Today it isn't needed: the serverless architecture grows by itself and charges for use.
 
 ### What's next
 
 Two-way WhatsApp for "On my way". Today Rosa answers with a link in the text. With
-[AWS End User Messaging Social](https://aws.amazon.com/end-user-messaging/whatsapp/), the alert would reach her on
-WhatsApp with a button, and her answer would come back to the app so the tablet can tell my mom she's on her way.
+[AWS End User Messaging Social](https://aws.amazon.com/end-user-messaging/whatsapp/), the alert would reach her on WhatsApp
+with a button, and her answer would come back to the app so the tablet tells my mom she's on her way.
 
+Finding cover, faster. Today "Request a replacement" opens WhatsApp and the message goes to one agency at a time. I want it
+to feel more like ordering a ride: the app could send the request to several agencies at once and receive their quotes
+straight on the family's board. The decision and the deal would stay with the family.
 
-Finding cover, faster. Today "Request a replacement" opens WhatsApp, and the message goes to one agency at a time. I
-want it to feel more like booking a ride: with the same service, which connects the WhatsApp Business API to AWS ([guide](https://docs.aws.amazon.com/end-user-messaging/latest/userguide/nx-whatsapp.html)), the
-app could send the request to several agencies at once and receive their quotes and confirmations right on the family
-dashboard. The decision and the agreement would still be between the family and the agency.
+And connecting her home. With Alexa already in her room, the next step is devices that give her independence from bed: the
+light, the heater, a video doorbell. If you care for someone, I'd love to know what you'd need.
 
-And connecting her home. With Alexa already in her room, the next step is devices that give her independence from her bed:
-turning the light on and off, turning on the heater, a video doorbell to see who is at the door, and anything else that
-improves her quality of life. If you care for someone, I'd love to hear what you would need.
+**Try it:** https://main.d146fhslf32hq0.amplifyapp.com/AmplifyYourIdeas (sign in with a test account in one click) ·
+**Code:** https://github.com/mercadoalex/zulemom-care (Apache-2.0) · **Video:** [link] · **Category:** #social-good
 
-**Try it:** https://main.d146fhslf32hq0.amplifyapp.com · **Code:** https://github.com/mercadoalex/zulemom-care ·
-**Video:** [link]
-
-*Caring together for those who cared for us.* #social-good
+*Caring together for those who cared for us.* Made for the AWS Amplify Your Ideas Competition.
