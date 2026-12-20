@@ -56,11 +56,12 @@ export default function Landing() {
         <li>{t('Su tableta: letra gigante, la pregunta de la pastilla y "Necesito ayuda".', 'Her tablet: giant type, the pill question and "I need help".')}</li>
         <li>{t('La cuidadora: lo que toca ahora, con la foto de cada medicina.', 'The caregiver: what is due now, with a photo of each medication.')}</li>
         <li>{t('La familia: el día completo, alertas solo cuando hay que decidir y el historial de cambios.', 'The family: the whole day, alerts only when a decision is needed, and the change history.')}</li>
+        <li>{t('Y cuando llega el momento, dar de baja con una copia de su información y un memorial para recordarla.', 'And when the time comes, removing her with a copy of her information and a memorial to remember her.')}</li>
       </ul>
       <p className="landing-note">
         {t(
-          'Es la app real, en AWS (Amplify, AppSync, DynamoDB, Lambda y más). Los datos de ejemplo son inventados, y las cuentas de prueba no mandan SMS ni correos.',
-          'This is the real app, on AWS (Amplify, AppSync, DynamoDB, Lambda and more). The sample data is made up, and the test accounts do not send texts or emails.',
+          'Es la app real, en AWS (Amplify, AppSync, DynamoDB, Lambda y más). Los datos de ejemplo son inventados, y las cuentas de prueba no mandan SMS ni correos. Con una familia cuesta centavos al mes.',
+          'This is the real app, on AWS (Amplify, AppSync, DynamoDB, Lambda and more). The sample data is made up, and the test accounts do not send texts or emails. With one family it costs cents a month.',
         )}
       </p>
 
