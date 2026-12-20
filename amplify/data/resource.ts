@@ -777,9 +777,10 @@ const schema = a
       .authorization((allow) => [allow.group('FAMILY')]),
 
     /** Quita a una persona del círculo con todo su historial y sus archivos. Solo el administrador (se comprueba en la Lambda). */
+    /** Da de baja a una persona (la borra con todo lo suyo). `reason`: DECEASED, NO_LONGER_NEEDS_CARE u OTHER; `confirm`: "Si entiendo". Solo el administrador. */
     removeElder: a
       .mutation()
-      .arguments({ elderId: a.id().required() })
+      .arguments({ elderId: a.id().required(), reason: a.string().required(), confirm: a.string().required() })
       .returns(a.json())
       .handler(a.handler.function(removeElder))
       .authorization((allow) => [allow.group('FAMILY')]),

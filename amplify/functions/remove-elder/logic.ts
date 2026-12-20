@@ -3,8 +3,19 @@ import type { DataClient } from '../shared/notify-log';
 import { must } from '../shared/data';
 import { assertMember, isCaller } from '../shared/auth';
 import { circleAdmin, ELDER_MODELS } from '../shared/membership';
+import { CONFIRM_PHRASE, isConfirmed } from '../shared/confirm';
+import { recordChange } from '../shared/change-log';
 
-export type RemoveElderArgs = { elderId: string };
+/** Por qué se da de baja a una persona. Queda anotado en el historial (sin más detalle). */
+export const BAJA_REASONS = {
+  DECEASED: { es: 'falleció', en: 'passed away' },
+  NO_LONGER_NEEDS_CARE: { es: 'ya no necesita cuidado en casa', en: 'no longer needs care at home' },
+  OTHER: { es: 'otro motivo', en: 'another reason' },
+} as const;
+export type BajaReason = keyof typeof BAJA_REASONS;
+export const isBajaReason = (v: unknown): v is BajaReason => typeof v === 'string' && Object.prototype.hasOwnProperty.call(BAJA_REASONS, v);
+
+export type RemoveElderArgs = { elderId: string; reason?: string; confirm?: string };
 export type RemoveElderDeps = { deleteObject: (key: string) => Promise<void> };
 export type RemoveElderResult = { elderId: string; name: string; deletedRecords: number; deletedFiles: number; done: boolean };
 
@@ -26,9 +37,13 @@ type Models = Record<string, Record<string, (arg: Record<string, unknown>, opts?
  * El registro de la persona va al final: si se corta (tiempo límite de AppSync), repetir termina el trabajo.
  *
  * Quién puede: solo el administrador del círculo (la Lambda entra por IAM; esta comprobación es la barrera).
- * No se puede quitar a la única persona del círculo. No se puede deshacer: la interfaz pide confirmarlo escribiendo el nombre.
+ * No se puede quitar a la única persona del círculo. No se puede deshacer: hay que decir el motivo y escribir la frase
+ * "Si entiendo" (el servidor la vuelve a comprobar). Queda anotado en el historial: quién, a quién y por qué motivo.
  */
 export async function removeElderFromCircle(client: DataClient, deps: RemoveElderDeps, event: AppSyncResolverEvent<RemoveElderArgs>): Promise<RemoveElderResult> {
+  const { reason, confirm } = event.arguments;
+  if (!isBajaReason(reason)) throw new Error('Diga el motivo de la baja.');
+  if (!isConfirmed(confirm)) throw new Error(`Para dar de baja hay que escribir "${CONFIRM_PHRASE}".`);
   const { data: elder } = must(await client.models.Elder.get({ id: event.arguments.elderId }), 'Elder.get');
   if (!elder) throw new Error('Persona no encontrada');
   assertMember(elder, event.identity, true);
@@ -47,6 +62,8 @@ export async function removeElderFromCircle(client: DataClient, deps: RemoveElde
   }
   const res = await client.models.Elder.delete({ id: elder.id });
   if (res.errors?.length) throw new Error(res.errors[0].message);
+  const shown = elder.displayName || elder.name;
+  await recordChange(client, { circle, identity: event.identity, kind: 'PERSONA', about: shown, text: `dio de baja a ${shown} (${BAJA_REASONS[reason].es})`, textEn: `removed ${shown} from the circle (${BAJA_REASONS[reason].en})` });
   return { elderId: elder.id, name: elder.displayName || elder.name, deletedRecords: deletedRecords + 1, deletedFiles, done: true };
 }
 

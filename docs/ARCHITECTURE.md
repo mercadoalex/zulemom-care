@@ -421,6 +421,14 @@ El PDF lo hace el navegador: "Descargar o imprimir" abre su ventana de impresió
 - Gráficas: `src/components/Chart.tsx`, SVG sin dependencias (líneas y barras). Se dibujan al ancho real con `ResizeObserver` para que el texto no se encoja en el celular. Incluyen la tabla de datos en `<details>`.
 - Reglas, umbrales y fuentes: `docs/ANALISIS.md`.
 
+## Dar de baja a una persona
+
+Configuración › Personas › "Dar de baja" (`BajaPersona.tsx`, solo el administrador; reemplaza al antiguo "Quitar"). Libera un lugar de los 3.
+
+1. **Motivo** (obligatorio): falleció, ya no necesita cuidado en casa, u otro motivo.
+2. **Aviso y copia:** dice qué se borra y que ya no estará disponible en la app, y ofrece bajar un ZIP solo de esa persona (`exportCircleData(..., { elderId })`: tablas, `datos.json`, fotos, voces, fotos de medicinas y su foto de perfil; sin el equipo ni lo de otras personas). Hay que bajar la copia o marcar que se continúa sin ella.
+3. **Confirmación:** escribir "Si entiendo" (no se puede pegar). `removeElder` exige el motivo y la frase en el servidor, borra a la persona con todo lo suyo (incluida su foto) y anota en el historial "dio de baja a X (motivo)", sin más detalle. No se puede dar de baja a la única persona del círculo.
+
 ## Foto de la persona
 
 Opcional, en Configuración › Datos de la persona (`ElderPhotoControl`). Sirve para que quien llega a cuidar sepa de antemano a quién va a atender, y para el memorial. Se ve en Hoy y en la Ficha para la cuidadora de reemplazo.

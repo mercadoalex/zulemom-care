@@ -194,7 +194,8 @@ export function buildExportFiles(input: ExportInput): ExportFile[] {
 }
 
 /** Nombre de la copia: "ZuleMom-Care-copia-2026-12-19.zip". */
-export const exportFileName = (now: Date = new Date(), lang: Lang = 'es') => `ZuleMom-Care-${lang === 'en' ? 'copy' : 'copia'}-${mxNow(now).ymd}.zip`;
+export const exportFileName = (now: Date = new Date(), lang: Lang = 'es', who?: string) =>
+  `ZuleMom-Care-${lang === 'en' ? 'copy' : 'copia'}${who ? `-${safeName(who, new Set()).replace(/ /g, '-')}` : ''}-${mxNow(now).ymd}.zip`;
 
 /** Nombre seguro para un archivo dentro del ZIP: sin rutas, sin caracteres raros, sin repetirse. */
 export function safeName(base: string, used: Set<string>): string {

@@ -529,3 +529,15 @@ body:has(dialog.drawer[open]) { overflow: hidden; }
 .elder-photo { display: flex; align-items: center; gap: var(--sp-4); margin: var(--sp-3) 0; flex-wrap: wrap; }
 .elder-photo-actions { display: inline-flex; flex-wrap: wrap; gap: var(--sp-2); }
 .rep-photo { width: 110px; height: 110px; border-radius: 12px; object-fit: cover; margin-left: auto; flex: none; }
+
+/* ---- Dar de baja ---- */
+.btn-danger { background: #b3261e; border-color: #b3261e; color: #fff; }
+.btn-danger:disabled { opacity: 0.7; }
+.baja-reasons { border: 1px solid var(--line); border-radius: 12px; padding: var(--sp-2) var(--sp-3); }
+.baja-reasons.has-error { border: 2px solid #b3261e; }
+.baja-reason { display: flex; align-items: center; gap: var(--sp-2); min-height: 48px; font-weight: 600; cursor: pointer; }
+.baja-reason input { width: 1.4rem; height: 1.4rem; }
+.baja-condolence { margin: 0; padding: var(--sp-2) var(--sp-3); border-left: 6px solid var(--coral); background: var(--cream); border-radius: 8px; }
+.baja-list { margin: 0; padding-left: 1.2rem; line-height: 1.6; }
+.baja-copy { padding: var(--sp-3); border: 2px dashed var(--line); border-radius: 12px; }
+.baja-skip { display: flex; align-items: center; gap: var(--sp-2); margin-top: var(--sp-2); min-height: 44px; }

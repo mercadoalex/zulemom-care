@@ -10,6 +10,7 @@ import NotificationsSent from '../components/NotificationsSent';
 import DeleteAccount from '../components/DeleteAccount';
 import ExportData from '../components/ExportData';
 import RegisterElder from '../components/RegisterElder';
+import BajaPersona from '../components/BajaPersona';
 import { getClient } from '../lib/client';
 import { useT } from '../lib/i18n';
 import { myIdentity, sameUser } from '../lib/identity';
@@ -210,31 +211,19 @@ function People({ elders, elder, onAdded }: { elders: ElderLite[]; elder: ElderL
   // El límite es por círculo: solo cuentan las personas de este círculo.
   const here = elders.filter((e) => e.careCircleId === elder.careCircleId).length;
   const full = here >= MAX_ELDERS_PER_CIRCLE;
-  const client = getClient();
   const { setElderId } = useElder();
   const [adding, setAdding] = useState(false);
-  const [busy, setBusy] = useState<string | null>(null);
   const [status, setStatus] = useState('');
 
-  /** Borra a la persona con todo su historial (removeElder, solo el administrador). Se confirma escribiendo su nombre. */
-  async function remove(e: ElderLite) {
+  const [leaving, setLeaving] = useState<ElderLite | null>(null);
+
+  /** La baja ya se hizo (BajaPersona): se cambia a otra persona si era la elegida y se avisa. */
+  function removed(e: ElderLite) {
     const name = elderName(e);
-    const typed = window.prompt(
-      t(
-        `Se borrará a ${name} con TODO su historial: medicinas, tomas, bitácora, presión, cuidados, fotos y voces. No se puede deshacer.\n\nPara confirmar, escriba su nombre: ${name}`,
-        `${name} will be deleted with ALL their history: medications, doses, log, blood pressure, care, photos and voices. This cannot be undone.\n\nTo confirm, type their name: ${name}`,
-      ),
-    );
-    if (typed === null) return;
-    if (typed.trim().toLowerCase() !== name.toLowerCase()) return setStatus(t('El nombre no coincide: no se borró nada.', 'The name does not match: nothing was deleted.'));
-    setBusy(e.id);
-    setStatus(t(`Borrando a ${name}…`, `Deleting ${name}…`));
-    const { errors } = await client.mutations.removeElder({ elderId: e.id });
-    setBusy(null);
-    if (errors?.length) return setStatus(`${t('No se pudo borrar', 'Could not delete')}: ${errors[0].message} ${t('Puede intentarlo de nuevo.', 'You can try again.')}`);
     if (e.id === elder.id) setElderId(elders.find((x) => x.id !== e.id)?.id ?? '');
     notifyEldersChanged();
-    setStatus(t(`Listo: ${name} se quitó del círculo.`, `Done: ${name} was removed from the circle.`));
+    setLeaving(null);
+    setStatus(t(`Listo: ${name} se dio de baja y se liberó un lugar.`, `Done: ${name} was removed and a spot was freed.`));
   }
 
   return (
@@ -250,8 +239,8 @@ function People({ elders, elder, onAdded }: { elders: ElderLite[]; elder: ElderL
               <button type="button" className="ui-btn ui-btn-ghost" onClick={() => setElderId(e.id)}>{t('Elegir', 'Select')}</button>
             )}
             {elders.length > 1 && (
-              <button type="button" className="ui-btn ui-btn-danger" disabled={busy !== null} onClick={() => void remove(e)}>
-                <Icon name="trash" size={18} /> {busy === e.id ? t('Borrando…', 'Deleting…') : t('Quitar', 'Remove')}
+              <button type="button" className="ui-btn ui-btn-danger" onClick={() => setLeaving(e)}>
+                <Icon name="trash" size={18} /> {t('Dar de baja', 'Remove')}
               </button>
             )}
           </li>
@@ -278,6 +267,7 @@ function People({ elders, elder, onAdded }: { elders: ElderLite[]; elder: ElderL
         {full && ` ${lang === 'en' ? ELDERS_LIMIT_MESSAGE.en : ELDERS_LIMIT_MESSAGE.es}`}
       </p>
       <p className="cfg-hint">{t('Cada tableta muestra a una sola persona: la que esté elegida al entrar al modo de la tableta.', 'Each tablet shows one person: whoever is selected when tablet mode is opened.')}</p>
+      {leaving && <BajaPersona elder={leaving} open onClose={() => setLeaving(null)} onDone={() => removed(leaving)} />}
       <p role="status" aria-live="polite">{status}</p>
     </>
   );
