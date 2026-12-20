@@ -42,6 +42,7 @@ can barely see. Category: **#social-good** (health, older adults receiving care 
 | **Usefulness and impact** | A named user with a real problem. It replaces a family WhatsApp group where "did she take her pill?" went unanswered. It does not diagnose: insights are fixed, reviewed rules ([docs/ANALISIS.md](docs/ANALISIS.md)). |
 | **Agent Toolkit** | Proof that the Amplify skill was installed and used: [docs/AGENT_TOOLKIT_PROOF.md](docs/AGENT_TOOLKIT_PROOF.md). |
 
+**Live app, one click:** [/AmplifyYourIdeas](https://main.d146fhslf32hq0.amplifyapp.com/AmplifyYourIdeas) opens the sign-in with a shared test account already filled in (family member or caregiver, not admin; see [docs/EVALUACION.md](docs/EVALUACION.md)).
 **Run it yourself without AWS:** `npm ci && npm run dev:demo` (sample data in the browser; see [docs/DEMO.md](docs/DEMO.md)).
 **What it needs at home:** [what you need](#what-you-need-at-home) and [docs/DESACOPLAMIENTO.md](docs/DESACOPLAMIENTO.md).
 **License:** Apache-2.0 ([LICENSE](LICENSE)).

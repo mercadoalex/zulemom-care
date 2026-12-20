@@ -10,20 +10,9 @@ npm run build:demo        # optional: static build in dist-demo/ (any static hos
 
 `dev:demo` runs `vite --mode demo`, which loads `.env.demo` (`VITE_DEMO=true`, plus the simulated phone). With the flag off, the app is unchanged. `__DEMO__` is a build-time constant (`vite.config.ts`), so a normal `npm run build` contains no demo code (checked: no demo strings, CSS or chunk in `dist/`).
 
-## Published at /demo/
+## Not published
 
-Every deploy builds two versions (`npm run build:hosting`): the real app at `/` and this demo at `/demo/`
-(`vite build --mode demo --base /demo/`, copied into `dist/demo`). The real bundle contains no demo code. The demo uses
-no AWS and has no sign-in; its data lives in each visitor's browser (`localStorage`).
-
-**One-time step in the Amplify console** (Hosting → Rewrites and redirects), above the default single-page-app rule:
-
-| Source | Target | Type |
-|---|---|---|
-| `/demo` | `/demo/` | 301 (Permanent redirect) |
-| `/demo/<*>` | `/demo/index.html` | 200 (Rewrite) |
-
-Without them, opening `/demo/` and clicking around works, but reloading a page such as `/demo/hoy` shows the real app.
+The demo is no longer deployed with the app: judges use the real app with the test accounts in [EVALUACION.md](EVALUACION.md). It still runs locally (`npm run dev:demo`). `npm run build:hosting` can build it into `dist/demo` (base `/demo/`) if it is ever published again.
 
 ## What you see
 

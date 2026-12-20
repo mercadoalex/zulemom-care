@@ -42,6 +42,7 @@ Alexa hechas para alguien que casi no ve. Categoría: **#social-good** (salud, p
 | **Utilidad e impacto** | Una usuaria concreta con un problema real. Sustituye a un grupo de WhatsApp donde "¿ya se tomó la pastilla?" quedaba sin respuesta. No diagnostica: el análisis son reglas fijas y revisadas ([docs/ANALISIS.md](docs/ANALISIS.md)). |
 | **Agent Toolkit** | Prueba de que el skill de Amplify se instaló y se usó: [docs/AGENT_TOOLKIT_PROOF.md](docs/AGENT_TOOLKIT_PROOF.md). |
 
+**App publicada, con un clic:** [/AmplifyYourIdeas](https://main.d146fhslf32hq0.amplifyapp.com/AmplifyYourIdeas) abre el inicio de sesión con una cuenta de prueba compartida ya escrita (familiar o cuidadora, sin permisos de administrador; ver [docs/EVALUACION.md](docs/EVALUACION.md)).
 **Pruébela sin AWS:** `npm ci && npm run dev:demo` (datos de muestra en el navegador; ver [docs/DEMO.md](docs/DEMO.md)).
 **Qué hace falta en la casa:** [qué hace falta](#qué-hace-falta-en-la-casa) y [docs/DESACOPLAMIENTO.md](docs/DESACOPLAMIENTO.md).
 **Licencia:** Apache-2.0 ([LICENSE](LICENSE)).
