@@ -441,6 +441,15 @@ Para una persona que falleció. Se ofrece al darla de baja (motivo "Falleció"),
 - **Compartir:** cada memorial tiene un enlace `/memorial/<token>` (24 bytes al azar) que se abre **sin iniciar sesión**. La Lambda `memorial-public` (Function URL, CORS solo la app) devuelve el memorial con fotos firmadas, sin el token y sin quién escribió cada mensaje; si el enlace está apagado o el token no existe, responde lo mismo (no revela cuál). El administrador lo enciende o apaga; la familia lo copia, lo manda por WhatsApp o con el menú de compartir del teléfono. No se indexa (`customHttp.yml`: `X-Robots-Tag` y `Referrer-Policy`, y `meta robots`).
 - **Velas:** quien abre el enlace puede encender una por día. Se guarda un resumen irreversible del visitante (no su identificador), hasta 300 velas recientes y un tope de 200 por día por memorial. No hay nombres ni textos de visitantes, para no tener que moderar.
 
+## Caché de la voz de la tableta
+
+`speak` (Lambda) convierte texto en voz con Amazon Polly (neural, es-MX, voz Mia) para la tableta; en el Echo habla Alexa y no cuesta nada. Como casi todo lo que la tableta dice se repite, `speak/logic.ts` guarda cada frase en S3 con el SHA-256 de su texto y de la voz como nombre (`speech-cache/<hash>.mp3`) y la reutiliza: una frase repetida no vuelve a pagarse a Polly.
+
+- La clave depende del texto normalizado (sin espacios de más, máximo 400 caracteres) y de la voz.
+- Si la caché falla (lectura o escritura), se habla igual: nunca se deja a la persona sin voz por un problema de ahorro.
+- Los archivos vencen solos a los 30 días (regla del bucket), porque una frase puede nombrar a la persona o una medicina.
+- Cada llamada deja `speak cache hit` o `speak cache miss` en CloudWatch: ahí se mide el porcentaje real de aciertos.
+
 ## Foto de la persona
 
 Opcional, en Configuración › Datos de la persona (`ElderPhotoControl`). Sirve para que quien llega a cuidar sepa de antemano a quién va a atender, y para el memorial. Se ve en Hoy y en la Ficha para la cuidadora de reemplazo.

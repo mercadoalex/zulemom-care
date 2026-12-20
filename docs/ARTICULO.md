@@ -239,8 +239,9 @@ es la voz de la tableta**. Un dato que me gustó: en el Echo la voz es la de Ale
 
 ### Cómo escalaría
 
-1. **Guardar en caché las frases habladas.** "¿Ya te tomaste tu pastilla?" se repite todos los días; guardarla en S3 con su
-   resumen como nombre evita volver a pagarla. Es el ahorro más grande, de más o menos el 70 %.
+1. **Guardar en caché las frases habladas** (ya está hecho). "¿Ya te tomaste tu pastilla?" se repite todos los días; se
+   guarda en S3 con su resumen como nombre y no vuelve a pagarse. Es el ahorro más grande: con 80 % de aciertos, cerca del
+   70 % del costo. Ese 80 % es una suposición; el registro de la función cuenta los aciertos reales.
 2. **La revisión de dosis cada 15 minutos recorre a todas las personas.** Con miles de familias convendría consultar solo
    lo que toca en esos minutos.
 3. **Límites que ya existen:** 30 miembros por círculo y 3 personas por círculo, para que una cuenta no pueda crecer sin control.
@@ -489,8 +490,9 @@ tablet's voice**. One thing I liked: on the Echo, the voice is Alexa's and costs
 
 ### How it would scale
 
-1. **Cache the spoken phrases.** "Did you take your pill?" repeats every day; storing it in S3 under its hash avoids paying
-   for it again. It is the biggest saving, around 70%.
+1. **Cache the spoken phrases** (already done). "Did you take your pill?" repeats every day; it is stored in S3 under its
+   hash and never paid for again. It is the biggest saving: with an 80% hit rate, about 70% of the cost. That 80% is an
+   assumption; the function's log counts the real hits.
 2. **The dose check every 15 minutes scans every person.** With thousands of families it should query only what is due in
    those minutes.
 3. **Limits that already exist:** 30 members per circle and 3 people per circle, so an account can't grow without bounds.
