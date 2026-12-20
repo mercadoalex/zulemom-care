@@ -103,11 +103,14 @@ const ready: Promise<void> = (usable ? Promise.resolve() : seedDemo(store, clien
   window.setInterval(() => void runCheckDoses(client).catch((e) => console.error('check-doses (demo)', e)), 60_000);
 });
 
+/** El demo se publica en /demo/ (vite --base /demo/); en `dev:demo` la base es / y esto queda vacío. */
+const DEMO_BASE = import.meta.env.BASE_URL.replace(/\/$/, '');
+
 function resetDemo() {
   if (!window.confirm('¿Reiniciar la demo? Se borran los cambios y se vuelven a crear los datos de ejemplo con la hora actual.')) return;
   localStorage.removeItem(STATE_KEY);
   localStorage.removeItem(AUDIO_KEY);
-  window.location.assign('/');
+  window.location.assign(`${DEMO_BASE}/`);
 }
 
 // ---- UI --------------------------------------------------------------------------------------------
@@ -213,7 +216,7 @@ export default function DemoRoot() {
   if (!isReady) return <p className="setup">Preparando la demo…</p>;
 
   return (
-    <BrowserRouter>
+    <BrowserRouter basename={DEMO_BASE}>
       <DemoScreens current={current} pick={pick} />
     </BrowserRouter>
   );
