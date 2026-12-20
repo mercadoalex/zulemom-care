@@ -4,12 +4,15 @@ import { must } from '../shared/data';
 import { assertMember, isCaller, isListed } from '../shared/auth';
 import { circleAdmin } from '../shared/membership';
 import { fieldNameOf } from '../shared/appsync';
+import { MEMORIAL_FIELDS, memorialOp } from './memorial';
 
 export type MediaDeps = {
   /** URL para ver o escuchar una clave de S3 (en la Lambda, prefirmada por 1 h). */
   signUrl: (key: string) => Promise<string>;
   /** Borra el archivo de S3. */
   deleteObject: (key: string) => Promise<void>;
+  /** Copia un archivo de S3 (para el memorial). */
+  copyObject?: (from: string, to: string) => Promise<void>;
   /** Tamaño en bytes y primeros bytes del archivo (para revisar que sea un JPEG). Sin esto no se revisa (pruebas viejas). */
   inspectObject?: (key: string) => Promise<{ size: number; head: Uint8Array } | null>;
 };
@@ -60,6 +63,8 @@ export const isElderPhotoKey = (key: string, elderId?: string) =>
 export async function mediaUrl(client: DataClient, deps: MediaDeps, event: AppSyncResolverEvent<Record<string, string>>): Promise<unknown> {
   const field = fieldNameOf(event);
   const a = event.arguments;
+
+  if (field && MEMORIAL_FIELDS.includes(field)) return memorialOp(client, deps, event as never, field);
 
   if (field === 'voiceUrl') {
     const { data: voice } = must(await client.models.FamilyVoice.get({ id: a.voiceId }), 'FamilyVoice.get');

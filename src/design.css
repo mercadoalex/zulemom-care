@@ -541,3 +541,34 @@ body:has(dialog.drawer[open]) { overflow: hidden; }
 .baja-list { margin: 0; padding-left: 1.2rem; line-height: 1.6; }
 .baja-copy { padding: var(--sp-3); border: 2px dashed var(--line); border-radius: 12px; }
 .baja-skip { display: flex; align-items: center; gap: var(--sp-2); margin-top: var(--sp-2); min-height: 44px; }
+
+/* ---- Memorial ---- */
+.memorial { text-align: center; }
+.memorial-head { display: flex; flex-direction: column; align-items: center; gap: var(--sp-1); padding: var(--sp-4) 0; }
+.memorial-head h2 { margin: var(--sp-2) 0 0; font-size: var(--fs-3xl); }
+.memorial-full { margin: 0; color: var(--ink-2); }
+.memorial-years { margin: 0; font-size: var(--fs-xl); font-weight: 700; color: var(--coral-ink); letter-spacing: 0.05em; }
+.memorial-date { margin: 0; color: var(--ink-2); }
+.memorial-message { margin: var(--sp-4) auto; max-width: 36rem; padding: var(--sp-3) var(--sp-4); border-left: 6px solid var(--coral); background: var(--cream); border-radius: 8px; font-size: var(--fs-lg); line-height: 1.6; text-align: left; white-space: pre-wrap; }
+.memorial-gallery { list-style: none; margin: var(--sp-4) 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: var(--sp-2); }
+.memorial-gallery img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 10px; display: block; }
+.memorial-tributes { text-align: left; margin: var(--sp-4) 0; }
+.memorial-tributes ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-2); }
+.memorial-tributes li { padding: var(--sp-2) var(--sp-3); background: #fff; border: 1px solid var(--line); border-radius: 10px; }
+.memorial-tributes p { margin: 0; white-space: pre-wrap; }
+.memorial-by { margin-top: var(--sp-1) !important; color: var(--ink-2); font-weight: 700; }
+.memorial-candles { margin: var(--sp-5) 0 var(--sp-2); }
+.memorial-flames { font-size: 2.2rem; margin: 0; letter-spacing: 0.1em; }
+.memorial-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-3); }
+.baja-photos { border: 1px solid var(--line); border-radius: 12px; padding: var(--sp-2) var(--sp-3); }
+.baja-photos.has-error { border: 2px solid #b3261e; }
+.baja-photo-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr)); gap: var(--sp-2); }
+.baja-photo-grid label { position: relative; display: block; cursor: pointer; border: 3px solid transparent; border-radius: 10px; overflow: hidden; }
+.baja-photo-grid label.on { border-color: var(--coral); }
+.baja-photo-grid input { position: absolute; top: 4px; left: 4px; width: 1.4rem; height: 1.4rem; z-index: 1; }
+.baja-photo-grid img { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; }
+.memorial-flames { display: flex; justify-content: center; gap: var(--sp-1); flex-wrap: wrap; }
+.flame-on { color: #e8892b; fill: #ffd27a; }
+.flame-off { color: var(--line); }
+@media (prefers-reduced-motion: no-preference) { .flame-on { animation: flame 2.4s ease-in-out infinite alternate; } }
+@keyframes flame { from { transform: scale(0.94) rotate(-2deg); } to { transform: scale(1.04) rotate(2deg); } }

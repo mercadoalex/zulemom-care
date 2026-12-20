@@ -1,0 +1,141 @@
+import { useEffect, useState } from 'react';
+import type { MemorialView } from '../../amplify/functions/media-url/memorial';
+import { MEMORIAL_LIMITS, validateTribute } from '../../amplify/functions/shared/memorial-validation';
+import { getClient } from '../lib/client';
+import { friendlyError } from '../lib/friendlyError';
+import { useT } from '../lib/i18n';
+import type { ElderLite } from '../lib/types';
+import Field from './Field';
+import FormStatus, { type Result } from './FormStatus';
+import { lifeSpan } from '../lib/lifeSpan';
+import MemorialCard from './MemorialCard';
+import Modal from './Modal';
+import SubmitButton from './SubmitButton';
+
+type Row = { id: string; name: string; birthYear?: number | null; deathDate?: string | null; shared?: boolean | null; candleCount?: number | null; photoKeys?: (string | null)[] | null; tributes?: unknown };
+
+const parse = <T,>(v: unknown): T | null => (typeof v === 'string' ? (JSON.parse(v) as T) : ((v as T | null) ?? null));
+
+/**
+ * Memoriales de la familia (Familia › Memoriales): los de personas que ya no están. Cualquier miembro de la familia los ve
+ * y deja un mensaje; el administrador también los borra. Viven mientras exista la cuenta.
+ */
+export default function Memorials({ elder, isAdmin }: { elder: ElderLite; isAdmin: boolean }) {
+  const client = getClient();
+  const { t, lang } = useT();
+  const [rows, setRows] = useState<Row[]>([]);
+  const [result, setResult] = useState<Result>(null);
+  const [view, setView] = useState<MemorialView | null>(null);
+  const [writing, setWriting] = useState<MemorialView | null>(null);
+  const [text, setText] = useState('');
+  const [err, setErr] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [busyId, setBusyId] = useState<string | null>(null);
+
+  const [version, setVersion] = useState(0);
+  const load = () => setVersion((v) => v + 1);
+  useEffect(() => {
+    let alive = true;
+    void client.models.Memorial.listMemorialByCareCircleId({ careCircleId: elder.careCircleId }).then(({ data }) => alive && setRows(([...data] as unknown as Row[]).sort((a, b) => a.name.localeCompare(b.name))));
+    return () => {
+      alive = false;
+    };
+  }, [client, elder.careCircleId, version]);
+
+  async function open(id: string, then: 'view' | 'write') {
+    setBusyId(id);
+    try {
+      const { data, errors } = await client.queries.memorialView({ memorialId: id });
+      if (errors?.length || !data) throw new Error(errors?.[0]?.message ?? 'sin respuesta');
+      const v = parse<MemorialView>(data)!;
+      if (then === 'view') setView(v);
+      else {
+        setText('');
+        setErr('');
+        setWriting(v);
+      }
+    } catch (e) {
+      setResult({ kind: 'error', text: `${t('No se pudo abrir el memorial', 'Could not open the memorial')}: ${friendlyError(e instanceof Error ? e.message : undefined, t)}` });
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function tribute(e: React.FormEvent) {
+    e.preventDefault();
+    if (!writing || saving) return;
+    const bad = validateTribute(text);
+    if (bad) {
+      setErr(lang === 'en' ? bad.en : bad.es);
+      return document.getElementById('f-tribute')?.focus();
+    }
+    setErr('');
+    setSaving(true);
+    try {
+      const res = await client.mutations.addMemorialTribute({ memorialId: writing.id, text });
+      if (res.errors?.length) return setErr(`${t('No se pudo guardar', 'Could not save')}: ${friendlyError(res.errors[0].message, t)}`);
+      setWriting(null);
+      setResult({ kind: 'ok', text: t('Tu mensaje quedó en el memorial.', 'Your message is now on the memorial.') });
+      load();
+    } catch (x) {
+      setErr(`${t('No se pudo guardar', 'Could not save')}: ${friendlyError(x instanceof Error ? x.message : undefined, t)}`);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function remove(r: Row) {
+    if (!window.confirm(t(`¿Borrar el memorial de ${r.name}? Se borran sus fotos y mensajes y no se puede deshacer.`, `Delete the memorial for ${r.name}? Its photos and messages are deleted and this cannot be undone.`))) return;
+    setBusyId(r.id);
+    const { errors } = await client.mutations.removeMemorial({ memorialId: r.id });
+    setBusyId(null);
+    if (errors?.length) return setResult({ kind: 'error', text: `${t('No se pudo borrar', 'Could not delete')}: ${friendlyError(errors[0].message, t)}` });
+    setResult({ kind: 'ok', text: t(`El memorial de ${r.name} se borró.`, `The memorial for ${r.name} was deleted.`) });
+    load();
+  }
+
+  return (
+    <div className="memorials">
+      <FormStatus result={result} />
+      {rows.length === 0 && <p className="empty">{t('Todavía no hay memoriales.', 'There are no memorials yet.')}</p>}
+      <ul className="memorial-list">
+        {rows.map((r) => (
+          <li key={r.id} className="ui-card">
+            <h3>{r.name}</h3>
+            <p className="cfg-hint">
+              {lifeSpan({ birthYear: r.birthYear ?? null, deathDate: r.deathDate ?? null })}
+              {' · '}
+              {t(`${(r.photoKeys ?? []).length} fotos, ${(parse<unknown[]>(r.tributes) ?? []).length} mensajes, ${r.candleCount ?? 0} velas`, `${(r.photoKeys ?? []).length} photos, ${(parse<unknown[]>(r.tributes) ?? []).length} messages, ${r.candleCount ?? 0} candles`)}
+            </p>
+            <div className="dose-actions">
+              <button type="button" className="btn" disabled={busyId !== null} onClick={() => void open(r.id, 'view')}>
+                {busyId === r.id ? <span className="spin" aria-hidden="true" /> : null} {t('Ver el memorial', 'View the memorial')}
+              </button>
+              <button type="button" className="btn" disabled={busyId !== null} onClick={() => void open(r.id, 'write')}>{t('Escribir un mensaje', 'Write a message')}</button>
+              {isAdmin && <button type="button" className="btn btn-secondary" disabled={busyId !== null} onClick={() => void remove(r)}>{t('Borrar', 'Delete')}</button>}
+            </div>
+          </li>
+        ))}
+      </ul>
+
+      <Modal open={!!view} title={view ? t(`Memorial de ${view.name}`, `Memorial for ${view.name}`) : ''} onClose={() => setView(null)}>
+        {view && <MemorialCard view={view} />}
+      </Modal>
+
+      <Modal open={!!writing} title={writing ? t(`Un mensaje para ${writing.name}`, `A message for ${writing.name}`) : ''} onClose={() => !saving && setWriting(null)} busy={saving}>
+        {writing && (
+          <form onSubmit={(e) => void tribute(e)} noValidate className="modal-form" aria-label={t('Mensaje', 'Message')}>
+            <p className="cfg-hint"><span className="req" aria-hidden="true">*</span> {t('Obligatorio.', 'Required.')}</p>
+            <Field name="tribute" label={t('Su mensaje', 'Your message')} required error={err} hint={t(`Hasta ${MEMORIAL_LIMITS.tribute} caracteres (${text.length}). Lo verá quien abra el memorial.`, `Up to ${MEMORIAL_LIMITS.tribute} characters (${text.length}). Anyone who opens the memorial will see it.`)}>
+              {(p) => <textarea {...p} name="tribute" rows={5} maxLength={MEMORIAL_LIMITS.tribute} value={text} onChange={(e) => setText(e.target.value)} />}
+            </Field>
+            <div className="modal-actions">
+              <SubmitButton busy={saving}>{t('Publicar mensaje', 'Post message')}</SubmitButton>
+              <button type="button" className="btn btn-secondary" disabled={saving} onClick={() => setWriting(null)}>{t('Cancelar', 'Cancel')}</button>
+            </div>
+          </form>
+        )}
+      </Modal>
+    </div>
+  );
+}

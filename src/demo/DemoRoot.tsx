@@ -75,9 +75,19 @@ const store = createMemoryModels({
 /** Recordings and photos made during the demo: localStorage when they fit, memory otherwise (lost on reload). */
 const memoryAudio = new Map<string, string>();
 const audioUrl = async (s3Key: string) =>
-  BUNDLED_AUDIO[s3Key] ?? readJson<{ [k: string]: string }>(AUDIO_KEY)?.[s3Key] ?? memoryAudio.get(s3Key) ?? (s3Key.startsWith('family-photos/') ? jardin : sofi1);
+  BUNDLED_AUDIO[s3Key] ?? readJson<{ [k: string]: string }>(AUDIO_KEY)?.[s3Key] ?? memoryAudio.get(s3Key) ?? (s3Key.startsWith('family-photos/') || s3Key.startsWith('memorials/') ? jardin : sofi1);
 
-const client = createDemoClient(store, { identity: () => DEMO_USERS[persona ?? 'ROSA'], audioUrl, appUrl: window.location.origin });
+/** El memorial copia las fotos antes de la baja: aquí se copia el contenido guardado en el navegador. */
+const copyFile = async (from: string, to: string) => {
+  const url = await audioUrl(from);
+  try {
+    localStorage.setItem(AUDIO_KEY, JSON.stringify({ ...readJson<{ [k: string]: string }>(AUDIO_KEY), [to]: url }));
+  } catch {
+    memoryAudio.set(to, url);
+  }
+};
+
+const client = createDemoClient(store, { identity: () => DEMO_USERS[persona ?? 'ROSA'], audioUrl, copyFile, appUrl: window.location.origin });
 setClientOverride(client);
 // "Ya voy" de los SMS simulados: se contesta en memoria (Configuración › Avisos › Notificaciones enviadas trae el enlace).
 setAckOverride((token, confirm) => ackHelp(client as never, token, confirm));

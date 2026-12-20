@@ -166,6 +166,10 @@ backend.storage.resources.bucket.grantDelete(backend.removeElder.resources.lambd
 backend.storage.resources.bucket.grantRead(backend.mediaUrl.resources.lambda, 'elder-photos/*');
 backend.storage.resources.bucket.grantDelete(backend.mediaUrl.resources.lambda, 'elder-photos/*');
 backend.storage.resources.bucket.grantDelete(backend.removeElder.resources.lambda, 'elder-photos/*');
+// Memorial: media-url copia ahí las fotos elegidas, las firma y las borra. Eliminar la cuenta también las borra.
+backend.storage.resources.bucket.grantReadWrite(backend.mediaUrl.resources.lambda, 'memorials/*');
+backend.storage.resources.bucket.grantDelete(backend.mediaUrl.resources.lambda, 'memorials/*');
+backend.storage.resources.bucket.grantDelete(backend.deleteCircle.resources.lambda, 'memorials/*');
 // Voces: media-url las borra (removeFamilyVoice). Solo ese prefijo.
 backend.storage.resources.bucket.grantDelete(backend.mediaUrl.resources.lambda, 'family-voices/*');
 

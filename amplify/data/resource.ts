@@ -263,6 +263,32 @@ const schema = a
       .secondaryIndexes((i) => [i('careCircleId').sortKeys(['at'])])
       .authorization((allow) => [allow.ownersDefinedIn('familyMembers').to(['read'])]),
 
+    /**
+     * Memorial de una persona que falleció. Se crea al darla de baja (buildMemorial, media-url) y vive con el círculo: se
+     * borra con la cuenta o cuando el administrador lo borra. Las fotos son COPIAS en `memorials/<círculo>/` (la baja borra
+     * las originales). `shareToken` es la clave del enlace público (24 bytes al azar). La familia solo lee; todo cambio pasa
+     * por las Lambdas. `tributes`: mensajes de la familia; `candles`: velas de quien abre el enlace.
+     */
+    Memorial: a
+      .model({
+        careCircleId: a.id().required(),
+        name: a.string().required(),
+        fullName: a.string(),
+        birthYear: a.integer(),
+        deathDate: a.string(),
+        message: a.string(),
+        photoKeys: a.string().array(),
+        profilePhotoKey: a.string(),
+        shareToken: a.string().required(),
+        shared: a.boolean().default(true),
+        tributes: a.json(),
+        candles: a.json(),
+        candleCount: a.integer().default(0),
+        familyMembers: a.string().array(),
+      })
+      .secondaryIndexes((i) => [i('careCircleId'), i('shareToken')])
+      .authorization((allow) => [allow.ownersDefinedIn('familyMembers').to(['read'])]),
+
     Medication: a
       .model({
         careCircleId: a.id().required(),
@@ -964,6 +990,54 @@ const schema = a
       .returns(a.json())
       .handler(a.handler.function(mediaUrl))
       .authorization((allow) => [allow.group('FAMILY')]),
+
+    /** El memorial con sus fotos firmadas (1 h). Miembros de la familia del círculo. */
+    memorialView: a
+      .query()
+      .arguments({ memorialId: a.id().required() })
+      .returns(a.json())
+      .handler(a.handler.function(mediaUrl))
+      .authorization((allow) => [allow.group('FAMILY')]),
+
+    /** Crea el memorial de una persona antes de darla de baja: copia las fotos elegidas. Solo el administrador. */
+    buildMemorial: a
+      .mutation()
+      .arguments({ elderId: a.id().required(), deathDate: a.string(), message: a.string(), photoIds: a.string().array() })
+      .returns(a.json())
+      .handler(a.handler.function(mediaUrl))
+      .authorization((allow) => [allow.group('FAMILY')]),
+
+    /** Enciende o apaga el enlace público del memorial. Solo el administrador. */
+    setMemorialShared: a
+      .mutation()
+      .arguments({ memorialId: a.id().required(), shared: a.boolean().required() })
+      .returns(a.json())
+      .handler(a.handler.function(mediaUrl))
+      .authorization((allow) => [allow.group('FAMILY')]),
+
+    /** Borra el memorial y sus fotos. Solo el administrador. */
+    removeMemorial: a
+      .mutation()
+      .arguments({ memorialId: a.id().required() })
+      .returns(a.json())
+      .handler(a.handler.function(mediaUrl))
+      .authorization((allow) => [allow.group('FAMILY')]),
+
+    /** Deja un mensaje en el memorial. Cualquier miembro del círculo. */
+    addMemorialTribute: a
+      .mutation()
+      .arguments({ memorialId: a.id().required(), text: a.string().required() })
+      .returns(a.json())
+      .handler(a.handler.function(mediaUrl))
+      .authorization((allow) => [allow.group('FAMILY'), allow.group('CAREGIVER')]),
+
+    /** Quita un mensaje del memorial. El administrador o quien lo escribió. */
+    removeMemorialTribute: a
+      .mutation()
+      .arguments({ memorialId: a.id().required(), tributeId: a.string().required() })
+      .returns(a.json())
+      .handler(a.handler.function(mediaUrl))
+      .authorization((allow) => [allow.group('FAMILY'), allow.group('CAREGIVER')]),
 
     /** La foto de la persona (URL firmada de 1 h) o null. Miembros del círculo (familia y cuidadora). */
     elderPhoto: a

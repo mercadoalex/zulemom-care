@@ -1,5 +1,5 @@
 import type { AppSyncResolverEvent } from 'aws-lambda';
-import { DeleteObjectCommand, GetObjectCommand, HeadObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import { CopyObjectCommand, DeleteObjectCommand, GetObjectCommand, HeadObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { Amplify } from 'aws-amplify';
 import { generateClient } from 'aws-amplify/data';
 import { getAmplifyDataClientConfig } from '@aws-amplify/backend/function/runtime';
@@ -24,6 +24,7 @@ export const handler = (event: AppSyncResolverEvent<Record<string, string>>) =>
   mediaUrl(client, {
     signUrl: (key) => presignGet(bucket(), key),
     deleteObject: async (key) => void (await s3.send(new DeleteObjectCommand({ Bucket: bucket(), Key: key }))),
+    copyObject: async (from, to) => void (await s3.send(new CopyObjectCommand({ Bucket: bucket(), CopySource: `${bucket()}/${from}`, Key: to }))),
     // Tamaño (HeadObject) y los primeros 16 bytes (GetObject con Range): no se descarga la foto completa.
     inspectObject: async (key) => {
       try {
