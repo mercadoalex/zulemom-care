@@ -421,6 +421,17 @@ El PDF lo hace el navegador: "Descargar o imprimir" abre su ventana de impresió
 - Gráficas: `src/components/Chart.tsx`, SVG sin dependencias (líneas y barras). Se dibujan al ancho real con `ResizeObserver` para que el texto no se encoja en el celular. Incluyen la tabla de datos en `<details>`.
 - Reglas, umbrales y fuentes: `docs/ANALISIS.md`.
 
+## Equipo de cuidado: formulario, filtros y límite
+
+Configuración › Equipo (`src/components/CareTeam.tsx`).
+
+- **Ventana modal** (`Modal.tsx`, elemento `<dialog>` nativo) para agregar o editar: atrapa el foco, se cierra con Escape o el fondo y deja el cursor en el primer campo. Los avisos de la lista (invitado, desactivado) salen arriba, no al final.
+- **Se valida antes de enviar** (`shared/member-validation.ts`, una sola fuente): nombre y correo obligatorios (marcados con *), nombre solo con letras, espacios, punto, apóstrofo y guion (2 a 80), parentesco hasta 40, correo válido de uno solo, teléfono con + y país (se normaliza quitando espacios y guiones), horario con las dos horas y la salida después de la llegada. Cada error sale junto a su campo. La Lambda `circle-write` aplica las mismas reglas, porque la pantalla se puede saltar.
+- **Guardando:** el botón muestra un indicador y se bloquea para no enviar dos veces.
+- **Filtros:** Todos, Familia, Cuidadoras e Inactivos, con contador, y búsqueda por nombre o correo.
+- **Límite: 30 miembros activos por círculo**, en el servidor (`saveMember`, al agregar y al reactivar). Los inactivos no cuentan. Razón: cada invitación escribe en todos los registros del círculo y crea una cuenta y un correo.
+- **Permisos:** `src/lib/friendlyError.ts` convierte el rechazo del servidor en "No puede hacer esto porque no tiene permisos de administrador del círculo".
+
 ## Exportar tus datos
 
 Configuración › Administrador, encima de "Eliminar la cuenta". Solo el administrador (también funciona en el demo).

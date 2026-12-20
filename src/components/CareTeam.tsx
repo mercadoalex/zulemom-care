@@ -1,12 +1,13 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { getClient } from '../lib/client';
 import { useT } from '../lib/i18n';
-import { useFocusOnOpen } from '../lib/useFocusOnOpen';
+import Modal from './Modal';
+import { friendlyError } from '../lib/friendlyError';
 import { type ElderLite } from '../lib/types';
 import { notifyEldersChanged } from '../lib/useElder';
 import type { InviteResult } from '../../amplify/functions/invite-member/logic';
 import { hoursText, workDaysText } from '../../amplify/functions/shared/coverage';
-import { minutesOf } from '../../amplify/functions/shared/time';
+import { MAX_ACTIVE_MEMBERS, MEMBER_LIMITS, normalizePhone, validateMember, type MemberErrors, type MemberField } from '../../amplify/functions/shared/member-validation';
 
 type Member = {
   id: string;
@@ -37,21 +38,29 @@ const WEEK: { d: number; es: string; en: string }[] = [
  * "Invitar" llama a inviteCareMember (amplify/functions/invite-member): crea la cuenta de Cognito, la agrega al grupo
  * de su rol y al círculo, y manda el correo con la contraseña temporal. Ver docs/ARCHITECTURE.md.
  */
+type Filter = 'all' | 'FAMILY' | 'CAREGIVER' | 'inactive';
+const norm = (x: string) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
 export default function CareTeam({ elder, canEdit = true }: { elder: ElderLite; canEdit?: boolean }) {
   const client = getClient();
   const { t, lang } = useT();
   const [items, setItems] = useState<Member[]>([]);
   const [form, setForm] = useState<Form | null>(null);
+  const [errors, setErrors] = useState<MemberErrors>({});
+  const [formError, setFormError] = useState('');
+  const [saving, setSaving] = useState(false);
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
-  const formRef = useFocusOnOpen<HTMLFormElement>(form ? (form.id ?? 'nuevo') : null);
+  const [filter, setFilter] = useState<Filter>('all');
+  const [query, setQuery] = useState('');
+  const formRef = useRef<HTMLFormElement>(null);
 
   const roleLabel = (r?: string | null) => (r === 'CAREGIVER' ? t('Cuidador/a', 'Caregiver') : t('Familia', 'Family'));
   const when = (iso: string) => new Date(iso).toLocaleString(lang === 'en' ? 'en-US' : 'es-MX', { timeZone: 'America/Mexico_City', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
   const load = useCallback(async () => {
     const { data, errors } = await client.models.CareMember.listCareMemberByCareCircleId({ careCircleId: elder.careCircleId });
-    if (errors?.length) return setStatus(`${t('No se pudo cargar el equipo', 'Could not load the team')}: ${errors[0].message}`);
+    if (errors?.length) return setStatus(`${t('No se pudo cargar el equipo', 'Could not load the team')}: ${friendlyError(errors[0].message, t)}`);
     setItems([...data].sort((a, b) => Number(b.active !== false) - Number(a.active !== false) || a.displayName.localeCompare(b.displayName)));
   }, [client, elder.careCircleId, t]);
 
@@ -59,19 +68,62 @@ export default function CareTeam({ elder, canEdit = true }: { elder: ElderLite; 
     void load();
   }, [load]);
 
+  const activeCount = items.filter((m) => m.active !== false).length;
+  const full = activeCount >= MAX_ACTIVE_MEMBERS;
+  const counts = {
+    all: items.length,
+    FAMILY: items.filter((m) => m.active !== false && m.role !== 'CAREGIVER').length,
+    CAREGIVER: items.filter((m) => m.active !== false && m.role === 'CAREGIVER').length,
+    inactive: items.filter((m) => m.active === false).length,
+  };
+  const shown = items.filter((m) => {
+    if (filter === 'inactive' ? m.active !== false : filter !== 'all' && (m.active === false || (filter === 'CAREGIVER') !== (m.role === 'CAREGIVER'))) return false;
+    const q = norm(query.trim());
+    return !q || norm(`${m.displayName} ${m.relationship ?? ''} ${m.email ?? ''}`).includes(q);
+  });
+
+  const asInput = (f: Form) => ({ displayName: f.displayName, role: f.role, relationship: f.relationship, email: f.email, phoneE164: f.phoneE164, workFrom: f.role === 'CAREGIVER' ? f.workFrom : '', workTo: f.role === 'CAREGIVER' ? f.workTo : '' });
+  const msg = (e?: { es: string; en: string }) => (e ? (lang === 'en' ? e.en : e.es) : '');
+  /** Revisa un solo campo al salir de él (y limpia su error cuando ya está bien). */
+  function checkField(f: Form, field: MemberField) {
+    const e = validateMember(asInput(f))[field];
+    setErrors((prev) => {
+      const next = { ...prev };
+      if (e) next[field] = e;
+      else delete next[field];
+      return next;
+    });
+  }
+  function openForm(f: Form) {
+    setErrors({});
+    setFormError('');
+    setForm(f);
+  }
+  function closeForm() {
+    if (saving) return;
+    setForm(null);
+  }
+
   async function save(e: React.FormEvent) {
     e.preventDefault();
-    if (!form || !form.displayName.trim()) return setStatus(t('Escriba el nombre.', 'Enter the name.'));
-    if (!form.email.trim()) return setStatus(t('Escriba el correo: con él se invita y se entra a la app.', 'Enter the email: it is used to invite them and to sign in.'));
+    if (!form || saving) return;
+    // Primero se valida aquí, antes de enviar nada: el servidor repite las mismas reglas.
+    const found = validateMember(asInput(form));
+    if (Object.keys(found).length) {
+      setErrors(found);
+      setFormError(t(`Revise ${Object.keys(found).length === 1 ? 'el campo marcado' : 'los campos marcados'} antes de guardar.`, `Please fix ${Object.keys(found).length === 1 ? 'the field marked' : 'the fields marked'} before saving.`));
+      const first = (['displayName', 'relationship', 'email', 'phoneE164', 'workFrom', 'workTo'] as MemberField[]).find((k) => found[k]);
+      formRef.current?.querySelector<HTMLElement>(`[name="${first}"]`)?.focus();
+      return;
+    }
+    setFormError('');
     const caregiver = form.role === 'CAREGIVER';
-    if (caregiver && !form.workFrom !== !form.workTo) return setStatus(t('Escriba las dos horas (llega y se va), o ninguna.', 'Enter both times (arrives and leaves), or neither.'));
-    if (caregiver && form.workFrom && form.workTo && minutesOf(form.workTo) <= minutesOf(form.workFrom)) return setStatus(t('La hora en que se va debe ser después de la hora en que llega.', 'The leaving time must be after the arrival time.'));
     const fields = {
       displayName: form.displayName.trim(),
       role: form.role,
       relationship: form.relationship.trim() || null,
       email: form.email.trim().toLowerCase(),
-      phoneE164: form.phoneE164.trim() || null,
+      phoneE164: normalizePhone(form.phoneE164) || null,
       active: true,
       // El horario solo aplica a una cuidadora; sin días, viene todos los días.
       workDays: caregiver && form.workDays.length ? [...form.workDays].sort() : null,
@@ -79,21 +131,28 @@ export default function CareTeam({ elder, canEdit = true }: { elder: ElderLite; 
       workTo: caregiver && form.workTo ? form.workTo : null,
     };
     const before = items.find((m) => m.id === form.id);
-    // Solo el administrador puede (lo comprueba el servidor). Las listas de miembros las copia el servidor del círculo.
-    const res = await client.mutations.saveMember({ careCircleId: elder.careCircleId, memberId: form.id ?? null, fields: JSON.stringify(fields) });
-    if (res.errors?.length) return setStatus(`${t('No se pudo guardar', 'Could not save')}: ${res.errors[0].message}`);
-    // Si ya tenía acceso y cambió el rol o el correo, el acceso no cambia solo: hay que volver a invitar.
-    const needsReinvite = before?.cognitoSub && (before.role !== fields.role || (before.email ?? '').toLowerCase() !== fields.email);
-    setStatus(needsReinvite ? t('Guardado. Cambió el rol o el correo: oprima "Volver a invitar" para actualizar su acceso.', 'Saved. The role or email changed: press "Invite again" to update their access.') : t('Guardado.', 'Saved.'));
-    setForm(null);
-    void load();
+    setSaving(true);
+    try {
+      // Solo el administrador puede (lo comprueba el servidor). Las listas de miembros las copia el servidor del círculo.
+      const res = await client.mutations.saveMember({ careCircleId: elder.careCircleId, memberId: form.id ?? null, fields: JSON.stringify(fields) });
+      if (res.errors?.length) return setFormError(`${t('No se pudo guardar', 'Could not save')}: ${friendlyError(res.errors[0].message, t)}`);
+      // Si ya tenía acceso y cambió el rol o el correo, el acceso no cambia solo: hay que volver a invitar.
+      const needsReinvite = before?.cognitoSub && (before.role !== fields.role || (before.email ?? '').toLowerCase() !== fields.email);
+      setStatus(needsReinvite ? t('Guardado. Cambió el rol o el correo: oprima "Volver a invitar" para actualizar su acceso.', 'Saved. The role or email changed: press "Invite again" to update their access.') : t(`Guardado: ${fields.displayName}.`, `Saved: ${fields.displayName}.`));
+      setForm(null);
+      void load();
+    } catch (err) {
+      setFormError(`${t('No se pudo guardar', 'Could not save')}: ${friendlyError(err instanceof Error ? err.message : undefined, t)}`);
+    } finally {
+      setSaving(false);
+    }
   }
 
   async function toggle(m: Member) {
     if (m.active === false) {
       // Reactivar no devuelve el acceso por sí solo: hay que volver a invitar (así se confirma quién entra).
       const res = await client.mutations.saveMember({ careCircleId: elder.careCircleId, memberId: m.id, fields: JSON.stringify({ active: true }) });
-      if (res.errors?.length) return setStatus(`${t('No se pudo cambiar', 'Could not change it')}: ${res.errors[0].message}`);
+      if (res.errors?.length) return setStatus(`${t('No se pudo cambiar', 'Could not change it')}: ${friendlyError(res.errors[0].message, t)}`);
       setStatus(t(`${m.displayName} vuelve a estar en el equipo. Para que pueda entrar a la app, oprima "Invitar por correo".`, `${m.displayName} is back on the team. To let them sign in, press "Invite by email".`));
       return void load();
     }
@@ -101,7 +160,7 @@ export default function CareTeam({ elder, canEdit = true }: { elder: ElderLite; 
     setBusy(m.id);
     const { data, errors } = await client.mutations.deactivateCareMember({ memberId: m.id });
     setBusy(null);
-    if (errors?.length || !data) return setStatus(`${t('No se pudo desactivar', 'Could not deactivate')}: ${errors?.[0].message ?? 'error'}`);
+    if (errors?.length || !data) return setStatus(`${t('No se pudo desactivar', 'Could not deactivate')}: ${friendlyError(errors?.[0].message, t)}`);
     const r = (typeof data === 'string' ? JSON.parse(data) : data) as { hadAccess: boolean };
     setStatus(r.hadAccess ? t(`Listo: ${m.displayName} ya no tiene acceso a la app.`, `Done: ${m.displayName} no longer has access to the app.`) : t(`Listo: ${m.displayName} queda fuera del equipo activo.`, `Done: ${m.displayName} is no longer on the active team.`));
     notifyEldersChanged();
@@ -113,26 +172,74 @@ export default function CareTeam({ elder, canEdit = true }: { elder: ElderLite; 
     setStatus(t(`Invitando a ${m.displayName}…`, `Inviting ${m.displayName}…`));
     const { data, errors } = await client.mutations.inviteCareMember({ memberId: m.id });
     setBusy(null);
-    if (errors?.length || !data) return setStatus(`${t('No se pudo invitar', 'Could not send the invitation')}: ${errors?.[0].message ?? 'error'}`);
+    if (errors?.length || !data) return setStatus(`${t('No se pudo invitar', 'Could not send the invitation')}: ${friendlyError(errors?.[0].message, t)}`);
     const r = (typeof data === 'string' ? JSON.parse(data) : data) as InviteResult;
     const n = m.displayName;
-    const msg: Record<InviteResult['status'], string> = {
+    const text: Record<InviteResult['status'], string> = {
       INVITED: t(`Listo: ${n} ya tiene cuenta. Le mandamos a ${r.email} un correo con su contraseña temporal.`, `Done: ${n} now has an account. We emailed a temporary password to ${r.email}.`),
       RESENT: t(`Le mandamos a ${r.email} una contraseña temporal nueva. La anterior ya no sirve.`, `We emailed a new temporary password to ${r.email}. The old one no longer works.`),
       GRANTED: t(`${n} ya tenía cuenta: ya puede ver a esta persona. Le avisamos a ${r.email}.`, `${n} already had an account and can now see this person. We let ${r.email} know.`),
       EMAIL_FAILED: t(`${n} ya tiene acceso, pero el correo no salió. Inténtelo de nuevo en un rato.`, `${n} has access, but the email could not be sent. Try again later.`),
     };
-    setStatus(msg[r.status] ?? t('Invitación enviada.', 'Invitation sent.'));
+    setStatus(text[r.status] ?? t('Invitación enviada.', 'Invitation sent.'));
     // Las listas de miembros de la persona cambiaron: lo que se registre desde aquí debe incluir a quien se invitó.
     notifyEldersChanged();
     void load();
   }
 
+  /** Un campo con su etiqueta, su ayuda y su error (junto al campo, no al final). `*` = obligatorio. */
+  const field = (name: MemberField, label: string, input: (p: { id: string; describedBy: string; invalid: boolean }) => React.ReactNode, opts: { required?: boolean; hint?: string } = {}) => {
+    const id = `tm-${name}`;
+    const err = msg(errors[name]);
+    const describedBy = [opts.hint ? `${id}-hint` : '', err ? `${id}-err` : ''].filter(Boolean).join(' ');
+    return (
+      <div className={`field${err ? ' has-error' : ''}`}>
+        <label htmlFor={id}>{label}{opts.required && <span className="req" aria-hidden="true"> *</span>}</label>
+        {input({ id, describedBy, invalid: !!err })}
+        {opts.hint && <p id={`${id}-hint`} className="field-hint">{opts.hint}</p>}
+        {err && <p id={`${id}-err`} className="field-error" role="alert">{err}</p>}
+      </div>
+    );
+  };
+
+  const filters: { id: Filter; label: string }[] = [
+    { id: 'all', label: t('Todos', 'All') },
+    { id: 'FAMILY', label: t('Familia', 'Family') },
+    { id: 'CAREGIVER', label: t('Cuidadoras', 'Caregivers') },
+    { id: 'inactive', label: t('Inactivos', 'Inactive') },
+  ];
+
   return (
     <div className="team">
+      {status && <p className="team-status" role="status" aria-live="polite">{status}</p>}
+
+      <div className="team-toolbar">
+        <div className="chips" role="group" aria-label={t('Filtrar por tipo', 'Filter by type')}>
+          {filters.map((f) => (
+            <button key={f.id} type="button" className={`chip${filter === f.id ? ' on' : ''}`} aria-pressed={filter === f.id} onClick={() => setFilter(f.id)}>
+              {f.label} <span className="chip-n">{counts[f.id]}</span>
+            </button>
+          ))}
+        </div>
+        <label className="team-search">
+          <span className="sr-only">{t('Buscar en el equipo', 'Search the team')}</span>
+          <input type="search" value={query} placeholder={t('Buscar por nombre o correo', 'Search by name or email')} onChange={(e) => setQuery(e.target.value)} />
+        </label>
+        {canEdit && (
+          <button type="button" className="btn" disabled={full} onClick={() => openForm(EMPTY)}>
+            {t('Agregar miembro', 'Add member')}
+          </button>
+        )}
+      </div>
+      <p className="cfg-hint">
+        {t(`${activeCount} de ${MAX_ACTIVE_MEMBERS} miembros activos.`, `${activeCount} of ${MAX_ACTIVE_MEMBERS} active members.`)}
+        {full && ` ${t('Desactive a alguien para agregar a otro.', 'Deactivate someone to add another.')}`}
+      </p>
+
       {items.length === 0 && <p className="empty">{t('Todavía no hay miembros del equipo.', 'No team members yet.')}</p>}
+      {items.length > 0 && shown.length === 0 && <p className="empty">{t('Nadie coincide con ese filtro o búsqueda.', 'Nobody matches that filter or search.')}</p>}
       <ul className="team-list">
-        {items.map((m) => (
+        {shown.map((m) => (
           <li key={m.id} className={m.active === false ? 'med inactive' : 'med'}>
             <p className="dose-head">
               {m.displayName} {m.role && <span className="tag">{roleLabel(m.role)}</span>}
@@ -156,15 +263,15 @@ export default function CareTeam({ elder, canEdit = true }: { elder: ElderLite; 
             <div className="dose-actions">
               {canEdit && (
                 <>
-                  <button type="button" className="btn" onClick={() => setForm({ displayName: m.displayName, role: m.role ?? 'FAMILY', relationship: m.relationship ?? '', email: m.email ?? '', phoneE164: m.phoneE164 ?? '', id: m.id, workDays: (m.workDays ?? []).filter((d): d is number => d !== null && d !== undefined), workFrom: m.workFrom ?? '', workTo: m.workTo ?? '' })}>
+                  <button type="button" className="btn" onClick={() => openForm({ displayName: m.displayName, role: m.role ?? 'FAMILY', relationship: m.relationship ?? '', email: m.email ?? '', phoneE164: m.phoneE164 ?? '', id: m.id, workDays: (m.workDays ?? []).filter((d): d is number => d !== null && d !== undefined), workFrom: m.workFrom ?? '', workTo: m.workTo ?? '' })}>
                     {t('Editar', 'Edit')}
                   </button>
-                  <button type="button" className="btn" onClick={() => void toggle(m)}>
+                  <button type="button" className="btn" disabled={busy !== null || (m.active === false && full)} onClick={() => void toggle(m)}>
                     {m.active === false ? t('Reactivar', 'Reactivate') : t('Desactivar', 'Deactivate')}
                   </button>
                   {m.active !== false && m.email && (
                     <button type="button" className="btn" disabled={busy !== null} onClick={() => void invite(m)}>
-                      {busy === m.id ? t('Invitando…', 'Inviting…') : m.cognitoSub ? t('Volver a invitar', 'Invite again') : t('Invitar por correo', 'Invite by email')}
+                      {busy === m.id ? <><span className="spin" aria-hidden="true" /> {t('Invitando…', 'Inviting…')}</> : m.cognitoSub ? t('Volver a invitar', 'Invite again') : t('Invitar por correo', 'Invite by email')}
                     </button>
                   )}
                 </>
@@ -174,22 +281,34 @@ export default function CareTeam({ elder, canEdit = true }: { elder: ElderLite; 
         ))}
       </ul>
 
-      {form ? (
-        canEdit ? (
-          <form ref={formRef} onSubmit={save} aria-label={t('Miembro del equipo', 'Team member')}>
-            <p>
-              <label>{t('Nombre', 'Name')} <input required value={form.displayName} onChange={(e) => setForm({ ...form, displayName: e.target.value })} /></label>{' '}
-              <label>
-                {t('Rol', 'Role')}{' '}
-                <select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value as 'FAMILY' | 'CAREGIVER' })}>
-                  <option value="FAMILY">{t('Familia', 'Family')}</option>
-                  <option value="CAREGIVER">{t('Cuidador/a', 'Caregiver')}</option>
-                </select>
-              </label>{' '}
-              <label>{t('Parentesco', 'Relationship')} <input placeholder={t('hijo, hija, cuidadora…', 'son, daughter, caregiver…')} value={form.relationship} onChange={(e) => setForm({ ...form, relationship: e.target.value })} /></label>{' '}
-              <label>{t('Correo', 'Email')} <input required type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></label>{' '}
-              <label>{t('Teléfono', 'Phone')} <input value={form.phoneE164} onChange={(e) => setForm({ ...form, phoneE164: e.target.value })} placeholder="+525512345678" /></label>
-            </p>
+      <Modal open={!!form && canEdit} title={form?.id ? t('Editar miembro', 'Edit member') : t('Agregar miembro', 'Add member')} onClose={closeForm} busy={saving}>
+        {form && (
+          <form ref={formRef} onSubmit={save} noValidate aria-label={t('Miembro del equipo', 'Team member')} className="modal-form">
+            <p className="cfg-hint"><span className="req" aria-hidden="true">*</span> {t('Obligatorio.', 'Required.')}</p>
+            {formError && <p className="form-error" role="alert">{formError}</p>}
+            {field('displayName', t('Nombre', 'Name'), (p) => (
+              <input id={p.id} name="displayName" value={form.displayName} maxLength={MEMBER_LIMITS.name} autoComplete="off" required aria-required="true" aria-invalid={p.invalid} aria-describedby={p.describedBy || undefined}
+                onChange={(e) => setForm({ ...form, displayName: e.target.value })} onBlur={() => checkField(form, 'displayName')} />
+            ), { required: true, hint: t(`Solo letras. Hasta ${MEMBER_LIMITS.name} caracteres.`, `Letters only. Up to ${MEMBER_LIMITS.name} characters.`) })}
+            <div className="field">
+              <label htmlFor="tm-role">{t('Rol', 'Role')} <span className="req" aria-hidden="true">*</span></label>
+              <select id="tm-role" value={form.role} onChange={(e) => { const role = e.target.value as 'FAMILY' | 'CAREGIVER'; setForm({ ...form, role }); setErrors((p) => ({ ...p, workFrom: undefined, workTo: undefined })); }}>
+                <option value="FAMILY">{t('Familia', 'Family')}</option>
+                <option value="CAREGIVER">{t('Cuidador/a', 'Caregiver')}</option>
+              </select>
+            </div>
+            {field('relationship', t('Parentesco', 'Relationship'), (p) => (
+              <input id={p.id} name="relationship" value={form.relationship} maxLength={MEMBER_LIMITS.relationship} autoComplete="off" placeholder={t('hijo, hija, cuidadora…', 'son, daughter, caregiver…')} aria-invalid={p.invalid} aria-describedby={p.describedBy || undefined}
+                onChange={(e) => setForm({ ...form, relationship: e.target.value })} onBlur={() => checkField(form, 'relationship')} />
+            ), { hint: t('Opcional.', 'Optional.') })}
+            {field('email', t('Correo', 'Email'), (p) => (
+              <input id={p.id} name="email" type="email" inputMode="email" value={form.email} maxLength={MEMBER_LIMITS.email} autoComplete="off" required aria-required="true" aria-invalid={p.invalid} aria-describedby={p.describedBy || undefined}
+                onChange={(e) => setForm({ ...form, email: e.target.value })} onBlur={() => checkField(form, 'email')} />
+            ), { required: true, hint: t('Con este correo se le invita y entra a la app.', 'They are invited with this email and sign in with it.') })}
+            {field('phoneE164', t('Teléfono', 'Phone'), (p) => (
+              <input id={p.id} name="phoneE164" type="tel" inputMode="tel" value={form.phoneE164} maxLength={24} autoComplete="off" placeholder="+525512345678" aria-invalid={p.invalid} aria-describedby={p.describedBy || undefined}
+                onChange={(e) => setForm({ ...form, phoneE164: e.target.value })} onBlur={() => checkField(form, 'phoneE164')} />
+            ), { hint: t('Opcional. Con + y el código del país; para los SMS de alerta.', 'Optional. With + and the country code; used for alert texts.') })}
             {form.role === 'CAREGIVER' && (
               <fieldset className="team-shift">
                 <legend>{t('Horario de la cuidadora', 'Caregiver schedule')}</legend>
@@ -206,33 +325,30 @@ export default function CareTeam({ elder, canEdit = true }: { elder: ElderLite; 
                     </label>
                   ))}
                 </p>
-                <p>
-                  <label>{t('Llega', 'Arrives')} <input type="time" value={form.workFrom} onChange={(e) => setForm({ ...form, workFrom: e.target.value })} /></label>{' '}
-                  <label>{t('Se va', 'Leaves')} <input type="time" value={form.workTo} onChange={(e) => setForm({ ...form, workTo: e.target.value })} /></label>
-                </p>
+                {field('workFrom', t('Llega', 'Arrives'), (p) => (
+                  <input id={p.id} name="workFrom" type="time" value={form.workFrom} aria-invalid={p.invalid} aria-describedby={p.describedBy || undefined} onChange={(e) => setForm({ ...form, workFrom: e.target.value })} onBlur={() => checkField(form, 'workFrom')} />
+                ))}
+                {field('workTo', t('Se va', 'Leaves'), (p) => (
+                  <input id={p.id} name="workTo" type="time" value={form.workTo} aria-invalid={p.invalid} aria-describedby={p.describedBy || undefined} onChange={(e) => setForm({ ...form, workTo: e.target.value })} onBlur={() => checkField(form, 'workTo')} />
+                ))}
               </fieldset>
             )}
-            <p>
-              <button type="submit" className="btn">{t('Guardar miembro', 'Save member')}</button>{' '}
-              <button type="button" className="btn btn-secondary" onClick={() => setForm(null)}>{t('Cancelar', 'Cancel')}</button>
-            </p>
+            <div className="modal-actions">
+              <button type="submit" className="btn" disabled={saving} aria-busy={saving}>
+                {saving ? <><span className="spin" aria-hidden="true" /> {t('Guardando…', 'Saving…')}</> : t('Guardar miembro', 'Save member')}
+              </button>
+              <button type="button" className="btn btn-secondary" disabled={saving} onClick={closeForm}>{t('Cancelar', 'Cancel')}</button>
+            </div>
           </form>
-        ) : null
-      ) : canEdit ? (
-        <p>
-          <button type="button" className="btn" onClick={() => setForm(EMPTY)}>
-            {t('Agregar miembro', 'Add member')}
-          </button>
-        </p>
-      ) : null}
+        )}
+      </Modal>
 
       <p className="team-note">
         {t(
-          'Al invitar, la app crea la cuenta de la persona con su correo y le manda una contraseña temporal. Al entrar por primera vez elige su propia contraseña. La familia ve y edita todo; la cuidadora registra tomas y cuidados, pero no cambia medicinas ni el equipo.',
-          'Inviting creates an account with their email and sends them a temporary password. On first sign-in they choose their own password. Family members see and edit everything; caregivers log doses and care, but cannot change medications or the team.',
+          'Al invitar, la app crea la cuenta de la persona con su correo y le manda una contraseña temporal. Al entrar por primera vez elige su propia contraseña. La familia ve todo; solo el administrador cambia el equipo y las medicinas; la cuidadora registra tomas y cuidados.',
+          'Inviting creates an account with their email and sends them a temporary password. On first sign-in they choose their own password. Family members see everything; only the admin changes the team and medications; caregivers log doses and care.',
         )}
       </p>
-      <p role="status" aria-live="polite">{status}</p>
     </div>
   );
 }

@@ -5,6 +5,7 @@ import { must } from '../shared/data';
 import { callerSub, isCaller, isListed, logDenied } from '../shared/auth';
 import { circleAdmin } from '../shared/membership';
 import { recordChange } from '../shared/change-log';
+import { firstMemberError, LIMIT_MESSAGE, MAX_ACTIVE_MEMBERS, normalizePhone, validateMember } from '../shared/member-validation';
 import { adminTransferText, changedKeys, elderChangeText, medicationAddedText, medicationChangeText, memberAddedText, memberChangeText } from '../shared/changes';
 
 /**
@@ -225,6 +226,12 @@ export async function saveMedication(client: DataClient, event: Event) {
   return { id: med.id };
 }
 
+/** No más de MAX_ACTIVE_MEMBERS miembros activos por círculo: cada invitación escribe en todos los registros del círculo. */
+async function assertRoom(client: DataClient, circleId: string) {
+  const members = await listAll((nextToken) => client.models.CareMember.listCareMemberByCareCircleId({ careCircleId: circleId }, { nextToken }), 'CareMember');
+  if (members.filter((m) => m.active !== false).length >= MAX_ACTIVE_MEMBERS) throw new Error(LIMIT_MESSAGE.es);
+}
+
 /** Agrega o cambia a un miembro del equipo. Solo el administrador. El acceso a la app lo da la invitación, no esto. */
 export async function saveMember(client: DataClient, event: Event) {
   const { memberId } = event.arguments;
@@ -239,7 +246,11 @@ export async function saveMember(client: DataClient, event: Event) {
     if (!circleId) throw new Error('Falta el círculo.');
     const circle = await getCircle(client, circleId);
     assertAdmin(circle, event, 'saveMember.create');
-    if (typeof fields.displayName !== 'string' || !fields.displayName.trim()) throw new Error('Escriba el nombre.');
+    // Quien se registra a sí mismo trae su correo de la sesión: se revisa lo que viene. Una invitación pide todo.
+    const bad = firstMemberError(validateMember(fields, { partial: !!selfSub }));
+    if (bad) throw new Error(bad);
+    if (typeof fields.phoneE164 === 'string') fields.phoneE164 = normalizePhone(fields.phoneE164) || null;
+    if (fields.active !== false) await assertRoom(client, circle.id);
     if (selfSub !== undefined && selfSub !== null && selfSub !== callerSub(event.identity)) throw new Error('Solo puede ligarse a usted mismo.');
     const res = await client.models.CareMember.create({
       ...(fields as { displayName: string }),
@@ -259,7 +270,10 @@ export async function saveMember(client: DataClient, event: Event) {
   if (!member) throw new Error('Miembro no encontrado');
   const circle = await getCircle(client, member.careCircleId);
   assertAdmin(circle, event, 'saveMember.update');
-  if ('displayName' in fields && (typeof fields.displayName !== 'string' || !fields.displayName.trim())) throw new Error('El nombre no puede quedar vacío.');
+  const bad = firstMemberError(validateMember({ ...fields, role: fields.role ?? member.role }, { partial: true }));
+  if (bad) throw new Error(bad);
+  if (typeof fields.phoneE164 === 'string') fields.phoneE164 = normalizePhone(fields.phoneE164) || null;
+  if (fields.active === true && member.active === false) await assertRoom(client, circle.id);
   const res = await client.models.CareMember.update({ id: member.id, ...fields });
   if (res.errors?.length) throw new Error(res.errors[0].message);
   const who = String(fields.displayName || member.displayName);
