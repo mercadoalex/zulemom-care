@@ -679,7 +679,8 @@ const schema = a
       })
       .secondaryIndexes((i) => [i('careCircleId')])
       .authorization((allow) => [
-        allow.ownersDefinedIn('familyMembers'),
+        // Crear y cambiar pasa por la mutación saveBackupContact (valida en el servidor); la familia solo lee y borra.
+        allow.ownersDefinedIn('familyMembers').to(['read', 'delete']),
         allow.ownersDefinedIn('caregiverMembers').to(['read']),
       ]),
 
@@ -850,6 +851,14 @@ const schema = a
     saveMedication: a
       .mutation()
       .arguments({ elderId: a.id().required(), medicationId: a.id(), fields: a.json().required() })
+      .returns(a.json())
+      .handler(a.handler.function(circleWrite))
+      .authorization((allow) => [allow.group('FAMILY')]),
+
+    /** Agrega (`backupId` vacío) o cambia una agencia o suplente de respaldo del círculo. Solo la familia; valida en el servidor. */
+    saveBackupContact: a
+      .mutation()
+      .arguments({ careCircleId: a.id().required(), backupId: a.id(), fields: a.json().required() })
       .returns(a.json())
       .handler(a.handler.function(circleWrite))
       .authorization((allow) => [allow.group('FAMILY')]),

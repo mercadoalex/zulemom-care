@@ -8,6 +8,8 @@ import { recordChange } from '../shared/change-log';
 import { firstMemberError, LIMIT_MESSAGE, MAX_ACTIVE_MEMBERS, normalizePhone, validateMember } from '../shared/member-validation';
 import { ELDERS_LIMIT_MESSAGE, firstElderError, MAX_ELDERS_PER_CIRCLE, validateElder } from '../shared/elder-validation';
 import { firstMedError, validateMedication } from '../shared/medication-validation';
+import { BACKUPS_LIMIT_MESSAGE, firstBackupError, MAX_BACKUPS, validateBackup } from '../shared/backup-validation';
+import { websiteUrl } from '../shared/coverage';
 import { CONTACTS_LIMIT_MESSAGE, contactPhoneE164, firstContactError, MAX_PHONE_CONTACTS, validatePhoneContact } from '../shared/phone-contact-validation';
 import { firstNewsError, validateNews } from '../shared/news-validation';
 import { adminTransferText, changedKeys, elderChangeText, medicationAddedText, medicationChangeText, memberAddedText, memberChangeText } from '../shared/changes';
@@ -34,6 +36,7 @@ export type CircleAdminArgs = {
   memberId?: string | null;
   medicationId?: string | null;
   contactId?: string | null;
+  backupId?: string | null;
   fields?: unknown;
   name?: string;
 };
@@ -313,6 +316,55 @@ export async function savePhoneContact(client: DataClient, event: Event) {
   const res = await client.models.PhoneContact.update({ id: found.id, ...fields });
   if (res.errors?.length) throw new Error(res.errors[0].message);
   return { id: found.id, phoneE164: phoneE164 || found.phoneE164 };
+}
+
+/**
+ * Agrega (`backupId` vacío) o cambia una agencia o suplente de respaldo del círculo. Solo la familia del círculo (como
+ * antes). `active` solo activa o desactiva (validación parcial). Teléfono en E.164, sitio web como URL.
+ */
+export async function saveBackupContact(client: DataClient, event: Event) {
+  const { careCircleId, backupId } = event.arguments;
+  if (!careCircleId) throw new Error('Falta el círculo.');
+  const raw = parseFields(event.arguments.fields);
+  const known = ['name', 'kind', 'phone', 'email', 'website', 'notes', 'active'];
+  const extra = Object.keys(raw).find((k) => !known.includes(k));
+  if (extra) throw new Error(`Campo no permitido: ${extra}`);
+  if ('active' in raw && typeof raw.active !== 'boolean') throw new Error('Datos no válidos.');
+  const circle = await getCircle(client, careCircleId);
+  if (!isListed([circle.familyMembers], event.identity)) {
+    logDenied('saveBackupContact', event.identity, [circle.familyMembers?.length ?? 0, circle.caregiverMembers?.length ?? 0]);
+    throw new Error('No autorizado');
+  }
+  const bad = firstBackupError(validateBackup(raw, { partial: !!backupId }));
+  if (bad) throw new Error(bad);
+  const str = (k: string) => (k in raw ? String(raw[k] ?? '').trim() : undefined);
+  const fields = {
+    ...('name' in raw ? { name: str('name') as string } : {}),
+    ...('kind' in raw ? { kind: raw.kind as 'AGENCIA' | 'PERSONA' } : {}),
+    ...('phone' in raw ? { phoneE164: contactPhoneE164(raw.phone) || null } : {}),
+    ...('email' in raw ? { email: str('email') || null } : {}),
+    ...('website' in raw ? { website: websiteUrl(str('website') ?? '') } : {}),
+    ...('notes' in raw ? { notes: str('notes') || null } : {}),
+    ...('active' in raw ? { active: raw.active as boolean } : {}),
+  };
+  const all = await listAll((nextToken) => client.models.BackupContact.listBackupContactByCareCircleId({ careCircleId }, { nextToken }), 'BackupContact');
+  if (!backupId) {
+    if (all.length >= MAX_BACKUPS) throw new Error(BACKUPS_LIMIT_MESSAGE.es);
+    const res = await client.models.BackupContact.create({
+      ...(fields as { name: string }),
+      active: fields.active ?? true,
+      careCircleId,
+      familyMembers: circle.familyMembers ?? [],
+      caregiverMembers: circle.caregiverMembers ?? [],
+    });
+    if (res.errors?.length || !res.data) throw new Error(res.errors?.[0]?.message ?? 'No se pudo guardar.');
+    return { id: res.data.id };
+  }
+  const found = all.find((b) => b.id === backupId);
+  if (!found) throw new Error('Agencia o suplente no encontrado');
+  const res = await client.models.BackupContact.update({ id: found.id, ...fields });
+  if (res.errors?.length) throw new Error(res.errors[0].message);
+  return { id: found.id };
 }
 
 /** No más de MAX_ACTIVE_MEMBERS miembros activos por círculo: cada invitación escribe en todos los registros del círculo. */
