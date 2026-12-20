@@ -35,9 +35,18 @@ Lista viva de lo que falta, por prioridad. Al terminar algo, se borra de aquí y
 - **Seguridad, después del hackathon** (de la revisión con el skill de Amplify, ver docs/AGENT_TOOLKIT_PROOF.md): valorar
   MFA opcional, una política de contraseñas más larga y cifrado KMS propio en los logs.
 
-- **Dominio propio (después del hackathon).** Los correos (Cognito, invitaciones y reporte diario) salen de
-  `zulemom@aroundk8s.com`, un dominio de otro proyecto que se usa temporalmente. Con un dominio propio: verificarlo en SES
-  (DKIM), cambiar `SES_SENDER_EMAIL` en Amplify y volver a desplegar; no hay que tocar código.
+- **Dominio `zulemom.care` (registrado el 20 de diciembre de 2026, en Route 53). Conectarlo DESPUÉS del hackathon** (cambia
+  lo que hoy funciona: invitaciones, enlaces "Ya voy" y del memorial, correos). Pasos:
+  1. Route 53: confirmar renovación automática y privacidad del WHOIS.
+  2. Amplify › Hosting › Custom domains: agregar `zulemom.care` (y `www`); Amplify crea el certificado y los registros DNS.
+  3. SES: verificar el dominio (DKIM), poner `SES_SENDER_EMAIL` en una dirección como `avisos@zulemom.care` y agregar SPF y
+     DMARC en Route 53. Hoy los correos salen de `zulemom@aroundk8s.com`, un dominio de otro proyecto.
+  4. Variables de Amplify: `APP_URL=https://zulemom.care` y `SES_SENDER_EMAIL`; volver a desplegar. Con eso la Function URL
+     de "Ya voy", la de la tableta y la del memorial permiten la nueva dirección (CORS sale de `APP_URL`, ver backend.ts).
+  5. Dejar un redireccionamiento desde `https://main.d146fhslf32hq0.amplifyapp.com` y actualizar enlaces: README, artículo,
+     landing (`/AmplifyYourIdeas`), la página de ayuda y el correo de soporte; también el Echo/skill si usa el dominio.
+  6. Correo de soporte con el dominio (`ayuda@zulemom.care`) cuando haya formulario de contacto; cambiar `SUPPORT_EMAIL`.
+  Decidir después: si también se registra `zulemom.com`.
 
 - `APP_URL` en las variables de entorno de Amplify y volver a desplegar.
 - Auditoría de etiquetas: `python3 scripts/aws_tag_audit.py --app-id d146fhslf32hq0 --apply --ses-identity aroundk8s.com`.
