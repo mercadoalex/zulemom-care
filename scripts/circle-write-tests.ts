@@ -5,6 +5,8 @@
 import { cleanFields, ELDER_SPEC, MEMBER_SPEC, renameMe, saveElder, saveMember, transferAdmin } from '../amplify/functions/circle-write/logic';
 import { saveNotificationPrefs } from '../amplify/functions/notification-prefs/logic';
 import { createFakeClient } from './fake-data-client';
+import { fieldNameOf } from '../amplify/functions/shared/appsync';
+import { readdirSync, readFileSync } from 'node:fs';
 
 type Check = (name: string, ok: boolean, detail?: string) => void;
 
@@ -88,4 +90,10 @@ export async function circleWriteTests(check: Check) {
   const ceded = await transfer(asAdmin, gabyM.id);
   check('ceder: el administrador cede a Gaby (ya se llama Gabriela) y queda anotado', circleRow().adminIdentity === GABY && db.rows('ChangeLog').at(-1)?.text === 'cedió el papel de administrador a Gabriela', JSON.stringify([ceded, circleRow().adminIdentity, db.rows('ChangeLog').at(-1)?.text]));
   check('ceder: ya cedido, el anterior pierde sus permisos y Gaby los gana', /administrador/.test(await elderSave(asAdmin, { notes: 'x' })) && (await elderSave(asGaby, { notes: 'y' })) === 'ok' && /administrador/.test(await transfer(asAdmin, gabyM.id)));
+
+  // --- El nombre de la operación: Amplify Gen 2 lo manda en `fieldName`, sin `info` (así falló "reading 'fieldName'") ---
+  check('operación: se lee de fieldName (Gen 2) y de info.fieldName (pruebas)', fieldNameOf({ fieldName: 'saveMember' }) === 'saveMember' && fieldNameOf({ info: { fieldName: 'saveElder' } }) === 'saveElder' && fieldNameOf({}) === undefined);
+  const handlers = readdirSync('amplify/functions', { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => `amplify/functions/${d.name}/handler.ts`).filter((f) => { try { readFileSync(f); return true; } catch { return false; } });
+  const bad = handlers.filter((f) => /event\.info\./.test(readFileSync(f, 'utf8')));
+  check('operación: ningún handler lee event.info directo (usar fieldNameOf)', bad.length === 0, bad.join(', '));
 }

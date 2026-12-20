@@ -4,6 +4,7 @@ import { generateClient } from 'aws-amplify/data';
 import { getAmplifyDataClientConfig } from '@aws-amplify/backend/function/runtime';
 import { env } from '$amplify/env/circle-write';
 import type { Schema } from '../../data/resource';
+import { fieldNameOf } from '../shared/appsync';
 import { renameMe, saveElder, saveMedication, saveMember, transferAdmin, type CircleAdminArgs } from './logic';
 
 const { resourceConfig, libraryOptions } = await getAmplifyDataClientConfig(env);
@@ -12,7 +13,9 @@ const client = generateClient<Schema>();
 
 /** Una sola Lambda para cinco mutaciones: el campo que se llamó decide cuál. */
 export const handler = (event: AppSyncResolverEvent<CircleAdminArgs>) => {
-  switch (event.info.fieldName) {
+  // Amplify Gen 2 manda `fieldName` arriba, sin `info` (ver shared/appsync.ts): leer el campo desde `info` truena.
+  const field = fieldNameOf(event);
+  switch (field) {
     case 'saveElder':
       return saveElder(client, event);
     case 'saveMedication':
@@ -24,6 +27,6 @@ export const handler = (event: AppSyncResolverEvent<CircleAdminArgs>) => {
     case 'renameMe':
       return renameMe(client, event);
     default:
-      throw new Error(`Operación desconocida: ${event.info.fieldName}`);
+      throw new Error(`Operación desconocida: ${field}`);
   }
 };
