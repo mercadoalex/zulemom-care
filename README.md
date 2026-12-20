@@ -29,6 +29,23 @@ Amplify skill from the AWS Agent Toolkit ([proof](docs/AGENT_TOOLKIT_PROOF.md)).
   <img src="docs/screenshots/tablet-photos.png" alt="Zulemom's tablet showing a family photo with the time, the date and a large caption" width="720">
 </p>
 
+## For reviewers (2-minute guide)
+
+**What it is:** a care app for one real person: my mother, 86, with glaucoma and diabetes, bedridden. The caregiver logs
+care in seconds, the family sees the day from anywhere, and she has a tablet and an Alexa skill built for someone who
+can barely see. Category: **#social-good** (health, older adults receiving care at home).
+
+| Criterion | Where to look |
+|---|---|
+| **Innovation** | "I need help" asks what she needs, alerts the caregiver **on shift** first and the family only if nobody answers, and when someone taps "On my way" the tablet tells her out loud. One shared voice brain serves the tablet and Alexa. Each person is addressed formally or informally (tú / usted), chosen by the admin. |
+| **Craft** | 26 DynamoDB models with per-record member lists; admin permissions enforced on the **server** (Lambda `circle-write`), not just in the UI; a change history; account export and deletion. **623 logic tests + 36 demo tests**, lint with 0 errors, a CloudFormation synth check, Spanish and English. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). |
+| **Usefulness and impact** | A named user with a real problem. It replaces a family WhatsApp group where "did she take her pill?" went unanswered. It does not diagnose: insights are fixed, reviewed rules ([docs/ANALISIS.md](docs/ANALISIS.md)). |
+| **Agent Toolkit** | Proof that the Amplify skill was installed and used: [docs/AGENT_TOOLKIT_PROOF.md](docs/AGENT_TOOLKIT_PROOF.md). |
+
+**Run it yourself without AWS:** `npm ci && npm run dev:demo` (sample data in the browser; see [docs/DEMO.md](docs/DEMO.md)).
+**What it needs at home:** [what you need](#what-you-need-at-home) and [docs/DESACOPLAMIENTO.md](docs/DESACOPLAMIENTO.md).
+**License:** Apache-2.0 ([LICENSE](LICENSE)).
+
 ## What it does
 
 **For Zulemom: her tablet** (`/zulemom`)
@@ -133,7 +150,7 @@ sample data for "Zulemom", and their notifications are off, so pressing URGENCY 
 |---|---|---|
 | Hosting | Amplify Hosting | Build and deploy from `main` on every merge |
 | Sign-in | Amazon Cognito | Email sign-in, `FAMILY` / `CAREGIVER` groups, invitations; branded emails sent through SES |
-| Data | AWS AppSync + DynamoDB | 23 models with per-record member lists and field-level rules |
+| Data | AWS AppSync + DynamoDB | 26 models with per-record member lists and field-level rules |
 | Files | Amazon S3 | Family photos and voices, medication photos, prescriptions; one folder per identity |
 | Logic | AWS Lambda (16 functions) | Dose checks, voice brain, invitations, tablet linking, daily report, alerts, "On my way" link, media URLs, removal |
 | AI | Amazon Bedrock (Nova Lite) | Daily summary and prescription reading |
@@ -221,5 +238,5 @@ Typeface: Atkinson Hyperlegible (SIL Open Font License).
 
 ## License
 
-Original code created for the hackathon. The `.kiro/skills/aws-amplify` directory is a copy of the official AWS skill
+Original code created for the hackathon, under the [Apache License 2.0](LICENSE) (see also [NOTICE](NOTICE)). The `.kiro/skills/aws-amplify` directory is a copy of the official AWS skill
 (repo `aws/agent-toolkit-for-aws`) and keeps its license.
