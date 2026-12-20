@@ -442,3 +442,32 @@ main label input:not([type='checkbox']), main label select, .cfg input, .cfg tex
 .landing-links { list-style: none; padding: 0; display: grid; gap: var(--sp-2); }
 .landing-links a { color: var(--navy); display: block; padding: var(--sp-2) var(--sp-3); border: 1px solid var(--line); border-radius: 10px; min-height: 44px; }
 .auth-reviewer { margin: var(--sp-2) 0 0; padding: var(--sp-2) var(--sp-3); border-radius: 10px; background: var(--cream); border: 2px solid var(--coral); font-size: var(--fs-sm); }
+
+/* ---- Equipo: filtros, ventana modal y formulario con validación ---- */
+.team-status { margin: 0 0 var(--sp-3); padding: var(--sp-2) var(--sp-3); border-left: 6px solid var(--coral); background: var(--cream); border-radius: 8px; font-weight: 600; }
+.team-toolbar { display: flex; flex-wrap: wrap; gap: var(--sp-2) var(--sp-3); align-items: center; margin-bottom: var(--sp-2); }
+.chips { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.chip { min-height: 44px; padding: 0 var(--sp-3); border: 2px solid var(--line); border-radius: 999px; background: #fff; color: var(--navy); font: inherit; font-weight: 700; cursor: pointer; }
+.chip.on { background: var(--navy); border-color: var(--navy); color: #fff; }
+.chip-n { display: inline-block; min-width: 1.6em; margin-left: 0.2em; padding: 0 0.4em; border-radius: 999px; background: rgba(0,0,0,0.08); font-size: 0.85em; text-align: center; }
+.chip.on .chip-n { background: rgba(255,255,255,0.25); }
+.team-search input { min-height: 44px; min-width: 14rem; }
+.modal { border: 0; padding: 0; border-radius: 16px; width: min(40rem, calc(100vw - 2rem)); max-height: calc(100vh - 2rem); box-shadow: var(--shadow-lg, 0 20px 60px rgba(0,0,0,0.35)); }
+.modal::backdrop { background: rgba(20, 28, 48, 0.55); }
+.modal-card { padding: var(--sp-4) var(--sp-5) var(--sp-5); max-height: calc(100vh - 2rem); overflow-y: auto; }
+.modal-head { display: flex; justify-content: space-between; align-items: center; gap: var(--sp-3); }
+.modal-head h2 { margin: 0; }
+.modal-x { min-width: 44px; min-height: 44px; border: 0; background: transparent; font-size: 2rem; line-height: 1; cursor: pointer; color: var(--navy); }
+.modal-form { display: grid; gap: var(--sp-3); margin-top: var(--sp-3); }
+.field label { display: block; font-weight: 700; margin-bottom: 0.25rem; }
+.field input:not([type=checkbox]), .field select { width: 100%; min-height: 44px; box-sizing: border-box; }
+.field .req, .req { color: #b3261e; font-weight: 800; }
+.field-hint { margin: 0.25rem 0 0; font-size: var(--fs-sm); color: var(--ink-2); }
+.field-error { margin: 0.25rem 0 0; font-size: var(--fs-sm); font-weight: 700; color: #b3261e; }
+.field.has-error input, .field.has-error select { border: 2px solid #b3261e; }
+.form-error { margin: 0; padding: var(--sp-2) var(--sp-3); border: 2px solid #b3261e; border-radius: 8px; background: #fdecea; color: #7a1a14; font-weight: 700; }
+.modal-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); position: sticky; bottom: 0; background: #fff; padding-top: var(--sp-2); }
+.spin { display: inline-block; width: 1em; height: 1em; border: 3px solid currentColor; border-right-color: transparent; border-radius: 50%; vertical-align: -0.15em; animation: spin 0.8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spin { animation-duration: 2.5s; } }
+body:has(dialog.modal[open]) { overflow: hidden; }

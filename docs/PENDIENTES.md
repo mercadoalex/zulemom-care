@@ -21,7 +21,7 @@ Lista viva de lo que falta, por prioridad. Al terminar algo, se borra de aquí y
 - **Cuentas de evaluación:** crearlas en la app real (invitarlas desde Equipo y fijar la contraseña; pasos en EVALUACION.md), y reiniciar los datos de ejemplo antes del 16 de enero.
 - **Mensaje claro de permisos:** que un familiar sin permisos de administrador vea Configuración con "Solo la administradora puede cambiar esto", y que los rechazos del servidor salgan como un mensaje amable.
 - **Límite de concurrencia** en las funciones que llaman a Polly y a Bedrock (`speak`, `voice-brain`), y una alerta en AWS Budgets (por ejemplo USD 10 al mes).
-- **Equipo de cuidado, UX:** invitar en una ventana (modal) en vez de debajo de la lista; validar antes de enviar (obligatorios, largo, formato, caracteres); indicador de "guardando"; filtro por tipo (familia, cuidadora, inactivos); límite de miembros.
+- **Validación y modal** como los del equipo en los demás formularios (Datos de la persona, Medicinas, Registrar a una persona).
 - **Landing:** ya sigue el idioma del navegador y tiene el botón ES/EN; completar `VIDEO_URL` y `ARTICLE_URL` en `src/pages/Landing.tsx` al publicar.
 
 - Costo real en el README y el artículo (comando de Cost Explorer en el README).

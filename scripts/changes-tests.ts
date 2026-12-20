@@ -73,7 +73,7 @@ export async function changesTests(check: Check) {
 
   await run(saveMember, 'saveMember', asAdmin, { memberId: rosaM.id, fields: JSON.stringify({ phoneE164: '+525670003895', workDays: [1, 3, 5] }) });
   check('equipo: se anota sin el teléfono', logs().at(-1)?.text === 'cambió el teléfono y el horario de Rosa' && !/5670003895/.test(JSON.stringify(logs())));
-  await run(saveMember, 'saveMember', asAdmin, { careCircleId: circle.id, fields: JSON.stringify({ displayName: 'Paco', role: 'FAMILY' }) });
+  await run(saveMember, 'saveMember', asAdmin, { careCircleId: circle.id, fields: JSON.stringify({ displayName: 'Paco', role: 'FAMILY', email: 'paco@correo.com' }) });
   check('equipo: agregar a alguien queda anotado', logs().at(-1)?.text === 'agregó a Paco al equipo (familia)');
   const n1 = logs().length;
   await run(saveMember, 'saveMember', asAdmin, { careCircleId: circle.id, fields: JSON.stringify({ displayName: 'Ale', role: 'FAMILY', cognitoSub: 'ale-sub' }) });
