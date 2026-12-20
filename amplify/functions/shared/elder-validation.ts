@@ -5,7 +5,7 @@
 import type { Bilingual } from './member-validation';
 import { DEFAULT_BP, validateLimits } from './vitals';
 
-export const ELDER_LIMITS = { name: 100, nameMin: 2, displayName: 40, fullName: 100, text: 300, doctorName: 100, notes: 2000, contacts: 20, relationship: 40 } as const;
+export const ELDER_LIMITS = { name: 100, nameMin: 2, displayName: 24, fullName: 100, text: 300, doctorName: 100, notes: 2000, contacts: 20, relationship: 40 } as const;
 export type ElderField = 'name' | 'displayName' | 'fullName' | 'birthYear' | 'healthConditions' | 'allergies' | 'doctorName' | 'doctorPhone' | 'notes' | 'contacts' | 'bp';
 export type ElderErrors = Partial<Record<ElderField, Bilingual>>;
 export type ContactInput = { name?: unknown; phone?: unknown; relationship?: unknown };

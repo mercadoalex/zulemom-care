@@ -421,6 +421,15 @@ El PDF lo hace el navegador: "Descargar o imprimir" abre su ventana de impresió
 - Gráficas: `src/components/Chart.tsx`, SVG sin dependencias (líneas y barras). Se dibujan al ancho real con `ResizeObserver` para que el texto no se encoja en el celular. Incluyen la tabla de datos en `<details>`.
 - Reglas, umbrales y fuentes: `docs/ANALISIS.md`.
 
+## Encabezado y navegación
+
+`src/components/Layout.tsx`.
+
+- **Pantalla ancha (52rem o más):** una sola fila. Logo, las cuatro pestañas diarias (Hoy, Familia, Medicinas, Análisis) y "Modo <persona>" en color de marca, porque es otra pantalla (la de ella). A la derecha, un menú de usuario con Mi cuenta, Configuración (solo administrador), Ayuda, Idioma y Cerrar sesión. Entre 52 y 84rem se quitan íconos, el nombre de la marca y la etiqueta de rol para que todo quepa.
+- **Celular y tableta vertical:** barra superior con el logo y un botón de menú (hamburguesa) que abre un panel (`<dialog>` modal: foco atrapado, Escape cierra) con todo; y una barra inferior con las cuatro pestañas diarias, al alcance del pulgar.
+- **"Modo <persona>"** usa el nombre corto de la persona elegida ("Modo Abue Cleo"; en inglés "Abue Cleo's tablet") y se acorta con "…". Por eso "Cómo la llamamos" admite hasta 24 caracteres (`shared/elder-validation.ts`); el nombre completo, hasta 100.
+- La ruta sigue siendo `/zulemom`; "Zulemom Care" es el nombre de la aplicación y no cambia.
+
 ## Regla de UX para formularios
 
 Vale para todos los formularios (texto completo en `.kiro/steering/formularios.md`): agregar o editar un registro de una lista se hace en una ventana modal; se valida antes de enviar (obligatorios, largo, formato, caracteres) con el error junto al campo; el servidor repite las mismas reglas desde un módulo compartido (`shared/*-validation.ts`); y al guardar siempre hay progreso (botón bloqueado con indicador) y resultado (`FormStatus`, anunciado a lectores de pantalla). Componentes compartidos: `Modal`, `Field`, `SubmitButton`, `FormStatus`.
