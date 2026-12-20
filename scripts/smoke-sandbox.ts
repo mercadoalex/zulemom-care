@@ -233,7 +233,7 @@ async function main() {
 
   // 6. Telefonía: resolveCaller y logCall (tableta = CAREGIVER)
   await login(users.family.email);
-  await run(() => client.models.PhoneContact.create({ ...members, elderId, name: 'Alejandro', relationship: 'hijo', phoneE164: '+525512345678', allowlisted: true }));
+  await run(() => client.mutations.savePhoneContact({ elderId, fields: JSON.stringify({ name: 'Alejandro', relationship: 'hijo', phone: '+525512345678', allowlisted: true }) }));
   await login(users.caregiver.email);
   const known = await run(() => client.queries.resolveCaller({ elderId, phone: '5512345678' }));
   check('resolveCaller reconoce a Alejandro (número nacional de 10 dígitos)', known.data?.known === true && known.data.name === 'Alejandro', known.error || JSON.stringify(known.data));

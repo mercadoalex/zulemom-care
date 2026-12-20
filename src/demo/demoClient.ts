@@ -6,7 +6,7 @@
  *     logCall         -> amplify/functions/phone-bridge/logic.ts (phoneBridge)
  *   - saveNotificationPrefs -> amplify/functions/notification-prefs/logic.ts
  *   - familyPhotos, removeFamilyPhoto -> amplify/functions/media-url/logic.ts, with photos kept in the browser
- *   - saveElder, saveMedication, saveMember, saveNews, transferAdmin, renameMe -> amplify/functions/circle-write/logic.ts
+ *   - saveElder, saveMedication, saveMember, saveNews, savePhoneContact, transferAdmin, renameMe -> amplify/functions/circle-write/logic.ts
  *   - removeElder -> amplify/functions/remove-elder/logic.ts (files kept in the browser are left in place)
  *   - inviteCareMember -> amplify/functions/invite-member/logic.ts, with Cognito in memory (the demo people already
  *                        have accounts) and the email not sent
@@ -22,7 +22,7 @@
 import { phoneBridge } from '../../amplify/functions/phone-bridge/logic';
 import { escalateHelp, notifyAlert } from '../../amplify/functions/alert-notifier/logic';
 import { saveNotificationPrefs } from '../../amplify/functions/notification-prefs/logic';
-import { renameMe, saveElder, saveMedication, saveMember, saveNews, transferAdmin } from '../../amplify/functions/circle-write/logic';
+import { renameMe, saveElder, saveMedication, saveMember, saveNews, savePhoneContact, transferAdmin } from '../../amplify/functions/circle-write/logic';
 import { respond } from '../../amplify/functions/voice-brain/logic';
 import { deactivateCareMember, inviteCareMember, makeTempPassword, type CognitoPort } from '../../amplify/functions/invite-member/logic';
 import { mediaUrl } from '../../amplify/functions/media-url/logic';
@@ -107,6 +107,7 @@ export function createDemoClient(store: Store, deps: { identity: () => Identity;
     saveElder: (args: Args<M['saveElder']>) => wrap(() => saveElder(self, event('saveElder', args))),
     saveMedication: (args: Args<M['saveMedication']>) => wrap(() => saveMedication(self, event('saveMedication', args))),
     saveNews: (args: Args<M['saveNews']>) => wrap(() => saveNews(self, event('saveNews', args))),
+    savePhoneContact: (args: Args<M['savePhoneContact']>) => wrap(() => savePhoneContact(self, event('savePhoneContact', args))),
     deleteCircle: async () => fail('En la demo no se puede eliminar la cuenta.'),
     transferAdmin: (args: Args<M['transferAdmin']>) => wrap(() => transferAdmin(self, event('transferAdmin', args))),
     saveMember: (args: Args<M['saveMember']>) => wrap(() => saveMember(self, event('saveMember', args))),

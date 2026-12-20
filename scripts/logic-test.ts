@@ -40,6 +40,7 @@ import { exportTests } from './export-tests';
 import { badgeTests } from './badge-tests';
 import { memberTests } from './member-tests';
 import { medicationTests } from './medication-tests';
+import { phoneContactTests } from './phone-contact-tests';
 import { elderTests } from './elder-tests';
 import { memorialTests } from './memorial-tests';
 import { speakTests } from './speak-tests';
@@ -346,6 +347,7 @@ async function main() {
   badgeTests(check);
   await memberTests(check);
   await medicationTests(check);
+  await phoneContactTests(check);
   await elderTests(check);
   await memorialTests(check);
   await speakTests(check);
