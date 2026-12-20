@@ -292,7 +292,7 @@ h3 { font-size: 1.25rem; margin: 1.5rem 0 0.5rem; }
 .z-news { border-color: #ffd54a; color: #ffd54a; }
 /* "Ya voy" (enlace del SMS de ayuda): una sola tarea, grande y clara en un celular. */
 .voy { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.2rem; padding: 2rem 1.25rem; text-align: center; background: #faf4ec; color: #1b2a4a; }
-.voy-logo { width: auto; max-height: 150px; max-width: 100%; height: auto; }
+.voy-logo { width: auto; max-height: 150px; max-width: 100%; height: auto; object-fit: contain; }
 .voy-title { margin: 0; font-size: clamp(1.8rem, 7vw, 2.6rem); line-height: 1.2; }
 .voy-said { margin: 0; font-size: 1.4rem; font-style: italic; }
 .voy-when { margin: 0; color: #3f4a63; }
