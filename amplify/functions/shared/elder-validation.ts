@@ -6,6 +6,12 @@ import type { Bilingual } from './member-validation';
 import { DEFAULT_BP, validateLimits } from './vitals';
 
 export const ELDER_LIMITS = { name: 100, nameMin: 2, displayName: 24, fullName: 100, text: 300, doctorName: 100, notes: 2000, contacts: 20, relationship: 40 } as const;
+/** Personas que cuida un mismo círculo. Cada una suma medicinas, tableta, Alexa y revisiones cada 15 minutos. */
+export const MAX_ELDERS_PER_CIRCLE = 3;
+export const ELDERS_LIMIT_MESSAGE: Bilingual = {
+  es: `Este círculo ya cuida a ${MAX_ELDERS_PER_CIRCLE} personas, que es el máximo. Quite a una para agregar a otra.`,
+  en: `This circle already cares for ${MAX_ELDERS_PER_CIRCLE} people, which is the maximum. Remove one to add another.`,
+};
 export type ElderField = 'name' | 'displayName' | 'fullName' | 'birthYear' | 'healthConditions' | 'allergies' | 'doctorName' | 'doctorPhone' | 'notes' | 'contacts' | 'bp';
 export type ElderErrors = Partial<Record<ElderField, Bilingual>>;
 export type ContactInput = { name?: unknown; phone?: unknown; relationship?: unknown };
