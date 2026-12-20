@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { minutesOf } from '../../amplify/functions/shared/time';
 import { autoCompartment, compartmentFor, COMPARTMENTS, DAY_COLORS, type Compartment, type CompartmentChoice } from '../../amplify/functions/shared/pastillero';
@@ -10,6 +10,12 @@ import { elderName } from '../lib/types';
 import { ELDERS_CHANGED, useElder } from '../lib/useElder';
 import { useMedicationPhotos } from '../lib/useMedicationPhotos';
 import MedicationPhoto from '../components/MedicationPhoto';
+import Modal from '../components/Modal';
+import Field from '../components/Field';
+import SubmitButton from '../components/SubmitButton';
+import FormStatus, { type Result } from '../components/FormStatus';
+import { friendlyError } from '../lib/friendlyError';
+import { MED_LIMITS, validateMedication, type MedErrors, type MedField } from '../../amplify/functions/shared/medication-validation';
 
 type Med = { id: string; name: string; dose?: string | null; instructions?: string | null; purpose?: string | null; schedule?: (string | null)[] | null; compartments?: (string | null)[] | null; active?: boolean | null };
 /** `compartments[i]` es el compartimento del pastillero de `schedule[i]` ('' = según la hora). */
@@ -32,17 +38,11 @@ export default function Medicinas() {
   const { elders, elder, setElderId, loaded } = useElder();
   const [meds, setMeds] = useState<Med[]>([]);
   const [form, setForm] = useState<Form | null>(null);
-  const [status, setStatus] = useState('');
+  const [result, setResult] = useState<Result>(null);
+  const [errors, setErrors] = useState<MedErrors>({});
+  const [formError, setFormError] = useState('');
+  const [saving, setSaving] = useState(false);
   const { photos, reload: reloadPhotos } = useMedicationPhotos(elder?.id);
-  const formRef = useRef<HTMLFormElement>(null);
-  // Al abrir el formulario (editar o agregar), se lleva a la vista y el cursor va al nombre.
-  const formKey = form ? (form.id ?? 'new') : null;
-  useEffect(() => {
-    if (!formKey) return;
-    formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    formRef.current?.querySelector('input')?.focus({ preventScroll: true });
-  }, [formKey]);
-
   const load = useCallback(async () => {
     if (!elder) return;
     const { data } = await client.models.Medication.listMedicationByElderId({ elderId: elder.id });
@@ -53,21 +53,53 @@ export default function Medicinas() {
     void load();
   }, [load]);
 
+  const msg = (e?: { es: string; en: string }) => (e ? (lang === 'en' ? e.en : e.es) : '');
+  const asInput = (f: Form) => ({ name: f.name, dose: f.dose, instructions: f.instructions, purpose: f.purpose, schedule: f.schedule });
+  function checkField(f: Form, field: MedField) {
+    const e = validateMedication(asInput(f))[field];
+    setErrors((prev) => {
+      const next = { ...prev };
+      if (e) next[field] = e;
+      else delete next[field];
+      return next;
+    });
+  }
+  function openForm(f: Form) {
+    setErrors({});
+    setFormError('');
+    setForm(f);
+  }
+
   async function save(e: React.FormEvent) {
     e.preventDefault();
-    if (!form || !elder) return;
+    if (!form || !elder || saving) return;
+    // Primero se valida aquí, antes de enviar: el servidor repite las mismas reglas.
+    const found = validateMedication(asInput(form));
+    if (Object.keys(found).length) {
+      setErrors(found);
+      setFormError(t(`Revise ${Object.keys(found).length === 1 ? 'el campo marcado' : 'los campos marcados'} antes de guardar.`, `Please fix ${Object.keys(found).length === 1 ? 'the field marked' : 'the fields marked'} before saving.`));
+      const first = (['name', 'dose', 'instructions', 'purpose', 'schedule'] as MedField[]).find((k) => found[k]);
+      document.getElementById(first === 'schedule' ? 'f-time-0' : `f-${first}`)?.focus();
+      return;
+    }
+    setFormError('');
     // Cada hora con su compartimento, ordenadas por hora (las dos listas se guardan en el mismo orden).
     const pairs = form.schedule.map((time, i) => ({ time, c: form.compartments[i] ?? '' })).filter((p) => validTime(p.time)).sort((a, b) => a.time.localeCompare(b.time));
     const schedule = pairs.map((p) => p.time);
-    if (!form.name.trim()) return setStatus(t('Escriba el nombre de la medicina.', 'Enter the name of the medication.'));
-    if (new Set(schedule).size !== form.schedule.length) return setStatus(t('Revise las horas: deben tener el formato HH:mm y no repetirse.', 'Check the times: they must be HH:mm and not repeat.'));
     const fields = { name: form.name.trim(), dose: form.dose.trim() || null, instructions: form.instructions.trim() || null, purpose: form.purpose.trim() || null, schedule, compartments: pairs.map((p) => p.c), active: form.active };
-    // El servidor lo guarda y lo anota en el historial ("Gaby cambió la dosis de Losartán…").
-    const res = await client.mutations.saveMedication({ elderId: elder.id, medicationId: form.id ?? null, fields: JSON.stringify(fields) });
-    if (res.errors?.length) return setStatus(`${t('No se pudo guardar', 'Could not save')}: ${res.errors[0].message}`);
-    setStatus(t(`Guardado: ${fields.name}. Las tomas de hoy aparecen en “Hoy” cuando corre la revisión de dosis (cada 15 minutos; en la demo, cada minuto).`, `Saved: ${fields.name}. Today's doses show up in “Today” when the dose check runs (every 15 minutes; in the demo, every minute).`));
-    setForm(null);
-    void load();
+    setSaving(true);
+    try {
+      // El servidor lo guarda y lo anota en el historial ("Gaby cambió la dosis de Losartán…").
+      const res = await client.mutations.saveMedication({ elderId: elder.id, medicationId: form.id ?? null, fields: JSON.stringify(fields) });
+      if (res.errors?.length) return setFormError(`${t('No se pudo guardar', 'Could not save')}: ${friendlyError(res.errors[0].message, t)}`);
+      setResult({ kind: 'ok', text: t(`Guardado: ${fields.name}. Las tomas de hoy aparecen en “Hoy” cuando corre la revisión de dosis (cada 15 minutos; en la demo, cada minuto).`, `Saved: ${fields.name}. Today's doses show up in “Today” when the dose check runs (every 15 minutes; in the demo, every minute).`) });
+      setForm(null);
+      void load();
+    } catch (err) {
+      setFormError(`${t('No se pudo guardar', 'Could not save')}: ${friendlyError(err instanceof Error ? err.message : undefined, t)}`);
+    } finally {
+      setSaving(false);
+    }
   }
 
   const setTime = (i: number, value: string) => form && setForm({ ...form, schedule: form.schedule.map((t, j) => (j === i ? value : t)) });
@@ -84,65 +116,70 @@ export default function Medicinas() {
   async function togglePillbox(on: boolean) {
     if (!elder) return;
     const { errors } = await client.mutations.saveElder({ elderId: elder.id, fields: JSON.stringify({ pillbox: on }) });
-    if (errors?.length) return setStatus(`${t('No se pudo guardar', 'Could not save')}: ${errors[0].message}`);
+    if (errors?.length) return setResult({ kind: 'error', text: `${t('No se pudo guardar', 'Could not save')}: ${friendlyError(errors[0].message, t)}` });
     window.dispatchEvent(new Event(ELDERS_CHANGED));
-    setStatus(on ? t('Listo: la app ya indica el compartimento del pastillero en cada toma.', 'Done: the app now shows the pillbox compartment for each dose.') : t('Listo: la app ya no menciona el pastillero.', 'Done: the app no longer mentions the pillbox.'));
+    setResult({ kind: 'ok', text: on ? t('Listo: la app ya indica el compartimento del pastillero en cada toma.', 'Done: the app now shows the pillbox compartment for each dose.') : t('Listo: la app ya no menciona el pastillero.', 'Done: the app no longer mentions the pillbox.') });
   }
 
-  // El formulario de editar sale en el lugar de la medicina (antes salía hasta abajo y parecía que no pasaba nada).
-  const renderForm = () => form && (
-      <form ref={formRef} className="med-form" onSubmit={(e) => void save(e)} aria-labelledby="t-form">
-        <h2 id="t-form">{form.id ? t(`Editar ${form.name}`, `Edit ${form.name}`) : t('Nueva medicina', 'New medication')}</h2>
-        <p>
-          <label>{t('Nombre', 'Name')} <input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
-        </p>
-        <p>
-          <label>{t('Dosis', 'Dose')} <input value={form.dose} onChange={(e) => setForm({ ...form, dose: e.target.value })} placeholder="50 mg" /></label>
-        </p>
-        <p>
-          <label>{t('Indicaciones', 'Instructions')} <input size={40} value={form.instructions} onChange={(e) => setForm({ ...form, instructions: e.target.value })} placeholder={t('Con un vaso de agua', 'With a glass of water')} /></label>
-        </p>
-        <p>
-          <label>
-            {t('Para qué es', 'What it is for')} <input size={30} value={form.purpose} onChange={(e) => setForm({ ...form, purpose: e.target.value })} placeholder={t('la presión', 'blood pressure')} />
-          </label>{' '}
-          <small>{t('Opcional. Se le dice en voz alta: «tu pastilla de la presión».', 'Optional. It is said out loud: “your blood pressure pill” (in Spanish).')}</small>
-        </p>
-        <fieldset>
-          <legend>{t('Horas (HH:mm)', 'Times (HH:mm)')}</legend>
-          {form.schedule.map((time, i) => (
-            <p key={i}>
-              <label>
-                {t('Hora', 'Time')} {i + 1} <input type="time" required value={time} onChange={(e) => setTime(i, e.target.value)} />
-              </label>{' '}
-              {pillbox && (
-                <>
-                  <label>
-                    {t('Pastillero', 'Pillbox')}{' '}
-                    <select value={form.compartments[i] ?? ''} onChange={(e) => setBox(i, e.target.value as CompartmentChoice)}>
-                      <option value="">{t('Según la hora', 'By the time')} ({validTime(time) ? boxName(autoCompartment(time)) : '—'})</option>
-                      {CHOICES.map((c) => <option key={c.id} value={c.id}>{t(c.es, c.en)}</option>)}
-                    </select>
-                  </label>{' '}
-                </>
-              )}
-              <button type="button" className="btn" onClick={() => setForm({ ...form, schedule: form.schedule.filter((_, j) => j !== i), compartments: form.compartments.filter((_, j) => j !== i) })}>
-                {t('Quitar hora', 'Remove time')} {i + 1}
-              </button>
-            </p>
-          ))}
-          <button type="button" className="btn" onClick={() => setForm({ ...form, schedule: [...form.schedule, '20:00'], compartments: [...form.schedule.map((_, j) => form.compartments[j] ?? ''), ''] })}>
-            {t('Agregar hora', 'Add time')}
-          </button>
-        </fieldset>
-        <p>
-          <label>
-            <input type="checkbox" checked={form.active} onChange={(e) => setForm({ ...form, active: e.target.checked })} /> {t('Activa', 'Active')}
-          </label>
-        </p>
-        <button type="submit" className="btn">{t('Guardar', 'Save')}</button>{' '}
-        <button type="button" className="btn" onClick={() => setForm(null)}>{t('Cancelar', 'Cancel')}</button>
-      </form>
+  // Agregar o editar: ventana modal (regla de formularios, .kiro/steering/formularios.md).
+  const modal = (
+    <Modal open={!!form && canEdit} title={form?.id ? t(`Editar ${form.name}`, `Edit ${form.name}`) : t('Nueva medicina', 'New medication')} onClose={() => !saving && setForm(null)} busy={saving}>
+      {form && (
+        <form onSubmit={(e) => void save(e)} noValidate className="modal-form" aria-label={t('Medicina', 'Medication')}>
+          <p className="cfg-hint"><span className="req" aria-hidden="true">*</span> {t('Obligatorio.', 'Required.')}</p>
+          {formError && <p className="form-error" role="alert">{formError}</p>}
+          <Field name="name" label={t('Nombre', 'Name')} required error={msg(errors.name)} hint={t(`Hasta ${MED_LIMITS.name} caracteres.`, `Up to ${MED_LIMITS.name} characters.`)}>
+            {(p) => <input {...p} name="name" value={form.name} maxLength={MED_LIMITS.name} autoComplete="off" onChange={(e) => setForm({ ...form, name: e.target.value })} onBlur={() => checkField(form, 'name')} />}
+          </Field>
+          <Field name="dose" label={t('Dosis', 'Dose')} error={msg(errors.dose)} hint={t('Opcional. Por ejemplo 50 mg o 2 tabletas.', 'Optional. For example 50 mg or 2 tablets.')}>
+            {(p) => <input {...p} name="dose" value={form.dose} maxLength={MED_LIMITS.dose} autoComplete="off" placeholder="50 mg" onChange={(e) => setForm({ ...form, dose: e.target.value })} onBlur={() => checkField(form, 'dose')} />}
+          </Field>
+          <Field name="instructions" label={t('Indicaciones', 'Instructions')} error={msg(errors.instructions)} hint={t(`Opcional. Hasta ${MED_LIMITS.instructions} caracteres.`, `Optional. Up to ${MED_LIMITS.instructions} characters.`)}>
+            {(p) => <input {...p} name="instructions" value={form.instructions} maxLength={MED_LIMITS.instructions} autoComplete="off" placeholder={t('Con un vaso de agua', 'With a glass of water')} onChange={(e) => setForm({ ...form, instructions: e.target.value })} onBlur={() => checkField(form, 'instructions')} />}
+          </Field>
+          <Field name="purpose" label={t('Para qué es', 'What it is for')} error={msg(errors.purpose)} hint={t('Opcional. Se le dice en voz alta: «tu pastilla de la presión».', 'Optional. It is said out loud: “your blood pressure pill” (in Spanish).')}>
+            {(p) => <input {...p} name="purpose" value={form.purpose} maxLength={MED_LIMITS.purpose} autoComplete="off" placeholder={t('la presión', 'blood pressure')} onChange={(e) => setForm({ ...form, purpose: e.target.value })} onBlur={() => checkField(form, 'purpose')} />}
+          </Field>
+          <fieldset className={errors.schedule ? 'has-error' : undefined} aria-describedby={errors.schedule ? 'f-schedule-err' : undefined}>
+            <legend>{t('Horas (HH:mm)', 'Times (HH:mm)')}</legend>
+            {form.schedule.map((time, i) => (
+              <p key={i}>
+                <label>
+                  {t('Hora', 'Time')} {i + 1} <input id={`f-time-${i}`} type="time" required aria-invalid={!!errors.schedule && !validTime(time)} value={time} onChange={(e) => setTime(i, e.target.value)} onBlur={() => checkField(form, 'schedule')} />
+                </label>{' '}
+                {pillbox && (
+                  <>
+                    <label>
+                      {t('Pastillero', 'Pillbox')}{' '}
+                      <select value={form.compartments[i] ?? ''} onChange={(e) => setBox(i, e.target.value as CompartmentChoice)}>
+                        <option value="">{t('Según la hora', 'By the time')} ({validTime(time) ? boxName(autoCompartment(time)) : '—'})</option>
+                        {CHOICES.map((c) => <option key={c.id} value={c.id}>{t(c.es, c.en)}</option>)}
+                      </select>
+                    </label>{' '}
+                  </>
+                )}
+                <button type="button" className="btn" onClick={() => setForm({ ...form, schedule: form.schedule.filter((_, j) => j !== i), compartments: form.compartments.filter((_, j) => j !== i) })}>
+                  {t('Quitar hora', 'Remove time')} {i + 1}
+                </button>
+              </p>
+            ))}
+            <button type="button" className="btn" disabled={form.schedule.length >= MED_LIMITS.times} onClick={() => setForm({ ...form, schedule: [...form.schedule, '20:00'], compartments: [...form.schedule.map((_, j) => form.compartments[j] ?? ''), ''] })}>
+              {t('Agregar hora', 'Add time')}
+            </button>
+            {errors.schedule && <p id="f-schedule-err" className="field-error" role="alert">{msg(errors.schedule)}</p>}
+          </fieldset>
+          <p>
+            <label>
+              <input type="checkbox" checked={form.active} onChange={(e) => setForm({ ...form, active: e.target.checked })} /> {t('Activa', 'Active')}
+            </label>
+          </p>
+          <div className="modal-actions">
+            <SubmitButton busy={saving}>{t('Guardar', 'Save')}</SubmitButton>
+            <button type="button" className="btn btn-secondary" disabled={saving} onClick={() => setForm(null)}>{t('Cancelar', 'Cancel')}</button>
+          </div>
+        </form>
+      )}
+    </Modal>
   );
 
   if (loaded && !elder) {
@@ -168,7 +205,7 @@ export default function Medicinas() {
         </label>
       )}
       <p>{t(`Horarios en ${TZ}.`, `Times are in ${TZ}.`)}</p>
-      <p role="status" aria-live="polite">{status}</p>
+      <FormStatus result={result} />
 
       {elder && (
         <div className="ui-card pillbox-card">
@@ -200,8 +237,7 @@ export default function Medicinas() {
       <ul className="med-list">
         {meds.map((m) => (
           <li key={m.id} className={m.active === false ? 'med inactive' : 'med'}>
-            {form?.id === m.id ? renderForm() : (
-              <>
+            <>
             <p className="med-name">
               {m.name} {m.dose && <span className="med-dose">{m.dose}</span>}
               {m.active === false && <span className="tag">{t('Suspendida', 'Suspended')}</span>}
@@ -219,24 +255,21 @@ export default function Medicinas() {
                 onClick={() => {
                   const schedule = (m.schedule ?? []).filter((x): x is string => !!x);
                   const compartments = schedule.map((x) => ((m.compartments ?? [])[(m.schedule ?? []).indexOf(x)] ?? '') as CompartmentChoice);
-                  setForm({ id: m.id, name: m.name, dose: m.dose ?? '', instructions: m.instructions ?? '', purpose: m.purpose ?? '', schedule, compartments, active: m.active !== false });
+                  openForm({ id: m.id, name: m.name, dose: m.dose ?? '', instructions: m.instructions ?? '', purpose: m.purpose ?? '', schedule, compartments, active: m.active !== false });
                 }}
               >
                 {t('Editar', 'Edit')} {m.name}
               </button>
             )}
-              </>
-            )}
+            </>
           </li>
         ))}
       </ul>
 
       {canEdit ? (
-        form && !form.id ? (
-          renderForm()
-        ) : (
+        (
           <p>
-            <button type="button" className="btn" onClick={() => setForm({ ...EMPTY })}>{t('Agregar medicina', 'Add medication')}</button>{' '}
+            <button type="button" className="btn" onClick={() => openForm({ ...EMPTY })}>{t('Agregar medicina', 'Add medication')}</button>{' '}
             <button type="button" className="btn" disabled aria-describedby="receta-help">
               {__DEMO__ ? t('Foto de receta (requiere AWS)', 'Prescription photo (needs AWS)') : t('Foto de receta (próximamente)', 'Prescription photo (coming soon)')}
             </button>
@@ -245,6 +278,7 @@ export default function Medicinas() {
       ) : (
         <p className="empty">{t('Solo la familia puede agregar o cambiar medicinas.', 'Only the family can add or change medications.')}</p>
       )}
+      {modal}
       {canEdit && !form && (
         <p id="receta-help" className="help">
           {t('Leer una receta con la cámara usa Amazon Bedrock y necesita el backend en AWS.', 'Reading a prescription with the camera uses Amazon Bedrock and needs the AWS backend.')}

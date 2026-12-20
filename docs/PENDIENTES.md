@@ -21,7 +21,7 @@ Lista viva de lo que falta, por prioridad. Al terminar algo, se borra de aquí y
 - **Cuentas de evaluación:** crearlas en la app real (invitarlas desde Equipo y fijar la contraseña; pasos en EVALUACION.md), y reiniciar los datos de ejemplo antes del 16 de enero.
 - **Mensaje claro de permisos:** que un familiar sin permisos de administrador vea Configuración con "Solo la administradora puede cambiar esto", y que los rechazos del servidor salgan como un mensaje amable.
 - **Límite de concurrencia** en las funciones que llaman a Polly y a Bedrock (`speak`, `voice-brain`), y una alerta en AWS Budgets (por ejemplo USD 10 al mes).
-- **Validación y modal** como los del equipo en los demás formularios (Datos de la persona, Medicinas, Registrar a una persona).
+- **Regla de formularios** (`.kiro/steering/formularios.md`): ya la cumplen Equipo y Medicinas. Faltan: Datos de la persona, Registrar a una persona, Noticias de la familia, Contactos del teléfono, Tele, Respaldo (agencias), Estante de libros, Fotos, Presión y peso, Mi cuenta (nombre), registro rápido y cuidados de Hoy, y el código de la tableta. Para cada uno: validación previa con módulo compartido y pruebas, modal si agrega o edita un registro, y progreso y resultado al guardar.
 - **Landing:** ya sigue el idioma del navegador y tiene el botón ES/EN; completar `VIDEO_URL` y `ARTICLE_URL` en `src/pages/Landing.tsx` al publicar.
 
 - Costo real en el README y el artículo (comando de Cost Explorer en el README).

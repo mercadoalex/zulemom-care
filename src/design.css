@@ -471,3 +471,4 @@ main label input:not([type='checkbox']), main label select, .cfg input, .cfg tex
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .spin { animation-duration: 2.5s; } }
 body:has(dialog.modal[open]) { overflow: hidden; }
+.team-status.is-error { border-left-color: #b3261e; background: #fdecea; color: #7a1a14; }
