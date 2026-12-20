@@ -7,10 +7,30 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="Cuidado a distancia de personas mayores: registros en segundos, alertas solo cuando hay que decidir." />
     <meta name="theme-color" content="#1B2A4A" />
+    <meta property="og:title" content="Zulemom Care" />
+    <meta property="og:description" content="Caring together for those who cared for us. Care app for an 86-year-old woman with low vision: family, caregiver, tablet and Alexa." />
+    <meta property="og:image" content="/logo.png" />
     <title>Zulemom Care</title>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <!-- Texto para quien no ejecuta JavaScript (buscadores, vistas previas, evaluadores automáticos). React lo reemplaza al cargar. -->
+      <main style="max-width:40rem;margin:2rem auto;padding:0 1rem;font-family:sans-serif;line-height:1.5">
+        <h1>Zulemom Care</h1>
+        <p>Cuidar juntos a quien nos cuidó. / Caring together for those who cared for us.</p>
+        <p>
+          App de cuidado para una persona mayor con baja visión: la cuidadora anota en segundos, la familia ve el día completo
+          y recibe alertas solo cuando hay que decidir, y la persona tiene una tableta y una skill de Alexa hechas para su vista.
+          Hecha con AWS Amplify Gen 2 para el AWS Amplify Your Ideas Competition (#social-good).
+        </p>
+        <p>
+          A care app for an older adult with low vision: the caregiver logs care in seconds, the family sees the whole day and
+          is alerted only when a decision is needed, and she has a tablet and an Alexa skill built for her eyes.
+        </p>
+        <p><a href="https://github.com/mercadoalex/zulemom-care">Código / Code (Apache-2.0)</a> · <a href="/ayuda">Ayuda / Help</a></p>
+        <noscript><p>Esta aplicación necesita JavaScript. / This app needs JavaScript.</p></noscript>
+      </main>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
