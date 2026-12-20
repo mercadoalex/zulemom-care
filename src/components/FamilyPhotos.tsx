@@ -7,6 +7,8 @@ import { useSession } from '../lib/session';
 import { uploadUserFile } from '../lib/storage';
 import { elderName, membersOf, type ElderLite } from '../lib/types';
 import type { PhotoView } from '../../amplify/functions/media-url/logic';
+import { friendlyError } from '../lib/friendlyError';
+import FormStatus, { type Result } from './FormStatus';
 import Icon from './Icon';
 
 const parse = <T,>(d: unknown): T => (typeof d === 'string' ? JSON.parse(d) : d) as T;
@@ -25,7 +27,9 @@ export default function FamilyPhotos({ elder, canEdit }: { elder: ElderLite; can
   const [preview, setPreview] = useState('');
   const [caption, setCaption] = useState('');
   const [busy, setBusy] = useState(false);
-  const [status, setStatus] = useState('');
+  const [result, setResult] = useState<Result>(null);
+  // Fotos recién subidas que el servidor todavía no devuelve: la lista por índice tarda un instante en ponerse al día.
+  const [pending, setPending] = useState<PhotoView[]>([]);
   const input = useRef<HTMLInputElement>(null);
   const who = elderName(elder);
 
@@ -36,8 +40,13 @@ export default function FamilyPhotos({ elder, canEdit }: { elder: ElderLite; can
     let alive = true;
     client.queries.familyPhotos({ elderId: elder.id }).then(({ data, errors }) => {
       if (!alive) return;
-      if (errors?.length) setStatus(`${t('No se pudieron cargar las fotos', 'Could not load the photos')}: ${errors[0].message}`);
-      else setPhotos(parse<PhotoView[]>(data) ?? []);
+      if (errors?.length) setResult({ kind: 'error', text: `${t('No se pudieron cargar las fotos', 'Could not load the photos')}: ${friendlyError(errors[0].message, t)}` });
+      else {
+        const fresh = parse<PhotoView[]>(data) ?? [];
+        setPhotos(fresh);
+        // Las que ya llegaron del servidor dejan de ser "pendientes".
+        setPending((xs) => xs.filter((x) => !fresh.some((f) => f.id === x.id)));
+      }
     });
     return () => {
       alive = false;
@@ -46,9 +55,9 @@ export default function FamilyPhotos({ elder, canEdit }: { elder: ElderLite; can
   useEffect(() => () => void (preview && URL.revokeObjectURL(preview)), [preview]);
 
   function pick(f: File | undefined) {
-    setStatus('');
+    setResult(null);
     if (!f) return;
-    if (!f.type.startsWith('image/') && !/\.(heic|heif)$/i.test(f.name)) return setStatus(t('Ese archivo no es una foto.', 'That file is not a photo.'));
+    if (!f.type.startsWith('image/') && !/\.(heic|heif)$/i.test(f.name)) return setResult({ kind: 'error', text: t('Ese archivo no es una foto.', 'That file is not a photo.') });
     setFile(f);
     setPreview(URL.createObjectURL(f));
   }
@@ -64,13 +73,13 @@ export default function FamilyPhotos({ elder, canEdit }: { elder: ElderLite; can
     e.preventDefault();
     if (!file) return;
     setBusy(true);
-    setStatus(t('Subiendo la foto…', 'Uploading the photo…'));
+    setResult(null);
     try {
       const identity = await myIdentity(session);
       if (!identity) throw new Error(t('No se encontró su sesión.', 'Your session was not found.'));
       const { blob, width, height } = await preparePhoto(file);
       const key = await uploadUserFile('family-photos', `${crypto.randomUUID()}.jpg`, blob, 'image/jpeg');
-      const { errors } = await client.models.FamilyPhoto.create({
+      const { data: created, errors } = await client.models.FamilyPhoto.create({
         ...membersOf(elder),
         s3Key: key,
         caption: caption.trim() || null,
@@ -80,9 +89,15 @@ export default function FamilyPhotos({ elder, canEdit }: { elder: ElderLite; can
         height,
       });
       if (errors?.length) throw new Error(errors[0].message);
+      // Se muestra de inmediato con la foto local; después se reemplaza por la del servidor (con reintentos, porque el índice tarda).
+      if (created?.id) {
+        const local = URL.createObjectURL(blob);
+        setPending((xs) => [{ id: created.id, url: local, caption: caption.trim() || null, uploadedByName: session.displayName ?? t('Familia', 'Family'), createdAt: new Date().toISOString(), width, height, canDelete: true }, ...xs]);
+      }
       reset();
-      setStatus(t(`Listo. ${who} la verá en su tableta.`, `Done. ${who} will see it on the tablet.`));
+      setResult({ kind: 'ok', text: t(`Listo. ${who} la verá en su tableta.`, `Done. ${who} will see it on the tablet.`) });
       void load();
+      for (const ms of [1500, 4000, 9000]) setTimeout(load, ms);
     } catch (err) {
       const code = err instanceof PhotoError ? err.code : null;
       const msg =
@@ -92,9 +107,9 @@ export default function FamilyPhotos({ elder, canEdit }: { elder: ElderLite; can
             ? t('La foto pesa más de 40 MB. Elija otra o recórtela.', 'The photo is larger than 40 MB. Pick another or crop it.')
             : code === 'not-an-image'
               ? t('Ese archivo no es una foto.', 'That file is not a photo.')
-              : `${t('No se pudo subir la foto', 'Could not upload the photo')}: ${err instanceof Error ? err.message : String(err)}`;
+              : `${t('No se pudo subir la foto', 'Could not upload the photo')}: ${friendlyError(err instanceof Error ? err.message : String(err), t)}`;
       console.error('FamilyPhotos: no se pudo subir', err);
-      setStatus(msg);
+      setResult({ kind: 'error', text: msg });
     } finally {
       setBusy(false);
     }
@@ -103,10 +118,14 @@ export default function FamilyPhotos({ elder, canEdit }: { elder: ElderLite; can
   async function remove(p: PhotoView) {
     if (!window.confirm(t('¿Quitar esta foto? Ya no saldrá en la tableta.', 'Remove this photo? It will no longer show on the tablet.'))) return;
     const { errors } = await client.mutations.removeFamilyPhoto({ photoId: p.id });
-    if (errors?.length) return setStatus(`${t('No se pudo quitar', 'Could not remove it')}: ${errors[0].message}`);
+    if (errors?.length) return setResult({ kind: 'error', text: `${t('No se pudo quitar', 'Could not remove it')}: ${friendlyError(errors[0].message, t)}` });
     setPhotos((xs) => xs.filter((x) => x.id !== p.id));
-    setStatus(t('Foto quitada.', 'Photo removed.'));
+    setPending((xs) => xs.filter((x) => x.id !== p.id));
+    setResult({ kind: 'ok', text: t('Foto quitada.', 'Photo removed.') });
   }
+
+  // Primero las recién subidas (aún sin confirmar por el servidor), luego las demás.
+  const all = [...pending.filter((x) => !photos.some((f) => f.id === x.id)), ...photos];
 
   return (
     <div className="photos">
@@ -143,15 +162,16 @@ export default function FamilyPhotos({ elder, canEdit }: { elder: ElderLite; can
                 </button>
               )}
             </p>
+            <FormStatus result={result} />
           </div>
         </form>
       )}
 
-      {photos.length === 0 ? (
+      {all.length === 0 ? (
         <p className="empty">{t('Todavía no hay fotos. Suba la primera: a la tableta le hace mucho bien.', 'No photos yet. Upload the first one.')}</p>
       ) : (
         <ul className="photo-grid">
-          {photos.map((p) => (
+          {all.map((p) => (
             <li key={p.id}>
               <figure>
                 <img src={p.url} alt={p.caption ?? t('Foto de la familia', 'Family photo')} loading="lazy" />
@@ -169,7 +189,7 @@ export default function FamilyPhotos({ elder, canEdit }: { elder: ElderLite; can
           ))}
         </ul>
       )}
-      <p role="status" aria-live="polite">{status}</p>
+      {!canEdit && <FormStatus result={result} />}
     </div>
   );
 }
