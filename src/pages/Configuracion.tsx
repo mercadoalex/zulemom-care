@@ -17,6 +17,7 @@ import { useSession } from '../lib/session';
 import { elderName, type ElderLite } from '../lib/types';
 import { ADMIN_CHANGED, useAdmin } from '../lib/useAdmin';
 import { notifyEldersChanged, useElder } from '../lib/useElder';
+import { ELDERS_LIMIT_MESSAGE, MAX_ELDERS_PER_CIRCLE } from '../../amplify/functions/shared/elder-validation';
 
 type SectionId = 'persona' | 'equipo' | 'respaldo' | 'tableta' | 'avisos' | 'personas' | 'admin';
 type Member = { id: string; displayName: string; role?: string | null; active?: boolean | null; cognitoSub?: string | null };
@@ -205,7 +206,10 @@ export default function Configuracion() {
 }
 
 function People({ elders, elder, onAdded }: { elders: ElderLite[]; elder: ElderLite; onAdded: (id: string) => void }) {
-  const { t } = useT();
+  const { t, lang } = useT();
+  // El límite es por círculo: solo cuentan las personas de este círculo.
+  const here = elders.filter((e) => e.careCircleId === elder.careCircleId).length;
+  const full = here >= MAX_ELDERS_PER_CIRCLE;
   const client = getClient();
   const { setElderId } = useElder();
   const [adding, setAdding] = useState(false);
@@ -253,7 +257,7 @@ function People({ elders, elder, onAdded }: { elders: ElderLite[]; elder: ElderL
           </li>
         ))}
       </ul>
-      {adding ? (
+      {adding && !full ? (
         <RegisterElder
           circleOf={elder}
           onDone={(id) => {
@@ -264,11 +268,15 @@ function People({ elders, elder, onAdded }: { elders: ElderLite[]; elder: ElderL
         />
       ) : (
         <p>
-          <button type="button" className="ui-btn ui-btn-primary" onClick={() => setAdding(true)}>
+          <button type="button" className="ui-btn ui-btn-primary" disabled={full} onClick={() => setAdding(true)}>
             <Icon name="plus" size={20} /> {t('Agregar otra persona', 'Add another person')}
           </button>
         </p>
       )}
+      <p className="cfg-hint">
+        {t(`${here} de ${MAX_ELDERS_PER_CIRCLE} personas.`, `${here} of ${MAX_ELDERS_PER_CIRCLE} people.`)}
+        {full && ` ${lang === 'en' ? ELDERS_LIMIT_MESSAGE.en : ELDERS_LIMIT_MESSAGE.es}`}
+      </p>
       <p className="cfg-hint">{t('Cada tableta muestra a una sola persona: la que esté elegida al entrar al modo de la tableta.', 'Each tablet shows one person: whoever is selected when tablet mode is opened.')}</p>
       <p role="status" aria-live="polite">{status}</p>
     </>

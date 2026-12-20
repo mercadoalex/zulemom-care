@@ -1,6 +1,6 @@
 /** Validación de los datos de la persona (shared/elder-validation.ts) y su aplicación en el servidor. Se llama desde logic-test.ts. */
 import { saveElder } from '../amplify/functions/circle-write/logic';
-import { validateElder } from '../amplify/functions/shared/elder-validation';
+import { ELDERS_LIMIT_MESSAGE, validateElder } from '../amplify/functions/shared/elder-validation';
 import { createFakeClient } from './fake-data-client';
 
 type Check = (name: string, ok: boolean, detail?: string) => void;
@@ -28,5 +28,8 @@ export async function elderTests(check: Check) {
   check('servidor: registra a una persona válida', (await save({ name: 'Zulemom', displayName: 'Zulemom', birthYear: 1940 })) === 'ok');
   const elder = db.rows('Elder').find((x) => x.name === 'Zulemom')!;
   check('servidor: rechaza límites de presión incoherentes y teléfono de contacto mal escrito', /presión/.test(await save({ bpHighSystolic: 90 }, String(elder.id))) && /\+/.test(await save({ emergencyContacts: [{ name: 'Gaby', phone: '555' }] }, String(elder.id))));
+  for (const n of ['Cleo', 'Lupe']) await save({ name: n, displayName: n });
+  check('servidor: llega a 3 personas por círculo', db.rows('Elder').length === 3, String(db.rows('Elder').length));
+  check('servidor: la persona 4 se rechaza con un mensaje claro', (await save({ name: 'Extra', displayName: 'Extra' })) === ELDERS_LIMIT_MESSAGE.es && db.rows('Elder').length === 3);
   check('servidor: guarda datos válidos', (await save({ doctorPhone: '+525511112222', healthConditions: 'diabetes' }, String(elder.id))) === 'ok');
 }

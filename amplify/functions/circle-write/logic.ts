@@ -6,7 +6,7 @@ import { callerSub, isCaller, isListed, logDenied } from '../shared/auth';
 import { circleAdmin } from '../shared/membership';
 import { recordChange } from '../shared/change-log';
 import { firstMemberError, LIMIT_MESSAGE, MAX_ACTIVE_MEMBERS, normalizePhone, validateMember } from '../shared/member-validation';
-import { firstElderError, validateElder } from '../shared/elder-validation';
+import { ELDERS_LIMIT_MESSAGE, firstElderError, MAX_ELDERS_PER_CIRCLE, validateElder } from '../shared/elder-validation';
 import { firstMedError, validateMedication } from '../shared/medication-validation';
 import { adminTransferText, changedKeys, elderChangeText, medicationAddedText, medicationChangeText, memberAddedText, memberChangeText } from '../shared/changes';
 
@@ -156,6 +156,8 @@ export async function saveElder(client: DataClient, event: Event) {
     assertAdmin(circle, event, 'saveElder.create');
     const bad = firstElderError(validateElder({ ...fields, contacts: fields.emergencyContacts }));
     if (bad) throw new Error(bad);
+    const already = await listAll((nextToken) => client.models.Elder.listElderByCareCircleId({ careCircleId: circle.id }, { nextToken }), 'Elder');
+    if (already.length >= MAX_ELDERS_PER_CIRCLE) throw new Error(ELDERS_LIMIT_MESSAGE.es);
     const res = await client.models.Elder.create({
       ...(fields as { name: string }),
       careCircleId: circle.id,
