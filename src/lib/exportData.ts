@@ -37,17 +37,19 @@ async function pool<T>(items: T[], n: number, fn: (x: T) => Promise<void>) {
  * Junta todo lo de un círculo en un ZIP (datos, tablas y archivos) y lo baja. La familia lee estos modelos con sus
  * permisos de siempre; no pasa nada por el servidor. Un archivo que no se pueda bajar no detiene la copia: queda anotado.
  */
-export async function exportCircleData(careCircleId: string, lang: Lang, onProgress: (p: ExportProgress) => void): Promise<ExportResult> {
+export async function exportCircleData(careCircleId: string, lang: Lang, onProgress: (p: ExportProgress) => void, opts: { elderId?: string } = {}): Promise<ExportResult> {
   const client = getClient();
   const models = client.models as unknown as Models;
   const list = (model: string, query: string, key: Record<string, unknown>) => listAll<Row>((nextToken) => models[model][query](key, { nextToken }) as never, model);
 
   onProgress({ step: 'datos', done: 0, total: 1 });
   const circle = (await client.models.CareCircle.get({ id: careCircleId })).data as Row | null;
-  const team = await list('CareMember', 'listCareMemberByCareCircleId', { careCircleId });
+  // De una sola persona: solo lo suyo (no el equipo ni el historial del círculo, que son de otras personas).
+  const one = !!opts.elderId;
+  const team = one ? [] : await list('CareMember', 'listCareMemberByCareCircleId', { careCircleId });
   const circleModels: Record<string, Row[]> = {};
-  for (const [model, query] of CIRCLE_EXTRA) circleModels[model] = await list(model, query, { careCircleId });
-  const elderRows = await list('Elder', 'listElderByCareCircleId', { careCircleId });
+  if (!one) for (const [model, query] of CIRCLE_EXTRA) circleModels[model] = await list(model, query, { careCircleId });
+  const elderRows = (await list('Elder', 'listElderByCareCircleId', { careCircleId })).filter((e) => !opts.elderId || e.id === opts.elderId);
 
   const counts: Record<string, number> = {};
   const elders: ExportElder[] = [];
@@ -86,6 +88,18 @@ export async function exportCircleData(careCircleId: string, lang: Lang, onProgr
         },
       });
     }
+    // Su foto de perfil.
+    const rawProfile = (await client.queries.elderPhoto({ elderId: String(elder.id) })).data;
+    let profile: string | null = null;
+    if (typeof rawProfile === 'string') {
+      try {
+        const p = JSON.parse(rawProfile) as unknown;
+        profile = typeof p === 'string' ? p : null;
+      } catch {
+        profile = rawProfile; // ya es la URL
+      }
+    }
+    if (profile) jobs.push({ path: `${folder}foto-de-perfil.jpg`, url: async () => profile });
     const medPhotos = parse<Record<string, string>>((await client.queries.medicationPhotos({ elderId: String(elder.id) })).data) ?? {};
     for (const med of m.Medication ?? []) {
       if (medPhotos[String(med.id)]) jobs.push({ path: `${folder}medicinas/${safeName(`${String(med.name)}.jpg`, used)}`, url: async () => medPhotos[String(med.id)] });
@@ -113,7 +127,7 @@ export async function exportCircleData(careCircleId: string, lang: Lang, onProgr
   const all = [...texts.map((t) => ({ name: t.name, data: enc.encode(t.text) })), ...entries.sort((a, b) => a.name.localeCompare(b.name))];
   const zip = createZip(all, now);
 
-  const fileName = exportFileName(now, lang);
+  const fileName = exportFileName(now, lang, one ? String(elderRows[0]?.displayName ?? elderRows[0]?.name ?? '') : undefined);
   const url = URL.createObjectURL(new Blob([zip as BlobPart], { type: 'application/zip' }));
   const a = document.createElement('a');
   a.href = url;

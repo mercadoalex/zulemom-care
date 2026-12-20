@@ -25,7 +25,7 @@ export async function removeTests(check: Check) {
   const circle = db.seed('CareCircle', { name: 'Casa', adminIdentity: ADMIN, familyMembers: F, caregiverMembers: [] });
   const base = { careCircleId: circle.id, familyMembers: F, caregiverMembers: [] };
   const mom = db.seed('Elder', { ...base, name: 'Zulemom' });
-  const test = db.seed('Elder', { ...base, name: 'Fertts' });
+  const test = db.seed('Elder', { ...base, name: 'Fertts', photoKey: 'elder-photos/a/Fertts-1.jpg' });
   for (const el of [mom, test]) {
     const e = { ...base, elderId: el.id };
     db.seed('Medication', { ...e, name: 'Losartán', photoKey: `medication-photos/a/${el.name}.jpg` });
@@ -39,14 +39,17 @@ export async function removeTests(check: Check) {
     db.seed('Medication', { ...e, name: 'Metformina', sourcePrescriptionKey: `prescriptions/a/${el.name}.jpg` });
   }
   const files: string[] = [];
-  const run = (elderId: string, who: string) =>
-    removeElderFromCircle(db.client, { deleteObject: async (k) => void files.push(k) }, { arguments: { elderId }, identity: as(who), info: { fieldName: 'removeElder' } } as never).then((r) => r, (e: Error) => e.message);
+  const run = (elderId: string, who: string, extra: Record<string, unknown> = { reason: 'NO_LONGER_NEEDS_CARE', confirm: 'Si entiendo' }) =>
+    removeElderFromCircle(db.client, { deleteObject: async (k) => void files.push(k) }, { arguments: { elderId, ...extra }, identity: as(who), info: { fieldName: 'removeElder' } } as never).then((r) => r, (e: Error) => e.message);
 
   check('quitar persona: la familia que no administra no puede', /Solo el administrador/.test(String(await run(test.id, GABY))) && db.rows('Elder').length === 2);
+  check('baja: sin motivo o sin la frase no se borra nada', /motivo/.test(String(await run(test.id, ADMIN, { confirm: 'Si entiendo' }))) && /Si entiendo/.test(String(await run(test.id, ADMIN, { reason: 'OTHER' }))) && /Si entiendo/.test(String(await run(test.id, ADMIN, { reason: 'OTHER', confirm: 'si' }))) && /motivo/.test(String(await run(test.id, ADMIN, { reason: 'ME_CANSE', confirm: 'Si entiendo' }))) && db.rows('Elder').some((x) => x.id === test.id) && files.length === 0);
   const r = await run(test.id, ADMIN);
   const left = (m: string) => db.rows(m).filter((x) => x.elderId === test.id).length;
   check('quitar persona: el administrador borra a Fertts y todo lo suyo', typeof r === 'object' && r.done && !db.rows('Elder').some((x) => x.id === test.id) && ['Medication', 'CareLog', 'FamilyPhoto', 'FamilyVoice'].every((m) => left(m) === 0), JSON.stringify(r));
-  check('quitar persona: borra sus fotos, voces, fotos de medicinas y recetas de S3, nada fuera de esas carpetas (ni con ..)', files.sort().join() === 'family-photos/a/Fertts.jpg,family-voices/a/Fertts.mp3,medication-photos/a/Fertts.jpg,prescriptions/a/Fertts.jpg', files.join());
+  check('quitar persona: borra su foto de perfil, sus fotos, voces, fotos de medicinas y recetas de S3, nada fuera de esas carpetas (ni con ..)', files.sort().join() === 'elder-photos/a/Fertts-1.jpg,family-photos/a/Fertts.jpg,family-voices/a/Fertts.mp3,medication-photos/a/Fertts.jpg,prescriptions/a/Fertts.jpg', files.join());
+  const log = db.rows('ChangeLog').at(-1);
+  check('baja: queda anotada en el historial con el motivo y sin más datos', log?.text === 'dio de baja a Fertts (ya no necesita cuidado en casa)' && log?.textEn === 'removed Fertts from the circle (no longer needs care at home)' && log?.kind === 'PERSONA', JSON.stringify(log));
   check('quitar persona: lo de Zulemom queda intacto', db.rows('Medication').filter((x) => x.elderId === mom.id).length === 2 && db.rows('FamilyPhoto').filter((x) => x.elderId === mom.id).length === 3);
   check('quitar persona: no se puede quitar a la única del círculo', /única persona/.test(String(await run(mom.id, ADMIN))) && db.rows('Elder').some((x) => x.id === mom.id));
 }
