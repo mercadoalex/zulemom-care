@@ -35,7 +35,7 @@ export default function YaVoy({ token }: { token: string }) {
 
   return (
     <main className="voy">
-      <img src="/logo.svg" alt="ZuleMom Care" className="voy-logo" />
+      <img src="/logo.png" alt="ZuleMom Care" className="voy-logo" />
       {error && <p className="voy-msg" role="alert">{error}</p>}
       {!error && !view && <p className="voy-msg">{t('Cargando…', 'Loading…')}</p>}
       {view && (

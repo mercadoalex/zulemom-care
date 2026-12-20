@@ -166,7 +166,7 @@ function RolePicker({ onPick, onTablet }: { onPick: (r: DemoUserKey) => void; on
   return (
     <main className="demo-picker" aria-labelledby="t-demo">
       <div className="demo-top"><LangSwitch className="demo-btn" /></div>
-      <img className="demo-logo" src="/logo.svg" alt="" />
+      <img className="demo-logo" src="/logo.png" alt="" />
       <h1 id="t-demo" className="sr-only">Zulemom Care</h1>
       <p className="demo-tagline">{t('Cuidar juntos a quien nos cuidó.', 'Caring together for those who cared for us.')}</p>
       <p className="demo-pill">{t('MODO DEMO · datos de ejemplo, nada sale de este navegador', 'DEMO MODE · sample data, nothing leaves this browser')}</p>

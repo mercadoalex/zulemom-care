@@ -62,7 +62,7 @@ export default function Pastillero() {
 
       <article className="rep-doc" lang="es" aria-label="Guía del pastillero">
         <header className="rep-head">
-          <img src="/logo.svg" alt="" className="rep-logo" />
+          <img src="/logo.png" alt="" className="rep-logo" />
           <div>
             <p className="rep-kicker">ZuleMom Care · Guía del pastillero</p>
             <h2 className="rep-name">{elder.fullName || elderName(elder)}</h2>
