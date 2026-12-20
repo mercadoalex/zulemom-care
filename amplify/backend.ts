@@ -140,7 +140,7 @@ backend.removeElder.addEnvironment('STORAGE_BUCKET_NAME', backend.storage.resour
 
 // Eliminar la cuenta (deleteCircle): borra los mismos archivos que removeElder, y solo en el user pool de la app puede
 // buscar y borrar usuarios (las cuentas de las tabletas y de quienes no están en otro círculo).
-for (const prefix of ['family-photos/*', 'family-voices/*', 'medication-photos/*', 'prescriptions/*']) {
+for (const prefix of ['family-photos/*', 'family-voices/*', 'medication-photos/*', 'elder-photos/*', 'prescriptions/*']) {
   backend.storage.resources.bucket.grantDelete(backend.deleteCircle.resources.lambda, prefix);
 }
 backend.deleteCircle.addEnvironment('STORAGE_BUCKET_NAME', backend.storage.resources.bucket.bucketName);
@@ -162,6 +162,10 @@ backend.storage.resources.bucket.grantDelete(backend.mediaUrl.resources.lambda, 
 backend.storage.resources.bucket.grantRead(backend.mediaUrl.resources.lambda, 'medication-photos/*');
 backend.storage.resources.bucket.grantDelete(backend.mediaUrl.resources.lambda, 'medication-photos/*');
 backend.storage.resources.bucket.grantDelete(backend.removeElder.resources.lambda, 'medication-photos/*');
+// Foto de la persona: media-url la firma y la borra al cambiarla o quitarla; removeElder, al quitar a la persona.
+backend.storage.resources.bucket.grantRead(backend.mediaUrl.resources.lambda, 'elder-photos/*');
+backend.storage.resources.bucket.grantDelete(backend.mediaUrl.resources.lambda, 'elder-photos/*');
+backend.storage.resources.bucket.grantDelete(backend.removeElder.resources.lambda, 'elder-photos/*');
 // Voces: media-url las borra (removeFamilyVoice). Solo ese prefijo.
 backend.storage.resources.bucket.grantDelete(backend.mediaUrl.resources.lambda, 'family-voices/*');
 
@@ -173,7 +177,7 @@ backend.storage.resources.bucket.grantDelete(backend.mediaUrl.resources.lambda, 
 // auth dependería del bucket y CloudFormation marca una dependencia circular entre pilas anidadas.
 {
   const bucket = backend.storage.resources.bucket;
-  const ownPrefixes = ['prescriptions', 'family-voices', 'family-photos', 'medication-photos'];
+  const ownPrefixes = ['prescriptions', 'family-voices', 'family-photos', 'medication-photos', 'elder-photos'];
   const me = '${cognito-identity.amazonaws.com:sub}';
   const policy = new Policy(backend.storage.stack, 'GroupOwnFilesPolicy', {
     statements: [

@@ -42,6 +42,10 @@ const isVoiceKey = (key: string) => key.startsWith('family-voices/') && !key.inc
 export const isMedPhotoKey = (key: string, medicationId?: string) =>
   /^medication-photos\/[^/]+\/[^/]+\.jpg$/.test(key) && !key.includes('..') && (!medicationId || key.split('/')[2].startsWith(`${medicationId}-`));
 
+/** Foto de la persona: `elder-photos/<identityId>/<elderId>-<uuid>.jpg` (el nombre lleva el id de la persona). */
+export const isElderPhotoKey = (key: string, elderId?: string) =>
+  /^elder-photos\/[^/]+\/[^/]+\.jpg$/.test(key) && !key.includes('..') && (!elderId || key.split('/')[2].startsWith(`${elderId}-`));
+
 /**
  * Operaciones de media-url. La Lambda entra a Data y a S3 por IAM, así que aquí se comprueba quién llama.
  *  - voiceUrl(voiceId):          URL de una voz de la familia. Miembros del círculo.
@@ -50,6 +54,8 @@ export const isMedPhotoKey = (key: string, medicationId?: string) =>
  *  - removeFamilyVoice(voiceId): igual, para un mensaje de voz.
  *  - medicationPhotos(elderId):  { [medicationId]: url } de las fotos de sus medicinas. Miembros del círculo.
  *  - setMedicationPhoto / removeMedicationPhoto(medicationId): la familia pone, cambia o quita la foto de una medicina.
+ *  - elderPhoto(elderId): URL de la foto de la persona (o null). Miembros del círculo.
+ *  - setElderPhoto / removeElderPhoto(elderId): el administrador del círculo pone, cambia o quita la foto de la persona.
  */
 export async function mediaUrl(client: DataClient, deps: MediaDeps, event: AppSyncResolverEvent<Record<string, string>>): Promise<unknown> {
   const field = fieldNameOf(event);
@@ -136,6 +142,37 @@ export async function mediaUrl(client: DataClient, deps: MediaDeps, event: AppSy
     if (res.errors?.length) throw new Error(res.errors[0].message);
     if (med.photoKey && med.photoKey !== next && isMedPhotoKey(med.photoKey)) await deps.deleteObject(med.photoKey).catch((e) => console.error('media-url: no se pudo borrar la foto anterior', e));
     return { id: med.id, photoKey: next };
+  }
+
+  if (field === 'elderPhoto') {
+    const { data: elder } = must(await client.models.Elder.get({ id: a.elderId }), 'Elder.get');
+    if (!elder) throw new Error('Persona no encontrada');
+    assertMember(elder, event.identity);
+    return elder.photoKey && isElderPhotoKey(elder.photoKey, elder.id) ? deps.signUrl(elder.photoKey) : null;
+  }
+
+  if (field === 'setElderPhoto' || field === 'removeElderPhoto') {
+    const { data: elder } = must(await client.models.Elder.get({ id: a.elderId }), 'Elder.get');
+    if (!elder) throw new Error('Persona no encontrada');
+    assertMember(elder, event.identity, true);
+    const { data: circle } = must(await client.models.CareCircle.get({ id: elder.careCircleId }), 'CareCircle.get');
+    if (!circle || !isCaller(circleAdmin(circle), event.identity)) throw new Error('Solo el administrador del círculo puede cambiar la foto.');
+    const next = field === 'setElderPhoto' ? a.s3Key : null;
+    if (next !== null && !isElderPhotoKey(next, elder.id)) throw new Error('Foto no válida');
+    if (next !== null && deps.inspectObject) {
+      const info = await deps.inspectObject(next);
+      if (!info) throw new Error('No se encontró la foto. Vuelva a subirla.');
+      const problem = info.size > MED_PHOTO_MAX_BYTES ? 'La foto pesa más de 2 MB.' : !isJpeg(info.head) ? 'La foto no es un JPEG.' : null;
+      if (problem) {
+        await deps.deleteObject(next).catch((e) => console.error('media-url: no se pudo borrar la foto rechazada', e));
+        throw new Error(problem);
+      }
+    }
+    // Primero la clave nueva y después se borra el archivo anterior: si el borrado falla, queda un archivo huérfano, no una foto rota.
+    const res = await client.models.Elder.update({ id: elder.id, photoKey: next });
+    if (res.errors?.length) throw new Error(res.errors[0].message);
+    if (elder.photoKey && elder.photoKey !== next && isElderPhotoKey(elder.photoKey)) await deps.deleteObject(elder.photoKey).catch((e) => console.error('media-url: no se pudo borrar la foto anterior', e));
+    return { id: elder.id, photoKey: next };
   }
 
   if (field === 'removeFamilyVoice') {

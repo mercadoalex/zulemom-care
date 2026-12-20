@@ -2,7 +2,7 @@
  * Pruebas de las fotos de la familia (media-url: familyPhotos y removeFamilyPhoto) y del administrador del círculo
  * (circleAdmin). S3 va en memoria. Se llama desde logic-test.ts.
  */
-import { isMedPhotoKey, mediaUrl, type PhotoView } from '../amplify/functions/media-url/logic';
+import { isElderPhotoKey, isMedPhotoKey, mediaUrl, type PhotoView } from '../amplify/functions/media-url/logic';
 import { circleAdmin } from '../amplify/functions/shared/membership';
 import { createFakeClient } from './fake-data-client';
 
@@ -101,4 +101,28 @@ export async function photoTests(check: Check) {
     check('alguien de fuera no ve las fotos de las medicinas', (await call('medicationPhotos', { elderId: elder.id }, 'x-sub::x')) === 'No autorizado');
   }
 
+
+  // --- Foto de la persona: solo el administrador la pone o la quita; la ve todo el círculo ---
+  {
+    const key = (n: string) => `elder-photos/us-east-1:abc/${elder.id}-${n}.jpg`;
+    check('clave de foto de la persona: carpeta, extensión y su id', isElderPhotoKey(key('1'), String(elder.id)) && !isElderPhotoKey(key('1'), 'otra') && !isElderPhotoKey(`family-photos/x/${elder.id}-1.jpg`) && !isElderPhotoKey(`elder-photos/x/../${elder.id}-1.jpg`));
+    const files: Record<string, { size: number; head: Uint8Array }> = {
+      [key('ok')]: { size: 200_000, head: new Uint8Array([0xff, 0xd8, 0xff, 0xe0]) },
+      [key('ok2')]: { size: 200_000, head: new Uint8Array([0xff, 0xd8, 0xff, 0xe0]) },
+      [key('png')]: { size: 200_000, head: new Uint8Array([0x89, 0x50, 0x4e, 0x47]) },
+    };
+    const gone: string[] = [];
+    const strict = { ...deps, deleteObject: async (k: string) => void gone.push(k), inspectObject: async (k: string) => files[k] ?? null };
+    const run = (field: string, args: Record<string, string>, who: string) => mediaUrl(db.client, strict, { arguments: args, identity: as(who), info: { fieldName: field } } as never).then((r) => r, (err: Error) => err.message);
+    check('foto de la persona: la familia que no administra y la cuidadora no pueden', /administrador/.test(String(await run('setElderPhoto', { elderId: elder.id, s3Key: key('ok') }, GABY))) && /administrador|No autorizado/.test(String(await run('setElderPhoto', { elderId: elder.id, s3Key: key('ok') }, ROSA))));
+    check('foto de la persona: una clave de otra carpeta o de otra persona se rechaza', (await run('setElderPhoto', { elderId: elder.id, s3Key: `family-photos/x/${elder.id}-1.jpg` }, ADMIN)) === 'Foto no válida' && (await run('setElderPhoto', { elderId: elder.id, s3Key: `elder-photos/x/otra-1.jpg` }, ADMIN)) === 'Foto no válida');
+    check('foto de la persona: un PNG con nombre .jpg se rechaza y se borra', (await run('setElderPhoto', { elderId: elder.id, s3Key: key('png') }, ADMIN)) === 'La foto no es un JPEG.' && gone.includes(key('png')));
+    await run('setElderPhoto', { elderId: elder.id, s3Key: key('ok') }, ADMIN);
+    check('foto de la persona: el administrador la pone y todo el círculo la ve firmada', (await run('elderPhoto', { elderId: elder.id }, ROSA)) === `https://s3.test/${key('ok')}?firma` && (await run('elderPhoto', { elderId: elder.id }, GABY)) === `https://s3.test/${key('ok')}?firma`);
+    await run('setElderPhoto', { elderId: elder.id, s3Key: key('ok2') }, ADMIN);
+    check('foto de la persona: cambiarla borra el archivo anterior', gone.includes(key('ok')) && db.rows('Elder').find((x) => x.id === elder.id)?.photoKey === key('ok2'));
+    await run('removeElderPhoto', { elderId: elder.id }, ADMIN);
+    check('foto de la persona: quitarla borra el archivo y la clave; sin foto devuelve null', gone.includes(key('ok2')) && !db.rows('Elder').find((x) => x.id === elder.id)?.photoKey && (await run('elderPhoto', { elderId: elder.id }, GABY)) === null);
+    check('foto de la persona: alguien de fuera no la ve', (await run('elderPhoto', { elderId: elder.id }, 'x-sub::x')) === 'No autorizado');
+  }
 }

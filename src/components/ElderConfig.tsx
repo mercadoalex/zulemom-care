@@ -11,6 +11,8 @@ import FormStatus, { type Result } from './FormStatus';
 import { friendlyError } from '../lib/friendlyError';
 import { ELDER_LIMITS, validateElder, type ElderErrors, type ElderField } from '../../amplify/functions/shared/elder-validation';
 import { normalizePhone } from '../../amplify/functions/shared/member-validation';
+import ElderPhotoControl from './ElderPhotoControl';
+import { useElderPhoto } from '../lib/useElderPhoto';
 import { addressOf, type Address } from '../../amplify/functions/shared/address';
 
 type Contact = { name: string; relationship: string; phone: string };
@@ -73,6 +75,7 @@ export default function ElderConfig({ elder }: { elder?: ElderLite | null }) {
   const [formError, setFormError] = useState('');
   const [saving, setSaving] = useState(false);
   const [result, setResult] = useState<Result>(null);
+  const photo = useElderPhoto(elder?.id);
   const set = (patch: Partial<Form>) => setForm((f) => ({ ...f, ...patch }));
   const msg = (e?: { es: string; en: string }) => (e ? (lang === 'en' ? e.en : e.es) : '');
 
@@ -173,6 +176,7 @@ export default function ElderConfig({ elder }: { elder?: ElderLite | null }) {
       <FormStatus result={result} />
       {elder && (
         <>
+          <ElderPhotoControl elderId={elder.id} name={elder.displayName || elder.name} url={photo.url} onChange={photo.reload} />
           <dl className="cfg-summary">
             {row(t('Nombre corto', 'Short name'), elder.displayName)}
             {row(t('Nombre completo', 'Full name'), elder.fullName)}

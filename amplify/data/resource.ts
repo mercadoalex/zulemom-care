@@ -149,6 +149,8 @@ const schema = a
         pillbox: a.boolean(),
         /** Cómo se le habla a la persona (la voz de la tableta y de Alexa, los recordatorios). Vacío = de tú. Ver shared/address.ts. */
         address: a.enum(['TU', 'USTED']),
+        /** Foto de la persona: `elder-photos/<identityId>/<elderId>-<uuid>.jpg`. La escribe media-url (setElderPhoto / removeElderPhoto, solo el administrador). */
+        photoKey: a.string(),
         ...membersReadOnly,
       })
       .secondaryIndexes((i) => [i('careCircleId')])
@@ -958,6 +960,30 @@ const schema = a
     setMedicationPhoto: a
       .mutation()
       .arguments({ medicationId: a.id().required(), s3Key: a.string().required() })
+      .returns(a.json())
+      .handler(a.handler.function(mediaUrl))
+      .authorization((allow) => [allow.group('FAMILY')]),
+
+    /** La foto de la persona (URL firmada de 1 h) o null. Miembros del círculo (familia y cuidadora). */
+    elderPhoto: a
+      .query()
+      .arguments({ elderId: a.id().required() })
+      .returns(a.json())
+      .handler(a.handler.function(mediaUrl))
+      .authorization((allow) => [allow.group('FAMILY'), allow.group('CAREGIVER')]),
+
+    /** Pone (o cambia) la foto de la persona ya subida a elder-photos/. Solo el administrador del círculo; borra la anterior. */
+    setElderPhoto: a
+      .mutation()
+      .arguments({ elderId: a.id().required(), s3Key: a.string().required() })
+      .returns(a.json())
+      .handler(a.handler.function(mediaUrl))
+      .authorization((allow) => [allow.group('FAMILY')]),
+
+    /** Quita la foto de la persona (y borra el archivo). Solo el administrador del círculo. */
+    removeElderPhoto: a
+      .mutation()
+      .arguments({ elderId: a.id().required() })
       .returns(a.json())
       .handler(a.handler.function(mediaUrl))
       .authorization((allow) => [allow.group('FAMILY')]),
