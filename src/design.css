@@ -427,3 +427,16 @@ main label input:not([type='checkbox']), main label select, .cfg input, .cfg tex
 .help-body { padding: 0 var(--sp-3) var(--sp-2); }
 @media print { .help-detail:not([open]) > .help-body { display: block; } }
 .help-echo { margin-top: var(--sp-2); max-width: 100%; height: auto; border-radius: 12px; }
+/* /AmplifyYourIdeas */
+.landing { max-width: 42rem; margin: 0 auto; padding: var(--sp-4) var(--sp-4) var(--sp-8); line-height: 1.6; text-align: center; }
+.landing > p, .landing > ul, .landing h2 { text-align: left; }
+.landing-top { text-align: right; margin: 0; }
+.landing-logo { display: block; margin: 0 auto; width: auto; max-width: 70%; max-height: 260px; height: auto; object-fit: contain; }
+.landing-lead { font-size: var(--fs-xl); font-weight: 700; color: var(--navy); margin: var(--sp-3) 0 var(--sp-1); text-align: center !important; }
+.landing-tag { margin: 0 0 var(--sp-4); color: var(--ink-2); text-align: center !important; }
+.landing-cta { display: flex; flex-direction: column; align-items: center; gap: 0.2rem; margin: var(--sp-5) auto; padding: var(--sp-3) var(--sp-5); max-width: 24rem; border-radius: 16px; background: var(--coral-ink, #b8431f); color: #fff; font-size: var(--fs-xl); font-weight: 800; text-decoration: none; min-height: 64px; justify-content: center; }
+.landing-cta small { font-size: var(--fs-sm); font-weight: 500; }
+.landing-cta:hover, .landing-cta:focus-visible { filter: brightness(1.08); }
+.landing-note { color: var(--ink-2); font-size: var(--fs-sm); }
+.landing-links { list-style: none; padding: 0; display: grid; gap: var(--sp-2); }
+.landing-links a { color: var(--navy); display: block; padding: var(--sp-2) var(--sp-3); border: 1px solid var(--line); border-radius: 10px; min-height: 44px; }

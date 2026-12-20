@@ -6,6 +6,7 @@ import AppRoutes from './AppRoutes';
 import YaVoy from './pages/YaVoy';
 import Tableta from './pages/Tableta';
 import Ayuda from './pages/Ayuda';
+import Landing from './pages/Landing';
 import { forgetTablet, readTabletCreds, signInTablet } from './lib/tabletLink';
 import { backendConfigured } from './lib/amplify';
 import { MEMBER_NAME_CHANGED, SessionContext } from './lib/session';
@@ -35,14 +36,17 @@ export default function App() {
       </Suspense>
     );
   }
+  // Estas dos páginas no usan el backend: se abren sin iniciar sesión ni configurar nada.
+  // La ayuda tampoco pide iniciar sesión: sirve a quien aún decide si la app le conviene.
+  if (/^\/ayuda\/?$/.test(window.location.pathname)) return <Ayuda standalone />;
+  // La página de entrada para quien evalúa: sin cuenta, con el demo como camino principal.
+  if (/^\/amplifyyourideas\/?$/i.test(window.location.pathname)) return <Landing />;
   if (!backendConfigured) return <SetupNotice />;
   // El enlace "Ya voy" de los SMS de ayuda no pide iniciar sesión (el enlace es la credencial; ver pages/YaVoy.tsx).
   const voy = window.location.pathname.match(/^\/voy\/([A-Za-z0-9_-]{16,40})\/?$/);
   if (voy) return <YaVoy token={voy[1]} />;
   // Vincular la tableta de la persona: tampoco pide iniciar sesión (el código de Configuración es la credencial).
   if (/^\/tableta\/?$/.test(window.location.pathname)) return <Tableta />;
-  // La ayuda tampoco pide iniciar sesión: sirve a quien aún decide si la app le conviene.
-  if (/^\/ayuda\/?$/.test(window.location.pathname)) return <Ayuda standalone />;
 
   return (
     <Authenticator.Provider>
