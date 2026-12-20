@@ -741,7 +741,8 @@ const schema = a
       })
       .secondaryIndexes((i) => [i('elderId')])
       .authorization((allow) => [
-        allow.ownersDefinedIn('familyMembers'),
+        // Crear y cambiar pasa por la mutación savePhoneContact (valida en el servidor); la familia solo lee y borra.
+        allow.ownersDefinedIn('familyMembers').to(['read', 'delete']),
         allow.ownersDefinedIn('caregiverMembers').to(['read']),
       ]),
 
@@ -849,6 +850,14 @@ const schema = a
     saveMedication: a
       .mutation()
       .arguments({ elderId: a.id().required(), medicationId: a.id(), fields: a.json().required() })
+      .returns(a.json())
+      .handler(a.handler.function(circleWrite))
+      .authorization((allow) => [allow.group('FAMILY')]),
+
+    /** Agrega (`contactId` vacío) o cambia un contacto del teléfono de la persona. Solo la familia; valida en el servidor. */
+    savePhoneContact: a
+      .mutation()
+      .arguments({ elderId: a.id().required(), contactId: a.id(), fields: a.json().required() })
       .returns(a.json())
       .handler(a.handler.function(circleWrite))
       .authorization((allow) => [allow.group('FAMILY')]),

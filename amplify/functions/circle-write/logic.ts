@@ -8,6 +8,7 @@ import { recordChange } from '../shared/change-log';
 import { firstMemberError, LIMIT_MESSAGE, MAX_ACTIVE_MEMBERS, normalizePhone, validateMember } from '../shared/member-validation';
 import { ELDERS_LIMIT_MESSAGE, firstElderError, MAX_ELDERS_PER_CIRCLE, validateElder } from '../shared/elder-validation';
 import { firstMedError, validateMedication } from '../shared/medication-validation';
+import { CONTACTS_LIMIT_MESSAGE, contactPhoneE164, firstContactError, MAX_PHONE_CONTACTS, validatePhoneContact } from '../shared/phone-contact-validation';
 import { firstNewsError, validateNews } from '../shared/news-validation';
 import { adminTransferText, changedKeys, elderChangeText, medicationAddedText, medicationChangeText, memberAddedText, memberChangeText } from '../shared/changes';
 
@@ -32,6 +33,7 @@ export type CircleAdminArgs = {
   elderId?: string | null;
   memberId?: string | null;
   medicationId?: string | null;
+  contactId?: string | null;
   fields?: unknown;
   name?: string;
 };
@@ -266,6 +268,51 @@ export async function saveNews(client: DataClient, event: Event) {
   });
   if (res.errors?.length || !res.data) throw new Error(res.errors?.[0]?.message ?? 'No se pudo guardar.');
   return { id: res.data.id };
+}
+
+/**
+ * Agrega (`contactId` vacío) o cambia un contacto del teléfono de la persona. Solo la familia de la persona (como antes).
+ * El número se guarda en E.164 y no se repite dentro de la misma persona. `allowlisted` solo prende o apaga la lista blanca.
+ */
+export async function savePhoneContact(client: DataClient, event: Event) {
+  const { elderId, contactId } = event.arguments;
+  if (!elderId) throw new Error('Falta la persona.');
+  const raw = parseFields(event.arguments.fields);
+  const known = ['name', 'relationship', 'phone', 'allowlisted'];
+  const extra = Object.keys(raw).find((k) => !known.includes(k));
+  if (extra) throw new Error(`Campo no permitido: ${extra}`);
+  if ('allowlisted' in raw && typeof raw.allowlisted !== 'boolean') throw new Error('Datos no válidos.');
+  const { data: elder } = must(await client.models.Elder.get({ id: elderId }), 'Elder.get');
+  if (!elder) throw new Error('Persona no encontrada');
+  if (!isListed([elder.familyMembers], event.identity)) {
+    logDenied('savePhoneContact', event.identity, [elder.familyMembers?.length ?? 0, elder.caregiverMembers?.length ?? 0]);
+    throw new Error('No autorizado');
+  }
+  const bad = firstContactError(validatePhoneContact(raw, { partial: !!contactId }));
+  if (bad) throw new Error(bad);
+  const all = await listAll((nextToken) => client.models.PhoneContact.listPhoneContactByElderId({ elderId: elder.id }, { nextToken }), 'PhoneContact');
+  const phoneE164 = 'phone' in raw ? contactPhoneE164(raw.phone) : '';
+  if (phoneE164 && all.some((c) => c.phoneE164 === phoneE164 && c.id !== contactId)) throw new Error('Ese número ya está en la lista.');
+  const fields = {
+    ...('name' in raw ? { name: String(raw.name).trim() } : {}),
+    ...('relationship' in raw ? { relationship: String(raw.relationship ?? '').trim() || null } : {}),
+    ...(phoneE164 ? { phoneE164 } : {}),
+    ...('allowlisted' in raw ? { allowlisted: raw.allowlisted as boolean } : {}),
+  };
+  if (!contactId) {
+    if (all.length >= MAX_PHONE_CONTACTS) throw new Error(CONTACTS_LIMIT_MESSAGE.es);
+    const res = await client.models.PhoneContact.create({
+      name: String(fields.name), phoneE164: String(fields.phoneE164), relationship: fields.relationship ?? null, allowlisted: fields.allowlisted ?? true,
+      careCircleId: elder.careCircleId, elderId: elder.id, familyMembers: elder.familyMembers ?? [], caregiverMembers: elder.caregiverMembers ?? [],
+    });
+    if (res.errors?.length || !res.data) throw new Error(res.errors?.[0]?.message ?? 'No se pudo guardar.');
+    return { id: res.data.id, phoneE164: res.data.phoneE164 };
+  }
+  const found = all.find((c) => c.id === contactId);
+  if (!found) throw new Error('Contacto no encontrado');
+  const res = await client.models.PhoneContact.update({ id: found.id, ...fields });
+  if (res.errors?.length) throw new Error(res.errors[0].message);
+  return { id: found.id, phoneE164: phoneE164 || found.phoneE164 };
 }
 
 /** No más de MAX_ACTIVE_MEMBERS miembros activos por círculo: cada invitación escribe en todos los registros del círculo. */
