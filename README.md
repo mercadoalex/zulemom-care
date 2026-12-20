@@ -38,7 +38,7 @@ can barely see. Category: **#social-good** (health, older adults receiving care 
 | Criterion | Where to look |
 |---|---|
 | **Innovation** | "I need help" asks what she needs, alerts the caregiver **on shift** first and the family only if nobody answers, and when someone taps "On my way" the tablet tells her out loud. One shared voice brain serves the tablet and Alexa. Each person is addressed formally or informally (tú / usted), chosen by the admin. |
-| **Craft** | 26 DynamoDB models with per-record member lists; admin permissions enforced on the **server** (Lambda `circle-write`), not just in the UI; a change history; account export and deletion. **623 logic tests + 36 demo tests**, lint with 0 errors, a CloudFormation synth check, Spanish and English. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). |
+| **Craft** | 27 DynamoDB models with per-record member lists; admin permissions enforced on the **server** (Lambda `circle-write`), not just in the UI; a change history; account export and deletion. **701 logic tests + 36 demo tests**, lint with 0 errors, a CloudFormation synth check, Spanish and English. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). |
 | **Usefulness and impact** | A named user with a real problem. It replaces a family WhatsApp group where "did she take her pill?" went unanswered. It does not diagnose: insights are fixed, reviewed rules ([docs/ANALISIS.md](docs/ANALISIS.md)). |
 | **Agent Toolkit** | Proof that the Amplify skill was installed and used: [docs/AGENT_TOOLKIT_PROOF.md](docs/AGENT_TOOLKIT_PROOF.md). |
 
@@ -67,6 +67,7 @@ can barely see. Category: **#social-good** (health, older adults receiving care 
   and Alexa tell her once, at her first interaction after 11:30, and repeat them when she asks "what's new?".
 - **She can ask** "Did I take my 12 o'clock pill?" or "Is Rosa coming tomorrow?" and gets an answer from what is logged
   and from the caregiver's schedule.
+- **A red circle with a number** on "See my family photos" and "Listen to my family" when something new arrived.
 - Voice messages from her grandchildren, audiobooks and TV routines through Alexa.
 
 **For the caregiver** (phone)
@@ -83,7 +84,8 @@ can barely see. Category: **#social-good** (health, older adults receiving care 
   It guides; **it does not diagnose**.
 - **Caregiver and backup:** the caregiver's schedule (days and hours), a monthly calendar of days off and who covers,
   "to be decided" while looking for someone, and a ready-made message to request a replacement from trusted agencies.
-- **Family photos and voices:** everyone uploads from their phone.
+- **Family photos and voices:** everyone uploads from their phone. The person's own photo (optional) shows in Today and in the fact sheet for a replacement caregiver.
+- **Remove a person, with a memorial if she passed away:** the admin picks a reason, downloads a ZIP of her information and types "Si entiendo". If she passed away, a **memorial** (photo, a few words, chosen photos, messages from the family and candles) can be shared with a link that can be turned off. A circle cares for up to 3 people and has up to 30 active members.
 
 ## Responsible by design
 
@@ -130,18 +132,19 @@ Layers diagram and alternatives: [docs/DESACOPLAMIENTO.md](docs/DESACOPLAMIENTO.
 <a id="try-it"></a>
 ## Try it
 
-**Live app:** https://main.d146fhslf32hq0.amplifyapp.com (AWS region `us-east-1`)
+**Live app, one click:** https://main.d146fhslf32hq0.amplifyapp.com/AmplifyYourIdeas (AWS region `us-east-1`). The sign-in
+opens with a shared test account already filled in; just press Sign in.
 
 | Account | Role | What you'll see |
 |---|---|---|
-| `user-family@aroundk8s.com` | Family, circle admin | Today, Family, Medications, Insights, Settings, the tablet |
-| `user-caregiver@aroundk8s.com` | Caregiver | Today and quick logging; no Settings |
+| `family-test@aroundk8s.com` | Family member, **not** admin | Today, Family, Medications, Insights, the tablet; Settings shows that only the admin can change things |
+| `caregiver-test@aroundk8s.com` | Caregiver | Today and quick logging; no Settings |
 
-The password is provided in the submission form (it is not published here). Both accounts come with 30 days of
-sample data for "Zulemom", and their notifications are off, so pressing URGENCY does not text anyone.
+Both accounts come with 30 days of sample data for "Zulemom" (made up), and their notifications are off, so pressing
+URGENCY does not text anyone ([docs/EVALUACION.md](docs/EVALUACION.md)). The admin account is not public; ask in the
+submission form if you want to see Settings, export and removal.
 
-**Without an account:** `npm ci && npm run dev:demo` runs every screen with sample data in the browser, no AWS needed
-([docs/DEMO.md](docs/DEMO.md)).
+**Without AWS:** `npm ci && npm run dev:demo` runs every screen with sample data in the browser ([docs/DEMO.md](docs/DEMO.md)).
 
 ## How it's built
 
@@ -151,9 +154,9 @@ sample data for "Zulemom", and their notifications are off, so pressing URGENCY 
 |---|---|---|
 | Hosting | Amplify Hosting | Build and deploy from `main` on every merge |
 | Sign-in | Amazon Cognito | Email sign-in, `FAMILY` / `CAREGIVER` groups, invitations; branded emails sent through SES |
-| Data | AWS AppSync + DynamoDB | 26 models with per-record member lists and field-level rules |
+| Data | AWS AppSync + DynamoDB | 27 models with per-record member lists and field-level rules |
 | Files | Amazon S3 | Family photos and voices, medication photos, prescriptions; one folder per identity |
-| Logic | AWS Lambda (16 functions) | Dose checks, voice brain, invitations, tablet linking, daily report, alerts, "On my way" link, media URLs, removal |
+| Logic | AWS Lambda (19 functions) | Dose checks, voice brain, invitations, tablet linking, daily report, alerts, "On my way" link, media and memorial, admin writes, removal and deletion |
 | AI | Amazon Bedrock (Nova Lite) | Daily summary and prescription reading |
 | Voice | Amazon Polly | Spanish (es-MX) neural voice for the tablet |
 | Email / SMS | Amazon SES, AWS End User Messaging SMS | Daily report, invitations, alerts |
@@ -169,16 +172,25 @@ the agent followed the skill's Gen 2 guides for scaffolding, data, auth, storage
 
 ## Cost
 
-Everything is pay-per-use, with no servers running all the time. Every resource is tagged `project=zulemom-care` so its
-cost can be tracked on its own.
+Everything is pay-per-use, with no servers running all the time. Every resource is tagged `project=zulemom-care`.
 
-| Service | Usage for one family | Approx. monthly |
+- **One-time:** the logo, generated with a Bedrock image model, $0.16.
+- **Fixed:** the `zulemom.care` domain, $49 a year (a niche extension with premium pricing), and a Route 53 hosted zone,
+  $0.50 a month.
+- **Pay-per-use, measured:** in December 2026, with one test family, **cents** (almost everything is within the free tier).
+- **Pay-per-use, estimated** with AWS list prices (`us-east-1`) and these assumptions per family per month: 60 spoken phrases
+  a day on the tablet (126 thousand characters of Polly neural, $16 per million), 45 thousand AppSync operations ($4 per
+  million), DynamoDB on-demand, 6 thousand Lambda invocations and 90 emails. **Not included:** SMS and support.
+
+| Families | Per month, no voice cache | Per month, with voice cache (80%) |
 |---|---|---|
-| Amplify Hosting, Cognito, AppSync, DynamoDB, Lambda, S3 | a few users, thousands of requests, a few hundred MB | $0 to a few cents (free tier) |
-| Bedrock Nova Lite | ~30 daily summaries | < $0.10 |
-| Polly neural | ~100 short phrases a day on the tablet | ~$1 to $3 |
-| SES | ~100 emails | ~$0.02 |
-| SMS | alerts only (urgent or decision) | depends on the destination; a monthly spend limit is set |
+| 1 | $2.3 | $0.7 |
+| 100 | ~$230 | ~$70 |
+| 1,000 | ~$2,300 | ~$700 |
+| 10,000 | order of magnitude: ~$23,000 | ~$7,000 |
+
+Almost all of the cost is the tablet's voice (on the Echo the voice is Alexa's and costs nothing), so caching spoken phrases
+is the biggest saving. More in the article and in [docs/ARTICULO.md](docs/ARTICULO.md).
 
 Actual cost by tag:
 
@@ -201,6 +213,9 @@ aws ce get-cost-and-usage --time-period Start=2026-12-01,End=2027-01-01 --granul
 | Text alerts and "On my way" | Deployed; SMS is in sandbox, so it only reaches verified numbers |
 | Spanish / English | Whole app except the printed pages (report, fact sheet, pill-organizer guide), which are Spanish-only; the voice, texts and medical report stay Spanish |
 | Admin permissions, change history, export and delete account | Built; not yet checked on the real AWS deployment |
+| Person's photo, removing a person, memorial (public link and candles) | Built; not yet checked on the real AWS deployment |
+| Forms in a window with validation before sending (team, medications, person, account) | Done; the rest of the forms are in [docs/PENDIENTES.md](docs/PENDIENTES.md) |
+| Landing (`/AmplifyYourIdeas`) and test accounts for reviewers | Built; the two accounts must be created in AWS ([docs/EVALUACION.md](docs/EVALUACION.md)) |
 | Alexa skill | Development skill, tested in the Alexa console; not yet on her Echo |
 | TV routines | Built; not yet tested on a real Fire TV |
 | Home phone bridge | Prototype behind a flag (`VITE_ENABLE_PHONE`); not tested with the hardware |

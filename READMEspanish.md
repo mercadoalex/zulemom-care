@@ -38,7 +38,7 @@ Alexa hechas para alguien que casi no ve. Categoría: **#social-good** (salud, p
 | Criterio | Dónde mirar |
 |---|---|
 | **Innovación** | "Necesito ayuda" pregunta qué necesita, avisa primero a la cuidadora **que está de turno** y a la familia solo si nadie contesta, y cuando alguien toca "Ya voy" la tableta se lo dice en voz alta. Un mismo cerebro de voz sirve a la tableta y a Alexa. A cada persona se le habla de tú o de usted, según decide el administrador. |
-| **Ejecución** | 26 modelos de DynamoDB con listas de miembros por registro; los permisos del administrador se cumplen en el **servidor** (Lambda `circle-write`), no solo en la pantalla; historial de cambios; exportar y eliminar la cuenta. **623 pruebas de lógica y 36 del demo**, lint sin errores, verificación de plantillas de CloudFormation, español e inglés. Ver [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). |
+| **Ejecución** | 27 modelos de DynamoDB con listas de miembros por registro; los permisos del administrador se cumplen en el **servidor** (Lambda `circle-write`), no solo en la pantalla; historial de cambios; exportar y eliminar la cuenta. **701 pruebas de lógica y 36 del demo**, lint sin errores, verificación de plantillas de CloudFormation, español e inglés. Ver [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). |
 | **Utilidad e impacto** | Una usuaria concreta con un problema real. Sustituye a un grupo de WhatsApp donde "¿ya se tomó la pastilla?" quedaba sin respuesta. No diagnostica: el análisis son reglas fijas y revisadas ([docs/ANALISIS.md](docs/ANALISIS.md)). |
 | **Agent Toolkit** | Prueba de que el skill de Amplify se instaló y se usó: [docs/AGENT_TOOLKIT_PROOF.md](docs/AGENT_TOOLKIT_PROOF.md). |
 
@@ -69,6 +69,7 @@ Alexa hechas para alguien que casi no ve. Categoría: **#social-good** (salud, p
   cuando pregunta "¿qué hay de nuevo?".
 - **Puede preguntar** "¿ya me tomé la pastilla de las 12?" o "¿mañana viene Rosa?", y se le contesta con lo anotado y
   con el horario de la cuidadora.
+- **Un círculo rojo con el número** en "Ver fotos de mi familia" y "Escuchar a mi familia" cuando llegó algo nuevo.
 - Mensajes de voz de sus nietas, audiolibros y rutinas de tele con Alexa.
 
 **Para la cuidadora** (celular)
@@ -86,7 +87,8 @@ Alexa hechas para alguien que casi no ve. Categoría: **#social-good** (salud, p
   **no diagnostica**.
 - **Cuidadora y respaldo:** el horario de la cuidadora (días y horas), un calendario del mes con descansos y quién la
   cubre, "por definir" mientras se busca a alguien, y el mensaje listo para pedir reemplazo a agencias de confianza.
-- **Fotos y voces de la familia:** cada quien sube desde su celular.
+- **Fotos y voces de la familia:** cada quien sube desde su celular. La foto de la persona (opcional) sale en Hoy y en la ficha para una cuidadora de reemplazo.
+- **Dar de baja a una persona, con un memorial si falleció:** el administrador elige el motivo, descarga un ZIP con su información y escribe "Si entiendo". Si falleció, se puede crear un **memorial** (foto, unas palabras, fotos elegidas, mensajes de la familia y velas) que se comparte con un enlace que se puede apagar. Un círculo cuida hasta 3 personas y tiene hasta 30 miembros activos.
 
 ## Responsable desde el diseño
 
@@ -135,18 +137,19 @@ Diagrama de capas y alternativas: [docs/DESACOPLAMIENTO.md](docs/DESACOPLAMIENTO
 <a id="pruebela"></a>
 ## Pruébela
 
-**App publicada:** https://main.d146fhslf32hq0.amplifyapp.com (región de AWS `us-east-1`)
+**App publicada, con un clic:** https://main.d146fhslf32hq0.amplifyapp.com/AmplifyYourIdeas (región de AWS `us-east-1`).
+El inicio de sesión se abre con una cuenta de prueba compartida ya escrita; solo pulse Entrar.
 
 | Cuenta | Papel | Qué verá |
 |---|---|---|
-| `user-family@aroundk8s.com` | Familia, administrador del círculo | Hoy, Familia, Medicinas, Análisis, Configuración y la tableta |
-| `user-caregiver@aroundk8s.com` | Cuidadora | Hoy y el registro rápido; sin Configuración |
+| `family-test@aroundk8s.com` | Familiar, **no** administradora | Hoy, Familia, Medicinas, Análisis y la tableta; Configuración dice que solo la administradora puede cambiar |
+| `caregiver-test@aroundk8s.com` | Cuidadora | Hoy y el registro rápido; sin Configuración |
 
-La contraseña va en el formulario de entrega (no se publica aquí). Las dos cuentas traen 30 días de datos de ejemplo
-de "Zulemom" y tienen los avisos apagados: oprimir URGENCIA no le manda SMS a nadie.
+Las dos cuentas traen 30 días de datos de ejemplo de "Zulemom" (inventados) y tienen los avisos apagados: oprimir URGENCIA no
+le manda SMS a nadie ([docs/EVALUACION.md](docs/EVALUACION.md)). La cuenta de administrador no es pública; pídala en el
+formulario de entrega si quiere ver Configuración, exportar y dar de baja.
 
-**Sin cuenta:** `npm ci && npm run dev:demo` abre todas las pantallas con datos de ejemplo en el navegador, sin AWS
-([docs/DEMO.md](docs/DEMO.md)).
+**Sin AWS:** `npm ci && npm run dev:demo` abre todas las pantallas con datos de ejemplo en el navegador ([docs/DEMO.md](docs/DEMO.md)).
 
 ## Cómo está hecha
 
@@ -156,9 +159,9 @@ de "Zulemom" y tienen los avisos apagados: oprimir URGENCIA no le manda SMS a na
 |---|---|---|
 | Hosting | Amplify Hosting | Compila y publica `main` en cada fusión |
 | Inicio de sesión | Amazon Cognito | Correo, grupos `FAMILY` / `CAREGIVER`, invitaciones; correos con la marca enviados por SES |
-| Datos | AWS AppSync + DynamoDB | 26 modelos con listas de miembros por registro y reglas por campo |
+| Datos | AWS AppSync + DynamoDB | 27 modelos con listas de miembros por registro y reglas por campo |
 | Archivos | Amazon S3 | Fotos y voces de la familia, fotos de medicinas, recetas; una carpeta por identidad |
-| Lógica | AWS Lambda (16 funciones) | Revisión de tomas, cerebro de voz, invitaciones, vincular la tableta, reporte diario, alertas, enlace "Ya voy", URLs de archivos, bajas |
+| Lógica | AWS Lambda (19 funciones) | Revisión de tomas, cerebro de voz, invitaciones, vinculación de la tableta, reporte diario, alertas, enlace "Ya voy", fotos y memorial, escrituras del administrador, baja y eliminación |
 | IA | Amazon Bedrock (Nova Lite) | Resumen diario y lectura de recetas |
 | Voz | Amazon Polly | Voz neural en español (es-MX) para la tableta |
 | Correo / SMS | Amazon SES, AWS End User Messaging SMS | Reporte diario, invitaciones, alertas |
@@ -174,16 +177,25 @@ funciones, la IA y el hosting ([prueba](docs/AGENT_TOOLKIT_PROOF.md)).
 
 ## Costo
 
-Todo se cobra por uso, sin servidores prendidos todo el tiempo. Cada recurso lleva la etiqueta `project=zulemom-care`
-para ver su costo por separado.
+Todo se cobra por uso, sin servidores prendidos todo el tiempo. Cada recurso lleva la etiqueta `project=zulemom-care`.
 
-| Servicio | Uso para una familia | Aprox. al mes |
+- **Único:** el logo, generado con un modelo de imágenes de Bedrock, USD 0.16.
+- **Fijo:** el dominio `zulemom.care`, USD 49 al año (terminación de nicho con precio premium), y una zona hospedada de Route 53,
+  USD 0.50 al mes.
+- **Por uso, medido:** en diciembre de 2026, con una familia de prueba, **centavos** (casi todo cae en el nivel gratuito).
+- **Por uso, estimado** con precios de lista de AWS (`us-east-1`) y estas suposiciones por familia al mes: 60 frases habladas
+  al día en la tableta (126 mil caracteres de Polly neural, USD 16 por millón), 45 mil operaciones de AppSync (USD 4 por
+  millón), DynamoDB bajo demanda, 6 mil invocaciones de Lambda y 90 correos. **No incluye:** SMS ni soporte.
+
+| Familias | Por mes, sin caché de voz | Por mes, con caché de voz (80 %) |
 |---|---|---|
-| Amplify Hosting, Cognito, AppSync, DynamoDB, Lambda, S3 | pocas personas, miles de solicitudes, unos cientos de MB | USD 0 a unos centavos (capa gratuita) |
-| Bedrock Nova Lite | ~30 resúmenes diarios | < USD 0.10 |
-| Polly neural | ~100 frases cortas al día en la tableta | ~USD 1 a 3 |
-| SES | ~100 correos | ~USD 0.02 |
-| SMS | solo alertas (urgentes o de decisión) | según el destino; tiene un límite de gasto mensual |
+| 1 | USD 2.3 | USD 0.7 |
+| 100 | ~USD 230 | ~USD 70 |
+| 1,000 | ~USD 2,300 | ~USD 700 |
+| 10,000 | orden de magnitud: ~USD 23,000 | ~USD 7,000 |
+
+Casi todo el costo es la voz de la tableta (en el Echo la voz es la de Alexa y no cuesta), así que guardar en caché las frases
+habladas es el mayor ahorro. Más en el artículo y en [docs/ARTICULO.md](docs/ARTICULO.md).
 
 Costo real por etiqueta:
 
@@ -206,6 +218,9 @@ aws ce get-cost-and-usage --time-period Start=2026-12-01,End=2027-01-01 --granul
 | SMS de alertas y "Ya voy" | Publicado; SMS está en sandbox, así que solo llega a números verificados |
 | Español / inglés | Toda la app salvo las páginas impresas (reporte, ficha, guía del pastillero), que siguen en español; la voz, los SMS y el reporte médico también |
 | Permisos del administrador, historial, exportar y eliminar la cuenta | Hechos; falta comprobarlos en el AWS real |
+| Foto de la persona, dar de baja, memorial (enlace público y velas) | Hechos; falta comprobarlos en el AWS real |
+| Formularios en ventana con validación antes de enviar (equipo, medicinas, persona, cuenta) | Hechos; el resto está en [docs/PENDIENTES.md](docs/PENDIENTES.md) |
+| Página de entrada (`/AmplifyYourIdeas`) y cuentas de prueba para quien evalúa | Hechas; las dos cuentas hay que crearlas en AWS ([docs/EVALUACION.md](docs/EVALUACION.md)) |
 | Skill de Alexa | Skill de desarrollo, probada en la consola de Alexa; falta en su Echo |
 | Rutinas de tele | Hechas; falta probarlas en un Fire TV real |
 | Puente con el teléfono de casa | Prototipo detrás de una bandera (`VITE_ENABLE_PHONE`); sin probar con el equipo |
