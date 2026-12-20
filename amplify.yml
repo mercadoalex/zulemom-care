@@ -10,7 +10,7 @@ frontend:
     build:
       commands:
         - npm ci --cache .npm --prefer-offline
-        - npm run build
+        - npm run build:hosting
   artifacts:
     baseDirectory: dist
     files:
