@@ -23,6 +23,8 @@ import { bathEveryDays, dayHygiene, daysSince, diaperHours, diaperStatus, lastTa
 import { dayCoverage, nextDays, type CoverageIn } from '../../amplify/functions/shared/coverage';
 import { compartmentFor, compartmentLabel, COMPARTMENTS, DAY_COLORS } from '../../amplify/functions/shared/pastillero';
 import { hhmmMx } from '../../amplify/functions/shared/time';
+import ElderAvatar from '../components/ElderAvatar';
+import { useElderPhoto } from '../lib/useElderPhoto';
 import { ML, ML_DEFAULT, LIQUID_GOAL_ML } from '../../amplify/functions/shared/insights';
 import { MEAL_RATINGS, MOODS, PAIN_INTENSITIES, PAIN_LOCATIONS, logAdvice, logAlert, logLabel, painSeverity, type QuickLogFields } from '../../amplify/functions/shared/quicklog';
 
@@ -81,6 +83,7 @@ export default function Hoy() {
   const recorder = myId ?? who;
   const names = useMemo(() => new Map([...team].map(([id, m]) => [id, m.name])), [team]);
   const eName = elder ? elderName(elder) : t('la persona', 'the person');
+  const elderPhoto = useElderPhoto(elder?.id);
 
   const load = useCallback(async () => {
     if (!elder) return;
@@ -438,13 +441,16 @@ export default function Hoy() {
   return (
     <section className="hoy today" aria-labelledby="t-hoy">
       <header className="today-head">
-        <div>
+        <div className="today-title">
+          {elder && <ElderAvatar name={eName} url={elderPhoto.url} size={64} />}
+          <div>
           {/* La fecha se calcula en America/Mexico_City (longDate), no en la zona del navegador. */}
           <p className="today-eyebrow">
             {longDateIn(lang, now, TZ)}
             {elder && elderAge(elder) !== undefined && ` · ${elderAge(elder)} ${t('años', 'years old')}`}
           </p>
           <h1 id="t-hoy">{t(`Hoy con ${eName}`, `Today with ${eName}`)}</h1>
+          </div>
         </div>
         <div className="today-person">
           {elders.length > 1 && (

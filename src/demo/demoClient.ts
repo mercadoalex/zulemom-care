@@ -91,6 +91,7 @@ export function createDemoClient(store: Store, deps: { identity: () => Identity;
     resolveCaller: (args: Args<Q['resolveCaller']>) => wrap(() => phoneBridge(self, event('resolveCaller', args))),
     familyPhotos: (args: Args<Q['familyPhotos']>) => wrap(() => mediaUrl(self, media, event('familyPhotos', args))),
     medicationPhotos: (args: Args<Q['medicationPhotos']>) => wrap(() => mediaUrl(self, media, event('medicationPhotos', args))),
+    elderPhoto: (args: Args<Q['elderPhoto']>) => wrap(() => mediaUrl(self, media, event('elderPhoto', args))),
     searchFreeBooks: (args: Args<Q['searchFreeBooks']>) =>
       wrap(async () => {
         const q = args.query.trim().toLowerCase();
@@ -113,6 +114,8 @@ export function createDemoClient(store: Store, deps: { identity: () => Identity;
     removeFamilyVoice: (args: Args<M['removeFamilyVoice']>) => wrap(() => mediaUrl(self, media, event('removeFamilyVoice', args))),
     setMedicationPhoto: (args: Args<M['setMedicationPhoto']>) => wrap(() => mediaUrl(self, media, event('setMedicationPhoto', args))),
     unlinkTablet: (args: Args<M['unlinkTablet']>) => wrap(() => unlinkTablet(self, { cognito: { createDevice: async () => ({ username: 'x', sub: 'x' }), addToTabletGroup: async () => {}, deleteUser: async () => {} }, password: () => 'x' }, event('unlinkTablet', args))),
+    setElderPhoto: (args: Args<M['setElderPhoto']>) => wrap(() => mediaUrl(self, media, event('setElderPhoto', args))),
+    removeElderPhoto: (args: Args<M['removeElderPhoto']>) => wrap(() => mediaUrl(self, media, event('removeElderPhoto', args))),
     removeMedicationPhoto: (args: Args<M['removeMedicationPhoto']>) => wrap(() => mediaUrl(self, media, event('removeMedicationPhoto', args))),
     logCall: (args: Args<M['logCall']>) => wrap(() => phoneBridge(self, event('logCall', args))),
     addFreeBook: (args: Args<M['addFreeBook']>) =>

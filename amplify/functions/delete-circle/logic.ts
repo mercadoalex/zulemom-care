@@ -4,7 +4,7 @@ import { must } from '../shared/data';
 import { isCaller, logDenied } from '../shared/auth';
 import { CONFIRM_PHRASE, isConfirmed } from '../shared/confirm';
 import { circleAdmin } from '../shared/membership';
-import { purgeElderData, type RemoveElderDeps } from '../remove-elder/logic';
+import { filesOf, purgeElderData, type RemoveElderDeps } from '../remove-elder/logic';
 
 export type DeleteCircleArgs = { careCircleId: string; confirm: string };
 export type DeleteCircleDeps = RemoveElderDeps & {
@@ -99,6 +99,10 @@ export async function deleteCircleAndData(client: DataClient, deps: DeleteCircle
     out.deletedRecords += purged.deletedRecords;
     out.deletedFiles += purged.deletedFiles;
     if (!purged.finished) return out;
+    for (const key of filesOf(elder)) {
+      await deps.deleteObject(key);
+      out.deletedFiles++;
+    }
     await remove('Elder', [elder]);
   }
 

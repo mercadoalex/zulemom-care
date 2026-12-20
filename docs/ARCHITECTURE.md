@@ -421,6 +421,14 @@ El PDF lo hace el navegador: "Descargar o imprimir" abre su ventana de impresió
 - Gráficas: `src/components/Chart.tsx`, SVG sin dependencias (líneas y barras). Se dibujan al ancho real con `ResizeObserver` para que el texto no se encoja en el celular. Incluyen la tabla de datos en `<details>`.
 - Reglas, umbrales y fuentes: `docs/ANALISIS.md`.
 
+## Foto de la persona
+
+Opcional, en Configuración › Datos de la persona (`ElderPhotoControl`). Sirve para que quien llega a cuidar sepa de antemano a quién va a atender, y para el memorial. Se ve en Hoy y en la Ficha para la cuidadora de reemplazo.
+
+- Se prepara en el navegador igual que las demás fotos (se endereza, se reduce y pierde la ubicación GPS), se sube a `elder-photos/<identidad>/<elderId>-<uuid>.jpg` y `media-url` la liga a la persona: `setElderPhoto` y `removeElderPhoto` solo las hace el administrador; `elderPhoto` la entrega con URL firmada de 1 hora a los miembros del círculo.
+- El servidor revisa que la clave sea de esa carpeta y lleve el id de la persona, y que el archivo sea un JPEG de menos de 2 MB. Cambiarla o quitarla borra el archivo anterior.
+- Al quitar a la persona o eliminar la cuenta, su foto se borra también.
+
 ## Personas por círculo
 
 Un círculo cuida como máximo **3 personas** (`MAX_ELDERS_PER_CIRCLE` en `shared/elder-validation.ts`), porque cada una suma medicinas, tableta, enlaces de Alexa y revisiones cada 15 minutos. Se aplica en el servidor (`saveElder`, al registrar) y en Configuración › Personas, que muestra "n de 3" y desactiva "Agregar otra persona" al llegar. Quitar a una persona libera el lugar. Es una sola constante: para residencias o instituciones se definiría otro plan.

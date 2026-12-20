@@ -9,8 +9,8 @@ export type RemoveElderDeps = { deleteObject: (key: string) => Promise<void> };
 export type RemoveElderResult = { elderId: string; name: string; deletedRecords: number; deletedFiles: number; done: boolean };
 
 /** Carpetas de S3 cuyos archivos se borran con la persona (fotos, voces y recetas). La Lambda solo puede borrar ahí. */
-export const FILE_PREFIXES = ['family-photos/', 'family-voices/', 'medication-photos/', 'prescriptions/'];
-/** Los archivos de S3 de un registro: s3Key (fotos y voces), photoKey (foto de una medicina) y sourcePrescriptionKey (la receta). */
+export const FILE_PREFIXES = ['family-photos/', 'family-voices/', 'medication-photos/', 'elder-photos/', 'prescriptions/'];
+/** Los archivos de S3 de un registro: s3Key (fotos y voces), photoKey (foto de una medicina o de la persona) y sourcePrescriptionKey (la receta). */
 export const filesOf = (row: Record<string, unknown>): string[] =>
   ['s3Key', 'photoKey', 'sourcePrescriptionKey']
     .map((k) => row[k])
@@ -39,7 +39,12 @@ export async function removeElderFromCircle(client: DataClient, deps: RemoveElde
 
   const purged = await purgeElderData(client, deps, elder.id);
   const deletedRecords = purged.deletedRecords;
-  const deletedFiles = purged.deletedFiles;
+  let deletedFiles = purged.deletedFiles;
+  // La foto de la persona vive en su propio registro: se borra el archivo antes que el registro.
+  for (const key of filesOf(elder as Record<string, unknown>)) {
+    await deps.deleteObject(key);
+    deletedFiles++;
+  }
   const res = await client.models.Elder.delete({ id: elder.id });
   if (res.errors?.length) throw new Error(res.errors[0].message);
   return { elderId: elder.id, name: elder.displayName || elder.name, deletedRecords: deletedRecords + 1, deletedFiles, done: true };

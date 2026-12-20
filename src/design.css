@@ -521,3 +521,11 @@ body:has(dialog.drawer[open]) { overflow: hidden; }
 .usermenu-lang { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); min-height: 44px; padding: 0 var(--sp-3); font-weight: 600; }
 .drawer-foot .drawer-out { flex: 1 1 auto; white-space: nowrap; justify-content: center; display: inline-flex; align-items: center; gap: var(--sp-2); }
 .topnav { overflow: hidden; }
+
+/* ---- Foto de la persona ---- */
+.elder-avatar { border-radius: 50%; object-fit: cover; flex: none; border: 3px solid var(--cream); box-shadow: var(--shadow-sm); }
+.elder-avatar-empty { display: inline-flex; align-items: center; justify-content: center; background: var(--navy); color: var(--cream); font-weight: 800; }
+.today-title { display: flex; align-items: center; gap: var(--sp-3); }
+.elder-photo { display: flex; align-items: center; gap: var(--sp-4); margin: var(--sp-3) 0; flex-wrap: wrap; }
+.elder-photo-actions { display: inline-flex; flex-wrap: wrap; gap: var(--sp-2); }
+.rep-photo { width: 110px; height: 110px; border-radius: 12px; object-fit: cover; margin-left: auto; flex: none; }

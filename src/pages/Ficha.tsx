@@ -10,6 +10,7 @@ import { useT } from '../lib/i18n';
 import { elderAge, elderName } from '../lib/types';
 import { useElder } from '../lib/useElder';
 import { useMedicationPhotos } from '../lib/useMedicationPhotos';
+import { useElderPhoto } from '../lib/useElderPhoto';
 
 type Med = { id: string; name: string; dose?: string | null; instructions?: string | null; purpose?: string | null; schedule?: (string | null)[] | null; compartments?: (string | null)[] | null; active?: boolean | null };
 
@@ -23,6 +24,7 @@ export default function Ficha() {
   const { elder, loaded } = useElder();
   const [meds, setMeds] = useState<Med[] | null>(null);
   const { photos } = useMedicationPhotos(elder?.id);
+  const elderPhoto = useElderPhoto(elder?.id);
 
   useEffect(() => {
     if (!elder) return;
@@ -65,6 +67,7 @@ export default function Ficha() {
             <h2 className="rep-name">{elder.fullName || elder.name}</h2>
             <p className="rep-period">Dígale «{name}».{age ? ` ${age} años.` : ''}</p>
           </div>
+          {elderPhoto.url && <img className="rep-photo" src={elderPhoto.url} alt={`Foto de ${name}`} />}
         </header>
 
         <h3>Lo más importante</h3>

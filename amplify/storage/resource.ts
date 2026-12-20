@@ -22,5 +22,7 @@ export const storage = defineStorage({
     'family-photos/{entity_id}/*': [allow.entity('identity').to(['read', 'write', 'delete'])],
     // Fotos de las medicinas (la caja o la pastilla): igual. Las ven los demás con URLs firmadas de media-url.
     'medication-photos/{entity_id}/*': [allow.entity('identity').to(['read', 'write', 'delete'])],
+    // Foto de la persona que se cuida (para que quien cuida sepa a quién va a atender). Igual: la ven los demás con URL firmada.
+    'elder-photos/{entity_id}/*': [allow.entity('identity').to(['read', 'write', 'delete'])],
   }),
 });
