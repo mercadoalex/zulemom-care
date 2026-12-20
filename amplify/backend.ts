@@ -105,7 +105,9 @@ backend.voiceBrain.resources.lambda.addToRolePolicy(
   }),
 );
 
-// speak: Amazon Polly (SynthesizeSpeech no admite restricción por recurso).
+// speak: caché de frases en S3 (solo la carpeta speech-cache/) y Amazon Polly (SynthesizeSpeech no admite restricción por recurso).
+backend.storage.resources.bucket.grantReadWrite(backend.speak.resources.lambda, 'speech-cache/*');
+backend.speak.addEnvironment('STORAGE_BUCKET_NAME', backend.storage.resources.bucket.bucketName);
 backend.speak.resources.lambda.addToRolePolicy(
   new PolicyStatement({ actions: ['polly:SynthesizeSpeech'], resources: ['*'] }),
 );
@@ -154,7 +156,11 @@ backend.deleteCircle.resources.lambda.addToRolePolicy(
 // Las fotos de recetas solo sirven para leer la receta (parsePrescription): se borran solas a los 30 días. Así no se
 // quedan datos de salud guardados para siempre si nadie quita a la persona.
 backend.storage.resources.cfnResources.cfnBucket.lifecycleConfiguration = {
-  rules: [{ id: 'recetas-30-dias', status: 'Enabled', prefix: 'prescriptions/', expirationInDays: 30 }],
+  rules: [
+    { id: 'recetas-30-dias', status: 'Enabled', prefix: 'prescriptions/', expirationInDays: 30 },
+    // La caché de voz (speak) guarda frases ya habladas: pueden nombrar a la persona o a una medicina, así que vencen solas.
+    { id: 'cache-de-voz-30-dias', status: 'Enabled', prefix: 'speech-cache/', expirationInDays: 30 },
+  ],
 };
 
 // Fotos de la familia: media-url las firma (familyPhotos) y las borra (deleteFamilyPhoto). Solo ese prefijo.
