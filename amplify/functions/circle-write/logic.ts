@@ -8,6 +8,7 @@ import { recordChange } from '../shared/change-log';
 import { firstMemberError, LIMIT_MESSAGE, MAX_ACTIVE_MEMBERS, normalizePhone, validateMember } from '../shared/member-validation';
 import { ELDERS_LIMIT_MESSAGE, firstElderError, MAX_ELDERS_PER_CIRCLE, validateElder } from '../shared/elder-validation';
 import { firstMedError, validateMedication } from '../shared/medication-validation';
+import { firstNewsError, validateNews } from '../shared/news-validation';
 import { adminTransferText, changedKeys, elderChangeText, medicationAddedText, medicationChangeText, memberAddedText, memberChangeText } from '../shared/changes';
 
 /**
@@ -232,6 +233,39 @@ export async function saveMedication(client: DataClient, event: Event) {
   const text = medicationChangeText(med, after);
   if (text) await recordChange(client, { circle, identity: event.identity, kind: 'MEDICINA', about: shown, text, textEn: medicationChangeText(med, after, 'en') ?? undefined });
   return { id: med.id };
+}
+
+/**
+ * Agrega una noticia o cumpleaños para la persona. Familia o cuidadora de la persona (como antes, desde la pantalla);
+ * las mismas reglas que la pantalla se repiten aquí. Borrar sigue siendo solo de la familia, por las reglas del modelo.
+ */
+export async function saveNews(client: DataClient, event: Event) {
+  const { elderId } = event.arguments;
+  if (!elderId) throw new Error('Falta la persona.');
+  const raw = parseFields(event.arguments.fields);
+  const bad = firstNewsError(validateNews(raw));
+  if (bad) throw new Error(bad);
+  const { data: elder } = must(await client.models.Elder.get({ id: elderId }), 'Elder.get');
+  if (!elder) throw new Error('Persona no encontrada');
+  if (!isListed([elder.familyMembers, elder.caregiverMembers], event.identity)) {
+    logDenied('saveNews', event.identity, [elder.familyMembers?.length ?? 0, elder.caregiverMembers?.length ?? 0]);
+    throw new Error('No autorizado');
+  }
+  const by = typeof raw.createdByName === 'string' ? raw.createdByName.trim().slice(0, 60) : '';
+  const kind = raw.kind === 'CUMPLEANOS' ? 'CUMPLEANOS' : 'NOTICIA';
+  const res = await client.models.FamilyNews.create({
+    careCircleId: elder.careCircleId,
+    elderId: elder.id,
+    kind,
+    text: String(raw.text).trim(),
+    startDate: String(raw.startDate).trim(),
+    endDate: kind === 'NOTICIA' && String(raw.endDate ?? '').trim() ? String(raw.endDate).trim() : null,
+    createdByName: by || null,
+    familyMembers: elder.familyMembers ?? [],
+    caregiverMembers: elder.caregiverMembers ?? [],
+  });
+  if (res.errors?.length || !res.data) throw new Error(res.errors?.[0]?.message ?? 'No se pudo guardar.');
+  return { id: res.data.id };
 }
 
 /** No más de MAX_ACTIVE_MEMBERS miembros activos por círculo: cada invitación escribe en todos los registros del círculo. */

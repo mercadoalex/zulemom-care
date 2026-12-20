@@ -1,10 +1,16 @@
 import { useCallback, useEffect, useState } from 'react';
 import { appliesOn, birthdayText, NEWS_FROM_HHMM } from '../../amplify/functions/shared/news';
 import { mxNow } from '../../amplify/functions/shared/time';
+import { validateNews, NEWS_LIMITS, type NewsErrors, type NewsField } from '../../amplify/functions/shared/news-validation';
+import { friendlyError } from '../lib/friendlyError';
+import Field from './Field';
+import FormStatus, { type Result } from './FormStatus';
+import Modal from './Modal';
+import SubmitButton from './SubmitButton';
 import { getClient } from '../lib/client';
 import { dayNameIn, useT } from '../lib/i18n';
 import { useSession } from '../lib/session';
-import { elderName, membersOf, type ElderLite } from '../lib/types';
+import { elderName, type ElderLite } from '../lib/types';
 
 type News = { id: string; kind?: 'CUMPLEANOS' | 'NOTICIA' | null; text: string; startDate: string; endDate?: string | null; createdByName?: string | null; toldOn?: string | null };
 type Form = { kind: 'CUMPLEANOS' | 'NOTICIA'; name: string; relationship: string; date: string; endDate: string; text: string; edited: boolean };
@@ -30,7 +36,10 @@ export default function FamilyNews({ elder, canCreate, canDelete }: { elder: Eld
   const { displayName } = useSession();
   const [items, setItems] = useState<News[]>([]);
   const [form, setForm] = useState<Form | null>(null);
-  const [status, setStatus] = useState('');
+  const [result, setResult] = useState<Result>(null);
+  const [errors, setErrors] = useState<NewsErrors>({});
+  const [formError, setFormError] = useState('');
+  const [saving, setSaving] = useState(false);
   const [version, setVersion] = useState(0);
   const reload = useCallback(() => setVersion((v) => v + 1), []);
   const today = mxNow().ymd;
@@ -60,30 +69,55 @@ export default function FamilyNews({ elder, canCreate, canDelete }: { elder: Eld
       return next;
     });
 
+  const asInput = (f: Form) => ({ kind: f.kind, name: f.name, text: f.text, startDate: f.date, endDate: f.endDate });
+  const msg = (e?: { es: string; en: string }) => (e ? t(e.es, e.en) : undefined);
+  const openForm = (kind: Form['kind']) => {
+    setErrors({});
+    setFormError('');
+    setResult(null);
+    setForm(newForm(kind));
+  };
+  // Un campo se revisa al salir de él, para que el error aparezca junto al campo y no hasta el final.
+  const checkField = (f: Form, field: NewsField) => {
+    const found = validateNews(asInput(f))[field];
+    setErrors((prev) => ({ ...prev, [field]: found }));
+  };
+
   async function save(e: React.FormEvent) {
     e.preventDefault();
-    if (!form) return;
-    const text = form.text.trim();
-    if (!text) return setStatus(t('Escriba lo que quiere que le digan.', 'Write what she should be told.'));
-    if (form.kind === 'NOTICIA' && form.endDate && form.endDate < form.date) return setStatus(t('El último día no puede ser antes del primero.', 'The last day cannot be before the first one.'));
-    const { errors } = await client.models.FamilyNews.create({
-      ...membersOf(elder),
-      kind: form.kind,
-      text,
-      startDate: form.date,
-      endDate: form.kind === 'NOTICIA' && form.endDate ? form.endDate : null,
-      createdByName: displayName || null,
-    });
-    if (errors?.length) return setStatus(`${t('No se pudo guardar', 'Could not save')}: ${errors[0].message}`);
-    setStatus(t('Guardada. Se la dirán el día que toca, en su primera interacción desde las 11:30.', 'Saved. She will hear it on that day, at her first interaction after 11:30.'));
-    setForm(null);
-    reload();
+    if (!form || saving) return;
+    // Primero se valida aquí, antes de enviar: el servidor repite las mismas reglas.
+    const found = validateNews(asInput(form));
+    const keys = Object.keys(found) as NewsField[];
+    if (keys.length) {
+      setErrors(found);
+      setFormError(t(`Revise ${keys.length === 1 ? 'el campo marcado' : 'los campos marcados'} antes de guardar.`, `Please fix ${keys.length === 1 ? 'the field marked' : 'the fields marked'} before saving.`));
+      const first = (['name', 'startDate', 'endDate', 'text'] as NewsField[]).find((k) => found[k]);
+      document.getElementById(`f-news-${first}`)?.focus();
+      return;
+    }
+    setFormError('');
+    setSaving(true);
+    try {
+      const fields = { kind: form.kind, name: form.kind === 'CUMPLEANOS' ? form.name.trim() : undefined, text: form.text.trim(), startDate: form.date, endDate: form.kind === 'NOTICIA' && form.endDate ? form.endDate : null, createdByName: displayName || null };
+      // El servidor la guarda (y repite las reglas).
+      const res = await client.mutations.saveNews({ elderId: elder.id, fields: JSON.stringify(fields) });
+      if (res.errors?.length) return setFormError(`${t('No se pudo guardar', 'Could not save')}: ${friendlyError(res.errors[0].message, t)}`);
+      setResult({ kind: 'ok', text: t('Guardada. Se la dirán el día que toca, en su primera interacción desde las 11:30.', 'Saved. She will hear it on that day, at her first interaction after 11:30.') });
+      setForm(null);
+      reload();
+    } catch (err) {
+      setFormError(`${t('No se pudo guardar', 'Could not save')}: ${friendlyError(err instanceof Error ? err.message : undefined, t)}`);
+    } finally {
+      setSaving(false);
+    }
   }
 
   async function remove(n: News) {
     if (!window.confirm(t(`¿Borrar «${n.text}»?`, `Delete "${n.text}"?`))) return;
     const { errors } = await client.models.FamilyNews.delete({ id: n.id });
-    if (errors?.length) return setStatus(`${t('No se pudo borrar', 'Could not delete')}: ${errors[0].message}`);
+    if (errors?.length) return setResult({ kind: 'error', text: `${t('No se pudo borrar', 'Could not delete')}: ${friendlyError(errors[0].message, t)}` });
+    setResult({ kind: 'ok', text: t('Borrada.', 'Deleted.') });
     reload();
   }
 
@@ -125,49 +159,67 @@ export default function FamilyNews({ elder, canCreate, canDelete }: { elder: Eld
         })}
       </ul>
 
-      {canCreate && (form ? (
-        <form onSubmit={save} aria-label={t('Nueva noticia', 'New news item')}>
-          {form.kind === 'CUMPLEANOS' ? (
-            <p>
-              <label>{t('¿Quién cumple?', 'Whose birthday?')} <input required value={form.name} onChange={(e) => update({ name: e.target.value })} placeholder="Alejandro" /></label>{' '}
-              <label>
-                {t('Es su', 'Relationship')}{' '}
-                <select value={form.relationship} onChange={(e) => update({ relationship: e.target.value })}>
-                  {RELATIONSHIPS.map((r) => <option key={r} value={r}>{r}</option>)}
-                  <option value="">{t('(sin parentesco)', '(none)')}</option>
-                </select>
-              </label>{' '}
-              <label>{t('Día', 'Date')} <input type="date" required value={form.date} onChange={(e) => update({ date: e.target.value })} /></label>
-            </p>
-          ) : (
-            <p>
-              <label>{t('Desde', 'From')} <input type="date" required value={form.date} onChange={(e) => update({ date: e.target.value })} /></label>{' '}
-              <label>{t('Hasta (opcional)', 'To (optional)')} <input type="date" value={form.endDate} min={form.date} onChange={(e) => update({ endDate: e.target.value })} /></label>
-            </p>
-          )}
-          <label className="cfg-field">
-            <span className="cfg-label">{t('Lo que le dirán (de tú)', 'What she will hear')}</span>
-            <textarea
-              rows={2}
-              required
-              maxLength={300}
-              value={form.text}
-              onChange={(e) => update({ text: e.target.value, edited: true })}
-              placeholder={form.kind === 'NOTICIA' ? t('Hoy es el examen profesional de Fernanda.', "Today is Fernanda's thesis defense.") : ''}
-            />
-          </label>
-          <p>
-            <button type="submit" className="btn">{t('Guardar', 'Save')}</button>{' '}
-            <button type="button" className="btn btn-secondary" onClick={() => setForm(null)}>{t('Cancelar', 'Cancel')}</button>
-          </p>
-        </form>
-      ) : (
+      {canCreate && (
         <p>
-          <button type="button" className="btn" onClick={() => setForm(newForm('CUMPLEANOS'))}>{t('Agregar cumpleaños', 'Add birthday')}</button>{' '}
-          <button type="button" className="btn" onClick={() => setForm(newForm('NOTICIA'))}>{t('Agregar noticia', 'Add news')}</button>
+          <button type="button" className="btn" onClick={() => openForm('CUMPLEANOS')}>{t('Agregar cumpleaños', 'Add birthday')}</button>{' '}
+          <button type="button" className="btn" onClick={() => openForm('NOTICIA')}>{t('Agregar noticia', 'Add news')}</button>
         </p>
-      ))}
-      <p role="status" aria-live="polite">{status}</p>
+      )}
+      <FormStatus result={result} />
+      {/* Ventana modal (regla de formularios, .kiro/steering/formularios.md) */}
+      <Modal open={!!form && canCreate} title={form?.kind === 'CUMPLEANOS' ? t('Nuevo cumpleaños', 'New birthday') : t('Nueva noticia', 'New news item')} onClose={() => !saving && setForm(null)} busy={saving}>
+        {form && (
+          <form onSubmit={(e) => void save(e)} noValidate className="modal-form" aria-label={t('Noticia', 'News item')}>
+            <p className="cfg-hint"><span className="req" aria-hidden="true">*</span> {t('Obligatorio.', 'Required.')}</p>
+            {formError && <p className="form-error" role="alert">{formError}</p>}
+            {form.kind === 'CUMPLEANOS' ? (
+              <>
+                <Field name="news-name" label={t('¿Quién cumple?', 'Whose birthday?')} required error={msg(errors.name)} hint={t(`Hasta ${NEWS_LIMITS.name} caracteres.`, `Up to ${NEWS_LIMITS.name} characters.`)}>
+                  {(p) => <input {...p} name="name" value={form.name} maxLength={NEWS_LIMITS.name} autoComplete="off" placeholder="Alejandro" onChange={(e) => update({ name: e.target.value })} onBlur={() => checkField(form, 'name')} />}
+                </Field>
+                <Field name="news-relationship" label={t('Es su', 'Relationship')}>
+                  {(p) => (
+                    <select {...p} name="relationship" value={form.relationship} onChange={(e) => update({ relationship: e.target.value })}>
+                      {RELATIONSHIPS.map((r) => <option key={r} value={r}>{r}</option>)}
+                      <option value="">{t('(sin parentesco)', '(none)')}</option>
+                    </select>
+                  )}
+                </Field>
+                <Field name="news-startDate" label={t('Día', 'Date')} required error={msg(errors.startDate)}>
+                  {(p) => <input {...p} type="date" name="date" value={form.date} onChange={(e) => update({ date: e.target.value })} onBlur={() => checkField(form, 'startDate')} />}
+                </Field>
+              </>
+            ) : (
+              <>
+                <Field name="news-startDate" label={t('Desde', 'From')} required error={msg(errors.startDate)}>
+                  {(p) => <input {...p} type="date" name="date" value={form.date} onChange={(e) => update({ date: e.target.value })} onBlur={() => checkField(form, 'startDate')} />}
+                </Field>
+                <Field name="news-endDate" label={t('Hasta (opcional)', 'To (optional)')} error={msg(errors.endDate)} hint={t('Si es un solo día, déjelo vacío.', 'For a single day, leave it empty.')}>
+                  {(p) => <input {...p} type="date" name="endDate" value={form.endDate} min={form.date} onChange={(e) => update({ endDate: e.target.value })} onBlur={() => checkField(form, 'endDate')} />}
+                </Field>
+              </>
+            )}
+            <Field name="news-text" label={t('Lo que le dirán (de tú)', 'What she will hear')} required error={msg(errors.text)} hint={t(`Se dice tal como lo escriba. Hasta ${NEWS_LIMITS.text} caracteres.`, `It is read exactly as written. Up to ${NEWS_LIMITS.text} characters.`)}>
+              {(p) => (
+                <textarea
+                  {...p}
+                  name="text"
+                  rows={3}
+                  maxLength={NEWS_LIMITS.text}
+                  value={form.text}
+                  onChange={(e) => update({ text: e.target.value, edited: true })}
+                  onBlur={() => checkField(form, 'text')}
+                  placeholder={form.kind === 'NOTICIA' ? t('Hoy es el examen profesional de Fernanda.', "Today is Fernanda's thesis defense.") : ''}
+                />
+              )}
+            </Field>
+            <div className="modal-actions">
+              <SubmitButton busy={saving}>{t('Guardar', 'Save')}</SubmitButton>
+              <button type="button" className="btn btn-secondary" disabled={saving} onClick={() => setForm(null)}>{t('Cancelar', 'Cancel')}</button>
+            </div>
+          </form>
+        )}
+      </Modal>
     </div>
   );
 }
