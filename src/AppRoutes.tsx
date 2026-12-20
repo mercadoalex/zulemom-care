@@ -11,10 +11,15 @@ import Ficha from './pages/Ficha';
 import Pastillero from './pages/Pastillero';
 import Tableta from './pages/Tableta';
 import Ayuda from './pages/Ayuda';
+import MemorialPublic from './pages/Memorial';
 import Zulemom from './pages/Zulemom';
 import YaVoy from './pages/YaVoy';
 import { useLocation, useParams } from 'react-router-dom';
 import { useRole } from './lib/roles';
+
+function MemorialRoute() {
+  return <MemorialPublic token={useParams().token ?? ''} />;
+}
 
 function YaVoyRoute() {
   return <YaVoy token={useParams().token ?? ''} />;
@@ -37,6 +42,8 @@ export default function AppRoutes() {
       {/* Demo: en la app real, App.tsx la muestra sin iniciar sesión. */}
       <Route path="voy/:token" element={<YaVoyRoute />} />
       <Route path="tableta" element={<Tableta />} />
+      {/* Demo: en la app real, App.tsx la muestra sin iniciar sesión. */}
+      <Route path="memorial/:token" element={<MemorialRoute />} />
       <Route element={<Layout />}>
         <Route index element={<Navigate to="/hoy" replace />} />
         <Route path="hoy" element={<Hoy />} />

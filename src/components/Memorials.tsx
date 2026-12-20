@@ -10,6 +10,7 @@ import FormStatus, { type Result } from './FormStatus';
 import { lifeSpan } from '../lib/lifeSpan';
 import MemorialCard from './MemorialCard';
 import Modal from './Modal';
+import ShareMemorial from './ShareMemorial';
 import SubmitButton from './SubmitButton';
 
 type Row = { id: string; name: string; birthYear?: number | null; deathDate?: string | null; shared?: boolean | null; candleCount?: number | null; photoKeys?: (string | null)[] | null; tributes?: unknown };
@@ -31,6 +32,8 @@ export default function Memorials({ elder, isAdmin }: { elder: ElderLite; isAdmi
   const [err, setErr] = useState('');
   const [saving, setSaving] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [toggling, setToggling] = useState(false);
+  const [shareError, setShareError] = useState('');
 
   const [version, setVersion] = useState(0);
   const load = () => setVersion((v) => v + 1);
@@ -58,6 +61,22 @@ export default function Memorials({ elder, isAdmin }: { elder: ElderLite; isAdmi
       setResult({ kind: 'error', text: `${t('No se pudo abrir el memorial', 'Could not open the memorial')}: ${friendlyError(e instanceof Error ? e.message : undefined, t)}` });
     } finally {
       setBusyId(null);
+    }
+  }
+
+  async function setShared(on: boolean) {
+    if (!view || toggling) return;
+    setToggling(true);
+    setShareError('');
+    try {
+      const res = await client.mutations.setMemorialShared({ memorialId: view.id, shared: on });
+      if (res.errors?.length) return setShareError(`${t('No se pudo cambiar', 'Could not change it')}: ${friendlyError(res.errors[0].message, t)}`);
+      setView({ ...view, shared: on });
+      load();
+    } catch (x) {
+      setShareError(`${t('No se pudo cambiar', 'Could not change it')}: ${friendlyError(x instanceof Error ? x.message : undefined, t)}`);
+    } finally {
+      setToggling(false);
     }
   }
 
@@ -105,6 +124,8 @@ export default function Memorials({ elder, isAdmin }: { elder: ElderLite; isAdmi
             <p className="cfg-hint">
               {lifeSpan({ birthYear: r.birthYear ?? null, deathDate: r.deathDate ?? null })}
               {' · '}
+              {r.shared === false ? ` · ${t('enlace apagado', 'link off')}` : ` · ${t('enlace activo', 'link active')}`}
+              {' · '}
               {t(`${(r.photoKeys ?? []).length} fotos, ${(parse<unknown[]>(r.tributes) ?? []).length} mensajes, ${r.candleCount ?? 0} velas`, `${(r.photoKeys ?? []).length} photos, ${(parse<unknown[]>(r.tributes) ?? []).length} messages, ${r.candleCount ?? 0} candles`)}
             </p>
             <div className="dose-actions">
@@ -119,7 +140,26 @@ export default function Memorials({ elder, isAdmin }: { elder: ElderLite; isAdmi
       </ul>
 
       <Modal open={!!view} title={view ? t(`Memorial de ${view.name}`, `Memorial for ${view.name}`) : ''} onClose={() => setView(null)}>
-        {view && <MemorialCard view={view} />}
+        {view && (
+          <>
+            <MemorialCard view={view} />
+            <section className="memorial-share" aria-label={t('Compartir', 'Share')}>
+              <h3>{t('Compartir el memorial', 'Share the memorial')}</h3>
+              {isAdmin && (
+                <label className="baja-skip">
+                  <input type="checkbox" checked={view.shared} disabled={toggling} onChange={(e) => void setShared(e.target.checked)} /> {t('Enlace activo', 'Link active')}
+                  {toggling && <span className="spin" aria-hidden="true" />}
+                </label>
+              )}
+              {shareError && <p className="form-error" role="alert">{shareError}</p>}
+              {view.shared && view.shareToken ? (
+                <ShareMemorial url={`${window.location.origin}/memorial/${view.shareToken}`} name={view.name} />
+              ) : (
+                <p className="cfg-hint">{isAdmin ? t('El enlace está apagado: nadie puede abrir el memorial con él. Enciéndalo para compartirlo.', 'The link is off: nobody can open the memorial with it. Turn it on to share it.') : t('El enlace está apagado. Solo el administrador puede encenderlo.', 'The link is off. Only the admin can turn it on.')}</p>
+              )}
+            </section>
+          </>
+        )}
       </Modal>
 
       <Modal open={!!writing} title={writing ? t(`Un mensaje para ${writing.name}`, `A message for ${writing.name}`) : ''} onClose={() => !saving && setWriting(null)} busy={saving}>

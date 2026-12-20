@@ -23,6 +23,7 @@ import { dailyReport } from './functions/daily-report/resource';
 import { notificationPrefs } from './functions/notification-prefs/resource';
 import { alertNotifier } from './functions/alert-notifier/resource';
 import { helpAck } from './functions/help-ack/resource';
+import { memorialPublic } from './functions/memorial-public/resource';
 import { tabletLink } from './functions/tablet-link/resource';
 import { deleteCircle } from './functions/delete-circle/resource';
 
@@ -45,6 +46,7 @@ const backend = defineBackend({
   notificationPrefs,
   alertNotifier,
   helpAck,
+  memorialPublic,
   tabletLink,
   deleteCircle,
 });
@@ -297,6 +299,18 @@ const customOutputs: Record<string, string> = {};
     cors: { allowedOrigins: [appUrl ?? '*', 'http://localhost:5173'].filter((x, i, a) => a.indexOf(x) === i), allowedMethods: [HttpMethod.GET, HttpMethod.POST], allowedHeaders: ['content-type'], maxAge: Duration.hours(1) },
   });
   customOutputs.helpAckUrl = ackUrl.url;
+}
+
+// ---- Memorial público (amplify/functions/memorial-public) ---------------------------------------------------------
+// Function URL sin inicio de sesión (CORS solo la app). Solo lee fotos de memorials/ para firmarlas y escribe las velas.
+backend.storage.resources.bucket.grantRead(backend.memorialPublic.resources.lambda, 'memorials/*');
+backend.memorialPublic.addEnvironment('STORAGE_BUCKET_NAME', backend.storage.resources.bucket.bucketName);
+{
+  const url = backend.memorialPublic.resources.lambda.addFunctionUrl({
+    authType: FunctionUrlAuthType.NONE,
+    cors: { allowedOrigins: [appUrl ?? '*', 'http://localhost:5173'].filter((x, i, a) => a.indexOf(x) === i), allowedMethods: [HttpMethod.GET, HttpMethod.POST], allowedHeaders: ['content-type'], maxAge: Duration.hours(1) },
+  });
+  customOutputs.memorialPublicUrl = url.url;
 }
 
 // ---- Cuenta de la tableta (amplify/functions/shared/tablet.ts) -------------------------------------------------

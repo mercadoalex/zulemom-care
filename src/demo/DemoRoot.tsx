@@ -13,6 +13,8 @@ import { runCheckDoses } from '../../amplify/functions/check-doses/logic';
 import AppRoutes from '../AppRoutes';
 import { setClientOverride } from '../lib/client';
 import { setAckOverride } from '../lib/helpAck';
+import { setMemorialPublicOverride } from '../lib/memorialPublic';
+import { lightCandle, viewByToken } from '../../amplify/functions/memorial-public/logic';
 import { ackHelp } from '../../amplify/functions/help-ack/logic';
 import { phoneEnabled, phoneMock } from '../lib/phone';
 import { SessionContext } from '../lib/session';
@@ -91,6 +93,11 @@ const client = createDemoClient(store, { identity: () => DEMO_USERS[persona ?? '
 setClientOverride(client);
 // "Ya voy" de los SMS simulados: se contesta en memoria (Configuración › Avisos › Notificaciones enviadas trae el enlace).
 setAckOverride((token, confirm) => ackHelp(client as never, token, confirm));
+// Memorial público: se abre y se enciende la vela en memoria, con las mismas reglas del servidor.
+setMemorialPublicOverride({
+  view: (token) => viewByToken(client as never, { signUrl: audioUrl }, token),
+  candle: (token, visitor) => lightCandle(client as never, { signUrl: audioUrl }, token, visitor),
+});
 
 setUploadOverride(async (folder, fileName, data) => {
   const key = `${folder}/demo/${fileName}`;

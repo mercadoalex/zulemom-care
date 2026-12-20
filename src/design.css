@@ -572,3 +572,14 @@ body:has(dialog.drawer[open]) { overflow: hidden; }
 .flame-off { color: var(--line); }
 @media (prefers-reduced-motion: no-preference) { .flame-on { animation: flame 2.4s ease-in-out infinite alternate; } }
 @keyframes flame { from { transform: scale(0.94) rotate(-2deg); } to { transform: scale(1.04) rotate(2deg); } }
+.memorial-page { max-width: 44rem; margin: 0 auto; padding: var(--sp-4) var(--sp-4) var(--sp-8); background: var(--bg); min-height: 100vh; }
+.memorial-lang { text-align: right; margin: 0; }
+.memorial-missing { text-align: center; padding: var(--sp-8) var(--sp-4); }
+.memorial-note { margin: var(--sp-2) 0 0; font-weight: 700; color: var(--coral-ink); }
+.memorial-candle-btn { min-height: 52px; padding: 0 var(--sp-5); font-size: var(--fs-lg); }
+.memorial-foot { text-align: center; margin-top: var(--sp-6); }
+.memorial-share { margin-top: var(--sp-5); padding-top: var(--sp-3); border-top: 1px solid var(--line); text-align: left; }
+.share-memorial { margin: var(--sp-3) 0; }
+.share-memorial input { width: 100%; box-sizing: border-box; min-height: 44px; }
+.btn.is-disabled { opacity: 0.5; pointer-events: none; }
+a.btn { display: inline-flex; align-items: center; gap: var(--sp-2); text-decoration: none; }

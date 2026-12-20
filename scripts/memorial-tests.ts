@@ -2,6 +2,7 @@
 import { buildMemorialView, type MemorialView } from '../amplify/functions/media-url/memorial';
 import { mediaUrl } from '../amplify/functions/media-url/logic';
 import { isMemorialKey, validateMemorial, validateTribute } from '../amplify/functions/shared/memorial-validation';
+import { lightCandle, viewByToken } from '../amplify/functions/memorial-public/logic';
 import { createFakeClient } from './fake-data-client';
 
 type Check = (name: string, ok: boolean, detail?: string) => void;
@@ -73,4 +74,32 @@ export async function memorialTests(check: Check) {
   const kept = [...files].filter((f) => f.startsWith('memorials/'));
   await call('removeMemorial', { memorialId: made.id }, ADMIN);
   check('borrar: borra el registro y sus archivos copiados, no los demás', db.rows('Memorial').length === 0 && kept.length > 0 && ![...files].some((f) => f.startsWith('memorials/')) && files.has('family-photos/o/9.jpg') && db.rows('ChangeLog').at(-1)?.text === 'borró el memorial de Abue Cleo');
+
+  // --- La página pública: sin sesión, con el token ---
+  {
+    const TOKEN = 'abcDEF123_-abcDEF123_-abcDEF12';
+    const pub = db.seed('Memorial', { careCircleId: circle.id, name: 'Abue Cleo', fullName: 'Cleotilde', birthYear: 1938, deathDate: '2026-12-19', message: 'Con cariño.', photoKeys: [`memorials/${circle.id}/a.jpg`], profilePhotoKey: `memorials/${circle.id}/p.jpg`, shareToken: TOKEN, shared: true, tributes: [{ id: 't1', author: 'Gaby', text: 'Te queremos', at: '2026-12-20T00:00:00Z', sub: 'gaby-sub' }], candles: [], candleCount: 0, familyMembers: [ADMIN, GABY] });
+    const open = { signUrl: async (k: string) => `https://s3.test/${k}?firma` };
+    const err = (p: Promise<unknown>) => p.then(() => 'ok', (e: Error) => e.message);
+    const v = await viewByToken(db.client, open, TOKEN);
+    check('público: con el token se ve el memorial con fotos firmadas, sin el token ni quién escribió los mensajes', v.name === 'Abue Cleo' && v.photoUrls.length === 1 && !!v.profilePhotoUrl && v.tributes.length === 1 && !('shareToken' in v) && !JSON.stringify(v).includes('gaby-sub') && !JSON.stringify(v).includes(TOKEN));
+    check('público: un token mal escrito o que no existe da el mismo mensaje', (await err(viewByToken(db.client, open, 'corto'))) === 'No se encontró este memorial.' && (await err(viewByToken(db.client, open, 'zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz'))) === 'No se encontró este memorial.' && (await err(viewByToken(db.client, open, undefined))) === 'No se encontró este memorial.');
+    const day1 = { ...open, now: () => new Date('2026-12-20T10:00:00Z') };
+    const c1 = await lightCandle(db.client, day1, TOKEN, 'visitante-uno-1234');
+    const c1b = await lightCandle(db.client, day1, TOKEN, 'visitante-uno-1234');
+    const c2 = await lightCandle(db.client, day1, TOKEN, 'visitante-dos-5678');
+    check('velas: una por visitante y por día; otro visitante suma', c1.candleCount === 1 && !c1.already && c1b.already && c1b.candleCount === 1 && c2.candleCount === 2);
+    const c3 = await lightCandle(db.client, { ...open, now: () => new Date('2026-12-21T10:00:00Z') }, TOKEN, 'visitante-uno-1234');
+    check('velas: al día siguiente el mismo visitante puede otra vez', c3.candleCount === 3 && !c3.already);
+    const stored = JSON.stringify(db.rows('Memorial').find((m) => m.id === pub.id)?.candles);
+    check('velas: no se guarda el identificador del visitante, solo un resumen', !stored.includes('visitante-uno') && /"v":"[0-9a-f]{16}"/.test(stored));
+    check('velas: un identificador vacío o enorme se rechaza', /encender/.test(await err(lightCandle(db.client, day1, TOKEN, 'x'))) && /encender/.test(await err(lightCandle(db.client, day1, TOKEN, 'x'.repeat(200)))));
+    // Tope por día
+    const crowded = Array.from({ length: 200 }, (_, i) => ({ d: '2026-12-22', v: `v${i}`.padEnd(16, '0') }));
+    await db.client.models.Memorial.update({ id: pub.id, candles: crowded } as never);
+    check('velas: tope de velas por día', /muchas velas/.test(await err(lightCandle(db.client, { ...open, now: () => new Date('2026-12-22T09:00:00Z') }, TOKEN, 'visitante-tres-9999'))));
+    // Enlace apagado
+    await db.client.models.Memorial.update({ id: pub.id, shared: false } as never);
+    check('enlace apagado: no se ve ni se enciende vela, y no se dice que existe', (await err(viewByToken(db.client, open, TOKEN))) === 'No se encontró este memorial.' && (await err(lightCandle(db.client, day1, TOKEN, 'visitante-uno-1234'))) === 'No se encontró este memorial.');
+  }
 }
