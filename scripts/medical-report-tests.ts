@@ -68,4 +68,16 @@ export function medicalReportTests(check: Check) {
   check('reporte médico de hoy: el periodo es la fecha, sin observaciones de periodo; cuentan las tomas de hoy', today.period === '14 de diciembre de 2026' && today.observations.length === 0 && today.meds.find((m) => m.name === 'Metformina')?.taken === 1, JSON.stringify([today.period, today.meds]));
   const empty = buildMedicalReport({ ...base, logs: [], vitals: [], bedcare: [], alerts: [], doses: [] });
   check('reporte médico sin registros: lo dice en vez de inventar', /sin mediciones/.test(empty.sections[0].lines[0]) && !empty.sections.some((s) => s.id === 'cuidados'));
+
+  // En inglés: lo que arma el reporte (títulos, líneas, periodo, aviso) no debe traer español. Lo que escribió la familia
+  // (padecimientos, avisos, nombres) se queda como se escribió.
+  const en = buildMedicalReport({ ...base, lang: 'en' });
+  const own = [en.period, en.generated, en.disclaimer, ...en.patient.map(([k]) => k), ...en.sections.flatMap((x) => [x.title, ...x.lines]), ...en.alerts.map((a) => a.severity)].join(' | ');
+  const SPANISH = /\b(el|la|los|las|del|para|con|sin|por|que|una|medici[oó]n|mediciones|promedio|registros?|periodo|d[ií]as?|noches?|hoy|Presión|Peso|Sueño|Baño|Cuidados|Pañal|Pies|Evacuaciones|Líquidos|Comidas)\b/;
+  check('reporte médico en inglés: periodo, secciones y textos fijos sin español', !SPANISH.test(own), own.match(SPANISH)?.[0]);
+  check('reporte médico en inglés: periodo y fecha', en.period === 'From December 8, 2026 to December 14, 2026 (7 days)' && /^December 14, 2026, 19:00 \(Mexico City time\)$/.test(en.generated), `${en.period} / ${en.generated}`);
+  const envit = en.sections.find((x) => x.id === 'vitales')!.lines.join(' ');
+  check('reporte médico en inglés: presión, pulso y peso', /Blood pressure: 2 readings\. Average 140\/86 mmHg; lowest 130\/80, highest 150\/92\./.test(envit) && /1 high and 0 low/.test(envit) && /Pulse: average 78 bpm/.test(envit) && /Weight: latest 58\.4 kg \(Dec 13\)/.test(envit), envit);
+  check('reporte médico en inglés: datos de la persona, tipos de aviso y secciones con su id', en.patient[0][0] === 'Name' && en.patient.some(([k]) => k === 'Age') && en.alerts[0]?.severity === 'Decision' && en.sections.map((x) => x.id).join() === r.sections.map((x) => x.id).join());
+  check('reporte médico: el español sigue igual (mismas líneas con lang es o sin lang)', JSON.stringify(buildMedicalReport({ ...base, lang: 'es' })) === JSON.stringify(r));
 }

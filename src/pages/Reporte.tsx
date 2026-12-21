@@ -34,12 +34,12 @@ async function all<T>(q: (nextToken?: string) => Promise<Page<T>>): Promise<T[]>
 
 /**
  * Reporte para la consulta médica (/reporte?dias=14). Una página pensada para imprimir: "Descargar o imprimir" abre la
- * ventana del navegador, donde se elige "Guardar como PDF". El contenido sale de shared/medical-report.ts (en español,
- * como el correo diario). No diagnostica: resume lo registrado.
+ * ventana del navegador, donde se elige "Guardar como PDF". El contenido sale de shared/medical-report.ts, en el idioma
+ * de la pantalla (español o inglés). No diagnostica: resume lo registrado.
  */
 export default function Reporte() {
   const client = getClient();
-  const { t } = useT();
+  const { t, lang } = useT();
   const [params, setParams] = useSearchParams();
   const { elders, elder, setElderId, loaded } = useElder();
   const asked = Number(params.get('dias'));
@@ -70,10 +70,10 @@ export default function Reporte() {
   }, [client, elder, days]);
 
   const ready = data && data.key === key ? data : null;
-  const report = useMemo(() => (elder && ready ? buildMedicalReport({ elder, ...ready, days, now: ready.at }) : null), [elder, ready, days]);
+  const report = useMemo(() => (elder && ready ? buildMedicalReport({ elder, ...ready, days, now: ready.at, lang }) : null), [elder, ready, days, lang]);
   const series = useMemo(
-    () => (elder && ready && days >= 7 ? daySeries({ logs: ready.logs, vitals: ready.vitals, bedcare: ready.bedcare, limits: bpLimits(elder), repositionHours: elder.repositionHours ?? 2, days, now: ready.at }) : []),
-    [elder, ready, days],
+    () => (elder && ready && days >= 7 ? daySeries({ logs: ready.logs, vitals: ready.vitals, bedcare: ready.bedcare, limits: bpLimits(elder), repositionHours: elder.repositionHours ?? 2, days, now: ready.at, lang }) : []),
+    [elder, ready, days, lang],
   );
 
   if (loaded && !elder) return <p className="empty">{t('Todavía no hay una persona registrada.', 'No person registered yet.')}</p>;
@@ -87,8 +87,8 @@ export default function Reporte() {
         <h1 id="t-rep">{t('Reporte para el médico', 'Report for the doctor')}</h1>
         <p className="cfg-intro">
           {t(
-            'Un resumen de lo registrado para llevar a la consulta. Elija el periodo y oprima "Descargar o imprimir"; en la ventana que se abre, elija "Guardar como PDF". El reporte va en español.',
-            'A summary of what was logged, to bring to the doctor. Pick a period and press "Download or print"; in the window that opens, choose "Save as PDF". The report is in Spanish.',
+            'Un resumen de lo registrado para llevar a la consulta. Elija el periodo y oprima "Descargar o imprimir"; en la ventana que se abre, elija "Guardar como PDF". El reporte sale en el idioma de la pantalla.',
+            'A summary of what was logged, to bring to the doctor. Pick a period and press "Download or print"; in the window that opens, choose "Save as PDF". The report comes out in the language of the screen.',
           )}
         </p>
         <div className="rep-row">
@@ -116,35 +116,35 @@ export default function Reporte() {
       {!report ? (
         <p className="empty no-print">{t('Cargando…', 'Loading…')}</p>
       ) : (
-        <article className="rep-doc" lang="es" aria-label="Reporte">
+        <article className="rep-doc" lang={lang} aria-label={t('Reporte', 'Report')}>
           <header className="rep-head">
             <img src="/logo.png" alt="" className="rep-logo" />
             <div>
-              <p className="rep-kicker">ZuleMom Care · Reporte para la consulta médica</p>
+              <p className="rep-kicker">ZuleMom Care · {t('Reporte para la consulta médica', 'Report for the medical appointment')}</p>
               <h2 className="rep-name">{report.name}</h2>
               <p className="rep-period">{report.period}</p>
             </div>
           </header>
 
-          <h3>Datos de la persona</h3>
+          <h3>{t('Datos de la persona', 'About the person')}</h3>
           <dl className="rep-patient">
             {report.patient.map(([k, v]) => (
               <div key={k}><dt>{k}</dt><dd>{v}</dd></div>
             ))}
           </dl>
 
-          <h3>Medicinas y tomas</h3>
+          <h3>{t('Medicinas y tomas', 'Medications and doses')}</h3>
           {report.meds.length === 0 ? (
-            <p>Sin medicinas registradas.</p>
+            <p>{t('Sin medicinas registradas.', 'No medications recorded.')}</p>
           ) : (
             <table className="rep-table">
               <thead>
-                <tr><th scope="col">Medicina</th><th scope="col">Horario</th><th scope="col">Tomadas</th><th scope="col">No quiso</th><th scope="col">Sin registro</th><th scope="col">Apego</th></tr>
+                <tr><th scope="col">{t('Medicina', 'Medication')}</th><th scope="col">{t('Horario', 'Schedule')}</th><th scope="col">{t('Tomadas', 'Taken')}</th><th scope="col">{t('No quiso', 'Refused')}</th><th scope="col">{t('Sin registro', 'Not logged')}</th><th scope="col">{t('Apego', 'Adherence')}</th></tr>
               </thead>
               <tbody>
                 {report.meds.map((m) => (
                   <tr key={m.name}>
-                    <th scope="row">{m.name}{m.dose ? ` ${m.dose}` : ''}{m.purpose ? <span className="rep-sub">para {m.purpose}</span> : null}</th>
+                    <th scope="row">{m.name}{m.dose ? ` ${m.dose}` : ''}{m.purpose ? <span className="rep-sub">{t('para', 'for')} {m.purpose}</span> : null}</th>
                     <td>{m.schedule || '—'}</td>
                     <td>{m.taken}</td>
                     <td>{m.refused}</td>
@@ -159,13 +159,13 @@ export default function Reporte() {
           {series.length > 0 && (
             <div className="rep-charts">
               <Chart
-                title="Presión arterial (mmHg)" summary={`Límites indicados: ${limits.highSys}/${limits.highDia}.`} kind="line" labels={labels} unit="mmHg"
-                series={[{ name: 'Sistólica', color: C.navy, values: series.map((d) => d.sys) }, { name: 'Diastólica', color: C.coral, values: series.map((d) => d.dia), dashed: true }]}
+                title={t('Presión arterial (mmHg)', 'Blood pressure (mmHg)')} summary={t(`Límites indicados: ${limits.highSys}/${limits.highDia}.`, `Indicated limits: ${limits.highSys}/${limits.highDia}.`)} kind="line" labels={labels} unit="mmHg"
+                series={[{ name: t('Sistólica', 'Systolic'), color: C.navy, values: series.map((d) => d.sys) }, { name: t('Diastólica', 'Diastolic'), color: C.coral, values: series.map((d) => d.dia), dashed: true }]}
                 refs={[{ value: limits.highSys, label: `${limits.highSys}`, color: C.red }, { value: limits.highDia, label: `${limits.highDia}`, color: C.red }]}
               />
               <Chart
-                title="Cómo comió" summary="Comidas por día: bien o muy bien, y mal o no comió." kind="bar" stacked integer labels={labels}
-                series={[{ name: 'Bien', color: C.green, values: series.map((d) => d.mealsGood) }, { name: 'Mal o no comió', color: C.red, values: series.map((d) => d.mealsPoor) }]}
+                title={t('Cómo comió', 'How she ate')} summary={t('Comidas por día: bien o muy bien, y mal o no comió.', 'Meals per day: well or very well, and poorly or did not eat.')} kind="bar" stacked integer labels={labels}
+                series={[{ name: t('Bien', 'Well'), color: C.green, values: series.map((d) => d.mealsGood) }, { name: t('Mal o no comió', 'Poorly or did not eat'), color: C.red, values: series.map((d) => d.mealsPoor) }]}
               />
             </div>
           )}
@@ -179,7 +179,7 @@ export default function Reporte() {
 
           {report.observations.length > 0 && (
             <section className="rep-section">
-              <h3>Lo que conviene comentar</h3>
+              <h3>{t('Lo que conviene comentar', 'Worth discussing')}</h3>
               <ul>
                 {report.observations.map((o) => (
                   <li key={o.id}><strong>{o.title}.</strong> {o.detail}</li>
@@ -189,9 +189,9 @@ export default function Reporte() {
           )}
 
           <section className="rep-section">
-            <h3>Avisos a la familia</h3>
+            <h3>{t('Avisos a la familia', 'Alerts to the family')}</h3>
             {report.alerts.length === 0 ? (
-              <p>Sin avisos urgentes ni de decisión en el periodo.</p>
+              <p>{t('Sin avisos urgentes ni de decisión en el periodo.', 'No urgent or decision alerts in the period.')}</p>
             ) : (
               <ul className="rep-alerts">
                 {report.alerts.slice(-15).map((a) => (
@@ -199,17 +199,17 @@ export default function Reporte() {
                 ))}
               </ul>
             )}
-            {report.alerts.length > 15 && <p className="rep-sub">Se muestran los 15 más recientes de {report.alerts.length}.</p>}
+            {report.alerts.length > 15 && <p className="rep-sub">{t(`Se muestran los 15 más recientes de ${report.alerts.length}.`, `Showing the 15 most recent of ${report.alerts.length}.`)}</p>}
           </section>
 
           <section className="rep-section rep-notes">
-            <h3>Preguntas e indicaciones del médico</h3>
+            <h3>{t('Preguntas e indicaciones del médico', "Doctor's questions and instructions")}</h3>
             <div className="rep-lines" aria-hidden="true">{Array.from({ length: 6 }, (_, i) => <span key={i} />)}</div>
           </section>
 
           <footer className="rep-foot">
             <p>{report.disclaimer}</p>
-            <p>Generado el {report.generated}.</p>
+            <p>{t('Generado el', 'Generated on')} {report.generated}.</p>
           </footer>
         </article>
       )}

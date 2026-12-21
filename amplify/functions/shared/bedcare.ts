@@ -14,6 +14,7 @@
  *
  * Esto NO diagnostica: recuerda, registra y avisa a la familia cuando algo se atrasa o la piel cambia.
  */
+import { labelIn } from './labels-en';
 import { hhmmMx, mxDayBounds, mxNow } from './time';
 
 export type BedCareKind = 'POSTURA' | 'PIEL' | 'MOVILIZACION' | 'COMPANIA' | 'ASEO';
@@ -241,31 +242,40 @@ export function dayCare(events: readonly BedCareIn[], ymd: string, now = new Dat
   };
 }
 
-/** Texto legible de un registro, para listas. */
-export function bedCareLabel(e: BedCareIn): string {
+/** Texto legible de un registro, para listas. `lang`: idioma del texto (por defecto español, que usan el correo y las Lambdas). */
+export function bedCareLabel(e: BedCareIn, lang: 'es' | 'en' = 'es'): string {
+  const x = (es: string, en: string) => (lang === 'en' ? en : es);
+  const lc = (key: string | null | undefined, table: [string, string][]) => {
+    const l = label(table as never, key);
+    return l ? labelIn(lang, l).toLowerCase() : undefined;
+  };
+  const list = (xs: string[]) => (lang === 'en' ? (xs.length <= 1 ? (xs[0] ?? '') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`) : joinList(xs));
   switch (e.kind) {
     case 'POSTURA':
-      return `Cambio de postura: ${(label(POSITIONS, e.position) ?? 'sin anotar').toLowerCase()}`;
+      return `${x('Cambio de postura', 'Position change')}: ${lc(e.position, POSITIONS) ?? x('sin anotar', 'not noted')}`;
     case 'PIEL': {
-      const parts = [SKIN_SHORT[e.skinFinding ?? ''] ?? 'revisada'];
-      if (e.creamApplied) parts.push('crema aplicada');
-      if (e.linensOk) parts.push('sábanas secas y sin arrugas');
-      const zones = (e.areas ?? []).map((a) => label(SKIN_AREAS, a)?.toLowerCase()).filter(Boolean) as string[];
-      return `Piel: ${parts.join(', ')}${zones.length ? ` (${joinList(zones)})` : ''}`;
+      const short = lang === 'en' ? { BIEN: 'fine', ENROJECIDA: 'red and does not fade when pressed', HERIDA: 'sore or blister' } : SKIN_SHORT;
+      const parts = [short[(e.skinFinding ?? '') as keyof typeof short] ?? x('revisada', 'checked')];
+      if (e.creamApplied) parts.push(x('crema aplicada', 'cream applied'));
+      if (e.linensOk) parts.push(x('sábanas secas y sin arrugas', 'sheets dry and wrinkle-free'));
+      const zones = (e.areas ?? []).map((a) => lc(a, SKIN_AREAS)).filter(Boolean) as string[];
+      return `${x('Piel', 'Skin')}: ${parts.join(', ')}${zones.length ? ` (${list(zones)})` : ''}`;
     }
     case 'MOVILIZACION': {
-      const zones = (e.areas ?? []).map((a) => label(MOBILITY_PARTS, a)?.toLowerCase()).filter(Boolean) as string[];
-      return `Movilización${zones.length ? `: ${joinList(zones)}` : ''}`;
+      const zones = (e.areas ?? []).map((a) => lc(a, MOBILITY_PARTS)).filter(Boolean) as string[];
+      return `${x('Movilización', 'Mobilization')}${zones.length ? `: ${list(zones)}` : ''}`;
     }
-    case 'COMPANIA':
-      return `Compañía: ${label(ACTIVITIES, e.activity) ?? 'otra'}${e.minutes ? ` (${e.minutes} min)` : ''}`;
+    case 'COMPANIA': {
+      const act = label(ACTIVITIES, e.activity);
+      return `${x('Compañía', 'Company')}: ${act ? labelIn(lang, act) : x('otra', 'other')}${e.minutes ? ` (${e.minutes} min)` : ''}`;
+    }
     case 'ASEO': {
-      if ((e.findings ?? []).includes(PIDE_CAMBIO)) return 'Pidió que la cambien';
-      const done = (e.areas ?? []).map((a) => label(HYGIENE_TASKS, a)?.toLowerCase()).filter(Boolean) as string[];
-      const seen = (e.findings ?? []).map((f) => label(HYGIENE_FINDINGS, f)?.toLowerCase()).filter(Boolean) as string[];
-      return `Aseo: ${done.length ? joinList(done) : 'revisión'}${seen.length ? ` · ${joinList(seen)}` : ''}`;
+      if ((e.findings ?? []).includes(PIDE_CAMBIO)) return x('Pidió que la cambien', 'Asked to be changed');
+      const done = (e.areas ?? []).map((a) => lc(a, HYGIENE_TASKS)).filter(Boolean) as string[];
+      const seen = (e.findings ?? []).map((f) => lc(f, HYGIENE_FINDINGS)).filter(Boolean) as string[];
+      return `${x('Aseo', 'Cleaning')}: ${done.length ? list(done) : x('revisión', 'check')}${seen.length ? ` · ${list(seen)}` : ''}`;
     }
     default:
-      return 'Cuidado';
+      return x('Cuidado', 'Care');
   }
 }
