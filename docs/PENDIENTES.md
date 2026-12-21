@@ -30,8 +30,7 @@ Lista viva de lo que falta, por prioridad. Al terminar algo, se borra de aquí y
 - Costo real en el README y el artículo (comando de Cost Explorer en el README).
 - Grabar el video (guion en docs/VIDEO_GUION.md) y publicar el artículo (docs/ARTICULO.md) con `#social-good`.
 - Capturas para `docs/AGENT_TOOLKIT_PROOF.md`.
-- Inglés en lo que falta: las pantallas de **Reporte**, **Ficha** y **Pastillero** (las que se imprimen) y los textos que arma
-  el servidor para el reporte médico y el correo diario, que van en español porque llegan a la casa.
+- **Voz y SMS en inglés:** las páginas impresas, el reporte médico y el correo diario ya salen en español e inglés. Quedan solo en español la voz (Alexa y la tableta) y los SMS de alerta; ver "Voz en inglés" arriba.
 
 ## Operación
 

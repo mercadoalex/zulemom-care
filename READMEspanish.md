@@ -38,7 +38,7 @@ Alexa hechas para alguien que casi no ve. Categoría: **#social-good** (salud, p
 | Criterio | Dónde mirar |
 |---|---|
 | **Innovación** | "Necesito ayuda" pregunta qué necesita, avisa primero a la cuidadora **que está de turno** y a la familia solo si nadie contesta, y cuando alguien toca "Ya voy" la tableta se lo dice en voz alta. Un mismo cerebro de voz sirve a la tableta y a Alexa. A cada persona se le habla de tú o de usted, según decide el administrador. |
-| **Ejecución** | 27 modelos de DynamoDB con listas de miembros por registro; los permisos del administrador y la validación de los formularios se cumplen en el **servidor** (Lambdas `circle-write` y `media-url`), no solo en la pantalla; cada formulario valida antes de enviar, muestra el error junto al campo y avisa el progreso y el resultado; historial de cambios; exportar y eliminar la cuenta. **819 pruebas de lógica y 36 del demo**, lint sin errores, verificación de plantillas de CloudFormation, español e inglés. Ver [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). |
+| **Ejecución** | 27 modelos de DynamoDB con listas de miembros por registro; los permisos del administrador y la validación de los formularios se cumplen en el **servidor** (Lambdas `circle-write` y `media-url`), no solo en la pantalla; cada formulario valida antes de enviar, muestra el error junto al campo y avisa el progreso y el resultado; historial de cambios; exportar y eliminar la cuenta. **835 pruebas de lógica y 36 del demo**, lint sin errores, verificación de plantillas de CloudFormation, español e inglés. Ver [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). |
 | **Utilidad e impacto** | Una usuaria concreta con un problema real. Sustituye a un grupo de WhatsApp donde "¿ya se tomó la pastilla?" quedaba sin respuesta. No diagnostica: el análisis son reglas fijas y revisadas ([docs/ANALISIS.md](docs/ANALISIS.md)). |
 | **Agent Toolkit** | Prueba de que el skill de Amplify se instaló y se usó: [docs/AGENT_TOOLKIT_PROOF.md](docs/AGENT_TOOLKIT_PROOF.md). |
 
@@ -111,7 +111,7 @@ Alexa hechas para alguien que casi no ve. Categoría: **#social-good** (salud, p
   abre para la vista previa).
 - **Nunca estorba:** el salvapantallas, las alertas y las horas de silencio están pensados para que lo importante
   siempre se vea.
-- **Español e inglés**, según el navegador de cada quien. Lo que escribe la familia no se traduce.
+- **Español e inglés**, según el navegador de cada quien (con un botón para cambiar). Las páginas impresas salen en el idioma de la pantalla y el correo diario, en el que elija cada persona. La voz y los SMS son solo en español. Lo que escribe la familia no se traduce.
 - **Tú o usted** por persona, lo decide el administrador; la tableta, Alexa y los recordatorios lo siguen.
 
 <p align="center">
@@ -216,7 +216,7 @@ aws ce get-cost-and-usage --time-period Start=2026-12-01,End=2027-01-01 --granul
 | Cuenta de la tableta (se vincula una vez con un código; solo abre su pantalla; entra sola) | Hecha; falta probarla en la tableta real |
 | Correo diario (SES) | Publicado; remitente verificado |
 | SMS de alertas y "Ya voy" | Publicado; SMS está en sandbox, así que solo llega a números verificados |
-| Español / inglés | Toda la app salvo las páginas impresas (reporte, ficha, guía del pastillero), que siguen en español; la voz, los SMS y el reporte médico también |
+| Español / inglés | Toda la app, incluidas las páginas impresas (reporte médico, ficha, guía del pastillero) y el correo diario, que cada persona recibe en el idioma que elija. La voz (Alexa y la tableta) y los SMS de alerta son solo en español, porque se hicieron para mi mamá. Lo que escribe la familia no se traduce |
 | Permisos del administrador, historial, exportar y eliminar la cuenta | Hechos; falta comprobarlos en el AWS real |
 | Foto de la persona, dar de baja, memorial (enlace público y velas) | Hechos; falta comprobarlos en el AWS real |
 | Formularios en ventana con validación antes de enviar (equipo, medicinas, persona, cuenta) | Hechos; el resto está en [docs/PENDIENTES.md](docs/PENDIENTES.md) |
