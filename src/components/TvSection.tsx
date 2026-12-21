@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { alexaPhrase, programLabel, spokenTime, todaysProgram, type TvCategory } from '../../amplify/functions/shared/tv';
 import { getClient } from '../lib/client';
+import { friendlyError } from '../lib/friendlyError';
 import { useT } from '../lib/i18n';
 import { TZ } from '../lib/time';
 import { elderName, membersOf, type ElderLite } from '../lib/types';
@@ -52,7 +53,7 @@ export default function TvSection({ elder }: { elder: ElderLite }) {
       daysOfWeek: form.days,
       active: true,
     });
-    if (errors?.length) return setError(errors[0].message);
+    if (errors?.length) return setError(friendlyError(errors[0].message, t));
     setForm({ ...form, phrase: '', description: '', time: '', days: [] });
     void load();
   }

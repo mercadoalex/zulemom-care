@@ -91,7 +91,7 @@ export default function RegisterElder({ onDone, circleOf, onCancel }: { onDone: 
           active: true,
         }),
       });
-      if (member.errors?.length) return setStatus(t(`Se registró a ${shown}, pero no se pudo agregarlo a usted al equipo: ${member.errors[0].message}`, `${shown} was registered, but you could not be added to the team: ${member.errors[0].message}`));
+      if (member.errors?.length) return setStatus(t(`Se registró a ${shown}, pero no se pudo agregarlo a usted al equipo: ${friendlyError(member.errors[0].message, t)}`, `${shown} was registered, but you could not be added to the team: ${friendlyError(member.errors[0].message, t)}`));
       setOpen(false);
       onDone(elderId);
     } catch (err) {

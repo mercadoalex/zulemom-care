@@ -5,6 +5,7 @@ import {
 } from '../../amplify/functions/shared/vitals';
 import { attributionLabel } from '../lib/attribution';
 import { getClient } from '../lib/client';
+import { friendlyError } from '../lib/friendlyError';
 import { useT } from '../lib/i18n';
 import { formatTime, TZ } from '../lib/time';
 import { elderName, membersOf, type ElderLite } from '../lib/types';
@@ -74,7 +75,7 @@ export default function Vitals({ elder, recorder, names, disabled, onSaved }: Pr
     setBusy(true);
     try {
       const res = await client.models.VitalReading.create({ ...membersOf(elder), ...reading, recordedBy: recorder, recordedAt: now });
-      if (res.errors?.length) return setStatus(`${t('No se pudo guardar', 'Could not save')}: ${res.errors[0].message}`);
+      if (res.errors?.length) return setStatus(`${t('No se pudo guardar', 'Could not save')}: ${friendlyError(res.errors[0].message, t)}`);
       const alert = vitalsAlert(eName, reading, limits, readings);
       if (alert) {
         await client.models.Alert.create({ ...membersOf(elder), severity: alert.severity, reason: alert.reason, resolved: false });
