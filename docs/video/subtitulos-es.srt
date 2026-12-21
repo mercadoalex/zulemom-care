@@ -104,7 +104,7 @@ Y se pueden descargar o eliminar.
 
 27
 00:02:24,967 --> 00:02:29,650
-Funciona en español e inglés, de tú o de usted.
+Todo funciona en español e inglés, hasta los reportes.
 
 28
 00:02:30,300 --> 00:02:43,584
@@ -112,7 +112,7 @@ Hecha para el AWS Amplify Your Ideas Competition, en la categoría social good, 
 
 29
 00:02:43,634 --> 00:02:47,650
-Hasta hoy, cuesta menos de un dólar al mes.
+En diciembre, costó menos de un dólar.
 
 30
 00:02:48,300 --> 00:02:50,099
