@@ -63,7 +63,8 @@ export function mxDayBounds(ymd: string): { start: Date; end: Date } {
  * del navegador o del servidor: "miércoles, 9 de diciembre de 2026". Nunca usar `toLocaleDateString`
  * sin zona: cerca de medianoche daría el día (y el día de la semana) de otra zona.
  */
-export function longDateMx(d: Date = new Date()): string {
+export function longDateMx(d: Date = new Date(), lang: 'es' | 'en' = 'es'): string {
+  if (lang === 'en') return new Intl.DateTimeFormat('en-US', { timeZone: TZ, weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }).format(d);
   const s = new Intl.DateTimeFormat('es-MX', { timeZone: TZ, weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(d);
   return s.charAt(0).toLowerCase() + s.slice(1);
 }

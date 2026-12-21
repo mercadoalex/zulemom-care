@@ -132,6 +132,19 @@ async function reportTests(check: Check) {
   const xss = renderEmail(buildReport(sampleInput({ alerts: [{ severity: 'INFO', reason: '<script>alert(1)</script>', createdAt: at('10:00') }] })), { summary: 'x', recipientName: 'A&B' });
   check('correo: escapa HTML', !xss.html.includes('<script>') && xss.html.includes('&lt;script&gt;') && xss.html.includes('A&amp;B'));
 
+  // --- Reporte y correo en inglés: lo que arma la app no trae español; lo que escribió la familia se queda tal cual.
+  const rEn = buildReport(sampleInput({ lang: 'en' }));
+  const sumEn = fallbackSummary(rEn);
+  const emailEn = renderEmail(rEn, { summary: sumEn, recipientName: 'Gaby', appUrl: 'https://app.test' });
+  const SPAN = /\b(el|la|los|las|del|para|con|sin|por|que|una|medicinas?|registr[oó]|Resumen|Hola|Alertas|Comidas|Líquidos|Llamadas|Escucha|Ánimo|Dolor|Aseo|Compañía|tomó|quiso|hoy|llamada|programadas?)\b/;
+  const own = [sumEn, emailEn.subject, emailEn.text.split('\n').filter((l) => !/^[-]/.test(l)).join('\n')].join('\n');
+  check('correo en inglés: asunto, saludo, títulos y resumen sin español', emailEn.subject.startsWith(`${NAME}'s day summary: `), emailEn.subject);
+  check('correo en inglés: el resumen de plantilla y los títulos no traen palabras en español', !SPAN.test(own), own.match(SPAN)?.[0]);
+  check('correo en inglés: html con lang="en" y enlace en inglés', /<html lang="en">/.test(emailEn.html) && /Open the app to see the details/.test(emailEn.html) && /Hello Gaby,/.test(emailEn.text));
+  check('correo en inglés: la persona, las medicinas y las razones de los avisos se quedan como se escribieron', emailEn.text.includes('Metformina') && emailEn.text.includes(NAME));
+  const rEs = buildReport(sampleInput());
+  check('correo: el español sigue igual (lang es o sin lang)', JSON.stringify(buildReport(sampleInput({ lang: 'es' }))) === JSON.stringify(rEs) && renderEmail(rEs, { summary: 'x', recipientName: 'A' }).subject.startsWith('Resumen del día de '));
+
   // --- runDailyReport de punta a punta (cliente en memoria)
   const world = () => {
     const db = createFakeClient();
@@ -147,6 +160,29 @@ async function reportTests(check: Check) {
     return { db, elder, base, gaby };
   };
   const now = new Date();
+  {
+    // Cada quien recibe el correo en su idioma; el español queda para quien no eligió; DailySummary siempre en español.
+    const { db } = world();
+    const gabyId = (db.rows('CareMember').find((m) => m.displayName === 'Gaby') as { id: string }).id;
+    const gabyPref = db.rows('NotificationPreference').find((p) => p.memberId === gabyId)!;
+    await (db.client as never as { models: { NotificationPreference: { update: (x: object) => Promise<unknown> } } }).models.NotificationPreference.update({ id: gabyPref.id, language: 'en' });
+    const sent: { to: string; subject: string; text: string; html: string }[] = [];
+    const langs: string[] = [];
+    await runDailyReport(db.client, { now, sendEmail: async (m) => void sent.push(m), summarize: async (a) => { langs.push(a.lang); return a.lang === 'en' ? 'A calm day for her.' : 'Un día tranquilo.'; } });
+    const ale = sent.find((m) => m.to === 'alejandro@x.mx')!, gaby = sent.find((m) => m.to === 'gaby@x.mx')!;
+    check('daily-report por idioma: Alejandro (sin elegir) recibe español y Gaby (en) recibe inglés', /^Resumen del día/.test(ale.subject) && ale.text.includes('Un día tranquilo.') && /day summary/.test(gaby.subject) && gaby.text.includes('A calm day for her.') && /<html lang="en">/.test(gaby.html), `${ale.subject} | ${gaby.subject}`);
+    check('daily-report por idioma: el resumen con IA se pide una vez por idioma', langs.sort().join() === 'en,es', langs.join());
+    check('daily-report por idioma: DailySummary se guarda en español', db.rows('DailySummary').length === 1 && /Un día tranquilo/.test(String(db.rows('DailySummary')[0].text)) && !/A calm day/.test(String(db.rows('DailySummary')[0].text)));
+    const asked: string[] = [];
+    const w2 = world();
+    await runDailyReport(w2.db.client, { now, sendEmail: async () => undefined, summarize: async (a) => { asked.push(a.lang); return 'x'; } });
+    check('daily-report por idioma: si nadie pide inglés, no se arma ni se pide el resumen en inglés', asked.join() === 'es', asked.join());
+
+    const save = (language?: string | null) =>
+      saveNotificationPrefs(db.client, { arguments: { memberId: gabyId, dailyEmail: true, smsAlerts: false, quietStart: null, quietEnd: null, ...(language === undefined ? {} : { language }) }, identity: { sub: 'fam-sub', username: 'fam' }, fieldName: 'saveNotificationPrefs' } as never).then(() => 'ok', (e: Error) => e.message);
+    check('prefs: un idioma que no es español ni inglés se rechaza', /español o inglés/.test(await save('fr')));
+    check('prefs: guardar sin idioma conserva el que tenía; con idioma lo cambia', (await save()) === 'ok' && db.rows('NotificationPreference').find((p) => p.memberId === gabyId)?.language === 'en' && (await save('es')) === 'ok' && db.rows('NotificationPreference').find((p) => p.memberId === gabyId)?.language === 'es');
+  }
   {
     const { db, elder } = world();
     const sent: { to: string; subject: string; text: string }[] = [];

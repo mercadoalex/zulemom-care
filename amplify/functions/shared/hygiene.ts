@@ -9,6 +9,7 @@
  *  - Pies (diabetes): revisarlos todos los días. Una herida pequeña puede no sentirse y complicarse.
  *  - Baño, ropa y sábanas limpias; cabello y uñas (con diabetes, las uñas con cuidado o con un podólogo).
  */
+import { labelIn } from './labels-en';
 import { ALERT_LATE_MIN, DAILY_DUE_HHMM, HYGIENE_FINDINGS, LATE_MIN, PIDE_CAMBIO, clock, duration, isDaytime, joinList, label, toMin, type BedCareIn, type Tone } from './bedcare';
 import { mxDayBounds, mxNow } from './time';
 
@@ -142,4 +143,7 @@ export function dayHygiene(events: readonly BedCareIn[], ymd: string, now = new 
 }
 
 /** "piel irritada en la zona del pañal y orina con olor fuerte o muy oscura" */
-export const findingsText = (codes: readonly string[]) => joinList(codes.map((c) => (label(HYGIENE_FINDINGS, c) ?? c).toLowerCase()));
+export const findingsText = (codes: readonly string[], lang: 'es' | 'en' = 'es') => {
+  const xs = codes.map((c) => labelIn(lang, label(HYGIENE_FINDINGS, c) ?? c).toLowerCase());
+  return lang === 'en' ? (xs.length <= 1 ? (xs[0] ?? '') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`) : joinList(xs);
+};

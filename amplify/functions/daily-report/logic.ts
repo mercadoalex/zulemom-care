@@ -13,7 +13,7 @@ export type DailyReportDeps = {
   /** Envía un correo. Lanza si el proveedor falla. */
   sendEmail: (msg: EmailMessage) => Promise<void>;
   /** Texto con IA (dailySummary). Devuelve null/lanza si no está disponible: entonces se usa la plantilla. */
-  summarize?: (args: { elderName: string; date: string; events: string }) => Promise<string | null>;
+  summarize?: (args: { elderName: string; date: string; events: string; lang: 'es' | 'en' }) => Promise<string | null>;
   /** 'SIMULATED' en modo demo: el registro dice que fue una simulación. */
   mode?: 'SENT' | 'SIMULATED';
   appUrl?: string;
@@ -62,18 +62,17 @@ export async function gatherReportInput(client: DataClient, elder: ElderRow, ymd
   };
 }
 
-/** Datos del día + resumen (con IA si hay, plantilla si no). */
-export async function composeReport(
-  client: DataClient,
-  elder: ElderRow,
-  ymd: string,
-  summarize?: DailyReportDeps['summarize'],
+/** El reporte ya armado con los datos leídos + su resumen en un idioma (con IA si hay, plantilla si no). */
+export async function composeFromInput(
+  input: ReportInput,
+  summarize: DailyReportDeps['summarize'],
+  lang: 'es' | 'en' = 'es',
 ): Promise<{ report: DayReport; summary: string; source: 'ai' | 'template' }> {
-  const report = buildReport(await gatherReportInput(client, elder, ymd));
+  const report = buildReport({ ...input, lang });
   let ai: string | null = null;
   if (summarize) {
     try {
-      ai = (await summarize({ elderName: report.name, date: ymd, events: aiEvents(report) }))?.trim() || null;
+      ai = (await summarize({ elderName: report.name, date: input.ymd, events: aiEvents(report), lang }))?.trim() || null;
     } catch (e) {
       console.warn('daily-report: dailySummary no disponible, se usa la plantilla:', e instanceof Error ? e.message : e);
     }
@@ -81,9 +80,21 @@ export async function composeReport(
   return { report, summary: ai ?? fallbackSummary(report), source: ai ? 'ai' : 'template' };
 }
 
+/** Datos del día + resumen (con IA si hay, plantilla si no), en el idioma pedido (español por omisión). */
+export async function composeReport(
+  client: DataClient,
+  elder: ElderRow,
+  ymd: string,
+  summarize?: DailyReportDeps['summarize'],
+  lang: 'es' | 'en' = 'es',
+): Promise<{ report: DayReport; summary: string; source: 'ai' | 'template' }> {
+  return composeFromInput(await gatherReportInput(client, elder, ymd), summarize, lang);
+}
+
 /**
  * Para cada persona mayor: arma el reporte del día, lo guarda en DailySummary y lo envía por correo a los miembros
- * activos con correo y dailyEmail = true. Un fallo con una persona o un destinatario no detiene a los demás y no
+ * activos con correo y dailyEmail = true, cada quien en su idioma (NotificationPreference.language; español por omisión;
+ * el reporte y el resumen en inglés se arman solo si alguien lo pidió). Un fallo con una persona o un destinatario no detiene a los demás y no
  * lanza (si lanzara, EventBridge Scheduler reintentaría y los demás recibirían el correo repetido).
  */
 export async function runDailyReport(client: DataClient, deps: DailyReportDeps): Promise<DailyReportResult> {
@@ -95,7 +106,8 @@ export async function runDailyReport(client: DataClient, deps: DailyReportDeps):
 
   for (const elder of elders) {
     try {
-      const { report, summary, source } = await composeReport(client, elder, ymd, deps.summarize);
+      const input = await gatherReportInput(client, elder, ymd);
+      const { report, summary, source } = await composeFromInput(input, deps.summarize, 'es');
       result.elders++;
       result[source === 'ai' ? 'aiUsed' : 'templateUsed']++;
 
@@ -112,11 +124,16 @@ export async function runDailyReport(client: DataClient, deps: DailyReportDeps):
         listAll((nextToken) => client.models.NotificationPreference.listNotificationPreferenceByCareCircleId({ careCircleId: elder.careCircleId }, { nextToken }), 'NotificationPreference'),
       ]);
       const name = elderDisplayName(elder);
+      /** Reporte y resumen por idioma: el español ya está; el inglés se arma la primera vez que alguien lo necesita. */
+      const composed = new Map<'es' | 'en', { report: DayReport; summary: string }>();
       for (const m of members) {
         if (m.active === false || !m.email) continue;
         if (!prefsFor(m, prefRows as PrefRow[]).dailyEmail) continue;
-        const email = renderEmail(report, { summary, recipientName: m.displayName, appUrl: deps.appUrl });
-        const entry = { careCircleId: elder.careCircleId, elderId: elder.id, familyMembers: elder.familyMembers, memberId: m.id, memberName: m.displayName, channel: 'EMAIL' as const, kind: 'DAILY_REPORT', text: `${email.subject}\n\n${summary}`, to: m.email, sentAt: new Date() };
+        const lang = prefsFor(m, prefRows as PrefRow[]).language;
+        if (!composed.has(lang)) composed.set(lang, lang === 'es' ? { report, summary } : await composeFromInput(input, deps.summarize, lang));
+        const mine = composed.get(lang)!;
+        const email = renderEmail(mine.report, { summary: mine.summary, recipientName: m.displayName, appUrl: deps.appUrl });
+        const entry = { careCircleId: elder.careCircleId, elderId: elder.id, familyMembers: elder.familyMembers, memberId: m.id, memberName: m.displayName, channel: 'EMAIL' as const, kind: 'DAILY_REPORT', text: `${email.subject}\n\n${mine.summary}`, to: m.email, sentAt: new Date() };
         try {
           await deps.sendEmail({ ...email, to: m.email });
           result.emailsSent++;

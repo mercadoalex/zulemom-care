@@ -4,8 +4,9 @@
  */
 import { minutesOf, mxNow } from './time';
 
-export type Prefs = { dailyEmail: boolean; smsAlerts: boolean; quietStart: string | null; quietEnd: string | null };
-export const NO_PREFS: Prefs = { dailyEmail: false, smsAlerts: false, quietStart: null, quietEnd: null };
+/** `language`: idioma del correo diario de esa persona ('es' si no lo ha elegido). */
+export type Prefs = { dailyEmail: boolean; smsAlerts: boolean; quietStart: string | null; quietEnd: string | null; language: 'es' | 'en' };
+export const NO_PREFS: Prefs = { dailyEmail: false, smsAlerts: false, quietStart: null, quietEnd: null, language: 'es' };
 
 export type PrefRow = {
   id?: string;
@@ -14,6 +15,7 @@ export type PrefRow = {
   smsAlerts?: boolean | null;
   quietStart?: string | null;
   quietEnd?: string | null;
+  language?: string | null;
   updatedAt?: string | null;
 };
 export type MemberLike = {
@@ -34,7 +36,7 @@ export function prefsFor(member: Pick<MemberLike, 'id'>, rows: readonly PrefRow[
   const valid = (h?: string | null) => (h && !Number.isNaN(minutesOf(h)) ? h : null);
   const start = valid(mine.quietStart);
   const end = valid(mine.quietEnd);
-  return { dailyEmail: mine.dailyEmail === true, smsAlerts: mine.smsAlerts === true, quietStart: start && end ? start : null, quietEnd: start && end ? end : null };
+  return { dailyEmail: mine.dailyEmail === true, smsAlerts: mine.smsAlerts === true, quietStart: start && end ? start : null, quietEnd: start && end ? end : null, language: mine.language === 'en' ? 'en' : 'es' };
 }
 
 /** Mensaje de error si las preferencias no son válidas, o null. */

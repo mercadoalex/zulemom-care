@@ -5,7 +5,7 @@ import { generateClient } from 'aws-amplify/data';
 import { getAmplifyDataClientConfig } from '@aws-amplify/backend/function/runtime';
 import { env } from '$amplify/env/daily-report';
 import type { Schema } from '../../data/resource';
-import { DAILY_SUMMARY_MAX_TOKENS, DAILY_SUMMARY_PROMPT, DEFAULT_SUMMARY_MODEL_ID, summaryUserMessage } from '../shared/summary-prompt';
+import { DAILY_SUMMARY_MAX_TOKENS, dailySummaryPrompt, DEFAULT_SUMMARY_MODEL_ID, summaryUserMessage } from '../shared/summary-prompt';
 import { runDailyReport } from './logic';
 
 const { resourceConfig, libraryOptions } = await getAmplifyDataClientConfig(env);
@@ -48,7 +48,7 @@ export const handler = async (event?: { date?: string }) => {
       const res = await bedrock.send(
         new ConverseCommand({
           modelId: process.env.SUMMARY_MODEL_ID || DEFAULT_SUMMARY_MODEL_ID,
-          system: [{ text: DAILY_SUMMARY_PROMPT }],
+          system: [{ text: dailySummaryPrompt(args.lang) }],
           messages: [{ role: 'user', content: [{ text: summaryUserMessage(args) }] }],
           inferenceConfig: { maxTokens: DAILY_SUMMARY_MAX_TOKENS, temperature: 0.3 },
         }),
