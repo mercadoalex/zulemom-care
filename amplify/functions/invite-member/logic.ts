@@ -3,6 +3,8 @@ import type { DataClient } from '../shared/notify-log';
 import { must } from '../shared/data';
 import { assertMember, isCaller } from '../shared/auth';
 import { circleAdmin, syncCircleMembership } from '../shared/membership';
+import { duplicateEmailMessage, findDuplicateEmail } from '../shared/member-validation';
+import { listAll } from '../shared/notify-log';
 import { escapeHtml } from '../shared/report-email';
 
 export type InviteArgs = { memberId: string };
@@ -73,6 +75,10 @@ export async function inviteCareMember(client: DataClient, deps: InviteDeps, eve
   const email = (member.email ?? '').trim().toLowerCase();
   if (!EMAIL_RE.test(email)) throw new Error(`${member.displayName} no tiene un correo válido.`);
   const role = member.role === 'CAREGIVER' ? 'CAREGIVER' : 'FAMILY';
+  // Datos viejos: si otro miembro del círculo ya usa ese correo, la invitación los dejaría compartiendo cuenta.
+  const team = await listAll((nextToken) => client.models.CareMember.listCareMemberByCareCircleId({ careCircleId: member.careCircleId }, { nextToken }), 'CareMember');
+  const dup = findDuplicateEmail(team, email, member.id);
+  if (dup) throw new Error(duplicateEmailMessage(dup).es);
 
   const caller = (event.identity as { sub?: string } | null)?.sub;
   let user = await deps.cognito.findByEmail(email);

@@ -102,6 +102,15 @@ export async function inviteTests(check: Check) {
   }
 
   {
+    // Datos viejos: otro miembro del círculo con el mismo correo -> no se invita (compartirían cuenta).
+    const w = setup();
+    const cg = fakeCognito();
+    w.db.seed('CareMember', { careCircleId: w.circle.id, familyMembers: F, caregiverMembers: C, displayName: 'Rosa 2', role: 'CAREGIVER', email: 'ROSA@casa.mx ', active: true });
+    const r = await run(w.db, cg.port, w.rosa.id, asFam);
+    check('invitar: si otro miembro del círculo usa el mismo correo, no se invita ni se crea la cuenta', /ya lo usa Rosa 2/.test(String(r)) && cg.users.size === 0, String(r));
+  }
+
+  {
     // Ya tenía cuenta (otro círculo, ya entró): se le da acceso sin tocar su contraseña.
     const w = setup();
     const cg = fakeCognito({ 'paco@casa.mx': { username: 'paco-u', sub: 'paco-sub', status: 'CONFIRMED' } });

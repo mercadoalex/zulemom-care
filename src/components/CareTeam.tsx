@@ -7,7 +7,7 @@ import { type ElderLite } from '../lib/types';
 import { notifyEldersChanged } from '../lib/useElder';
 import type { InviteResult } from '../../amplify/functions/invite-member/logic';
 import { hoursText, workDaysText } from '../../amplify/functions/shared/coverage';
-import { MAX_ACTIVE_MEMBERS, MEMBER_LIMITS, normalizePhone, validateMember, type MemberErrors, type MemberField } from '../../amplify/functions/shared/member-validation';
+import { duplicateEmailMessage, findDuplicateEmail, MAX_ACTIVE_MEMBERS, MEMBER_LIMITS, normalizePhone, validateMember, type MemberErrors, type MemberField } from '../../amplify/functions/shared/member-validation';
 
 type Member = {
   id: string;
@@ -87,9 +87,18 @@ export default function CareTeam({ elder, canEdit = true }: { elder: ElderLite; 
 
   const asInput = (f: Form) => ({ displayName: f.displayName, role: f.role, relationship: f.relationship, email: f.email, phoneE164: f.phoneE164, workFrom: f.role === 'CAREGIVER' ? f.workFrom : '', workTo: f.role === 'CAREGIVER' ? f.workTo : '' });
   const msg = (e?: { es: string; en: string }) => (e ? (lang === 'en' ? e.en : e.es) : '');
+  /** Las reglas de siempre más: que ningún otro miembro del equipo use ese correo (el servidor lo vuelve a comprobar). */
+  const validate = (f: Form): MemberErrors => {
+    const found = validateMember(asInput(f));
+    if (!found.email) {
+      const dup = findDuplicateEmail(items, f.email, f.id);
+      if (dup) found.email = duplicateEmailMessage(dup);
+    }
+    return found;
+  };
   /** Revisa un solo campo al salir de él (y limpia su error cuando ya está bien). */
   function checkField(f: Form, field: MemberField) {
-    const e = validateMember(asInput(f))[field];
+    const e = validate(f)[field];
     setErrors((prev) => {
       const next = { ...prev };
       if (e) next[field] = e;
@@ -111,7 +120,7 @@ export default function CareTeam({ elder, canEdit = true }: { elder: ElderLite; 
     e.preventDefault();
     if (!form || saving) return;
     // Primero se valida aquí, antes de enviar nada: el servidor repite las mismas reglas.
-    const found = validateMember(asInput(form));
+    const found = validate(form);
     if (Object.keys(found).length) {
       setErrors(found);
       setFormError(t(`Revise ${Object.keys(found).length === 1 ? 'el campo marcado' : 'los campos marcados'} antes de guardar.`, `Please fix ${Object.keys(found).length === 1 ? 'the field marked' : 'the fields marked'} before saving.`));
