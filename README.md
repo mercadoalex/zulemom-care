@@ -124,7 +124,7 @@ can barely see. Category: **#social-good** (health, older adults receiving care 
 
 <img src="public/echo-dot.svg" alt="Echo Dot (photo pending)" width="240" align="right">
 
-- **An Alexa device** (an Echo Dot, Pop or Show sold in Mexico, with Alexa in Mexican Spanish) for hands-free voice. The app works without it, but she then has to touch a screen to talk to it. See [Echo Dot on amazon.com.mx](https://www.amazon.com.mx/s?k=echo+dot).
+- **An Alexa device** (an Echo Dot, Pop or Show sold in Mexico, with Alexa set to Mexican Spanish) for hands-free voice. The voice speaks Spanish only, because it was built for my mother; the app itself is bilingual. The app works without it, but she then has to touch a screen to talk to it. See [Echo Dot on amazon.com.mx](https://www.amazon.com.mx/s?k=echo+dot).
 - **A tablet or any device with a modern browser** for her screen. It is a web page, not a native app, so Android, iPad, Chromebook and laptop should all work. None has been tested on real hardware yet.
 
 Layers diagram and alternatives: [docs/DESACOPLAMIENTO.md](docs/DESACOPLAMIENTO.md).
