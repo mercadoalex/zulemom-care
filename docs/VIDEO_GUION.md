@@ -7,7 +7,7 @@ subtítulos están listos en [`video/subtitulos-es.srt`](video/subtitulos-es.srt
 los tiempos son aproximados y se ajustan al audio real al editar. Abajo está también el texto en inglés.
 
 Duración meta: **2:55**. Unas **310 palabras** habladas en español (cerca de 2 minutos y 20 segundos de voz a ritmo
-tranquilo, unas 1.9 palabras por segundo); el resto son pausas para que se vean las pantallas. El momento central es la escena 4.
+tranquilo, unas 2.2 palabras por segundo, 130 por minuto); el resto son pausas para que se vean las pantallas. El momento central es la escena 4.
 
 ## Lo que las reglas exigen del video
 
