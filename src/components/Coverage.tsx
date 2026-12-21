@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { addDays, dayCoverage, dayPlan, hoursText, type Shift, mailUrl, monthGrid, monthName, monthStart, nextDays, replacementMessage, telUrl, whatsappUrl } from '../../amplify/functions/shared/coverage';
 import { getClient } from '../lib/client';
+import { friendlyError } from '../lib/friendlyError';
 import { dayNameIn, useT } from '../lib/i18n';
 import { useSession } from '../lib/session';
 import { elderAge, elderName, membersOf, type ElderLite } from '../lib/types';
@@ -79,7 +80,7 @@ export default function Coverage({ elder, canEdit }: { elder: ElderLite; canEdit
   async function add(date: string, kind: 'DESCANSO' | 'CUBRE' | 'PENDIENTE', who: string, ids: { memberId?: string; backupId?: string } = {}) {
     if (!who.trim()) return;
     const { errors } = await client.models.CareCoverage.create({ ...membersOf(elder), date, kind, who: who.trim(), ...ids });
-    if (errors?.length) return setStatus(`${t('No se pudo guardar', 'Could not save')}: ${errors[0].message}`);
+    if (errors?.length) return setStatus(`${t('No se pudo guardar', 'Could not save')}: ${friendlyError(errors[0].message, t)}`);
     // Ya hay quien la cubra: el "por definir" de ese día ya no hace falta.
     if (kind === 'CUBRE') await Promise.all(entries.filter((e) => e.date === date && e.kind === 'PENDIENTE').map((e) => client.models.CareCoverage.delete({ id: e.id })));
     setStatus(
@@ -93,7 +94,7 @@ export default function Coverage({ elder, canEdit }: { elder: ElderLite; canEdit
   }
   async function remove(e: Entry) {
     const { errors } = await client.models.CareCoverage.delete({ id: e.id });
-    if (errors?.length) return setStatus(`${t('No se pudo quitar', 'Could not remove')}: ${errors[0].message}`);
+    if (errors?.length) return setStatus(`${t('No se pudo quitar', 'Could not remove')}: ${friendlyError(errors[0].message, t)}`);
     reload();
   }
   async function cover(date: string) {

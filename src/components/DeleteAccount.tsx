@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { getClient } from '../lib/client';
+import { friendlyError } from '../lib/friendlyError';
 import { useT } from '../lib/i18n';
 import { useSession } from '../lib/session';
 import { type ElderLite } from '../lib/types';
@@ -43,7 +44,7 @@ export default function DeleteAccount({ elder }: { elder: ElderLite }) {
       throw new Error(t('Tardó demasiado.', 'It took too long.'));
     } catch (e) {
       const started = totals.records + totals.files + totals.accounts > 0;
-      setStatus(`${t('No se pudo terminar', 'Could not finish')}: ${e instanceof Error ? e.message : String(e)} ${started ? t('Lo que ya se borró no se recupera. Vuelva a tocar Eliminar para continuar.', 'What was already deleted cannot be recovered. Press Delete again to continue.') : t('No se borró nada.', 'Nothing was deleted.')}`);
+      setStatus(`${t('No se pudo terminar', 'Could not finish')}: ${friendlyError(e instanceof Error ? e.message : String(e), t)} ${started ? t('Lo que ya se borró no se recupera. Vuelva a tocar Eliminar para continuar.', 'What was already deleted cannot be recovered. Press Delete again to continue.') : t('No se borró nada.', 'Nothing was deleted.')}`);
     } finally {
       setBusy(false);
     }

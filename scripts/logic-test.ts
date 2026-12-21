@@ -36,6 +36,7 @@ import { changesTests } from './changes-tests';
 import { deleteCircleTests } from './delete-circle-tests';
 import { addressTests } from './address-tests';
 import { i18nTests } from './i18n-tests';
+import { permissionTests } from './permission-tests';
 import { exportTests } from './export-tests';
 import { badgeTests } from './badge-tests';
 import { memberTests } from './member-tests';
@@ -345,6 +346,7 @@ async function main() {
   await deleteCircleTests(check);
   await addressTests(check);
   i18nTests(check);
+  permissionTests(check);
   exportTests(check);
   badgeTests(check);
   await memberTests(check);
