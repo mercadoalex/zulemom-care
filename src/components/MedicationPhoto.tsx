@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { getClient } from '../lib/client';
+import { friendlyError } from '../lib/friendlyError';
 import { useT } from '../lib/i18n';
 import { PhotoError, preparePhoto } from '../lib/photo';
 import { uploadUserFile } from '../lib/storage';
@@ -34,7 +35,7 @@ export default function MedicationPhoto({ medicationId, name, url, canEdit, onCh
             ? t('La foto pesa más de 40 MB.', 'The photo is larger than 40 MB.')
             : code === 'not-an-image'
               ? t('Ese archivo no es una foto.', 'That file is not a photo.')
-              : `${t('No se pudo subir la foto', 'Could not upload the photo')}: ${err instanceof Error ? err.message : String(err)}`,
+              : `${t('No se pudo subir la foto', 'Could not upload the photo')}: ${friendlyError(err instanceof Error ? err.message : String(err), t)}`,
       );
     } finally {
       setBusy(false);
@@ -47,7 +48,7 @@ export default function MedicationPhoto({ medicationId, name, url, canEdit, onCh
     setBusy(true);
     const { errors } = await client.mutations.removeMedicationPhoto({ medicationId });
     setBusy(false);
-    if (errors?.length) return setStatus(`${t('No se pudo quitar', 'Could not remove it')}: ${errors[0].message}`);
+    if (errors?.length) return setStatus(`${t('No se pudo quitar', 'Could not remove it')}: ${friendlyError(errors[0].message, t)}`);
     setStatus(t('Foto quitada.', 'Photo removed.'));
     onChange();
   }
