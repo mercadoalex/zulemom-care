@@ -72,7 +72,7 @@ export async function seedDemo(store: Store, client: DataClient, now = new Date(
   // Equipo de cuidado: los cuatro usuarios del modo demo (con su identidad de Cognito simulada).
   const memberIds: Record<string, string> = {};
   for (const u of Object.values(DEMO_USERS)) {
-    memberIds[u.displayName] = put('CareMember', { ...base, displayName: u.displayName, role: u.role, relationship: u.relationship, email: u.email, phoneE164: u.phoneE164, active: true, cognitoSub: u.sub }).id;
+    memberIds[u.displayName] = put('CareMember', { ...base, displayName: u.displayName, role: u.role, relationship: u.relationship, email: u.email, phoneE164: u.phoneE164, active: true, cognitoSub: u.sub, verifiedAt: new Date().toISOString() }).id;
   }
 
   // Preferencias de aviso. Paco y Rosa no han activado nada.

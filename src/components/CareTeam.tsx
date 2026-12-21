@@ -20,6 +20,7 @@ type Member = {
   active?: boolean | null;
   cognitoSub?: string | null;
   invitedAt?: string | null;
+  verifiedAt?: string | null;
   workDays?: (number | null)[] | null;
   workFrom?: string | null;
   workTo?: string | null;
@@ -50,6 +51,8 @@ export default function CareTeam({ elder, canEdit = true }: { elder: ElderLite; 
   const [formError, setFormError] = useState('');
   const [saving, setSaving] = useState(false);
   const [status, setStatus] = useState('');
+  // Resultado de la invitación, junto a la persona invitada (el aviso de arriba queda fuera de la vista en una lista larga).
+  const [inviteNote, setInviteNote] = useState<{ id: string; kind: 'busy' | 'ok' | 'error'; text: string } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [filter, setFilter] = useState<Filter>('all');
   const [query, setQuery] = useState('');
@@ -169,19 +172,22 @@ export default function CareTeam({ elder, canEdit = true }: { elder: ElderLite; 
 
   async function invite(m: Member) {
     setBusy(m.id);
-    setStatus(t(`Invitando a ${m.displayName}…`, `Inviting ${m.displayName}…`));
+    setStatus('');
+    setInviteNote({ id: m.id, kind: 'busy', text: t(`Enviando la invitación a ${m.email}… puede tardar unos segundos.`, `Sending the invitation to ${m.email}… it can take a few seconds.`) });
     const { data, errors } = await client.mutations.inviteCareMember({ memberId: m.id });
     setBusy(null);
-    if (errors?.length || !data) return setStatus(`${t('No se pudo invitar', 'Could not send the invitation')}: ${friendlyError(errors?.[0].message, t)}`);
+    if (errors?.length || !data) return setInviteNote({ id: m.id, kind: 'error', text: `${t('No se pudo invitar', 'Could not send the invitation')}: ${friendlyError(errors?.[0].message, t)}` });
     const r = (typeof data === 'string' ? JSON.parse(data) : data) as InviteResult;
     const n = m.displayName;
-    const text: Record<InviteResult['status'], string> = {
-      INVITED: t(`Listo: ${n} ya tiene cuenta. Le mandamos a ${r.email} un correo con su contraseña temporal.`, `Done: ${n} now has an account. We emailed a temporary password to ${r.email}.`),
-      RESENT: t(`Le mandamos a ${r.email} una contraseña temporal nueva. La anterior ya no sirve.`, `We emailed a new temporary password to ${r.email}. The old one no longer works.`),
-      GRANTED: t(`${n} ya tenía cuenta: ya puede ver a esta persona. Le avisamos a ${r.email}.`, `${n} already had an account and can now see this person. We let ${r.email} know.`),
-      EMAIL_FAILED: t(`${n} ya tiene acceso, pero el correo no salió. Inténtelo de nuevo en un rato.`, `${n} has access, but the email could not be sent. Try again later.`),
+    const at = new Date().toLocaleTimeString(lang === 'en' ? 'en-US' : 'es-MX', { timeZone: 'America/Mexico_City', hour: '2-digit', minute: '2-digit' }).replace(/\.$/, '');
+    const unverified = t('Aparecerá como «NO verificado» hasta que entre por primera vez con esa contraseña.', 'It will show as “NOT verified” until they sign in for the first time with that password.');
+    const text: Record<InviteResult['status'], { kind: 'ok' | 'error'; text: string }> = {
+      INVITED: { kind: 'ok', text: t(`Invitación enviada a ${r.email} a las ${at}. ${n} ya tiene cuenta y le llegó una contraseña temporal. ${unverified}`, `Invitation sent to ${r.email} at ${at}. ${n} now has an account and was emailed a temporary password. ${unverified}`) },
+      RESENT: { kind: 'ok', text: t(`Invitación enviada otra vez a ${r.email} a las ${at}, con una contraseña temporal nueva (la anterior ya no sirve). ${unverified}`, `Invitation sent again to ${r.email} at ${at}, with a new temporary password (the old one no longer works). ${unverified}`) },
+      GRANTED: { kind: 'ok', text: t(`${n} ya tenía cuenta: ya puede ver a esta persona. Le avisamos a ${r.email} a las ${at}.`, `${n} already had an account and can now see this person. We let ${r.email} know at ${at}.`) },
+      EMAIL_FAILED: { kind: 'error', text: t(`${n} ya tiene acceso, pero el correo a ${r.email} no salió. Inténtelo de nuevo en un rato.`, `${n} has access, but the email to ${r.email} could not be sent. Try again later.`) },
     };
-    setStatus(text[r.status] ?? t('Invitación enviada.', 'Invitation sent.'));
+    setInviteNote({ id: m.id, ...(text[r.status] ?? { kind: 'ok', text: t('Invitación enviada.', 'Invitation sent.') }) });
     // Las listas de miembros de la persona cambiaron: lo que se registre desde aquí debe incluir a quien se invitó.
     notifyEldersChanged();
     void load();
@@ -259,7 +265,20 @@ export default function CareTeam({ elder, canEdit = true }: { elder: ElderLite; 
                 : m.cognitoSub
                   ? ` · ${t('tiene acceso', 'has access')}${m.invitedAt ? ` (${t('invitación', 'invited')} ${when(m.invitedAt)})` : ''}`
                   : ` · ${t('sin invitar', 'not invited')}`}
+              {m.active !== false && m.cognitoSub && (
+                m.verifiedAt
+                  ? <> <span className="tag tag-on" title={`${t('Entró a la app', 'Signed in')} ${when(m.verifiedAt)}`}>{t('Verificado', 'Verified')}</span></>
+                  : <> <span className="tag tag-pending">{t('NO verificado', 'NOT verified')}</span></>
+              )}
             </p>
+            {m.active !== false && m.cognitoSub && !m.verifiedAt && (
+              <p className="dose-state">{t('Todavía no ha entrado a la app con la contraseña del correo. Si no le llegó, pídale que revise «Spam» o vuelva a invitarla.', 'They have not signed in with the emailed password yet. If it did not arrive, ask them to check “Spam”, or invite again.')}</p>
+            )}
+            {inviteNote?.id === m.id && (
+              <p className={`team-status${inviteNote.kind === 'error' ? ' is-error' : ''}`} role={inviteNote.kind === 'error' ? 'alert' : 'status'} aria-live={inviteNote.kind === 'error' ? 'assertive' : 'polite'}>
+                {inviteNote.kind === 'busy' ? <span className="spin" aria-hidden="true" /> : inviteNote.kind === 'ok' ? '✓ ' : '⚠ '}{inviteNote.text}
+              </p>
+            )}
             <div className="dose-actions">
               {canEdit && (
                 <>

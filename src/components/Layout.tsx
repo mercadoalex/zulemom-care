@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
 import { useRole } from '../lib/roles';
+import { useMarkVerified } from '../lib/useMarkVerified';
 import Icon, { type IconName } from './Icon';
 import { useSession } from '../lib/session';
 import { elderName } from '../lib/types';
@@ -21,6 +22,7 @@ type Item = { to: string; label: string; icon: IconName; mode?: boolean; title?:
  */
 export default function Layout() {
   const role = useRole();
+  useMarkVerified();
   const { displayName, signOut } = useSession();
   const { elder } = useElder();
   const { isAdmin, canSetup } = useAdmin();

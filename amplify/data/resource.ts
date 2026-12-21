@@ -179,6 +179,12 @@ const schema = a
         cognitoSub: a.string(),
         /** Cuándo se mandó la última invitación (inviteCareMember). */
         invitedAt: a.datetime(),
+        /**
+         * Cuándo respondió la persona a la invitación: la primera vez que entró a la app con la contraseña del correo
+         * (lo escribe markVerified, desde su propia sesión). Sin esto, la pantalla del equipo dice "No verificado".
+         * Al volver a mandarle una contraseña temporal se borra; si ya tenía cuenta propia, se marca de una vez.
+         */
+        verifiedAt: a.datetime(),
         /** Horario de una cuidadora: días (0 = domingo) y horas "HH:mm" en CDMX. Sin días, viene todos los días. */
         workDays: a.integer().array(),
         workFrom: a.string(),
@@ -935,6 +941,16 @@ const schema = a
       .returns(a.json())
       .handler(a.handler.function(circleWrite))
       .authorization((allow) => [allow.group('FAMILY')]),
+
+    /**
+     * Quien entra a la app marca como verificadas sus propias filas del equipo (CareMember.cognitoSub = su sub): así la
+     * familia ve que la invitación llegó y se usó. Solo escribe `verifiedAt`, y solo en las filas de quien llama.
+     */
+    markVerified: a
+      .mutation()
+      .returns(a.json())
+      .handler(a.handler.function(circleWrite))
+      .authorization((allow) => [allow.group('FAMILY'), allow.group('CAREGIVER')]),
 
     /** Cada quien cambia su propio nombre (en todos los círculos donde está). */
     renameMe: a

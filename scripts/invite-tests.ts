@@ -2,6 +2,7 @@
  * Pruebas de la invitación al equipo (inviteCareMember) y del cambio de membresía en todo el círculo
  * (shared/membership.ts). Cognito y el correo van en memoria. Se llama desde logic-test.ts.
  */
+import { markVerified } from '../amplify/functions/circle-write/logic';
 import { deactivateCareMember, inviteCareMember, inviteEmail, makeTempPassword, type CognitoPort } from '../amplify/functions/invite-member/logic';
 import { applyMembership, syncCircleMembership } from '../amplify/functions/shared/membership';
 import { createFakeClient } from './fake-data-client';
@@ -79,12 +80,20 @@ export async function inviteTests(check: Check) {
     check('invitar: el círculo ajeno no se toca', JSON.stringify(w.db.rows('Elder').find((x) => x.id === w.alien.id)?.caregiverMembers) === '[]');
     const rosaRow = w.db.rows('CareMember').find((x) => x.id === w.rosa.id)!;
     check('invitar: guarda cognitoSub e invitedAt', rosaRow.cognitoSub === 'new-sub-1' && rosaRow.invitedAt === '2026-12-11T18:00:00.000Z');
+    check('invitar (cuenta nueva): queda NO verificada (sin verifiedAt)', rosaRow.verifiedAt == null);
+    // Rosa entra por primera vez: solo se verifica a quien llama, y solo su propia fila.
+    const asRosa = { sub: 'new-sub-1', username: 'user-1' };
+    const mv = (who: unknown) => markVerified(w.db.client, { arguments: {}, identity: who, fieldName: 'markVerified' } as never, () => new Date('2026-12-12T09:00:00Z')).then((x) => x, (e: Error) => e.message);
+    check('markVerified: Rosa se verifica a sí misma, no a Paco', (await mv(asRosa) as { marked: number }).marked === 1 && w.db.rows('CareMember').find((x) => x.id === w.rosa.id)?.verifiedAt === '2026-12-12T09:00:00.000Z' && w.db.rows('CareMember').find((x) => x.id === w.paco.id)?.verifiedAt == null);
+    check('markVerified: repetirlo no cambia la fecha ni vuelve a escribir', (await mv(asRosa) as { marked: number }).marked === 0 && w.db.rows('CareMember').find((x) => x.id === w.rosa.id)?.verifiedAt === '2026-12-12T09:00:00.000Z');
+    check('markVerified: sin sesión no se puede', (await mv(null)) === 'No autorizado');
     check('invitar: el correo lleva el enlace, el correo de entrada, la contraseña temporal y el círculo', mails.length === 1 && mails[0].to === 'rosa@casa.mx' && /https:\/\/app\.test/.test(mails[0].text) && /Abcd-Efgh-2345/.test(mails[0].text) && /Familia de Zulemom/.test(mails[0].text) && /cuidador\/a/.test(mails[0].text));
 
     // Repetir: la cuenta nunca se usó -> contraseña temporal nueva, sin duplicar identidades.
     const again = await run(w.db, cg.port, w.rosa.id, asFam);
     const circleRow = w.db.rows('CareCircle')[0];
     check('volver a invitar (sin usar): RESENT, nada que cambiar, sin duplicados', typeof again === 'object' && again.status === 'RESENT' && again.updated === 0 && (circleRow.caregiverMembers as string[]).filter((x) => x === id).length === 1 && cg.passwords.length === 2);
+    check('volver a invitar (sin usar): vuelve a quedar NO verificada', w.db.rows('CareMember').find((x) => x.id === w.rosa.id)?.verifiedAt == null);
 
     // Cambio de rol: Rosa pasa a familia y vuelve a invitarse.
     await (w.db.client as { models: { CareMember: { update: (x: object) => Promise<unknown> } } }).models.CareMember.update({ id: w.rosa.id, role: 'FAMILY' });
@@ -99,6 +108,7 @@ export async function inviteTests(check: Check) {
     mails.length = 0;
     const r = await run(w.db, cg.port, w.paco.id, asFam);
     check('cuenta existente: GRANTED, sin contraseña, con aviso por correo', typeof r === 'object' && r.status === 'GRANTED' && cg.passwords.length === 0 && mails.length === 1 && !/Contraseña temporal/.test(mails[0].text) && /salga y vuelva a entrar/.test(mails[0].text));
+    check('cuenta existente (ya entró alguna vez): queda verificada de una vez', w.db.rows('CareMember').find((x) => x.id === w.paco.id)?.verifiedAt === '2026-12-11T18:00:00.000Z');
     // Se corrigió el correo: la cuenta anterior pierde el acceso.
     await (w.db.client as { models: { CareMember: { update: (x: object) => Promise<unknown> } } }).models.CareMember.update({ id: w.paco.id, email: 'paco.bien@casa.mx' });
     await run(w.db, cg.port, w.paco.id, asFam);

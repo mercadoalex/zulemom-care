@@ -583,6 +583,26 @@ export async function transferAdmin(client: DataClient, event: Event) {
 }
 
 /** Cada quien cambia su propio nombre (en todos los círculos donde está). */
+/**
+ * La persona que entra a la app marca como verificadas sus propias filas del equipo (las que apuntan a su sub). Solo se
+ * escribe `verifiedAt`, solo si estaba vacío y solo en las filas de quien llama: nadie puede verificar a otro.
+ */
+export async function markVerified(client: DataClient, event: Event, now: () => Date = () => new Date()) {
+  const sub = callerSub(event.identity);
+  if (!sub) throw new Error('No autorizado');
+  const mine = await listAll(
+    (nextToken) => client.models.CareMember.list({ filter: { cognitoSub: { eq: sub } }, nextToken }),
+    'CareMember',
+  );
+  let marked = 0;
+  for (const m of mine.filter((x) => x.active !== false && !x.verifiedAt)) {
+    const res = await client.models.CareMember.update({ id: m.id, verifiedAt: now().toISOString() });
+    if (res.errors?.length) throw new Error(res.errors[0].message);
+    marked++;
+  }
+  return { marked };
+}
+
 export async function renameMe(client: DataClient, event: Event) {
   const sub = callerSub(event.identity);
   const name = (event.arguments.name ?? '').trim();

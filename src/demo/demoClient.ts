@@ -22,7 +22,7 @@
 import { phoneBridge } from '../../amplify/functions/phone-bridge/logic';
 import { escalateHelp, notifyAlert } from '../../amplify/functions/alert-notifier/logic';
 import { saveNotificationPrefs } from '../../amplify/functions/notification-prefs/logic';
-import { renameMe, saveBackupContact, saveBookSuggestion, saveCoverage, saveElder, saveMedication, saveMember, saveNews, savePhoneContact, saveTvRoutine, transferAdmin } from '../../amplify/functions/circle-write/logic';
+import { markVerified, renameMe, saveBackupContact, saveBookSuggestion, saveCoverage, saveElder, saveMedication, saveMember, saveNews, savePhoneContact, saveTvRoutine, transferAdmin } from '../../amplify/functions/circle-write/logic';
 import { respond } from '../../amplify/functions/voice-brain/logic';
 import { deactivateCareMember, inviteCareMember, makeTempPassword, type CognitoPort } from '../../amplify/functions/invite-member/logic';
 import { mediaUrl } from '../../amplify/functions/media-url/logic';
@@ -115,6 +115,7 @@ export function createDemoClient(store: Store, deps: { identity: () => Identity;
     deleteCircle: async () => fail('En la demo no se puede eliminar la cuenta.'),
     transferAdmin: (args: Args<M['transferAdmin']>) => wrap(() => transferAdmin(self, event('transferAdmin', args))),
     saveMember: (args: Args<M['saveMember']>) => wrap(() => saveMember(self, event('saveMember', args))),
+    markVerified: () => wrap(() => markVerified(self, event('markVerified', {}))),
     renameMe: (args: Args<M['renameMe']>) => wrap(() => renameMe(self, event('renameMe', args))),
     removeElder: (args: Args<M['removeElder']>) => wrap(() => removeElderFromCircle(self, media, event('removeElder', args))),
     addFamilyPhoto: (args: Args<M['addFamilyPhoto']>) => wrap(() => mediaUrl(self, media, event('addFamilyPhoto', args))),
