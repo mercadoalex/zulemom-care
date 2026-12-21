@@ -1,6 +1,7 @@
 import { Mp3Encoder } from '@breezystack/lamejs';
+import { VOICE_LIMITS } from '../../amplify/functions/shared/media-validation';
 
-export const MAX_SECONDS = 120;
+export const MAX_SECONDS = VOICE_LIMITS.maxSeconds;
 const RATE = 22050; // Hz. Alexa AudioPlayer admite MP3 de 16 a 48 kHz.
 const KBPS = 64; // mono, voz
 

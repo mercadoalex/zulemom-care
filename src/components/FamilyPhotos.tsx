@@ -5,11 +5,15 @@ import { myIdentity } from '../lib/identity';
 import { PhotoError, preparePhoto } from '../lib/photo';
 import { useSession } from '../lib/session';
 import { uploadUserFile } from '../lib/storage';
-import { elderName, membersOf, type ElderLite } from '../lib/types';
+import { elderName, type ElderLite } from '../lib/types';
 import type { PhotoView } from '../../amplify/functions/media-url/logic';
 import { friendlyError } from '../lib/friendlyError';
+import { PHOTO_LIMITS, validatePhoto } from '../../amplify/functions/shared/media-validation';
+import Field from './Field';
 import FormStatus, { type Result } from './FormStatus';
 import Icon from './Icon';
+import Modal from './Modal';
+import SubmitButton from './SubmitButton';
 
 const parse = <T,>(d: unknown): T => (typeof d === 'string' ? JSON.parse(d) : d) as T;
 
@@ -21,12 +25,16 @@ const parse = <T,>(d: unknown): T => (typeof d === 'string' ? JSON.parse(d) : d)
 export default function FamilyPhotos({ elder, canEdit }: { elder: ElderLite; canEdit: boolean }) {
   const client = getClient();
   const session = useSession();
-  const { t } = useT();
+  const { t, lang } = useT();
   const [photos, setPhotos] = useState<PhotoView[]>([]);
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState('');
   const [caption, setCaption] = useState('');
   const [busy, setBusy] = useState(false);
+  const [open, setOpen] = useState(false);
+  const [fileError, setFileError] = useState('');
+  const [captionError, setCaptionError] = useState('');
+  const [formError, setFormError] = useState('');
   const [result, setResult] = useState<Result>(null);
   // Fotos recién subidas que el servidor todavía no devuelve: la lista por índice tarda un instante en ponerse al día.
   const [pending, setPending] = useState<PhotoView[]>([]);
@@ -54,10 +62,23 @@ export default function FamilyPhotos({ elder, canEdit }: { elder: ElderLite; can
   }, [client, elder.id, t, version]);
   useEffect(() => () => void (preview && URL.revokeObjectURL(preview)), [preview]);
 
-  function pick(f: File | undefined) {
+  function openForm() {
     setResult(null);
+    setFileError('');
+    setCaptionError('');
+    setFormError('');
+    setOpen(true);
+  }
+
+  function pick(f: File | undefined) {
+    setFormError('');
     if (!f) return;
-    if (!f.type.startsWith('image/') && !/\.(heic|heif)$/i.test(f.name)) return setResult({ kind: 'error', text: t('Ese archivo no es una foto.', 'That file is not a photo.') });
+    if (!f.type.startsWith('image/') && !/\.(heic|heif)$/i.test(f.name)) {
+      setFile(null);
+      setPreview('');
+      return setFileError(t('Ese archivo no es una foto.', 'That file is not a photo.'));
+    }
+    setFileError('');
     setFile(f);
     setPreview(URL.createObjectURL(f));
   }
@@ -69,32 +90,48 @@ export default function FamilyPhotos({ elder, canEdit }: { elder: ElderLite; can
     if (input.current) input.current.value = '';
   }
 
+  const close = () => {
+    if (busy) return;
+    setOpen(false);
+    reset();
+  };
+
+  const captionMsg = (c: string) => {
+    const e = validatePhoto({ caption: c }).caption;
+    return e ? (lang === 'en' ? e.en : e.es) : '';
+  };
+
   async function save(e: React.FormEvent) {
     e.preventDefault();
-    if (!file) return;
+    if (busy) return;
+    // Primero se valida aquí, antes de enviar: el servidor repite las mismas reglas.
+    const fe = file ? '' : t('Elija una foto.', 'Choose a photo.');
+    const ce = captionMsg(caption);
+    setFileError(fe);
+    setCaptionError(ce);
+    if (fe || ce) {
+      setFormError(t('Revise el campo marcado antes de subir.', 'Please fix the field marked before uploading.'));
+      document.getElementById(fe ? 'f-photo-file' : 'f-photo-caption')?.focus();
+      return;
+    }
+    setFormError('');
     setBusy(true);
-    setResult(null);
     try {
       const identity = await myIdentity(session);
       if (!identity) throw new Error(t('No se encontró su sesión.', 'Your session was not found.'));
-      const { blob, width, height } = await preparePhoto(file);
+      const { blob, width, height } = await preparePhoto(file as File);
       const key = await uploadUserFile('family-photos', `${crypto.randomUUID()}.jpg`, blob, 'image/jpeg');
-      const { data: created, errors } = await client.models.FamilyPhoto.create({
-        ...membersOf(elder),
-        s3Key: key,
-        caption: caption.trim() || null,
-        uploadedByName: session.displayName ?? t('Familia', 'Family'),
-        uploaderIdentity: identity,
-        width,
-        height,
-      });
-      if (errors?.length) throw new Error(errors[0].message);
+      // El servidor revisa el archivo (JPEG, tamaño), el pie y el límite, y lo registra.
+      const res = await client.mutations.addFamilyPhoto({ elderId: elder.id, s3Key: key, caption: caption.trim() || null, uploadedByName: session.displayName ?? t('Familia', 'Family'), width, height });
+      if (res.errors?.length) throw new Error(res.errors[0].message);
+      const createdId = (parse<{ id?: string }>(res.data) ?? {}).id;
       // Se muestra de inmediato con la foto local; después se reemplaza por la del servidor (con reintentos, porque el índice tarda).
-      if (created?.id) {
+      if (createdId) {
         const local = URL.createObjectURL(blob);
-        setPending((xs) => [{ id: created.id, url: local, caption: caption.trim() || null, uploadedByName: session.displayName ?? t('Familia', 'Family'), createdAt: new Date().toISOString(), width, height, canDelete: true }, ...xs]);
+        setPending((xs) => [{ id: createdId, url: local, caption: caption.trim() || null, uploadedByName: session.displayName ?? t('Familia', 'Family'), createdAt: new Date().toISOString(), width, height, canDelete: true }, ...xs]);
       }
       reset();
+      setOpen(false);
       setResult({ kind: 'ok', text: t(`Listo. ${who} la verá en su tableta.`, `Done. ${who} will see it on the tablet.`) });
       void load();
       for (const ms of [1500, 4000, 9000]) setTimeout(load, ms);
@@ -109,7 +146,7 @@ export default function FamilyPhotos({ elder, canEdit }: { elder: ElderLite; can
               ? t('Ese archivo no es una foto.', 'That file is not a photo.')
               : `${t('No se pudo subir la foto', 'Could not upload the photo')}: ${friendlyError(err instanceof Error ? err.message : String(err), t)}`;
       console.error('FamilyPhotos: no se pudo subir', err);
-      setResult({ kind: 'error', text: msg });
+      setFormError(msg);
     } finally {
       setBusy(false);
     }
@@ -140,32 +177,31 @@ export default function FamilyPhotos({ elder, canEdit }: { elder: ElderLite; can
         <p className="cfg-hint">{t('Las fotos las sube la familia. Con esta cuenta solo se ven.', 'Photos are uploaded by family members. With this account you can only view them.')}</p>
       )}
       {canEdit && (
-        <form className="photo-add" onSubmit={save} aria-label={t('Subir una foto', 'Upload a photo')}>
-          <label className="photo-drop">
-            {preview ? <img src={preview} alt="" /> : <Icon name="image" size={40} />}
-            <span>{file ? t('Cambiar la foto', 'Change photo') : t('Elegir una foto', 'Choose a photo')}</span>
-            <input ref={input} type="file" accept="image/*,.heic,.heif" onChange={(e) => pick(e.target.files?.[0])} />
-          </label>
-          <div className="photo-add-fields">
-            <label>
-              {t('¿Quién sale? (pie de foto)', "Who's in it? (caption)")}
-              <input value={caption} maxLength={80} onChange={(e) => setCaption(e.target.value)} placeholder={t('Sofi, tu nieta, en su graduación', 'Sofi, your granddaughter, at her graduation')} />
-            </label>
-            <p className="cfg-hint">{t('Se reduce de tamaño y se le quita la ubicación antes de subirla.', 'It is resized and its location data removed before upload.')}</p>
-            <p>
-              <button type="submit" className="ui-btn ui-btn-primary" disabled={!file || busy}>
-                <Icon name="upload" size={20} /> {busy ? t('Subiendo…', 'Uploading…') : t('Subir foto', 'Upload photo')}
-              </button>{' '}
-              {file && !busy && (
-                <button type="button" className="ui-btn ui-btn-ghost" onClick={reset}>
-                  {t('Cancelar', 'Cancel')}
-                </button>
-              )}
-            </p>
-            <FormStatus result={result} />
+        <p>
+          <button type="button" className="ui-btn ui-btn-primary" onClick={openForm}>
+            <Icon name="upload" size={20} /> {t('Subir una foto', 'Upload a photo')}
+          </button>
+        </p>
+      )}
+      <FormStatus result={result} />
+      {/* Ventana modal (regla de formularios, .kiro/steering/formularios.md) */}
+      <Modal open={open && canEdit} title={t('Subir una foto', 'Upload a photo')} onClose={close} busy={busy}>
+        <form onSubmit={(e) => void save(e)} noValidate className="modal-form" aria-label={t('Subir una foto', 'Upload a photo')}>
+          <p className="cfg-hint"><span className="req" aria-hidden="true">*</span> {t('Obligatorio.', 'Required.')}</p>
+          {formError && <p className="form-error" role="alert">{formError}</p>}
+          {preview && <img className="photo-preview" src={preview} alt={t('Vista previa de la foto elegida', 'Preview of the chosen photo')} style={{ maxWidth: '100%', maxHeight: 240, objectFit: 'contain' }} />}
+          <Field name="photo-file" label={file ? t('Cambiar la foto', 'Change photo') : t('Foto', 'Photo')} required error={fileError || undefined} hint={t('Se reduce de tamaño y se le quita la ubicación antes de subirla.', 'It is resized and its location data removed before upload.')}>
+            {(p) => <input {...p} ref={input} type="file" name="photo" accept="image/*,.heic,.heif" onChange={(e) => pick(e.target.files?.[0])} />}
+          </Field>
+          <Field name="photo-caption" label={t('¿Quién sale? (pie de foto)', "Who's in it? (caption)")} error={captionError || undefined} hint={t(`Opcional. Hasta ${PHOTO_LIMITS.caption} caracteres. Sale en letra grande en la tableta.`, `Optional. Up to ${PHOTO_LIMITS.caption} characters. It shows in large type on the tablet.`)}>
+            {(p) => <input {...p} name="caption" value={caption} maxLength={PHOTO_LIMITS.caption} autoComplete="off" placeholder={t('Sofi, tu nieta, en su graduación', 'Sofi, your granddaughter, at her graduation')} onChange={(e) => setCaption(e.target.value)} onBlur={() => setCaptionError(captionMsg(caption))} />}
+          </Field>
+          <div className="modal-actions">
+            <SubmitButton busy={busy} busyLabel={t('Subiendo…', 'Uploading…')}>{t('Subir foto', 'Upload photo')}</SubmitButton>
+            <button type="button" className="btn btn-secondary" disabled={busy} onClick={close}>{t('Cancelar', 'Cancel')}</button>
           </div>
         </form>
-      )}
+      </Modal>
 
       {all.length === 0 ? (
         <p className="empty">{t('Todavía no hay fotos. Suba la primera: a la tableta le hace mucho bien.', 'No photos yet. Upload the first one.')}</p>
@@ -189,7 +225,6 @@ export default function FamilyPhotos({ elder, canEdit }: { elder: ElderLite; can
           ))}
         </ul>
       )}
-      {!canEdit && <FormStatus result={result} />}
     </div>
   );
 }
