@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { addDays, dayCoverage, dayPlan, hoursText, type Shift, mailUrl, monthGrid, monthName, monthStart, nextDays, replacementMessage, telUrl, whatsappUrl } from '../../amplify/functions/shared/coverage';
+import { COVERAGE_LIMITS, validateCoverage } from '../../amplify/functions/shared/coverage-validation';
+import { mxNow } from '../../amplify/functions/shared/time';
 import { getClient } from '../lib/client';
 import { friendlyError } from '../lib/friendlyError';
 import { dayNameIn, useT } from '../lib/i18n';
 import { useSession } from '../lib/session';
-import { elderAge, elderName, membersOf, type ElderLite } from '../lib/types';
+import { elderAge, elderName, type ElderLite } from '../lib/types';
+import FormStatus, { type Result } from './FormStatus';
 import Icon from './Icon';
 
 const DAYS = 14;
@@ -37,7 +40,9 @@ export default function Coverage({ elder, canEdit }: { elder: ElderLite; canEdit
   const [other, setOther] = useState<Record<string, string>>({});
   const [asking, setAsking] = useState<string[] | null>(null);
   const [message, setMessage] = useState('');
-  const [status, setStatus] = useState('');
+  const [result, setResult] = useState<Result>(null);
+  const [otherError, setOtherError] = useState<Record<string, string>>({});
+  const [saving, setSaving] = useState(false);
   const [version, setVersion] = useState(0);
   const reload = useCallback(() => setVersion((v) => v + 1), []);
   const name = elderName(elder);
@@ -77,37 +82,58 @@ export default function Coverage({ elder, canEdit }: { elder: ElderLite; canEdit
   const family = members.filter((m) => m.role !== 'CAREGIVER');
   const gapDays = days.filter((d) => dayCoverage(entries, d).uncovered);
 
-  async function add(date: string, kind: 'DESCANSO' | 'CUBRE' | 'PENDIENTE', who: string, ids: { memberId?: string; backupId?: string } = {}) {
-    if (!who.trim()) return;
-    const { errors } = await client.models.CareCoverage.create({ ...membersOf(elder), date, kind, who: who.trim(), ...ids });
-    if (errors?.length) return setStatus(`${t('No se pudo guardar', 'Could not save')}: ${friendlyError(errors[0].message, t)}`);
-    // Ya hay quien la cubra: el "por definir" de ese día ya no hace falta.
-    if (kind === 'CUBRE') await Promise.all(entries.filter((e) => e.date === date && e.kind === 'PENDIENTE').map((e) => client.models.CareCoverage.delete({ id: e.id })));
-    setStatus(
-      kind === 'DESCANSO'
-        ? t(`Anotado: ${who} descansa el ${dn(date)}.`, `Saved: ${who} is off on ${dn(date)}.`)
-        : kind === 'PENDIENTE'
-          ? t(`Anotado: el ${dn(date)} queda por definir. Cuando alguien confirme, elíjalo en «¿Quién la cubre?».`, `Saved: ${dn(date)} is to be decided. When someone confirms, pick them in "Who covers?".`)
-          : t(`Anotado: ${who} cubre el ${dn(date)}.`, `Saved: ${who} covers ${dn(date)}.`),
-    );
-    reload();
+  /** Devuelve true si se guardó. Valida antes de enviar; el servidor (saveCoverage) repite las mismas reglas. */
+  async function add(date: string, kind: 'DESCANSO' | 'CUBRE' | 'PENDIENTE', who: string, ids: { memberId?: string; backupId?: string } = {}): Promise<boolean> {
+    if (saving) return false;
+    const found = validateCoverage({ date, kind, who }, mxNow().ymd);
+    if (found.who || found.date || found.kind) {
+      const m = found.who ?? found.date ?? found.kind;
+      if (found.who && kind === 'CUBRE') setOtherError((prev) => ({ ...prev, [date]: lang === 'en' ? found.who!.en : found.who!.es }));
+      else setResult({ kind: 'error', text: m ? (lang === 'en' ? m.en : m.es) : '' });
+      if (found.who && kind === 'CUBRE') document.getElementById(`f-cov-other-${date}`)?.focus();
+      return false;
+    }
+    setOtherError((prev) => ({ ...prev, [date]: '' }));
+    setSaving(true);
+    try {
+      const { errors } = await client.mutations.saveCoverage({ elderId: elder.id, fields: JSON.stringify({ date, kind, who: who.trim(), ...ids }) });
+      if (errors?.length) {
+        setResult({ kind: 'error', text: `${t('No se pudo guardar', 'Could not save')}: ${friendlyError(errors[0].message, t)}` });
+        return false;
+      }
+      setResult({
+        kind: 'ok',
+        text:
+          kind === 'DESCANSO'
+            ? t(`Anotado: ${who} descansa el ${dn(date)}.`, `Saved: ${who} is off on ${dn(date)}.`)
+            : kind === 'PENDIENTE'
+              ? t(`Anotado: el ${dn(date)} queda por definir. Cuando alguien confirme, elíjalo en «¿Quién la cubre?».`, `Saved: ${dn(date)} is to be decided. When someone confirms, pick them in "Who covers?".`)
+              : t(`Anotado: ${who} cubre el ${dn(date)}.`, `Saved: ${who} covers ${dn(date)}.`),
+      });
+      reload();
+      return true;
+    } finally {
+      setSaving(false);
+    }
   }
   async function remove(e: Entry) {
     const { errors } = await client.models.CareCoverage.delete({ id: e.id });
-    if (errors?.length) return setStatus(`${t('No se pudo quitar', 'Could not remove')}: ${friendlyError(errors[0].message, t)}`);
+    if (errors?.length) return setResult({ kind: 'error', text: `${t('No se pudo quitar', 'Could not remove')}: ${friendlyError(errors[0].message, t)}` });
+    setResult({ kind: 'ok', text: t('Quitado.', 'Removed.') });
     reload();
   }
   async function cover(date: string) {
     const v = pick[date] ?? '';
+    let saved = false;
     if (v.startsWith('m:')) {
       const m = members.find((x) => x.id === v.slice(2));
-      if (m) await add(date, 'CUBRE', m.displayName, { memberId: m.id });
+      if (m) saved = await add(date, 'CUBRE', m.displayName, { memberId: m.id });
     } else if (v.startsWith('b:')) {
       const b = backups.find((x) => x.id === v.slice(2));
-      if (b) await add(date, 'CUBRE', b.name, { backupId: b.id });
-    } else if (v === 'otro') await add(date, 'CUBRE', other[date] ?? '');
-    else if (v === 'pendiente') await add(date, 'PENDIENTE', t('Por definir', 'To be decided'));
-    setPick({ ...pick, [date]: '' });
+      if (b) saved = await add(date, 'CUBRE', b.name, { backupId: b.id });
+    } else if (v === 'otro') saved = await add(date, 'CUBRE', other[date] ?? '');
+    else if (v === 'pendiente') saved = await add(date, 'PENDIENTE', t('Por definir', 'To be decided'));
+    if (saved) setPick({ ...pick, [date]: '' });
   }
   function ask(dates: string[]) {
     setAsking(dates);
@@ -275,8 +301,13 @@ export default function Coverage({ elder, canEdit }: { elder: ElderLite; canEdit
                       {backups.map((b) => <option key={b.id} value={`b:${b.id}`}>{b.name}</option>)}
                       <option value="otro">{t('Otra persona…', 'Someone else…')}</option>
                     </select>
-                    {pick[d] === 'otro' && <input aria-label={t('Nombre', 'Name')} value={other[d] ?? ''} onChange={(e) => setOther({ ...other, [d]: e.target.value })} placeholder={t('Nombre', 'Name')} />}
-                    <button type="button" className="ui-btn ui-btn-secondary" disabled={!pick[d]} onClick={() => void cover(d)}>{t('Guardar', 'Save')}</button>
+                    {pick[d] === 'otro' && (
+                      <span className={`field${otherError[d] ? ' has-error' : ''}`}>
+                        <input id={`f-cov-other-${d}`} aria-label={t('Nombre', 'Name')} aria-invalid={!!otherError[d]} aria-describedby={otherError[d] ? `f-cov-other-${d}-err` : undefined} maxLength={COVERAGE_LIMITS.who} autoComplete="off" value={other[d] ?? ''} onChange={(e) => { setOther({ ...other, [d]: e.target.value }); if (otherError[d]) setOtherError({ ...otherError, [d]: '' }); }} placeholder={t('Nombre', 'Name')} />
+                        {otherError[d] && <span id={`f-cov-other-${d}-err`} className="field-error" role="alert">{otherError[d]}</span>}
+                      </span>
+                    )}
+                    <button type="button" className="ui-btn ui-btn-secondary" disabled={!pick[d] || saving} aria-busy={saving} onClick={() => void cover(d)}>{saving ? t('Guardando…', 'Saving…') : t('Guardar', 'Save')}</button>
                     {!past && <button type="button" className="ui-btn ui-btn-primary" onClick={() => ask([d])}>{t('Pedir reemplazo', 'Request a replacement')}</button>}
                   </>
                 )}
@@ -285,7 +316,7 @@ export default function Coverage({ elder, canEdit }: { elder: ElderLite; canEdit
           </div>
         );
       })()}
-      <p role="status" aria-live="polite">{status}</p>
+      <FormStatus result={result} />
     </div>
   );
 }

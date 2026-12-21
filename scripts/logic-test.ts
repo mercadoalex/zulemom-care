@@ -41,6 +41,7 @@ import { exportTests } from './export-tests';
 import { badgeTests } from './badge-tests';
 import { memberTests } from './member-tests';
 import { medicationTests } from './medication-tests';
+import { coverageWriteTests } from './coverage-write-tests';
 import { bookTvTests } from './book-tv-tests';
 import { mediaTests } from './media-tests';
 import { backupTests } from './backup-tests';
@@ -355,6 +356,7 @@ async function main() {
   await phoneContactTests(check);
   await mediaTests(check);
   await bookTvTests(check);
+  await coverageWriteTests(check);
   await backupTests(check);
   await elderTests(check);
   await memorialTests(check);
