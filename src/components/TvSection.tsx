@@ -1,11 +1,17 @@
 import { useEffect, useState } from 'react';
 import { alexaPhrase, programLabel, spokenTime, todaysProgram, type TvCategory } from '../../amplify/functions/shared/tv';
+import { TV_LIMITS, validateTvRoutine, type TvErrors, type TvField } from '../../amplify/functions/shared/tv-validation';
 import { getClient } from '../lib/client';
 import { friendlyError } from '../lib/friendlyError';
 import { useT } from '../lib/i18n';
 import { TZ } from '../lib/time';
-import { elderName, membersOf, type ElderLite } from '../lib/types';
+import { elderName, type ElderLite } from '../lib/types';
+import Field from './Field';
+import FormStatus, { type Result } from './FormStatus';
+import Modal from './Modal';
+import SubmitButton from './SubmitButton';
 
+type Form = { id?: string; phrase: string; description: string; category: TvCategory; time: string; days: number[] };
 type Routine = {
   id: string;
   phrase: string;
@@ -32,8 +38,11 @@ export default function TvSection({ elder }: { elder: ElderLite }) {
   const { t, lang } = useT();
   const days = lang === 'en' ? DAYS_EN : DAYS;
   const [routines, setRoutines] = useState<Routine[]>([]);
-  const [error, setError] = useState('');
-  const [form, setForm] = useState({ phrase: '', description: '', category: 'NEWS' as TvCategory, time: '', days: [] as number[] });
+  const [form, setForm] = useState<Form | null>(null);
+  const [errors, setErrors] = useState<TvErrors>({});
+  const [formError, setFormError] = useState('');
+  const [result, setResult] = useState<Result>(null);
+  const [saving, setSaving] = useState(false);
 
   const load = () => client.models.TvRoutine.listTvRoutineByElderId({ elderId: elder.id }).then(({ data }) => setRoutines(data));
   useEffect(() => {
@@ -41,25 +50,65 @@ export default function TvSection({ elder }: { elder: ElderLite }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [elder.id]);
 
-  async function add(e: React.FormEvent) {
+  const msg = (e?: { es: string; en: string }) => (e ? (lang === 'en' ? e.en : e.es) : undefined);
+  const fail = (m: string | undefined) => `${t('No se pudo guardar', 'Could not save')}: ${friendlyError(m, t)}`;
+  const asInput = (f: Form) => ({ phrase: f.phrase, description: f.description, category: f.category, time: f.time, days: f.days });
+  const checkField = (f: Form, field: TvField) => setErrors((prev) => ({ ...prev, [field]: validateTvRoutine(asInput(f))[field] }));
+  const openForm = (r?: Routine) => {
+    setErrors({});
+    setFormError('');
+    setResult(null);
+    setForm(r
+      ? { id: r.id, phrase: r.phrase, description: r.description ?? '', category: r.category ?? 'OTHER', time: r.scheduledTime ?? '', days: (r.daysOfWeek ?? []).filter((d): d is number => d !== null) }
+      : { phrase: '', description: '', category: 'NEWS', time: '', days: [] });
+  };
+
+  async function save(e: React.FormEvent) {
     e.preventDefault();
-    setError('');
-    const { errors } = await client.models.TvRoutine.create({
-      ...membersOf(elder),
-      phrase: alexaPhrase(form.phrase),
-      description: form.description.trim() || undefined,
-      category: form.category,
-      scheduledTime: /^\d{2}:\d{2}$/.test(form.time) ? form.time : undefined,
-      daysOfWeek: form.days,
-      active: true,
-    });
-    if (errors?.length) return setError(friendlyError(errors[0].message, t));
-    setForm({ ...form, phrase: '', description: '', time: '', days: [] });
+    if (!form || saving) return;
+    // Primero se valida aquí, antes de enviar: el servidor repite las mismas reglas.
+    const found = validateTvRoutine(asInput(form));
+    const keys = Object.keys(found) as TvField[];
+    if (keys.length) {
+      setErrors(found);
+      setFormError(t(`Revise ${keys.length === 1 ? 'el campo marcado' : 'los campos marcados'} antes de guardar.`, `Please fix ${keys.length === 1 ? 'the field marked' : 'the fields marked'} before saving.`));
+      const first = (['phrase', 'description', 'category', 'time', 'days'] as TvField[]).find((k) => found[k]);
+      document.getElementById(first === 'days' ? 'f-tv-day-0' : `f-tv-${first}`)?.focus();
+      return;
+    }
+    setFormError('');
+    setSaving(true);
+    try {
+      const res = await client.mutations.saveTvRoutine({ elderId: elder.id, routineId: form.id ?? null, fields: JSON.stringify({ phrase: form.phrase.trim(), description: form.description.trim(), category: form.category, time: form.time, days: form.days }) });
+      if (res.errors?.length) return setFormError(fail(res.errors[0].message));
+      setResult({ kind: 'ok', text: t(`Guardada: ${alexaPhrase(form.phrase)}`, `Saved: ${alexaPhrase(form.phrase)}`) });
+      setForm(null);
+      void load();
+    } catch (err) {
+      setFormError(fail(err instanceof Error ? err.message : undefined));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function setActive(r: Routine) {
+    const next = r.active === false;
+    const res = await client.mutations.saveTvRoutine({ elderId: elder.id, routineId: r.id, fields: JSON.stringify({ active: next }) });
+    if (res.errors?.length) return setResult({ kind: 'error', text: fail(res.errors[0].message) });
+    setResult({ kind: 'ok', text: next ? t('Rutina activada.', 'Routine turned on.') : t('Rutina desactivada.', 'Routine turned off.') });
+    void load();
+  }
+
+  async function remove(r: Routine) {
+    if (!window.confirm(t(`¿Quitar la rutina «${r.phrase}»?`, `Remove the routine "${r.phrase}"?`))) return;
+    const { errors: errs } = await client.models.TvRoutine.delete({ id: r.id });
+    if (errs?.length) return setResult({ kind: 'error', text: `${t('No se pudo quitar', 'Could not remove')}: ${friendlyError(errs[0].message, t)}` });
+    setResult({ kind: 'ok', text: t('Rutina quitada.', 'Routine removed.') });
     void load();
   }
 
   const toggleDay = (d: number) =>
-    setForm((f) => ({ ...f, days: f.days.includes(d) ? f.days.filter((x) => x !== d) : [...f.days, d].sort() }));
+    setForm((f) => (f ? { ...f, days: f.days.includes(d) ? f.days.filter((x) => x !== d) : [...f.days, d].sort() } : f));
   const program = todaysProgram(routines);
 
   return (
@@ -99,34 +148,24 @@ export default function TvSection({ elder }: { elder: ElderLite }) {
         </p>
       </details>
 
-      <h3>{t('Registrar una rutina', 'Register a routine')}</h3>
-      <form onSubmit={(e) => void add(e)}>
-        <p>
-          <label>{t('Frase', 'Phrase')} <input required size={34} value={form.phrase} onChange={(e) => setForm({ ...form, phrase: e.target.value })} placeholder="Alexa, quiero ver las noticias" /></label>
-        </p>
-        <p>
-          <label>{t('Qué hace', 'What it does')} <input size={44} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder={t('Prende la tele y pone el noticiero en YouTube', 'Turns on the TV and plays the news on YouTube')} /></label>
-        </p>
-        <p>
-          <label>
-            {t('Tipo', 'Type')}{' '}
-            <select value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value as TvCategory })}>
-              {Object.entries(CATEGORIES).map(([k, v]) => <option key={k} value={k}>{t(v.es, v.en)}</option>)}
-            </select>
-          </label>{' '}
-          <label>{t('Hora', 'Time')} ({TZ}) <input type="time" value={form.time} onChange={(e) => setForm({ ...form, time: e.target.value })} /></label>
-        </p>
-        <p>
-          {t('Días (vacío = todos):', 'Days (empty = all):')}{' '}
-          {days.map((d, i) => (
-            <label key={d}>
-              <input type="checkbox" checked={form.days.includes(i)} onChange={() => toggleDay(i)} /> {d}{' '}
-            </label>
-          ))}
-        </p>
-        <button className="btn" type="submit">{t('Guardar rutina', 'Save routine')}</button>
-      </form>
-      {error && <p role="alert">{error}</p>}
+      <h3>{t('Rutinas registradas', 'Registered routines')}</h3>
+      <p><button type="button" className="btn" onClick={() => openForm()}>{t('Registrar una rutina', 'Register a routine')}</button></p>
+      <FormStatus result={result} />
+      {routines.length === 0 && <p className="empty">{t('Todavía no hay rutinas.', 'No routines yet.')}</p>}
+      <ul>
+        {routines.map((r) => (
+          <li key={r.id}>
+            <em>{r.phrase}</em>{r.description ? `: ${r.description}` : ''} ({t(CATEGORIES[r.category ?? 'OTHER'].es, CATEGORIES[r.category ?? 'OTHER'].en)}
+            {r.scheduledTime ? `, ${r.scheduledTime}` : ''}
+            {r.daysOfWeek?.length ? `, ${r.daysOfWeek.map((d) => days[d ?? 0]).join(' ')}` : ''}){' '}
+            <label>
+              <input type="checkbox" checked={r.active !== false} onChange={() => void setActive(r)} /> {t('activa', 'active')}
+            </label>{' '}
+            <button type="button" className="btn btn-secondary" onClick={() => openForm(r)}>{t('Editar', 'Edit')}</button>{' '}
+            <button type="button" className="btn btn-secondary" onClick={() => void remove(r)}>{t('Quitar', 'Remove')}</button>
+          </li>
+        ))}
+      </ul>
 
       <h3>{t('Programa del día', "Today's schedule")}</h3>
       {program.length === 0 ? (
@@ -141,20 +180,43 @@ export default function TvSection({ elder }: { elder: ElderLite }) {
         </ul>
       )}
 
-      <h3>{t('Rutinas registradas', 'Registered routines')}</h3>
-      <ul>
-        {routines.map((r) => (
-          <li key={r.id}>
-            <em>{r.phrase}</em>{r.description ? `: ${r.description}` : ''} ({t(CATEGORIES[r.category ?? 'OTHER'].es, CATEGORIES[r.category ?? 'OTHER'].en)}
-            {r.scheduledTime ? `, ${r.scheduledTime}` : ''}
-            {r.daysOfWeek?.length ? `, ${r.daysOfWeek.map((d) => days[d ?? 0]).join(' ')}` : ''}){' '}
-            <label>
-              <input type="checkbox" checked={r.active !== false} onChange={() => client.models.TvRoutine.update({ id: r.id, active: r.active === false }).then(load)} /> {t('activa', 'active')}
-            </label>{' '}
-            <button type="button" className="btn" onClick={() => void client.models.TvRoutine.delete({ id: r.id }).then(load)}>{t('Quitar', 'Remove')}</button>
-          </li>
-        ))}
-      </ul>
+      <Modal open={!!form} title={form?.id ? t('Editar rutina', 'Edit routine') : t('Registrar una rutina', 'Register a routine')} onClose={() => !saving && setForm(null)} busy={saving}>
+        {form && (
+          <form onSubmit={(e) => void save(e)} noValidate className="modal-form" aria-label={t('Rutina de tele', 'TV routine')}>
+            <p className="cfg-hint"><span className="req" aria-hidden="true">*</span> {t('Obligatorio.', 'Required.')}</p>
+            {formError && <p className="form-error" role="alert">{formError}</p>}
+            <Field name="tv-phrase" label={t('Frase', 'Phrase')} required error={msg(errors.phrase)} hint={t('La misma que escribió en la Rutina de Alexa. Si no empieza con “Alexa,” se agrega sola.', 'The same one you typed in the Alexa Routine. “Alexa,” is added if missing.')}>
+              {(p) => <input {...p} name="phrase" value={form.phrase} maxLength={TV_LIMITS.phrase} autoComplete="off" placeholder="Alexa, quiero ver las noticias" onChange={(e) => setForm({ ...form, phrase: e.target.value })} onBlur={() => checkField(form, 'phrase')} />}
+            </Field>
+            <Field name="tv-description" label={t('Qué hace', 'What it does')} error={msg(errors.description)} hint={t(`Opcional. Hasta ${TV_LIMITS.description} caracteres.`, `Optional. Up to ${TV_LIMITS.description} characters.`)}>
+              {(p) => <input {...p} name="description" value={form.description} maxLength={TV_LIMITS.description} autoComplete="off" placeholder={t('Prende la tele y pone el noticiero en YouTube', 'Turns on the TV and plays the news on YouTube')} onChange={(e) => setForm({ ...form, description: e.target.value })} onBlur={() => checkField(form, 'description')} />}
+            </Field>
+            <Field name="tv-category" label={t('Tipo', 'Type')} required error={msg(errors.category)}>
+              {(p) => (
+                <select {...p} name="category" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value as TvCategory })}>
+                  {Object.entries(CATEGORIES).map(([k, v]) => <option key={k} value={k}>{t(v.es, v.en)}</option>)}
+                </select>
+              )}
+            </Field>
+            <Field name="tv-time" label={`${t('Hora', 'Time')} (${TZ})`} error={msg(errors.time)} hint={t('Opcional. Por ejemplo 19:00 para su novela.', 'Optional. For example 19:00 for her soap opera.')}>
+              {(p) => <input {...p} name="time" type="time" value={form.time} onChange={(e) => setForm({ ...form, time: e.target.value })} onBlur={() => checkField(form, 'time')} />}
+            </Field>
+            <fieldset className={errors.days ? 'has-error' : undefined}>
+              <legend>{t('Días (vacío = todos)', 'Days (empty = all)')}</legend>
+              {days.map((d, i) => (
+                <label key={d}>
+                  <input id={`f-tv-day-${i}`} type="checkbox" checked={form.days.includes(i)} onChange={() => toggleDay(i)} /> {d}{' '}
+                </label>
+              ))}
+              {errors.days && <p className="field-error" role="alert">{msg(errors.days)}</p>}
+            </fieldset>
+            <div className="modal-actions">
+              <SubmitButton busy={saving}>{t('Guardar rutina', 'Save routine')}</SubmitButton>
+              <button type="button" className="btn btn-secondary" disabled={saving} onClick={() => setForm(null)}>{t('Cancelar', 'Cancel')}</button>
+            </div>
+          </form>
+        )}
+      </Modal>
     </div>
   );
 }
