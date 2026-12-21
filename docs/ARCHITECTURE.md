@@ -178,7 +178,7 @@ Qué hace el administrador hoy:
 - **Una persona por tableta:** el modo Zulemom ya no tiene menú de persona; muestra a la que está elegida al entrar.
 - **Mi cuenta** (`/cuenta`, el enlace "Hola, …" del encabezado) es para todos: datos, papel y sus propios avisos.
 
-**Qué impone el servidor** (no solo la interfaz). Los modelos `Elder`, `CareMember`, `Medication` y `NotificationPreference` son de solo lectura para la familia y la cuidadora (también sus listas de miembros). Todo cambio pasa por una Lambda que entra por IAM y comprueba quién llama:
+**Qué impone el servidor** (no solo la interfaz). Los modelos `Elder`, `CareMember`, `Medication`, `NotificationPreference`, `FamilyNews`, `PhoneContact`, `BackupContact`, `BookSuggestion`, `TvRoutine`, `CareCoverage`, `FamilyPhoto` y `FamilyVoice` son de solo lectura (o de lectura y borrado) para la familia, y de solo lectura para la cuidadora (también sus listas de miembros). Todo cambio pasa por una Lambda que entra por IAM y comprueba quién llama:
 
 | Mutación (Lambda) | Quién puede |
 |---|---|
@@ -186,6 +186,13 @@ Qué hace el administrador hoy:
 | `saveMedication` (`circle-write`): agregar o cambiar una medicina (nombre, dosis, horario, pastillero, baja) | Cualquier miembro de la familia |
 | `saveMember` (`circle-write`): agregar o cambiar a un miembro del equipo, su horario, reactivarlo | Solo el administrador |
 | `renameMe` (`circle-write`): cambiar su propio nombre | Cada quien, solo el suyo |
+| `saveNews` (`circle-write`): agregar una noticia o cumpleaños | Familia o cuidadora de la persona. Borrar es solo de la familia |
+| `savePhoneContact` (`circle-write`): agregar o cambiar un contacto del teléfono, o su lista blanca | Familia de la persona. Número en E.164 y sin repetir, máximo 40 |
+| `saveBackupContact` (`circle-write`): agregar o cambiar una agencia o suplente, o activarla o desactivarla | Familia del círculo. Máximo 30 |
+| `saveBookSuggestion`, `saveTvRoutine` (`circle-write`): libros del estante y rutinas de tele | Familia de la persona. Máximo 100 libros y 30 rutinas |
+| `saveCoverage` (`circle-write`): anotar descanso, cobertura o "por definir" de la cuidadora | Familia de la persona. Quita el "por definir" del día cuando alguien cubre |
+| `addFamilyPhoto`, `addFamilyVoice` (`media-url`): registrar una foto o un mensaje de voz ya subido a S3 | Familia de la persona. Revisa en S3 que el archivo exista, sea JPEG (máx. 4 MB) o MP3 (máx. 3 MB) y esté en su carpeta; el rechazado se borra. Máximo 200 fotos y 100 mensajes |
+| `markVerified` (`circle-write`): marcar `CareMember.verifiedAt` | Cada quien, solo en las filas que apuntan a su propio sub, al entrar a la app. La familia ve «Verificado» o «NO verificado» en Equipo |
 | `saveNotificationPrefs` (`notification-prefs`) | El administrador (de cualquiera) o el propio miembro (`CareMember.cognitoSub` = su sub) |
 | `transferAdmin` (`circle-write`): ceder el papel de administrador | Solo el administrador actual, a un familiar activo que ya tiene acceso (la identidad nueva sale del propio círculo, no de lo que mande la pantalla). Queda en el historial |
 | `deleteCircle` (`delete-circle`): eliminar la cuenta y todos los datos | Solo el administrador, y solo con la frase "Si entiendo" (el servidor la vuelve a comprobar) |
@@ -475,7 +482,9 @@ Un círculo cuida como máximo **3 personas** (`MAX_ELDERS_PER_CIRCLE` en `share
 
 Vale para todos los formularios (texto completo en `.kiro/steering/formularios.md`): agregar o editar un registro de una lista se hace en una ventana modal; se valida antes de enviar (obligatorios, largo, formato, caracteres) con el error junto al campo; el servidor repite las mismas reglas desde un módulo compartido (`shared/*-validation.ts`); y al guardar siempre hay progreso (botón bloqueado con indicador) y resultado (`FormStatus`, anunciado a lectores de pantalla). Componentes compartidos: `Modal`, `Field`, `SubmitButton`, `FormStatus`.
 
-Todo formulario que agrega o edita datos abre en la ventana, también los de una sola persona o cuenta (Datos de la persona, Mi cuenta, registrar a una persona): la página muestra un resumen o un botón. Ya cumplen: Equipo de cuidado, Medicinas, Datos de la persona, Registrar a una persona y Mi cuenta (nombre). Faltan los demás, anotados en `docs/PENDIENTES.md`. Reglas de la persona en `shared/elder-validation.ts`.
+Todo formulario que agrega o edita datos abre en la ventana, también los de una sola persona o cuenta (Datos de la persona, Mi cuenta, registrar a una persona): la página muestra un resumen o un botón. Ya cumplen: Equipo de cuidado, Medicinas, Datos de la persona, Registrar a una persona, Mi cuenta (nombre), Noticias, Contactos del teléfono, Respaldo (agencias), Estante de libros, Tele, Fotos y voces. Con la excepción prevista en la regla (buscadores y captura rápida), el buscador de libros libres, Presión y peso, Cobertura (por día) y el código de la tableta no usan modal pero sí validan antes de enviar con el error junto al campo y avisan el progreso y el resultado. Cobertura también valida en el servidor (`saveCoverage`). **No pasan por el servidor, a propósito:** el registro rápido de Hoy (comida, líquidos, ánimo, sueño, baño, señales), postura, pañal, aseo, compañía y las tomas; son botones de opciones cerradas y hoy la pantalla crea la alerta de la familia en el mismo paso, así que moverlos es un cambio de la parte más delicada que conviene hacer con pruebas en AWS (ver `docs/PENDIENTES.md`). Presión y peso valida por campo en la pantalla (`shared/vitals.ts`), pero tampoco repite sus reglas en el servidor por la misma razón. Reglas de la persona en `shared/elder-validation.ts`; las demás, en `shared/*-validation.ts` (member, medication, news, phone-contact, backup, book, tv, coverage, media).
+
+**Mensajes de permisos.** `src/lib/friendlyError.ts` traduce los rechazos del servidor ("No autorizado", "Solo el administrador…", "Not Authorized…") a un mensaje que dice qué pasó y qué hacer. La familia que no administra ve Configuración con un aviso que nombra a quien administra (`AdminOnlyNotice`).
 
 ## Equipo de cuidado: formulario, filtros y límite
 
