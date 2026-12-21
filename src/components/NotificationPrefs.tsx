@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { isE164, validatePrefs } from '../../amplify/functions/shared/notify';
 import { getClient } from '../lib/client';
 import { useSession } from '../lib/session';
+import { friendlyError } from '../lib/friendlyError';
 import { useT } from '../lib/i18n';
 import type { ElderLite } from '../lib/types';
 
@@ -30,7 +31,7 @@ export default function NotificationPrefs({ elder, canEdit, onlyMine = false }: 
       client.models.CareMember.list({ filter: { careCircleId: { eq: elder.careCircleId } } }),
       client.models.NotificationPreference.list({ filter: { careCircleId: { eq: elder.careCircleId } } }),
     ]);
-    if (m.errors?.length) return setStatus(`${t('No se pudo cargar el equipo', 'Could not load the team')}: ${m.errors[0].message}`);
+    if (m.errors?.length) return setStatus(`${t('No se pudo cargar el equipo', 'Could not load the team')}: ${friendlyError(m.errors[0].message, t)}`);
     const list = m.data.filter((x) => x.active !== false && (!onlyMine || (!!sub && x.cognitoSub === sub))).sort((a, b) => a.displayName.localeCompare(b.displayName));
     setMembers(list);
     // El más reciente por miembro (si hubiera duplicados).
@@ -62,7 +63,7 @@ export default function NotificationPrefs({ elder, canEdit, onlyMine = false }: 
     try {
       // La Lambda comprueba en el servidor que usted sea de la familia o el propio miembro.
       const { errors } = await client.mutations.saveNotificationPrefs({ memberId: m.id, dailyEmail: d.dailyEmail, smsAlerts: d.smsAlerts, quietStart: d.quietStart || null, quietEnd: d.quietEnd || null });
-      if (errors?.length) return fail(`${t('No se pudo guardar', 'Could not save')}: ${errors[0].message}`);
+      if (errors?.length) return fail(`${t('No se pudo guardar', 'Could not save')}: ${friendlyError(errors[0].message, t)}`);
       setSaved({ id: m.id, ok: true, text: t(`Avisos de ${m.displayName} guardados.`, `${m.displayName}'s notifications saved.`) });
       void load();
     } catch (e) {

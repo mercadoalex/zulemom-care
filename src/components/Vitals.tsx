@@ -1,11 +1,15 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
-  ARMS, BP_DUE_HHMM, POSITIONS, bpLimits, bpToday, classifyBp, classifyPulse, validateVitals, vitalsAdvice, vitalsAlert, vitalsLabel, weightTrend,
-  type Tone, type VitalIn,
+  ARMS, BP_DUE_HHMM, POSITIONS, bpLimits, bpToday, classifyBp, classifyPulse, vitalsFieldErrors, VITAL_NOTE_MAX, vitalsAdvice, vitalsAlert, vitalsLabel, weightTrend,
+  type Tone, type VitalField, type VitalIn,
 } from '../../amplify/functions/shared/vitals';
 import { attributionLabel } from '../lib/attribution';
 import { getClient } from '../lib/client';
+import { friendlyError } from '../lib/friendlyError';
 import { useT } from '../lib/i18n';
+import Field from './Field';
+import FormStatus, { type Result } from './FormStatus';
+import SubmitButton from './SubmitButton';
 import { formatTime, TZ } from '../lib/time';
 import { elderName, membersOf, type ElderLite } from '../lib/types';
 
@@ -41,7 +45,8 @@ export default function Vitals({ elder, recorder, names, disabled, onSaved }: Pr
   const [position, setPosition] = useState('ACOSTADA');
   const [arm, setArm] = useState('IZQUIERDO');
   const [note, setNote] = useState('');
-  const [status, setStatus] = useState('');
+  const [result, setResult] = useState<Result>(null);
+  const [errors, setErrors] = useState<Partial<Record<VitalField, string>>>({});
   const [busy, setBusy] = useState(false);
   const limits = bpLimits(elder);
   const eName = elderName(elder);
@@ -56,12 +61,36 @@ export default function Vitals({ elder, recorder, names, disabled, onSaved }: Pr
     void load();
   }, [load]);
 
+  const parsed = () => ({ systolic: parseNum(sys), diastolic: parseNum(dia), pulse: parseNum(pulse), weightKg: parseNum(weight) });
+  /** Errores por campo: "solo números" primero, luego los rangos (shared/vitals.ts). */
+  const fieldErrors = (): Partial<Record<VitalField, string>> => {
+    const v = parsed();
+    const bad: Partial<Record<VitalField, string>> = {};
+    for (const k of ['systolic', 'diastolic', 'pulse', 'weightKg'] as const) if (Number.isNaN(v[k])) bad[k] = t('Escriba solo números.', 'Enter numbers only.');
+    const clean = Object.fromEntries(Object.entries(v).map(([k, n]) => [k, Number.isNaN(n) ? null : n])) as typeof v;
+    return { ...vitalsFieldErrors({ ...clean, note }, lang), ...bad };
+  };
+  // Un error ya mostrado se quita en cuanto el campo queda bien (no al salir de él: así el botón no se mueve al pulsarlo).
+  const live = errors.form !== undefined || Object.keys(errors).length ? fieldErrors() : {};
+  const shown: Partial<Record<VitalField, string>> = Object.fromEntries((Object.keys(errors) as VitalField[]).map((k) => [k, live[k]]));
+  // Un campo se revisa al salir de él, para que el error aparezca junto al campo.
+  const checkField = (field: VitalField) => setErrors((prev) => ({ ...prev, [field]: fieldErrors()[field] }));
+
   async function save(e: React.FormEvent) {
     e.preventDefault();
-    const v = { systolic: parseNum(sys), diastolic: parseNum(dia), pulse: parseNum(pulse), weightKg: parseNum(weight) };
-    if (Object.values(v).some((n) => Number.isNaN(n))) return setStatus(t('Escriba solo números.', 'Enter numbers only.'));
-    const error = validateVitals(v, lang);
-    if (error) return setStatus(error);
+    if (busy) return;
+    const v = parsed();
+    // Primero se valida aquí, antes de enviar.
+    const found = fieldErrors();
+    const keys = (Object.keys(found) as VitalField[]);
+    if (keys.length) {
+      setErrors(found);
+      setResult({ kind: 'error', text: found.form ?? t(`Revise ${keys.length === 1 ? 'el campo marcado' : 'los campos marcados'} antes de guardar.`, `Please fix ${keys.length === 1 ? 'the field marked' : 'the fields marked'} before saving.`) });
+      const first = (['systolic', 'diastolic', 'pulse', 'weightKg', 'note'] as VitalField[]).find((k) => found[k]);
+      document.getElementById(first ? `f-vital-${first}` : 'f-vital-systolic')?.focus();
+      return;
+    }
+    setErrors({});
     const now = new Date().toISOString();
     const hasBp = v.systolic !== null;
     const reading: VitalIn = {
@@ -74,13 +103,13 @@ export default function Vitals({ elder, recorder, names, disabled, onSaved }: Pr
     setBusy(true);
     try {
       const res = await client.models.VitalReading.create({ ...membersOf(elder), ...reading, recordedBy: recorder, recordedAt: now });
-      if (res.errors?.length) return setStatus(`${t('No se pudo guardar', 'Could not save')}: ${res.errors[0].message}`);
+      if (res.errors?.length) return setResult({ kind: 'error', text: `${t('No se pudo guardar', 'Could not save')}: ${friendlyError(res.errors[0].message, t)}` });
       const alert = vitalsAlert(eName, reading, limits, readings);
       if (alert) {
         await client.models.Alert.create({ ...membersOf(elder), severity: alert.severity, reason: alert.reason, resolved: false });
       }
       const advice = vitalsAdvice(reading, limits, lang);
-      setStatus(advice ?? (alert ? t('Anotado. Se avisó a la familia.', 'Logged. The family was notified.') : t('Anotado.', 'Logged.')));
+      setResult({ kind: 'ok', text: advice ?? (alert ? t('Anotado. Se avisó a la familia.', 'Logged. The family was notified.') : t('Anotado.', 'Logged.')) });
       setSys('');
       setDia('');
       setPulse('');
@@ -150,22 +179,20 @@ export default function Vitals({ elder, recorder, names, disabled, onSaved }: Pr
         )}
       </div>
 
-      <form className="vitals-form" onSubmit={save} aria-label={t('Anotar presión y peso', 'Log blood pressure and weight')}>
+      <form className="vitals-form" onSubmit={(e) => void save(e)} noValidate aria-label={t('Anotar presión y peso', 'Log blood pressure and weight')}>
+        <FormStatus result={result} />
         <fieldset>
           <legend>{t('Presión arterial', 'Blood pressure')}</legend>
           <div className="vitals-grid">
-            <label>
-              {t('Número de arriba', 'Top number')} <span className="help">({t('sistólica', 'systolic')})</span>
-              <input inputMode="numeric" value={sys} onChange={(e) => setSys(e.target.value)} placeholder="120" disabled={off} />
-            </label>
-            <label>
-              {t('Número de abajo', 'Bottom number')} <span className="help">({t('diastólica', 'diastolic')})</span>
-              <input inputMode="numeric" value={dia} onChange={(e) => setDia(e.target.value)} placeholder="80" disabled={off} />
-            </label>
-            <label>
-              {t('Pulso', 'Pulse')} <span className="help">({t('por minuto', 'per minute')})</span>
-              <input inputMode="numeric" value={pulse} onChange={(e) => setPulse(e.target.value)} placeholder="72" disabled={off} />
-            </label>
+            <Field name="vital-systolic" label={`${t('Número de arriba', 'Top number')} (${t('sistólica', 'systolic')})`} error={shown.systolic}>
+              {(p) => <input {...p} inputMode="numeric" maxLength={3} value={sys} onChange={(e) => setSys(e.target.value)} onBlur={() => checkField('systolic')} placeholder="120" disabled={off} />}
+            </Field>
+            <Field name="vital-diastolic" label={`${t('Número de abajo', 'Bottom number')} (${t('diastólica', 'diastolic')})`} error={shown.diastolic}>
+              {(p) => <input {...p} inputMode="numeric" maxLength={3} value={dia} onChange={(e) => setDia(e.target.value)} onBlur={() => checkField('diastolic')} placeholder="80" disabled={off} />}
+            </Field>
+            <Field name="vital-pulse" label={`${t('Pulso', 'Pulse')} (${t('por minuto', 'per minute')})`} error={shown.pulse}>
+              {(p) => <input {...p} inputMode="numeric" maxLength={3} value={pulse} onChange={(e) => setPulse(e.target.value)} onBlur={() => checkField('pulse')} placeholder="72" disabled={off} />}
+            </Field>
           </div>
           {choice(POSITIONS, position, setPosition, t('Posición', 'Position'))}
           {choice(ARMS, arm, setArm, t('Brazo', 'Arm'))}
@@ -173,20 +200,15 @@ export default function Vitals({ elder, recorder, names, disabled, onSaved }: Pr
         <fieldset>
           <legend>{t('Peso (una vez por semana)', 'Weight (once a week)')}</legend>
           <div className="vitals-grid">
-            <label>
-              {t('Kilos', 'Kilos')}
-              <input inputMode="decimal" value={weight} onChange={(e) => setWeight(e.target.value)} placeholder="58.5" disabled={off} />
-            </label>
+            <Field name="vital-weightKg" label={t('Kilos', 'Kilos')} error={shown.weightKg} hint={t('Por ejemplo 58.5.', 'For example 58.5.')}>
+              {(p) => <input {...p} inputMode="decimal" maxLength={6} value={weight} onChange={(e) => setWeight(e.target.value)} onBlur={() => checkField('weightKg')} placeholder="58.5" disabled={off} />}
+            </Field>
           </div>
         </fieldset>
-        <label className="quick-text">
-          {t('Nota (opcional)', 'Note (optional)')}
-          <input value={note} onChange={(e) => setNote(e.target.value)} placeholder={t('Ej.: estaba nerviosa, acababa de comer', 'E.g.: she was nervous, had just eaten')} disabled={off} />
-        </label>
-        <button type="submit" className="big-btn" disabled={off}>
-          {t('Guardar medición', 'Save reading')}
-        </button>
-        <p className="hoy-status" role="status" aria-live="polite">{status}</p>
+        <Field name="vital-note" label={t('Nota (opcional)', 'Note (optional)')} error={shown.note} hint={t(`Hasta ${VITAL_NOTE_MAX} caracteres.`, `Up to ${VITAL_NOTE_MAX} characters.`)}>
+          {(p) => <input {...p} value={note} maxLength={VITAL_NOTE_MAX} onChange={(e) => setNote(e.target.value)} onBlur={() => checkField('note')} placeholder={t('Ej.: estaba nerviosa, acababa de comer', 'E.g.: she was nervous, had just eaten')} disabled={off} />}
+        </Field>
+        <SubmitButton busy={busy}>{t('Guardar medición', 'Save reading')}</SubmitButton>
       </form>
 
       <details className="vitals-help">

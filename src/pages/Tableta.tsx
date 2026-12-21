@@ -1,4 +1,8 @@
 import { useState } from 'react';
+import { normalizeTabletCode } from '../../amplify/functions/shared/tablet';
+import Field from '../components/Field';
+import SubmitButton from '../components/SubmitButton';
+import { friendlyError } from '../lib/friendlyError';
 import { useT } from '../lib/i18n';
 import { linkThisTablet } from '../lib/tabletLink';
 
@@ -12,10 +16,21 @@ export default function Tableta() {
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [codeError, setCodeError] = useState('');
   const [done, setDone] = useState('');
+
+  // El código lleva 8 letras y números (sin O, I, L, 0 ni 1); el servidor repite la revisión.
+  const checkCode = (v: string) => {
+    if (!v.trim()) return t('Escriba el código.', 'Enter the code.');
+    return normalizeTabletCode(v) ? '' : t('El código tiene 8 letras y números, por ejemplo K7QM-2XPA. Revise que no falte ninguno.', 'The code has 8 letters and numbers, for example K7QM-2XPA. Check none is missing.');
+  };
 
   async function link(e: React.FormEvent) {
     e.preventDefault();
+    if (busy) return;
+    const bad = checkCode(code);
+    setCodeError(bad);
+    if (bad) return document.getElementById('f-tablet-code')?.focus();
     setBusy(true);
     setError('');
     try {
@@ -24,7 +39,7 @@ export default function Tableta() {
       // Se recarga en la pantalla de la persona: la app ya entra con la cuenta de la tableta.
       setTimeout(() => window.location.assign('/zulemom'), 1500);
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('No se pudo vincular', 'Could not link it'));
+      setError(`${t('No se pudo vincular', 'Could not link it')}: ${friendlyError(err instanceof Error ? err.message : undefined, t)}`);
     } finally {
       setBusy(false);
     }
@@ -39,26 +54,27 @@ export default function Tableta() {
       ) : done ? (
         <p className="voy-done" role="status">{done}</p>
       ) : (
-        <form onSubmit={(e) => void link(e)} className="tableta-form">
+        <form onSubmit={(e) => void link(e)} noValidate className="tableta-form" aria-label={t('Vincular esta tableta', 'Link this tablet')}>
           <p className="voy-msg">
             {t('Escriba el código que aparece en ', 'Type the code shown in ')}<strong>{t('Configuración › Tableta', 'Settings › Tablet')}</strong>{t(', en el celular o la computadora de la familia.', ', on the family\'s phone or computer.')}
           </p>
-          <label htmlFor="t-code" className="sr-only">{t('Código', 'Code')}</label>
-          <input
-            id="t-code"
-            className="tableta-code"
-            value={code}
-            onChange={(e) => setCode(e.target.value.toUpperCase())}
-            placeholder="K7QM-2XPA"
-            autoComplete="one-time-code"
-            autoCapitalize="characters"
-            spellCheck={false}
-            maxLength={12}
-            required
-          />
-          <button type="submit" className="voy-btn" disabled={busy || code.replace(/[\s-]/g, '').length < 8}>
-            {busy ? t('Vinculando…', 'Linking…') : t('Vincular', 'Link')}
-          </button>
+          <Field name="tablet-code" label={t('Código', 'Code')} required error={codeError || undefined}>
+            {(p) => (
+              <input
+                {...p}
+                className="tableta-code"
+                value={code}
+                onChange={(e) => { setCode(e.target.value.toUpperCase()); if (codeError) setCodeError(checkCode(e.target.value)); }}
+                onBlur={() => code && setCodeError(checkCode(code))}
+                placeholder="K7QM-2XPA"
+                autoComplete="one-time-code"
+                autoCapitalize="characters"
+                spellCheck={false}
+                maxLength={12}
+              />
+            )}
+          </Field>
+          <SubmitButton busy={busy} busyLabel={t('Vinculando…', 'Linking…')}>{t('Vincular', 'Link')}</SubmitButton>
           {error && <p className="voy-hint" role="alert">{error}</p>}
         </form>
       )}

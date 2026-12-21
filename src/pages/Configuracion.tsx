@@ -11,6 +11,7 @@ import DeleteAccount from '../components/DeleteAccount';
 import ExportData from '../components/ExportData';
 import RegisterElder from '../components/RegisterElder';
 import BajaPersona from '../components/BajaPersona';
+import AdminOnlyNotice from '../components/AdminOnlyNotice';
 import { getClient } from '../lib/client';
 import { useT } from '../lib/i18n';
 import { myIdentity, sameUser } from '../lib/identity';
@@ -68,10 +69,7 @@ export default function Configuracion() {
     return (
       <section className="config" aria-labelledby="t-config">
         <h1 id="t-config">{t('Configuración', 'Settings')}</h1>
-        <p className="empty">
-          {t('Solo el administrador del círculo (quien registró a la persona) entra aquí. Sus datos y sus avisos están en ', 'Only the circle admin (whoever registered the person) can open this. Your details and notifications are in ')}
-          <Link to="/cuenta">{t('Mi cuenta', 'My account')}</Link>.
-        </p>
+        {elder ? <AdminOnlyNotice /> : <p className="empty">{t('Todavía no hay una persona registrada.', 'No person has been registered yet.')}</p>}
       </section>
     );
   }

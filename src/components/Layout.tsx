@@ -18,7 +18,7 @@ type Item = { to: string; label: string; icon: IconName; mode?: boolean; title?:
  *    derecha, el idioma y un menú de usuario (Mi cuenta, Configuración, Ayuda, Cerrar sesión).
  *  - Celular y tableta vertical: barra superior con el logo y un botón de menú (hamburguesa) que abre un panel con todo,
  *    y barra inferior con las cuatro pestañas diarias.
- * `Configuración` solo aparece para el administrador (o quien aún debe registrar a la primera persona).
+ * `Configuración` aparece para el administrador, para quien aún debe registrar a la primera persona y para la familia (a la que se le explica quién administra).
  */
 export default function Layout() {
   const role = useRole();
@@ -39,7 +39,8 @@ export default function Layout() {
     { to: '/analisis', label: t('Análisis', 'Insights'), icon: 'chart' },
   ];
   const mode: Item = { to: '/zulemom', label: tabletMode, icon: 'tablet', mode: true, title: tabletMode };
-  const showSettings = isAdmin || canSetup;
+  // La familia sin permisos de administrador también la ve: ahí se le explica quién sí puede cambiar las cosas.
+  const showSettings = isAdmin || canSetup || role === 'FAMILY';
   const adminText = role ? (isAdmin ? 'Admin' : roleLabel[role]) : '';
 
   return (

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { makeTabletCode, TABLET_CODE_MIN } from '../../amplify/functions/shared/tablet';
 import { getClient } from '../lib/client';
+import { friendlyError } from '../lib/friendlyError';
 import { useT } from '../lib/i18n';
 import { elderName, type ElderLite } from '../lib/types';
 
@@ -61,7 +62,7 @@ export default function TabletLinks({ elder }: { elder: ElderLite }) {
       familyMembers: elder.familyMembers,
     });
     setBusy(false);
-    if (errors?.length) return setStatus(`${t('No se pudo generar el código', 'Could not create the code')}: ${errors[0].message}`);
+    if (errors?.length) return setStatus(`${t('No se pudo generar el código', 'Could not create the code')}: ${friendlyError(errors[0].message, t)}`);
     reload();
   }
 
@@ -70,7 +71,7 @@ export default function TabletLinks({ elder }: { elder: ElderLite }) {
     setBusy(true);
     const { errors } = await client.mutations.unlinkTablet({ linkId: l.id });
     setBusy(false);
-    if (errors?.length) return setStatus(`${t('No se pudo desvincular', 'Could not unlink')}: ${errors[0].message}`);
+    if (errors?.length) return setStatus(`${t('No se pudo desvincular', 'Could not unlink')}: ${friendlyError(errors[0].message, t)}`);
     setStatus(t('Tableta desvinculada.', 'Tablet unlinked.'));
     reload();
   }

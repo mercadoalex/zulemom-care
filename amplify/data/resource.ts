@@ -481,7 +481,8 @@ const schema = a
       })
       .secondaryIndexes((i) => [i('elderId').sortKeys(['date'])])
       .authorization((allow) => [
-        allow.ownersDefinedIn('familyMembers'),
+        // Crear pasa por la mutación saveCoverage (valida en el servidor); la familia solo lee y borra.
+        allow.ownersDefinedIn('familyMembers').to(['read', 'delete']),
         allow.ownersDefinedIn('caregiverMembers').to(['read']),
       ]),
 
@@ -619,7 +620,8 @@ const schema = a
       })
       .secondaryIndexes((i) => [i('elderId')])
       .authorization((allow) => [
-        allow.ownersDefinedIn('familyMembers'),
+        // Crear pasa por la mutación saveBookSuggestion (valida en el servidor); la familia solo lee y borra.
+        allow.ownersDefinedIn('familyMembers').to(['read', 'delete']),
         allow.ownersDefinedIn('caregiverMembers').to(['read']),
       ]),
 
@@ -663,7 +665,8 @@ const schema = a
       })
       .secondaryIndexes((i) => [i('elderId')])
       .authorization((allow) => [
-        allow.ownersDefinedIn('familyMembers'),
+        // Crear y cambiar pasa por la mutación saveTvRoutine (valida en el servidor); la familia solo lee y borra.
+        allow.ownersDefinedIn('familyMembers').to(['read', 'delete']),
         allow.ownersDefinedIn('caregiverMembers').to(['read']),
       ]),
 
@@ -859,6 +862,30 @@ const schema = a
     saveMedication: a
       .mutation()
       .arguments({ elderId: a.id().required(), medicationId: a.id(), fields: a.json().required() })
+      .returns(a.json())
+      .handler(a.handler.function(circleWrite))
+      .authorization((allow) => [allow.group('FAMILY')]),
+
+    /** Anota un descanso, una cobertura o un "por definir" de la cuidadora en un día. Solo la familia; valida en el servidor. */
+    saveCoverage: a
+      .mutation()
+      .arguments({ elderId: a.id().required(), fields: a.json().required() })
+      .returns(a.json())
+      .handler(a.handler.function(circleWrite))
+      .authorization((allow) => [allow.group('FAMILY')]),
+
+    /** Agrega un libro al estante de la persona. Solo la familia; valida en el servidor. */
+    saveBookSuggestion: a
+      .mutation()
+      .arguments({ elderId: a.id().required(), fields: a.json().required() })
+      .returns(a.json())
+      .handler(a.handler.function(circleWrite))
+      .authorization((allow) => [allow.group('FAMILY')]),
+
+    /** Agrega (`routineId` vacío) o cambia una rutina de tele de la persona. Solo la familia; valida en el servidor. */
+    saveTvRoutine: a
+      .mutation()
+      .arguments({ elderId: a.id().required(), routineId: a.id(), fields: a.json().required() })
       .returns(a.json())
       .handler(a.handler.function(circleWrite))
       .authorization((allow) => [allow.group('FAMILY')]),
