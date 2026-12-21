@@ -67,7 +67,7 @@ export default function NotificationsSent({ elder }: { elder: ElderLite }) {
     setBusy(true);
     setStatus('');
     try {
-      const { report, summary, source } = await composeReport(client as never, elder as never, mxNow().ymd);
+      const { report, summary, source } = await composeReport(client as never, elder as never, mxNow().ymd, undefined, lang);
       const email = renderEmail(report, { summary, recipientName: 'familia', appUrl: window.location.origin });
       setPreview(email);
       setStatus(t(`Vista previa lista (texto ${source === 'ai' ? 'con IA' : 'de plantilla'}). Nada se ha enviado.`, `Preview ready (${source === 'ai' ? 'AI-written' : 'template'} text). Nothing has been sent.`));

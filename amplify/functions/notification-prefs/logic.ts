@@ -5,7 +5,7 @@ import { callerSub, isCaller, isListed, logDenied } from '../shared/auth';
 import { circleAdmin } from '../shared/membership';
 import { isE164, validatePrefs } from '../shared/notify';
 
-export type SavePrefsArgs = { memberId: string; dailyEmail: boolean; smsAlerts: boolean; quietStart?: string | null; quietEnd?: string | null };
+export type SavePrefsArgs = { memberId: string; dailyEmail: boolean; smsAlerts: boolean; quietStart?: string | null; quietEnd?: string | null; language?: string | null };
 
 /**
  * Guarda las preferencias de aviso de `memberId`. Quién puede:
@@ -28,10 +28,11 @@ export async function saveNotificationPrefs(client: DataClient, event: AppSyncRe
 
   const problem = validatePrefs(a);
   if (problem) throw new Error(problem);
+  if (a.language != null && a.language !== 'es' && a.language !== 'en') throw new Error('El idioma del correo debe ser español o inglés.');
   if (a.dailyEmail && !member.email) throw new Error(`${member.displayName} no tiene correo.`);
   if (a.smsAlerts && !isE164(member.phoneE164)) throw new Error(`${member.displayName} necesita un teléfono con código de país (+525512345678).`);
 
-  const fields = { dailyEmail: a.dailyEmail, smsAlerts: a.smsAlerts, quietStart: a.quietStart || null, quietEnd: a.quietEnd || null };
+  const fields = { dailyEmail: a.dailyEmail, smsAlerts: a.smsAlerts, quietStart: a.quietStart || null, quietEnd: a.quietEnd || null, ...(a.language ? { language: a.language } : {}) };
   const existing = must(await client.models.NotificationPreference.listNotificationPreferenceByMemberId({ memberId: member.id }), 'NotificationPreference').data[0];
   const res = existing
     ? await client.models.NotificationPreference.update({ id: existing.id, ...fields })

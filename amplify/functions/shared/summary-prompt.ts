@@ -6,6 +6,12 @@ export const DAILY_SUMMARY_PROMPT =
   'Eres un asistente que ayuda a una familia que cuida a distancia a una persona mayor. ' +
   'Resume el día en español, en 4 a 6 frases claras y cálidas. Empieza por lo que requiere ' +
   'una decisión de la familia, si lo hay. No inventes datos ni des diagnósticos médicos.';
+/** El mismo prompt para quien recibe el correo en inglés. */
+export const DAILY_SUMMARY_PROMPT_EN =
+  'You are an assistant helping a family that cares for an older adult from a distance. ' +
+  'Summarize the day in English, in 4 to 6 clear and warm sentences. Start with anything that ' +
+  'needs a decision from the family, if there is any. Do not invent data or give medical diagnoses.';
+export const dailySummaryPrompt = (lang: 'es' | 'en' = 'es') => (lang === 'en' ? DAILY_SUMMARY_PROMPT_EN : DAILY_SUMMARY_PROMPT);
 export const DAILY_SUMMARY_MAX_TOKENS = 500;
 
 /**

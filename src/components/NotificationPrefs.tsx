@@ -7,8 +7,8 @@ import { useT } from '../lib/i18n';
 import type { ElderLite } from '../lib/types';
 
 type Member = { id: string; displayName: string; email?: string | null; phoneE164?: string | null; active?: boolean | null; cognitoSub?: string | null };
-type Pref = { id: string; memberId: string; dailyEmail?: boolean | null; smsAlerts?: boolean | null; quietStart?: string | null; quietEnd?: string | null; updatedAt: string };
-type Draft = { dailyEmail: boolean; smsAlerts: boolean; quietStart: string; quietEnd: string };
+type Pref = { id: string; memberId: string; dailyEmail?: boolean | null; smsAlerts?: boolean | null; quietStart?: string | null; quietEnd?: string | null; language?: string | null; updatedAt: string };
+type Draft = { dailyEmail: boolean; smsAlerts: boolean; quietStart: string; quietEnd: string; language: 'es' | 'en' };
 
 /**
  * Avisos (Configuración › Avisos y Mi cuenta): correo diario a las 8 p. m. y SMS de alertas urgentes o que piden una decisión.
@@ -18,7 +18,7 @@ type Draft = { dailyEmail: boolean; smsAlerts: boolean; quietStart: string; quie
 export default function NotificationPrefs({ elder, canEdit, onlyMine = false }: { elder: ElderLite; canEdit: boolean; onlyMine?: boolean }) {
   const client = getClient();
   const { sub } = useSession();
-  const { t } = useT();
+  const { t, lang } = useT();
   const [members, setMembers] = useState<Member[]>([]);
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
   const [status, setStatus] = useState('');
@@ -41,11 +41,13 @@ export default function NotificationPrefs({ elder, canEdit, onlyMine = false }: 
       Object.fromEntries(
         list.map((x) => {
           const r = byMember.get(x.id);
-          return [x.id, { dailyEmail: r?.dailyEmail === true, smsAlerts: r?.smsAlerts === true, quietStart: r?.quietStart ?? '', quietEnd: r?.quietEnd ?? '' }];
+          // Sin preferencia guardada: quien se edita a sí mismo parte de su idioma de pantalla; a los demás se les deja en español.
+          const language: 'es' | 'en' = r?.language === 'en' ? 'en' : r?.language === 'es' ? 'es' : !!sub && x.cognitoSub === sub ? lang : 'es';
+          return [x.id, { dailyEmail: r?.dailyEmail === true, smsAlerts: r?.smsAlerts === true, quietStart: r?.quietStart ?? '', quietEnd: r?.quietEnd ?? '', language }];
         }),
       ),
     );
-  }, [client, elder.careCircleId, onlyMine, sub, t]);
+  }, [client, elder.careCircleId, onlyMine, sub, t, lang]);
 
   useEffect(() => {
     void load();
@@ -62,7 +64,7 @@ export default function NotificationPrefs({ elder, canEdit, onlyMine = false }: 
     setSaved(null);
     try {
       // La Lambda comprueba en el servidor que usted sea de la familia o el propio miembro.
-      const { errors } = await client.mutations.saveNotificationPrefs({ memberId: m.id, dailyEmail: d.dailyEmail, smsAlerts: d.smsAlerts, quietStart: d.quietStart || null, quietEnd: d.quietEnd || null });
+      const { errors } = await client.mutations.saveNotificationPrefs({ memberId: m.id, dailyEmail: d.dailyEmail, smsAlerts: d.smsAlerts, quietStart: d.quietStart || null, quietEnd: d.quietEnd || null, language: d.language });
       if (errors?.length) return fail(`${t('No se pudo guardar', 'Could not save')}: ${friendlyError(errors[0].message, t)}`);
       setSaved({ id: m.id, ok: true, text: t(`Avisos de ${m.displayName} guardados.`, `${m.displayName}'s notifications saved.`) });
       void load();
@@ -79,8 +81,8 @@ export default function NotificationPrefs({ elder, canEdit, onlyMine = false }: 
     <div className="notif-prefs">
       <p className="help">
         {t(
-          'Correo con el resumen del día a las 8:00 p. m. (hora de la Ciudad de México) y SMS cuando hay una alerta urgente o que necesita una decisión. En horas de silencio solo se envían las urgentes.',
-          'An email with the day summary at 8:00 p.m. (Mexico City time) and a text when an alert is urgent or needs a decision. During quiet hours only urgent ones are sent.',
+          'Correo con el resumen del día a las 8:00 p. m. (hora de la Ciudad de México), en el idioma que elija cada persona, y SMS (en español) cuando hay una alerta urgente o que necesita una decisión. En horas de silencio solo se envían las urgentes.',
+          'An email with the day summary at 8:00 p.m. (Mexico City time), in the language each person picks, and a text (in Spanish) when an alert is urgent or needs a decision. During quiet hours only urgent ones are sent.',
         )}
       </p>
       {onlyMine && members.length === 0 && (
@@ -112,6 +114,13 @@ export default function NotificationPrefs({ elder, canEdit, onlyMine = false }: 
                   <label>
                     <input type="checkbox" checked={d.smsAlerts} onChange={(e) => set(m.id, { smsAlerts: e.target.checked })} /> {t('SMS de alertas urgentes y de decisión', 'Texts for urgent and decision alerts')}
                   </label>
+                </p>
+                <p>
+                  <label htmlFor={`${id}-l`}>{t('Idioma del correo', 'Email language')}</label>{' '}
+                  <select id={`${id}-l`} value={d.language} onChange={(e) => set(m.id, { language: e.target.value === 'en' ? 'en' : 'es' })}>
+                    <option value="es">Español</option>
+                    <option value="en">English</option>
+                  </select>
                 </p>
                 <p>
                   <label htmlFor={`${id}-s`}>{t('Silencio desde', 'Quiet from')}</label> <input id={`${id}-s`} type="time" value={d.quietStart} onChange={(e) => set(m.id, { quietStart: e.target.value })} />{' '}

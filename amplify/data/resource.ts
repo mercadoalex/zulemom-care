@@ -213,6 +213,8 @@ const schema = a
         smsAlerts: a.boolean().default(false),
         quietStart: a.string(), // "22:00"; sin horas de silencio si falta alguna de las dos
         quietEnd: a.string(), // "07:00"
+        /** Idioma del correo diario de esa persona: 'es' (por omisión) o 'en'. */
+        language: a.string(),
         ...membersReadOnly,
       })
       .secondaryIndexes((i) => [i('careCircleId'), i('memberId')])
@@ -838,6 +840,8 @@ const schema = a
         smsAlerts: a.boolean().required(),
         quietStart: a.string(),
         quietEnd: a.string(),
+        /** Idioma del correo diario: 'es' o 'en'. Si no viene, se conserva el que tenía. */
+        language: a.string(),
       })
       .returns(a.json())
       .handler(a.handler.function(notificationPrefs))
