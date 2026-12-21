@@ -96,7 +96,10 @@ export async function inviteCareMember(client: DataClient, deps: InviteDeps, eve
   const oldSub = member.cognitoSub && member.cognitoSub !== user.sub ? [member.cognitoSub] : [];
   const updated = await syncCircleMembership(client, member.careCircleId, { removeSubs: oldSub, add: { identity: `${user.sub}::${user.username}`, role } });
   const now = (deps.now ?? (() => new Date()))();
-  const saved = await client.models.CareMember.update({ id: member.id, cognitoSub: user.sub, invitedAt: now.toISOString() });
+  // Con contraseña temporal nueva (INVITED o RESENT) la persona todavía no ha respondido: se borra su verificación. Si ya tenía
+  // cuenta propia (GRANTED) es que ya entró alguna vez: queda verificada.
+  const verifiedAt = status === 'GRANTED' ? (member.verifiedAt ?? now.toISOString()) : null;
+  const saved = await client.models.CareMember.update({ id: member.id, cognitoSub: user.sub, invitedAt: now.toISOString(), verifiedAt });
   if (saved.errors?.length) throw new Error(saved.errors[0].message);
 
   const circle = must(await client.models.CareCircle.get({ id: member.careCircleId }), 'CareCircle.get').data;
