@@ -3,7 +3,7 @@
  * tendencia del peso, texto de la alerta, SMS y reporte diario. Se llama desde logic-test.ts.
  */
 import {
-  bpLevel, bpLimits, bpToday, classifyPulse, DEFAULT_BP, validateLimits, validateVitals, vitalsAdvice, vitalsAlert, vitalsLabel, weightTrend, type VitalIn,
+  bpLevel, bpLimits, vitalsFieldErrors, VITAL_NOTE_MAX, bpToday, classifyPulse, DEFAULT_BP, validateLimits, validateVitals, vitalsAdvice, vitalsAlert, vitalsLabel, weightTrend, type VitalIn,
 } from '../amplify/functions/shared/vitals';
 import { alertKind, smsText } from '../amplify/functions/shared/sms-alert';
 import { buildReport, fallbackSummary, type ReportInput } from '../amplify/functions/shared/report';
@@ -86,4 +86,10 @@ export function vitalsTests(check: Check) {
   check('reporte: avisa si no se tomó la presión', /No se registró la presión arterial hoy\./.test(none));
   const old = buildReport({ ...input, vitals: undefined });
   check('reporte: sin datos de signos vitales (reporte viejo) no falla', old.vitals.bpTaken === false && old.vitals.lines.length === 0);
+
+  // Errores por campo (se muestran junto a cada campo en /hoy).
+  check('vitals por campo: el error sale en el campo que toca', vitalsFieldErrors({ systolic: 120 }).diastolic !== undefined && vitalsFieldErrors({ diastolic: 80 }).systolic !== undefined && vitalsFieldErrors({ systolic: 300, diastolic: 80 }).systolic !== undefined && vitalsFieldErrors({ systolic: 120, diastolic: 300 }).diastolic !== undefined && vitalsFieldErrors({ pulse: 300 }).pulse !== undefined && vitalsFieldErrors({ weightKg: 5 }).weightKg !== undefined);
+  check('vitals por campo: números al revés marcan el de arriba; vacío es un error de toda la medición', vitalsFieldErrors({ systolic: 80, diastolic: 120 }).systolic !== undefined && vitalsFieldErrors({}).form !== undefined && Object.keys(vitalsFieldErrors({ systolic: 120, diastolic: 80, pulse: 70, weightKg: 58 })).length === 0);
+  check('vitals por campo: la nota, máximo 200 y sin < > { }', vitalsFieldErrors({ weightKg: 58, note: 'x'.repeat(VITAL_NOTE_MAX + 1) }).note !== undefined && vitalsFieldErrors({ weightKg: 58, note: '<b>' }).note !== undefined && vitalsFieldErrors({ weightKg: 58, note: 'estaba nerviosa' }).note === undefined);
+  check('vitals por campo: en inglés', /Check the pulse/.test(vitalsFieldErrors({ pulse: 300 }, 'en').pulse ?? '') && /Enter both/.test(vitalsFieldErrors({ systolic: 120 }, 'en').diastolic ?? ''));
 }

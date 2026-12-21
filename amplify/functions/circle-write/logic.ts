@@ -8,6 +8,8 @@ import { recordChange } from '../shared/change-log';
 import { firstMemberError, LIMIT_MESSAGE, MAX_ACTIVE_MEMBERS, normalizePhone, validateMember } from '../shared/member-validation';
 import { ELDERS_LIMIT_MESSAGE, firstElderError, MAX_ELDERS_PER_CIRCLE, validateElder } from '../shared/elder-validation';
 import { firstMedError, validateMedication } from '../shared/medication-validation';
+import { firstCoverageError, validateCoverage } from '../shared/coverage-validation';
+import { mxNow } from '../shared/time';
 import { BACKUPS_LIMIT_MESSAGE, firstBackupError, MAX_BACKUPS, validateBackup } from '../shared/backup-validation';
 import { websiteUrl } from '../shared/coverage';
 import { CONTACTS_LIMIT_MESSAGE, contactPhoneE164, firstContactError, MAX_PHONE_CONTACTS, validatePhoneContact } from '../shared/phone-contact-validation';
@@ -365,6 +367,56 @@ export async function saveBackupContact(client: DataClient, event: Event) {
   const res = await client.models.BackupContact.update({ id: found.id, ...fields });
   if (res.errors?.length) throw new Error(res.errors[0].message);
   return { id: found.id };
+}
+
+/**
+ * Anota que la cuidadora descansa o falta ese día (DESCANSO), quién la cubre (CUBRE) o que se está buscando quién (PENDIENTE).
+ * Solo la familia de la persona. `memberId` y `backupId`, si vienen, deben ser del mismo círculo. Al anotar quién cubre un
+ * día, el "por definir" de ese día se quita.
+ */
+export async function saveCoverage(client: DataClient, event: Event) {
+  const { elderId } = event.arguments;
+  if (!elderId) throw new Error('Falta la persona.');
+  const raw = parseFields(event.arguments.fields);
+  const extra = Object.keys(raw).find((k) => !['date', 'kind', 'who', 'memberId', 'backupId'].includes(k));
+  if (extra) throw new Error(`Campo no permitido: ${extra}`);
+  const { data: elder } = must(await client.models.Elder.get({ id: elderId }), 'Elder.get');
+  if (!elder) throw new Error('Persona no encontrada');
+  if (!isListed([elder.familyMembers], event.identity)) {
+    logDenied('saveCoverage', event.identity, [elder.familyMembers?.length ?? 0, elder.caregiverMembers?.length ?? 0]);
+    throw new Error('No autorizado');
+  }
+  const bad = firstCoverageError(validateCoverage(raw, mxNow().ymd));
+  if (bad) throw new Error(bad);
+  const memberId = typeof raw.memberId === 'string' && raw.memberId ? raw.memberId : null;
+  const backupId = typeof raw.backupId === 'string' && raw.backupId ? raw.backupId : null;
+  if (memberId) {
+    const { data: m } = must(await client.models.CareMember.get({ id: memberId }), 'CareMember.get');
+    if (!m || m.careCircleId !== elder.careCircleId) throw new Error('Esa persona no es del equipo.');
+  }
+  if (backupId) {
+    const { data: b } = must(await client.models.BackupContact.get({ id: backupId }), 'BackupContact.get');
+    if (!b || b.careCircleId !== elder.careCircleId) throw new Error('Esa agencia no es del círculo.');
+  }
+  const date = String(raw.date).trim();
+  const kind = raw.kind as 'DESCANSO' | 'CUBRE' | 'PENDIENTE';
+  const res = await client.models.CareCoverage.create({
+    careCircleId: elder.careCircleId,
+    elderId: elder.id,
+    date,
+    kind,
+    who: String(raw.who).trim(),
+    memberId,
+    backupId,
+    familyMembers: elder.familyMembers ?? [],
+    caregiverMembers: elder.caregiverMembers ?? [],
+  });
+  if (res.errors?.length || !res.data) throw new Error(res.errors?.[0]?.message ?? 'No se pudo guardar.');
+  if (kind === 'CUBRE') {
+    const all = await listAll((nextToken) => client.models.CareCoverage.listCareCoverageByElderIdAndDate({ elderId: elder.id, date: { eq: date } }, { nextToken }), 'CareCoverage');
+    await Promise.all(all.filter((c) => c.kind === 'PENDIENTE').map((c) => client.models.CareCoverage.delete({ id: c.id })));
+  }
+  return { id: res.data.id };
 }
 
 /** No más de MAX_ACTIVE_MEMBERS miembros activos por círculo: cada invitación escribe en todos los registros del círculo. */

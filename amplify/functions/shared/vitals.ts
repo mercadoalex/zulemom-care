@@ -93,18 +93,36 @@ export function classifyPulse(p: number): Finding {
   return { label: 'Pulso en rango', labelEn: 'Pulse in range', tone: 'green' };
 }
 
-/** Rangos posibles de un aparato de presión y una báscula. Fuera de ellos casi siempre es un error de captura. */
-export function validateVitals(v: Pick<VitalIn, 'systolic' | 'diastolic' | 'pulse' | 'weightKg'>, lang: 'es' | 'en' = 'es'): string | null {
+export type VitalField = 'systolic' | 'diastolic' | 'pulse' | 'weightKg' | 'note' | 'form';
+/** Una nota se lee en la ficha y en el reporte: sin < > { } y de máximo 200 caracteres. */
+export const VITAL_NOTE_MAX = 200;
+
+/**
+ * Rangos posibles de un aparato de presión y una báscula, con el campo al que pertenece cada error (para mostrarlo junto
+ * al campo). `form` es un error de toda la medición ("escriba algo"). Fuera de estos rangos casi siempre es un error de captura.
+ */
+export function vitalsFieldErrors(v: Pick<VitalIn, 'systolic' | 'diastolic' | 'pulse' | 'weightKg'> & { note?: string | null }, lang: 'es' | 'en' = 'es'): Partial<Record<VitalField, string>> {
   const x = (es: string, en: string) => (lang === 'en' ? en : es);
+  const e: Partial<Record<VitalField, string>> = {};
   const hasS = num(v.systolic), hasD = num(v.diastolic);
-  if (hasS !== hasD) return x('Escriba los dos números de la presión (el de arriba y el de abajo).', 'Enter both blood pressure numbers (the top and the bottom one).');
-  if (!hasS && !num(v.pulse) && !num(v.weightKg)) return x('Escriba la presión, el pulso o el peso.', 'Enter the blood pressure, the pulse or the weight.');
-  if (hasS && (v.systolic! < 50 || v.systolic! > 260)) return x('Revise el número de arriba de la presión (sistólica).', 'Check the top blood pressure number (systolic).');
-  if (hasD && (v.diastolic! < 30 || v.diastolic! > 160)) return x('Revise el número de abajo de la presión (diastólica).', 'Check the bottom blood pressure number (diastolic).');
-  if (hasS && hasD && v.systolic! <= v.diastolic!) return x('El número de arriba debe ser mayor que el de abajo. ¿Están al revés?', 'The top number must be higher than the bottom one. Are they swapped?');
-  if (num(v.pulse) && (v.pulse < 25 || v.pulse > 220)) return x('Revise el pulso.', 'Check the pulse.');
-  if (num(v.weightKg) && (v.weightKg < 25 || v.weightKg > 200)) return x('Revise el peso (en kilos).', 'Check the weight (in kilos).');
-  return null;
+  if (hasS !== hasD) e[hasS ? 'diastolic' : 'systolic'] = x('Escriba los dos números de la presión (el de arriba y el de abajo).', 'Enter both blood pressure numbers (the top and the bottom one).');
+  else if (!hasS && !num(v.pulse) && !num(v.weightKg)) e.form = x('Escriba la presión, el pulso o el peso.', 'Enter the blood pressure, the pulse or the weight.');
+  const pair = hasS === hasD;
+  if (pair && hasS && (v.systolic! < 50 || v.systolic! > 260)) e.systolic = x('Revise el número de arriba de la presión (sistólica).', 'Check the top blood pressure number (systolic).');
+  if (pair && hasD && (v.diastolic! < 30 || v.diastolic! > 160)) e.diastolic = x('Revise el número de abajo de la presión (diastólica).', 'Check the bottom blood pressure number (diastolic).');
+  if (hasS && hasD && !e.systolic && !e.diastolic && v.systolic! <= v.diastolic!) e.systolic = x('El número de arriba debe ser mayor que el de abajo. ¿Están al revés?', 'The top number must be higher than the bottom one. Are they swapped?');
+  if (num(v.pulse) && (v.pulse < 25 || v.pulse > 220)) e.pulse = x('Revise el pulso.', 'Check the pulse.');
+  if (num(v.weightKg) && (v.weightKg < 25 || v.weightKg > 200)) e.weightKg = x('Revise el peso (en kilos).', 'Check the weight (in kilos).');
+  const note = (v.note ?? '').trim();
+  if (note.length > VITAL_NOTE_MAX) e.note = x(`Máximo ${VITAL_NOTE_MAX} caracteres.`, `At most ${VITAL_NOTE_MAX} characters.`);
+  else if (/[<>{}]/.test(note)) e.note = x('No use los símbolos < > { }.', 'Do not use the symbols < > { }.');
+  return e;
+}
+
+/** El primer error de la medición (en el orden de la pantalla), o null. */
+export function validateVitals(v: Pick<VitalIn, 'systolic' | 'diastolic' | 'pulse' | 'weightKg'> & { note?: string | null }, lang: 'es' | 'en' = 'es'): string | null {
+  const e = vitalsFieldErrors(v, lang);
+  return e.form ?? e.systolic ?? e.diastolic ?? e.pulse ?? e.weightKg ?? e.note ?? null;
 }
 
 /** Peso más reciente y cambios respecto a ~7 y ~30 días antes. */
