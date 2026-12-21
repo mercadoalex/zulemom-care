@@ -7,7 +7,7 @@ Dos canales, ambos opcionales y por miembro del equipo (se activan en **/familia
 | Correo con el resumen del día | todos los días a las 20:00 America/Mexico_City | Amazon SES | miembros con `dailyEmail = true` y correo |
 | SMS | al crearse una Alert URGENT o DECISION | AWS End User Messaging SMS | miembros con `smsAlerts = true` y teléfono E.164 |
 
-Todos los textos están en español y nombran a la persona mayor con su `displayName` (nunca un nombre fijo).
+Los textos están en español por omisión; el correo diario sale en inglés para quien lo elija en Avisos (`NotificationPreference.language`). Los SMS son solo en español. Todos nombran a la persona mayor con su `displayName` (nunca un nombre fijo).
 Cada envío (o intento, o salto) queda en el modelo `NotificationLog`, que /familia muestra como **Notificaciones enviadas**.
 La lista (Configuración › Avisos) trae las 1,000 más recientes, las más nuevas primero, y se ve de 10 o 20 por página. Un cuadro de búsqueda filtra por persona, canal (SMS, Correo), estado (Enviado, No se envió, Falló), teléfono o texto, sin importar acentos ni mayúsculas; con varias palabras, todas deben aparecer. La lógica está en `shared/list-view.ts`.
 
@@ -66,7 +66,7 @@ El texto plano completo del reporte se guarda en `DailySummary` (una fila por pe
 
 ### Correo (`shared/report-email.ts`)
 
-HTML y texto plano, en español: `<html lang="es">`, encabezados reales (h1/h2), listas, letra de 18 px, contraste alto
+HTML y texto plano, en español o inglés según quien lo reciba: `<html lang="es">` o `<html lang="en">`, encabezados reales (h1/h2), listas, letra de 18 px, contraste alto
 (#111 sobre blanco), sin imágenes ni tablas de maquetación, enlace con texto descriptivo ("Abrir la app para ver el detalle").
 Todo texto del usuario se escapa.
 

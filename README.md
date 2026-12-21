@@ -38,7 +38,7 @@ can barely see. Category: **#social-good** (health, older adults receiving care 
 | Criterion | Where to look |
 |---|---|
 | **Innovation** | "I need help" asks what she needs, alerts the caregiver **on shift** first and the family only if nobody answers, and when someone taps "On my way" the tablet tells her out loud. One shared voice brain serves the tablet and Alexa. Each person is addressed formally or informally (tú / usted), chosen by the admin. |
-| **Craft** | 27 DynamoDB models with per-record member lists; admin permissions and form validation enforced on the **server** (Lambda `circle-write` and `media-url`), not just in the UI; every form validates before sending, shows the error next to the field and reports progress and result; a change history; account export and deletion. **819 logic tests + 36 demo tests**, lint with 0 errors, a CloudFormation synth check, Spanish and English. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). |
+| **Craft** | 27 DynamoDB models with per-record member lists; admin permissions and form validation enforced on the **server** (Lambda `circle-write` and `media-url`), not just in the UI; every form validates before sending, shows the error next to the field and reports progress and result; a change history; account export and deletion. **835 logic tests + 36 demo tests**, lint with 0 errors, a CloudFormation synth check, Spanish and English. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). |
 | **Usefulness and impact** | A named user with a real problem. It replaces a family WhatsApp group where "did she take her pill?" went unanswered. It does not diagnose: insights are fixed, reviewed rules ([docs/ANALISIS.md](docs/ANALISIS.md)). |
 | **Agent Toolkit** | Proof that the Amplify skill was installed and used: [docs/AGENT_TOOLKIT_PROOF.md](docs/AGENT_TOOLKIT_PROOF.md). |
 
@@ -106,7 +106,7 @@ can barely see. Category: **#social-good** (health, older adults receiving care 
 - **A call for help is never silenced:** help alerts have no rate limit, and no answer means urgent. The "On my way"
   link is unique per text, expires in 24 hours and only answers when the button is tapped (not when a phone previews it).
 - **Never in the way:** the screensaver, alerts and quiet hours are designed so the important thing is always visible.
-- **Spanish and English**, following each person's browser. Family-written content is not translated.
+- **Spanish and English**, following each person's browser (with a switch). Printed pages come out in the language of the screen and the daily email in the language each person picks. The voice and the SMS alerts are Spanish only. Family-written content is not translated.
 - **Informal or formal "you" (tú / usted)** chosen per person by the admin; the tablet, Alexa and reminders follow it.
 
 <p align="center">
@@ -211,7 +211,7 @@ aws ce get-cost-and-usage --time-period Start=2026-12-01,End=2027-01-01 --granul
 | Tablet account (linked once with a code; only opens her screen; signs in by itself) | Built; not yet tested on the real tablet |
 | Daily email (SES) | Deployed; sender verified |
 | Text alerts and "On my way" | Deployed; SMS is in sandbox, so it only reaches verified numbers |
-| Spanish / English | Whole app except the printed pages (report, fact sheet, pill-organizer guide), which are Spanish-only; the voice, texts and medical report stay Spanish |
+| Spanish / English | The whole app, including the printed pages (medical report, fact sheet, pill-organizer guide) and the daily email, which each person receives in the language they pick. The voice (Alexa and the tablet) and the SMS alerts are Spanish only, because they were built for my mother. What the family writes is not translated |
 | Admin permissions, change history, export and delete account | Built; not yet checked on the real AWS deployment |
 | Person's photo, removing a person, memorial (public link and candles) | Built; not yet checked on the real AWS deployment |
 | Forms in a window with validation before sending (team, medications, person, account) | Done; the rest of the forms are in [docs/PENDIENTES.md](docs/PENDIENTES.md) |

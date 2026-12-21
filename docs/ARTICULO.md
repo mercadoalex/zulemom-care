@@ -146,7 +146,7 @@ para la voz de la tableta, SES para los correos y AWS End User Messaging SMS par
 EventBridge Scheduler deja programada la revisión de los cinco minutos. Los enlaces públicos ("Ya voy" y el memorial)
 son Lambdas con su propia URL. En Alexa, la voz es la de Alexa: nuestra función solo responde con texto.
 
-Tiene **819 pruebas de lógica y 36 del demo**, una verificación de que el backend se puede desplegar antes de cada cambio, y
+Tiene **835 pruebas de lógica y 36 del demo**, una verificación de que el backend se puede desplegar antes de cada cambio, y
 todo en español e inglés. Las reglas de seguridad no viven en la pantalla: el servidor decide quién puede cambiar a la
 persona, las medicinas y el equipo, y cada cambio queda en un historial.
 
@@ -397,7 +397,7 @@ and AWS End User Messaging SMS for alerts. When it alerts Rosa, EventBridge Sche
 public links ("On my way" and the memorial) are Lambdas with their own URL. On Alexa, the voice is Alexa's own: our function
 only answers with text.
 
-It has **819 logic tests and 36 demo tests**, a check that the backend can be deployed before every change, and everything
+It has **835 logic tests and 36 demo tests**, a check that the backend can be deployed before every change, and everything
 in Spanish and English. The security rules don't live on the screen: the server decides who can change the person, the
 medications and the team, and every change goes into a history.
 
