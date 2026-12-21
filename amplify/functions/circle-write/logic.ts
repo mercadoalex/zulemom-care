@@ -8,6 +8,9 @@ import { recordChange } from '../shared/change-log';
 import { firstMemberError, LIMIT_MESSAGE, MAX_ACTIVE_MEMBERS, normalizePhone, validateMember } from '../shared/member-validation';
 import { ELDERS_LIMIT_MESSAGE, firstElderError, MAX_ELDERS_PER_CIRCLE, validateElder } from '../shared/elder-validation';
 import { firstMedError, validateMedication } from '../shared/medication-validation';
+import { BOOKS_LIMIT_MESSAGE, firstBookError, MAX_BOOK_SUGGESTIONS, validateBook } from '../shared/book-validation';
+import { alexaPhrase } from '../shared/tv';
+import { firstTvError, MAX_TV_ROUTINES, TV_LIMIT_MESSAGE, validateTvRoutine } from '../shared/tv-validation';
 import { BACKUPS_LIMIT_MESSAGE, firstBackupError, MAX_BACKUPS, validateBackup } from '../shared/backup-validation';
 import { websiteUrl } from '../shared/coverage';
 import { CONTACTS_LIMIT_MESSAGE, contactPhoneE164, firstContactError, MAX_PHONE_CONTACTS, validatePhoneContact } from '../shared/phone-contact-validation';
@@ -37,6 +40,7 @@ export type CircleAdminArgs = {
   medicationId?: string | null;
   contactId?: string | null;
   backupId?: string | null;
+  routineId?: string | null;
   fields?: unknown;
   name?: string;
 };
@@ -363,6 +367,90 @@ export async function saveBackupContact(client: DataClient, event: Event) {
   const found = all.find((b) => b.id === backupId);
   if (!found) throw new Error('Agencia o suplente no encontrado');
   const res = await client.models.BackupContact.update({ id: found.id, ...fields });
+  if (res.errors?.length) throw new Error(res.errors[0].message);
+  return { id: found.id };
+}
+
+/** Agrega un libro al estante de la persona (la familia sugiere; Alexa lo lee). Solo la familia de la persona. */
+export async function saveBookSuggestion(client: DataClient, event: Event) {
+  const { elderId } = event.arguments;
+  if (!elderId) throw new Error('Falta la persona.');
+  const raw = parseFields(event.arguments.fields);
+  const extra = Object.keys(raw).find((k) => !['title', 'author', 'by', 'time', 'source', 'note'].includes(k));
+  if (extra) throw new Error(`Campo no permitido: ${extra}`);
+  const { data: elder } = must(await client.models.Elder.get({ id: elderId }), 'Elder.get');
+  if (!elder) throw new Error('Persona no encontrada');
+  if (!isListed([elder.familyMembers], event.identity)) {
+    logDenied('saveBookSuggestion', event.identity, [elder.familyMembers?.length ?? 0, elder.caregiverMembers?.length ?? 0]);
+    throw new Error('No autorizado');
+  }
+  const bad = firstBookError(validateBook(raw));
+  if (bad) throw new Error(bad);
+  const all = await listAll((nextToken) => client.models.BookSuggestion.listBookSuggestionByElderId({ elderId: elder.id }, { nextToken }), 'BookSuggestion');
+  if (all.length >= MAX_BOOK_SUGGESTIONS) throw new Error(BOOKS_LIMIT_MESSAGE.es);
+  const str = (k: string) => String(raw[k] ?? '').trim();
+  const res = await client.models.BookSuggestion.create({
+    careCircleId: elder.careCircleId,
+    elderId: elder.id,
+    title: str('title'),
+    author: str('author') || null,
+    suggestedByName: str('by'),
+    note: str('note') || null,
+    source: raw.source as 'AUDIBLE' | 'FREE',
+    status: 'SUGGESTED',
+    suggestedForTime: str('time') || null,
+    alexaPhrase: `Alexa, lee ${str('title')}`,
+    familyMembers: elder.familyMembers ?? [],
+    caregiverMembers: elder.caregiverMembers ?? [],
+  });
+  if (res.errors?.length || !res.data) throw new Error(res.errors?.[0]?.message ?? 'No se pudo guardar.');
+  return { id: res.data.id };
+}
+
+/**
+ * Agrega (`routineId` vacío) o cambia una rutina de tele de la persona. Solo la familia. `active` solo la activa o
+ * desactiva (validación parcial). La frase siempre empieza con "Alexa,".
+ */
+export async function saveTvRoutine(client: DataClient, event: Event) {
+  const { elderId, routineId } = event.arguments;
+  if (!elderId) throw new Error('Falta la persona.');
+  const raw = parseFields(event.arguments.fields);
+  const extra = Object.keys(raw).find((k) => !['phrase', 'description', 'category', 'time', 'days', 'active'].includes(k));
+  if (extra) throw new Error(`Campo no permitido: ${extra}`);
+  if ('active' in raw && typeof raw.active !== 'boolean') throw new Error('Datos no válidos.');
+  const { data: elder } = must(await client.models.Elder.get({ id: elderId }), 'Elder.get');
+  if (!elder) throw new Error('Persona no encontrada');
+  if (!isListed([elder.familyMembers], event.identity)) {
+    logDenied('saveTvRoutine', event.identity, [elder.familyMembers?.length ?? 0, elder.caregiverMembers?.length ?? 0]);
+    throw new Error('No autorizado');
+  }
+  const bad = firstTvError(validateTvRoutine(raw, { partial: !!routineId }));
+  if (bad) throw new Error(bad);
+  const fields = {
+    ...('phrase' in raw ? { phrase: alexaPhrase(String(raw.phrase)) } : {}),
+    ...('description' in raw ? { description: String(raw.description ?? '').trim() || null } : {}),
+    ...('category' in raw ? { category: raw.category as 'NEWS' | 'NOVELA' | 'MUSIC' | 'MOVIE' | 'OTHER' } : {}),
+    ...('time' in raw ? { scheduledTime: String(raw.time ?? '').trim() || null } : {}),
+    ...('days' in raw ? { daysOfWeek: ((raw.days as number[] | null) ?? []).slice().sort((a, b) => a - b) } : {}),
+    ...('active' in raw ? { active: raw.active as boolean } : {}),
+  };
+  const all = await listAll((nextToken) => client.models.TvRoutine.listTvRoutineByElderId({ elderId: elder.id }, { nextToken }), 'TvRoutine');
+  if (!routineId) {
+    if (all.length >= MAX_TV_ROUTINES) throw new Error(TV_LIMIT_MESSAGE.es);
+    const res = await client.models.TvRoutine.create({
+      ...(fields as { phrase: string }),
+      active: fields.active ?? true,
+      careCircleId: elder.careCircleId,
+      elderId: elder.id,
+      familyMembers: elder.familyMembers ?? [],
+      caregiverMembers: elder.caregiverMembers ?? [],
+    });
+    if (res.errors?.length || !res.data) throw new Error(res.errors?.[0]?.message ?? 'No se pudo guardar.');
+    return { id: res.data.id };
+  }
+  const found = all.find((r) => r.id === routineId);
+  if (!found) throw new Error('Rutina no encontrada');
+  const res = await client.models.TvRoutine.update({ id: found.id, ...fields });
   if (res.errors?.length) throw new Error(res.errors[0].message);
   return { id: found.id };
 }
