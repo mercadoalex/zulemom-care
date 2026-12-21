@@ -410,7 +410,9 @@ main label input:not([type='checkbox']), main label select, .cfg input, .cfg tex
 /* /AmplifyYourIdeas */
 .landing { max-width: 42rem; margin: 0 auto; padding: var(--sp-4) var(--sp-4) var(--sp-8); line-height: 1.6; text-align: center; }
 .landing > p, .landing > ul, .landing h2 { text-align: left; }
-.landing-top { text-align: right; margin: 0; }
+.landing > .landing-top { text-align: right; margin: 0; }
+.landing-top .lang-switch { color: var(--navy); border-color: var(--navy); background: #fff; }
+.landing-top .lang-switch:hover { background: var(--cream); }
 .landing-logo { display: block; margin: 0 auto; width: auto; max-width: 70%; max-height: 260px; height: auto; object-fit: contain; }
 .landing-lead { font-size: var(--fs-xl); font-weight: 700; color: var(--navy); margin: var(--sp-3) 0 var(--sp-1); text-align: center !important; }
 .landing-tag { margin: 0 0 var(--sp-4); color: var(--ink-2); text-align: center !important; }
