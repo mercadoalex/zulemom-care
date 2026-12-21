@@ -36,6 +36,8 @@ main { max-width: 60rem; background: var(--bg); margin: 0 auto; padding: 1.5rem 
 main:focus { outline: none; }
 h1 { font-size: 2rem; line-height: 1.2; margin: 0 0 0.5rem; }
 .empty { padding: 1rem 1.25rem; background: var(--surface); border-radius: 12px; color: var(--muted); }
+.admin-notice { padding: 1rem 1.25rem; background: var(--surface); border-radius: 12px; border-left: 4px solid var(--accent, #2b6cb0); max-width: 42rem; }
+.admin-notice p { margin: 0.4rem 0; }
 
 .btn { min-height: 48px; padding: 0 1.25rem; font: inherit; font-weight: 700; border-radius: 10px; border: 2px solid currentColor; cursor: pointer; background: #fff; color: var(--primary); }
 /* Botón secundario: sin relleno, del color del texto. En el encabezado oscuro (Cerrar sesión) va en crema. Antes era
