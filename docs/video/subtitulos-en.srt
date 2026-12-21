@@ -100,7 +100,7 @@ And it can all be downloaded or deleted.
 
 26
 00:02:24,869 --> 00:02:29,650
-It works in Spanish and English, formal or informal.
+It all works in Spanish and English, even the reports.
 
 27
 00:02:30,300 --> 00:02:43,621
@@ -108,7 +108,7 @@ Made for the AWS Amplify Your Ideas Competition, in the social good category, wi
 
 28
 00:02:43,671 --> 00:02:47,650
-So far, it costs less than a dollar a month.
+In December, it cost less than a dollar.
 
 29
 00:02:48,300 --> 00:02:49,736
