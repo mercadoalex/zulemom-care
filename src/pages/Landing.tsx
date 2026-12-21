@@ -75,8 +75,8 @@ export default function Landing() {
       <h2>{t('Qué hace falta en casa', 'What you need at home')}</h2>
       <p>
         {t(
-          'Un aparato con Alexa (Echo Dot, Pop o Show, en español de México) para la voz sin manos, y una tableta o cualquier aparato con navegador para su pantalla. Google Assistant y Siri no funcionan.',
-          'An Alexa device (Echo Dot, Pop or Show, in Mexican Spanish) for hands-free voice, and a tablet or any device with a browser for her screen. Google Assistant and Siri do not work.',
+          'Un aparato con Alexa (Echo Dot, Pop o Show) configurado en español de México: la voz habla en español, porque se hizo para mi mamá. La app en sí es totalmente bilingüe. Además, una tableta o cualquier aparato con navegador para su pantalla. Google Assistant y Siri no funcionan.',
+          'An Alexa device (Echo Dot, Pop or Show) set to Mexican Spanish: the voice speaks Spanish, because it was built for my mother. The app itself is fully bilingual. You also need a tablet or any device with a browser for her screen. Google Assistant and Siri do not work.',
         )}
       </p>
     </main>
