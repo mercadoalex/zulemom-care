@@ -1,0 +1,47 @@
+/**
+ * Diccionario de etiquetas de la lógica compartida (español -> inglés). Vive en shared/ porque lo usan la web (src/lib/i18n.ts)
+ * y las Lambdas (correo diario, reporte médico): una sola fuente, sin React.
+ */
+/** Etiquetas en español de la lógica compartida y su traducción. Si falta una, se muestra en español. */
+export const EN: Record<string, string> = {
+  // Comida y líquidos (shared/quicklog.ts)
+  'Muy bien': 'Very well', Bien: 'Well', Mal: 'Poorly', 'No comió': "Didn't eat",
+  Desayuno: 'Breakfast', Comida: 'Lunch', Cena: 'Dinner', Colación: 'Snack',
+  Agua: 'Water', Café: 'Coffee', Refresco: 'Soda', Glucerna: 'Glucerna', Otro: 'Other',
+  '½ vaso': '½ glass', '1 vaso': '1 glass', '1 taza': '1 cup', '1 lata/botella': '1 can/bottle',
+  // Ánimo y dolor
+  Contenta: 'Happy', Tranquila: 'Calm', Triste: 'Sad', Inquieta: 'Restless', 'Con dolor': 'In pain', 'Otro (explica)': 'Other (explain)',
+  Cabeza: 'Head', Pecho: 'Chest', Estómago: 'Stomach', Espalda: 'Back', Piernas: 'Legs',
+  Poco: 'A little', Regular: 'Some', Mucho: 'A lot',
+  // Sueño, baño y señales
+  'Menos de 4 h': 'Under 4 h', '4 a 6 h': '4 to 6 h', '6 a 8 h': '6 to 8 h', 'Más de 8 h': 'Over 8 h',
+  'Durmió bien': 'Slept well', 'Despertó varias veces': 'Woke up several times', 'Casi no durmió': 'Barely slept',
+  'Bolitas duras': 'Hard lumps', 'Dura, con grumos': 'Hard, lumpy', 'Normal, suave': 'Normal, soft', Pastosa: 'Mushy', 'Muy blanda': 'Very soft', Líquida: 'Watery',
+  'Sin sangre': 'No blood', 'Sangre roja': 'Red blood', 'Negra, como chapopote': 'Black, tar-like',
+  Normal: 'Normal', 'Poca u oscura': 'Little or dark', 'Con ardor o mal olor': 'Burning or bad smell',
+  'Muy cansada': 'Very tired', Pálida: 'Pale', Mareada: 'Dizzy', 'Le falta el aire': 'Short of breath', Confundida: 'Confused', 'Con fiebre': 'Feverish',
+  // Postura, piel, movilización y compañía (shared/bedcare.ts)
+  'Lado derecho': 'Right side', 'Boca arriba': 'On her back', 'Lado izquierdo': 'Left side', 'Semi-sentada': 'Half-sitting',
+  Talones: 'Heels', Caderas: 'Hips', 'Espalda baja (sacro)': 'Lower back (sacrum)', Codos: 'Elbows', Omóplatos: 'Shoulder blades', 'Nuca y orejas': 'Neck and ears',
+  'Piel bien': 'Skin OK', 'Enrojecida que no se quita al presionar': "Red and doesn't fade when pressed", 'Herida, ampolla o piel abierta': 'Sore, blister or broken skin',
+  Brazos: 'Arms', 'Muñecas y manos': 'Wrists and hands', 'Tobillos y pies': 'Ankles and feet',
+  Platicamos: 'We talked', Música: 'Music', 'Le leí': 'I read to her', 'Llamada o videollamada': 'Call or video call', Visita: 'Visit', 'Vimos fotos': 'Looked at photos', Rezamos: 'We prayed', 'Luz y ventana': 'Light and window', Otra: 'Other',
+  // Aseo (shared/bedcare.ts HYGIENE_* y shared/hygiene.ts)
+  'Cambio de pañal': 'Diaper change', 'Protector de cama': 'Bed protector', 'Aseo íntimo': 'Intimate cleaning', 'Dentadura y boca': 'Dentures and mouth',
+  'Revisión de pies': 'Foot check', 'Baño completo': 'Full bath', 'Ropa y sábanas limpias': 'Clean clothes and sheets', Cabello: 'Hair', Uñas: 'Nails',
+  'Piel irritada en la zona del pañal': 'Irritated skin in the diaper area', 'Orina con olor fuerte o muy oscura': 'Strong-smelling or very dark urine',
+  'Herida, ampolla o cambio de color en los pies': 'Sore, blister or color change on the feet', 'Llagas, sangrado o dolor en la boca': 'Sores, bleeding or pain in the mouth',
+  'Se avisó a la familia.': 'The family was notified.',
+  'Pies: no corte ni reviente nada y cubra con una gasa limpia. Con diabetes, una herida en el pie la debe ver su médico pronto.': "Feet: don't cut or pop anything, and cover it with clean gauze. With diabetes, a foot sore should be seen by her doctor soon.",
+  'Orina: ofrézcale líquidos y cámbiela seguido. Si además tiene fiebre, ardor o se ve confundida, avise a su médico ese mismo día.': 'Urine: offer fluids and change her often. If she also has a fever, burning or seems confused, tell her doctor the same day.',
+  'Boca: si la dentadura le lastima, déjela fuera un rato y que la revise su dentista.': 'Mouth: if the dentures hurt, leave them out for a while and have her dentist check them.',
+  'Piel: limpie con agua tibia, seque bien sin tallar y deje la piel al aire unos minutos antes del pañal nuevo. Si no mejora en uno o dos días, coméntelo con su médico.': "Skin: clean with warm water, pat dry without rubbing and let the skin air for a few minutes before the new diaper. If it doesn't improve in a day or two, tell her doctor.",
+  // Presión y pulso (shared/vitals.ts)
+  'Muy alta': 'Very high', Alta: 'High', 'En rango': 'In range', Baja: 'Low', 'Muy baja': 'Very low',
+  Acostada: 'Lying down', Sentada: 'Sitting', 'Brazo izquierdo': 'Left arm', 'Brazo derecho': 'Right arm',
+  // Estados del programa (src/lib/timeline.ts)
+  Hecho: 'Done', 'No se hizo': 'Not done', 'Toca ahora': 'Due now', 'Toca pronto': 'Due soon', Pendiente: 'Pending',
+};
+
+/** Traduce una etiqueta de la lógica compartida: en inglés, su traducción (o el español si falta); en español, tal cual. */
+export const labelIn = (lang: 'es' | 'en', es: string): string => (lang === 'en' ? (EN[es] ?? es) : es);
