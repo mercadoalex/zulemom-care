@@ -71,6 +71,28 @@ export function validateMember(input: MemberInput, opts: { partial?: boolean } =
 }
 
 /** El primer error, en español, para mensajes del servidor. */
+/** Un miembro del equipo, lo mínimo para comparar correos. */
+export type EmailMember = { id: string; displayName: string; email?: string | null; active?: boolean | null };
+export const normalizeEmail = (v: unknown): string => (typeof v === 'string' ? v.trim().toLowerCase() : '');
+
+/**
+ * ¿Otro miembro del MISMO círculo ya usa ese correo? (sin importar mayúsculas ni espacios; `exceptId` es el que se edita).
+ * Dos miembros con el mismo correo compartirían la misma cuenta: al desactivar a uno, el otro perdería el acceso, y los
+ * avisos llegarían repetidos. En otro círculo sí se puede repetir (una persona que ayuda a dos familias).
+ */
+export function findDuplicateEmail(members: readonly EmailMember[], email: unknown, exceptId?: string | null): EmailMember | null {
+  const e = normalizeEmail(email);
+  if (!e) return null;
+  return members.find((m) => m.id !== exceptId && normalizeEmail(m.email) === e) ?? null;
+}
+
+/** El mensaje para quien intenta repetir un correo: dice quién lo usa y qué hacer. */
+export function duplicateEmailMessage(dup: EmailMember): Bilingual {
+  return dup.active === false
+    ? { es: `Ese correo ya es de ${dup.displayName}, que está inactivo en el equipo. Reactívelo en lugar de agregarlo otra vez.`, en: `That email already belongs to ${dup.displayName}, who is inactive on the team. Reactivate them instead of adding them again.` }
+    : { es: `Ese correo ya lo usa ${dup.displayName} en el equipo. Cada persona necesita su propio correo.`, en: `That email is already used by ${dup.displayName} on the team. Each person needs their own email.` };
+}
+
 export function firstMemberError(e: MemberErrors): string | null {
   const first = Object.values(e)[0];
   return first ? first.es : null;

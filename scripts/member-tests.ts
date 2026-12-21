@@ -1,5 +1,5 @@
 /** Validación del equipo (shared/member-validation.ts) y su aplicación en el servidor (circle-write). Se llama desde logic-test.ts. */
-import { LIMIT_MESSAGE, MAX_ACTIVE_MEMBERS, normalizePhone, validateMember } from '../amplify/functions/shared/member-validation';
+import { duplicateEmailMessage, findDuplicateEmail, LIMIT_MESSAGE, MAX_ACTIVE_MEMBERS, normalizePhone, validateMember } from '../amplify/functions/shared/member-validation';
 import { saveMember } from '../amplify/functions/circle-write/logic';
 import { createFakeClient } from './fake-data-client';
 
@@ -37,4 +37,23 @@ export async function memberTests(check: Check) {
   await save({ active: false }, String(anyone.id));
   check('servidor: un inactivo no cuenta y deja agregar a otro', (await save({ displayName: 'Extra', role: 'FAMILY', email: 'x@b.com' })) === 'ok');
   check('servidor: reactivar a alguien con el círculo lleno se rechaza', (await save({ active: true }, String(anyone.id))) === LIMIT_MESSAGE.es);
+
+  // --- Correo repetido dentro del círculo ---
+  const team = [{ id: 'a', displayName: 'Gaby', email: 'Gaby@Casa.mx', active: true }, { id: 'b', displayName: 'Rosa', email: 'rosa@casa.mx', active: false }];
+  check('correo repetido: se compara sin importar mayúsculas ni espacios, y no cuenta el mismo miembro', findDuplicateEmail(team, '  gaby@casa.MX ')?.id === 'a' && findDuplicateEmail(team, 'gaby@casa.mx', 'a') === null && findDuplicateEmail(team, 'nuevo@casa.mx') === null && findDuplicateEmail(team, '') === null);
+  check('correo repetido: el mensaje dice quién lo usa; si está inactivo, sugiere reactivarlo (español e inglés)', /Gaby/.test(duplicateEmailMessage(team[0]).es) && /propio correo/.test(duplicateEmailMessage(team[0]).es) && /Reactívelo/.test(duplicateEmailMessage(team[1]).es) && /Reactivate them/.test(duplicateEmailMessage(team[1]).en));
+  const db2 = createFakeClient();
+  const circle2 = db2.seed('CareCircle', { name: 'Casa', adminIdentity: ADMIN, familyMembers: [ADMIN], caregiverMembers: [] });
+  const save2 = (fields: object, memberId?: string) =>
+    saveMember(db2.client, { arguments: { careCircleId: circle2.id, memberId: memberId ?? null, fields: JSON.stringify(fields) }, identity: asAdmin, info: { fieldName: 'saveMember' } } as never).then(() => 'ok', (x: Error) => x.message);
+  check('servidor: guarda el primer miembro con el correo en minúsculas y sin espacios', (await save2({ displayName: 'Gaby', role: 'FAMILY', email: ' Gaby@Casa.MX ' })) === 'ok' && db2.rows('CareMember')[0].email === 'gaby@casa.mx');
+  check('servidor: rechaza agregar a otro con el mismo correo (aunque cambien mayúsculas)', /ya lo usa Gaby/.test(await save2({ displayName: 'Otra Gaby', role: 'CAREGIVER', email: 'GABY@casa.mx' })) && db2.rows('CareMember').length === 1);
+  check('servidor: otro correo sí se puede', (await save2({ displayName: 'Rosa', role: 'CAREGIVER', email: 'rosa@casa.mx' })) === 'ok');
+  const rosa = db2.rows('CareMember').find((m) => m.displayName === 'Rosa')!;
+  check('servidor: al editar, no se puede quedar con el correo de otro; el propio sí', /ya lo usa Gaby/.test(await save2({ email: 'gaby@casa.mx' }, String(rosa.id))) && (await save2({ email: 'rosa@casa.mx', relationship: 'cuidadora' }, String(rosa.id))) === 'ok');
+  await save2({ active: false }, String(rosa.id));
+  check('servidor: si el correo es de alguien inactivo, pide reactivarlo en lugar de agregarlo otra vez', /inactivo/.test(await save2({ displayName: 'Rosa Nueva', role: 'CAREGIVER', email: 'rosa@casa.mx' })));
+  const circle3 = db2.seed('CareCircle', { name: 'Otra casa', adminIdentity: ADMIN, familyMembers: [ADMIN], caregiverMembers: [] });
+  const other = await saveMember(db2.client, { arguments: { careCircleId: circle3.id, memberId: null, fields: JSON.stringify({ displayName: 'Gaby', role: 'FAMILY', email: 'gaby@casa.mx' }) }, identity: asAdmin, info: { fieldName: 'saveMember' } } as never).then(() => 'ok', (x: Error) => x.message);
+  check('servidor: el mismo correo en OTRO círculo sí se permite (quien ayuda a dos familias)', other === 'ok');
 }

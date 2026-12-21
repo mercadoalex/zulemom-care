@@ -5,7 +5,7 @@ import { must } from '../shared/data';
 import { callerSub, isCaller, isListed, logDenied } from '../shared/auth';
 import { circleAdmin } from '../shared/membership';
 import { recordChange } from '../shared/change-log';
-import { firstMemberError, LIMIT_MESSAGE, MAX_ACTIVE_MEMBERS, normalizePhone, validateMember } from '../shared/member-validation';
+import { duplicateEmailMessage, findDuplicateEmail, firstMemberError, LIMIT_MESSAGE, MAX_ACTIVE_MEMBERS, normalizeEmail, normalizePhone, validateMember } from '../shared/member-validation';
 import { ELDERS_LIMIT_MESSAGE, firstElderError, MAX_ELDERS_PER_CIRCLE, validateElder } from '../shared/elder-validation';
 import { firstMedError, validateMedication } from '../shared/medication-validation';
 import { BOOKS_LIMIT_MESSAGE, firstBookError, MAX_BOOK_SUGGESTIONS, validateBook } from '../shared/book-validation';
@@ -507,6 +507,16 @@ export async function saveCoverage(client: DataClient, event: Event) {
   return { id: res.data.id };
 }
 
+/** Que ningún otro miembro del círculo use ese correo; si viene, también lo deja en minúsculas y sin espacios. */
+async function assertEmailFree(client: DataClient, circleId: string, fields: Record<string, unknown>, exceptId?: string) {
+  if (typeof fields.email !== 'string') return;
+  fields.email = normalizeEmail(fields.email) || null;
+  if (!fields.email) return;
+  const members = await listAll((nextToken) => client.models.CareMember.listCareMemberByCareCircleId({ careCircleId: circleId }, { nextToken }), 'CareMember');
+  const dup = findDuplicateEmail(members, fields.email, exceptId);
+  if (dup) throw new Error(duplicateEmailMessage(dup).es);
+}
+
 /** No más de MAX_ACTIVE_MEMBERS miembros activos por círculo: cada invitación escribe en todos los registros del círculo. */
 async function assertRoom(client: DataClient, circleId: string) {
   const members = await listAll((nextToken) => client.models.CareMember.listCareMemberByCareCircleId({ careCircleId: circleId }, { nextToken }), 'CareMember');
@@ -531,6 +541,7 @@ export async function saveMember(client: DataClient, event: Event) {
     const bad = firstMemberError(validateMember(fields, { partial: !!selfSub }));
     if (bad) throw new Error(bad);
     if (typeof fields.phoneE164 === 'string') fields.phoneE164 = normalizePhone(fields.phoneE164) || null;
+    await assertEmailFree(client, circle.id, fields);
     if (fields.active !== false) await assertRoom(client, circle.id);
     if (selfSub !== undefined && selfSub !== null && selfSub !== callerSub(event.identity)) throw new Error('Solo puede ligarse a usted mismo.');
     const res = await client.models.CareMember.create({
@@ -554,6 +565,7 @@ export async function saveMember(client: DataClient, event: Event) {
   const bad = firstMemberError(validateMember({ ...fields, role: fields.role ?? member.role }, { partial: true }));
   if (bad) throw new Error(bad);
   if (typeof fields.phoneE164 === 'string') fields.phoneE164 = normalizePhone(fields.phoneE164) || null;
+  await assertEmailFree(client, circle.id, fields, member.id);
   if (fields.active === true && member.active === false) await assertRoom(client, circle.id);
   const res = await client.models.CareMember.update({ id: member.id, ...fields });
   if (res.errors?.length) throw new Error(res.errors[0].message);
