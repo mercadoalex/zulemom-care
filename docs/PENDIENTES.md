@@ -34,6 +34,8 @@ Lista viva de lo que falta, por prioridad. Al terminar algo, se borra de aquí y
 
 ## Operación
 
+- **Registros en Bronto (opcional):** conectar con un filtro OTLP de CloudWatch solo los grupos de logs de Zulemom, con una API key nueva guardada en Secrets Manager. Pasos, orden y avisos de privacidad en [OBSERVABILIDAD.md](OBSERVABILIDAD.md). Se probó el envío manual (HTTP 200); falta la conexión continua. No es necesaria para el concurso.
+
 - **Seguridad, después del hackathon** (de la revisión con el skill de Amplify, ver docs/AGENT_TOOLKIT_PROOF.md): valorar
   MFA opcional, una política de contraseñas más larga y cifrado KMS propio en los logs.
 
