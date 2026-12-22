@@ -34,6 +34,13 @@ Lista viva de lo que falta, por prioridad. Al terminar algo, se borra de aquí y
 
 ## Operación
 
+- **Agente autónomo: a discutir, para después del concurso.** Hoy la app no tiene agentes de IA: usa dos llamadas sueltas a Bedrock (el resumen del correo diario y la lectura de una receta) y la voz funciona por reglas. Un agente que *actúa* (cambiar una dosis, mandar un SMS, resolver una alerta) **no se recomienda** en una app de salud: la decisión sigue siendo de una persona.
+  **Dónde sí tendría sentido, con poco riesgo:** un **asistente de solo lectura para la familia**: "¿cómo durmió mamá esta semana?", "¿se tomó todas las pastillas ayer?". Lee los datos, **no escribe nada** y cita de dónde sacó cada respuesta. Es un agente útil y seguro.
+  - **Cómo sería:** un modelo de Bedrock con herramientas de solo lectura (dosis, registros, presión, alertas) sobre las consultas y Lambdas que ya existen, con permisos limitados al círculo de quien pregunta. Caminos en AWS: la capa de IA de Amplify (conversaciones con herramientas), Agents de Bedrock, o el SDK Strands con AgentCore.
+  - **Trabajo estimado:** unos días, con pruebas y revisión de privacidad.
+  - **A decidir antes de empezar:** qué datos pueden llegar al modelo (hay datos de salud), cuánto puede gastar por pregunta, si cada respuesta cita sus fuentes, y cómo se registra cada llamada.
+  - **No antes del 15 de enero:** primero la prueba en AWS real, el video y el artículo. En el artículo se puede mencionar como el siguiente paso, sin prometerlo.
+
 - **Limpiar Bronto al terminar la prueba (recordatorio):** si Bronto no se sigue usando, quitar el filtro de `check-doses` (y de las demás funciones que se hayan conectado), borrar el secreto `bronto/ingestion-api-key`, **programar el borrado de la llave KMS** (cuesta alrededor de 1 dólar al mes mientras exista) y revocar la API key. Pasos y orden en [OBSERVABILIDAD.md](OBSERVABILIDAD.md#limpieza-al-terminar-la-prueba-de-bronto). **La prueba de Bronto empezó el 21 de diciembre de 2026 (14 de 14 días) y termina hacia el 4 o 5 de enero de 2027** (confirmar la fecha exacta en Bronto). Hacer la limpieza **a más tardar el 3 de enero**, antes de la fecha límite del concurso (15 de enero). Si no se limpia, el filtro sigue intentando enviar a Bronto y la llave KMS sigue costando alrededor de 1 dólar al mes.
 - **Registros en Bronto (opcional):** conectar con un filtro OTLP de CloudWatch solo los grupos de logs de Zulemom, con una API key nueva guardada en Secrets Manager. Pasos, orden y avisos de privacidad en [OBSERVABILIDAD.md](OBSERVABILIDAD.md). Se probó el envío manual (HTTP 200); falta la conexión continua. No es necesaria para el concurso.
 
