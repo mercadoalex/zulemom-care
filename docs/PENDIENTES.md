@@ -34,6 +34,7 @@ Lista viva de lo que falta, por prioridad. Al terminar algo, se borra de aquí y
 
 ## Operación
 
+- **Limpiar Bronto al terminar la prueba (recordatorio):** si Bronto no se sigue usando, quitar el filtro de `check-doses` (y de las demás funciones que se hayan conectado), borrar el secreto `bronto/ingestion-api-key`, **programar el borrado de la llave KMS** (cuesta alrededor de 1 dólar al mes mientras exista) y revocar la API key. Pasos y orden en [OBSERVABILIDAD.md](OBSERVABILIDAD.md#limpieza-al-terminar-la-prueba-de-bronto). Fecha en que termina la prueba: _por anotar_.
 - **Registros en Bronto (opcional):** conectar con un filtro OTLP de CloudWatch solo los grupos de logs de Zulemom, con una API key nueva guardada en Secrets Manager. Pasos, orden y avisos de privacidad en [OBSERVABILIDAD.md](OBSERVABILIDAD.md). Se probó el envío manual (HTTP 200); falta la conexión continua. No es necesaria para el concurso.
 
 - **Seguridad, después del hackathon** (de la revisión con el skill de Amplify, ver docs/AGENT_TOOLKIT_PROOF.md): valorar

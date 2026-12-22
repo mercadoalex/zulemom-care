@@ -125,6 +125,30 @@ En CloudWatch › Logs › Log groups, abrir el grupo y elegir **Create OTLP end
 
 Hecho el 21 de diciembre de 2026 para `check-doses`: el filtro quedó creado y transmitiendo.
 
+## Limpieza al terminar la prueba de Bronto
+
+Si Bronto se deja de usar (por ejemplo, al terminar su periodo de prueba), hay que quitar lo que se creó para que no quede un gasto ni una puerta abierta. **Orden importante:** primero el filtro, luego el secreto, al final la llave. Todo en `us-east-1`.
+
+1. **Quitar el filtro de cada grupo de logs conectado** (empezando por `check-doses`):
+   ```bash
+   aws logs describe-subscription-filters --region us-east-1 --log-group-name "NOMBRE_DEL_GRUPO" --query "subscriptionFilters[].filterName" --output text
+   aws logs delete-subscription-filter --region us-east-1 --log-group-name "NOMBRE_DEL_GRUPO" --filter-name "NOMBRE_DEL_FILTRO"
+   ```
+2. **Borrar el secreto** (se lleva su política). Con ventana de recuperación de 7 días, el mínimo:
+   ```bash
+   aws secretsmanager delete-secret --region us-east-1 --secret-id bronto/ingestion-api-key --recovery-window-in-days 7
+   ```
+3. **Programar el borrado de la llave KMS** (el mínimo es 7 días; en ese tiempo la llave queda inutilizable y se puede cancelar el borrado):
+   ```bash
+   aws kms schedule-key-deletion --region us-east-1 --key-id ARN_DE_LA_LLAVE --pending-window-in-days 7
+   ```
+   El ARN de la llave de esta cuenta se obtiene con `aws kms list-aliases --region us-east-1` o, si se guardó, de la sección "Llave KMS propia". Después, confirmar en la factura que ya no aparece el cobro de KMS.
+4. **Revocar la API key en Bronto** (Account › API Keys).
+5. **Borrar los archivos temporales de la Mac:** `rm -f /tmp/kms-policy.json /tmp/secret-policy.json`.
+6. **Dejar anotado aquí** la fecha de la limpieza.
+
+Si Bronto se queda, no hay nada que limpiar.
+
 ## Envío manual de prueba (ya hecho una vez)
 
 La API de ingestión acepta NDJSON en `https://ingestion.us.bronto.io:443` con `Content-Type: text/plain;charset=UTF-8` y los encabezados en minúsculas `x-bronto-api-key`, `x-bronto-dataset`, `x-bronto-collection` y `content-encoding: none`. Sirve para probar que la conexión y la clave funcionan; no es la forma de uso diario. Se probó con 6 eventos de `check-doses` y respondió `HTTP 200`.
