@@ -2,12 +2,27 @@
 
 Lista viva de lo que falta, por prioridad. Al terminar algo, se borra de aquí y se menciona en el PR.
 
+## URGENTE antes de la entrega (15 ene 2027)
+
+- **Habilitar el correo de `zulemom.care` y dejar de usar `aroundk8s.com`.** /ayuda ya muestra `ayuda@zulemom.care`, así que
+  hasta que exista el buzón, los mensajes a esa dirección rebotan. Pasos:
+  1. Crear la identidad de SES para `zulemom.care` (Easy DKIM) y poner en la zona de Route 53 los CNAME de DKIM, el SPF
+     (TXT) y un DMARC (TXT `_dmarc`). Esperar a que quede "Verificada".
+  2. Cambiar `SES_SENDER_EMAIL` a un remitente del dominio (p. ej. `avisos@zulemom.care`) en daily-report, invite-member y
+     alert-notifier, y el remitente de Cognito si aplica. Dejar de usar `zulemom@aroundk8s.com`.
+  3. Recibir correo en `ayuda@zulemom.care`: registros MX hacia un servicio que reenvíe a un buzón real (o SES de entrada
+     con una regla que reenvíe). Probar enviando un correo de fuera.
+  4. Las cuentas de revisión `family-test@aroundk8s.com` y `caregiver-test@aroundk8s.com` son solo nombres de usuario, pero
+     mantienen la dependencia: recrearlas como `@zulemom.care` y actualizar `src/lib/reviewer.ts`, `docs/EVALUACION.md`, la
+     landing, el README y `scripts/aws_tag_audit.py`.
+  5. El paso de conectar el dominio a Amplify (arriba) puede esperar hasta después del concurso; el correo no.
+
 ## Producto
 
 - **Administrador: la insignia** en el equipo de cuidado. El servidor ya impone sus permisos sobre la persona, el equipo,
   las medicinas, los avisos y el círculo (ver ARCHITECTURE.md).
 - **Tú o usted: la skill sin vincular** ("Primero hay que vincularme con una persona…") habla siempre de tú, porque todavía no hay persona a quien mirar. Si un día se ofrece a otras familias, podría preguntarse al vincular.
-- **Formulario de contacto en /ayuda** para quien tiene sesión. Hoy /ayuda solo tiene un enlace de correo a `mercadoalex@gmail.com` (constante `SUPPORT_EMAIL` en `src/pages/Ayuda.tsx`). Diseño acordado: una Lambda manda el mensaje por SES (remitente `SES_SENDER_EMAIL`, ya en producción y con el destino verificado) con el correo de quien escribe en "Responder a"; solo con sesión iniciada; límite de largo y de envíos por minuto. Para el público general se queda el enlace de correo hasta que haya dominio propio.
+- **Formulario de contacto en /ayuda** para quien tiene sesión. Hoy /ayuda solo tiene un enlace de correo a `ayuda@zulemom.care` (constante `SUPPORT_EMAIL` en `src/pages/Ayuda.tsx`). Diseño acordado: una Lambda manda el mensaje por SES (remitente `SES_SENDER_EMAIL`, ya en producción y con el destino verificado) con el correo de quien escribe en "Responder a"; solo con sesión iniciada; límite de largo y de envíos por minuto. Para el público general se queda el enlace de correo hasta que haya dominio propio.
 - **Voz en inglés (sin fecha, sin compromiso):** hoy la voz es solo en español de México (la skill está publicada solo en `es-MX`, el cerebro de voz entiende y contesta en español y la tableta usa la voz "Mia" de Polly). Si se agrega: publicar la skill también en `en-US` con su modelo de frases, traducir el reconocimiento de frases (`voice-brain/classify`) y las respuestas, elegir una voz de Polly en inglés, probar en un Echo en inglés y cuidar el costo de la caché de voz (otro idioma, otras frases). La landing y el README ya aclaran que la voz es solo en español.
 - **Foto real del Echo Dot:** reemplazar `public/echo-dot.svg` (marcador) en `/ayuda` y en ambos README cuando llegue la foto.
 - **Aviso de privacidad** con las solicitudes de acceso, rectificación, cancelación y oposición (ARCO) si se ofrece como servicio.
@@ -65,7 +80,7 @@ Lista viva de lo que falta, por prioridad. Al terminar algo, se borra de aquí y
      de `aroundk8s.com` ya no se use: sus registros DKIM viven en esa zona).
   6. Dejar un redireccionamiento desde `https://main.d146fhslf32hq0.amplifyapp.com` y actualizar enlaces: README, artículo,
      landing (`/AmplifyYourIdeas`) y la página de ayuda.
-  7. Correo de soporte con el dominio (`ayuda@zulemom.care`) cuando haya formulario de contacto; cambiar `SUPPORT_EMAIL`.
+  7. (Hecho en /ayuda: `SUPPORT_EMAIL` ya es `ayuda@zulemom.care`; falta que el buzón exista, ver URGENTE.)
   Decidir después: si también se registra `zulemom.com`.
 - **Costos para el artículo, separados:** *únicos* (el logo con Stability AI, $0.16, y el trabajo de desarrollo no se cuenta) y
   *recurrentes*: **fijos** (dominio al año, una zona hospedada de $0.50 al mes) y **por uso** (Polly, SMS, Bedrock, SES,
