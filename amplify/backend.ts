@@ -225,9 +225,15 @@ for (const [key, value] of [['SES_SENDER_EMAIL', process.env.SES_SENDER_EMAIL], 
   if (value) backend.dailyReport.addEnvironment(key, value);
   else console.warn(`${key} no definido: daily-report ${key === 'SES_SENDER_EMAIL' ? 'no enviará correos' : 'enviará correos sin enlace a la app'}.`);
 }
-// SES: SendEmail solo desde identidades verificadas de esta cuenta y región.
+// SES: SendEmail solo desde identidades verificadas de esta cuenta y región. También sobre los conjuntos de configuración
+// (configuration-set/*): si la identidad tiene uno por omisión (por ejemplo "my-first-configuration-set"), SES lo aplica a cada
+// envío y exige permiso sobre él; sin esto el correo diario fallaba con "not authorized to perform ses:SendEmail on
+// configuration-set/…" aunque la identidad estuviera bien.
 dailyReportFn.addToRolePolicy(
-  new PolicyStatement({ actions: ['ses:SendEmail', 'ses:SendRawEmail'], resources: [`arn:aws:ses:${dailyReportFn.stack.region}:${dailyReportFn.stack.account}:identity/*`] }),
+  new PolicyStatement({
+    actions: ['ses:SendEmail', 'ses:SendRawEmail'],
+    resources: [`arn:aws:ses:${dailyReportFn.stack.region}:${dailyReportFn.stack.account}:identity/*`, `arn:aws:ses:${dailyReportFn.stack.region}:${dailyReportFn.stack.account}:configuration-set/*`],
+  }),
 );
 // Texto con IA: Bedrock Converse con Nova Lite (DEFAULT_SUMMARY_MODEL_ID). Si no está disponible, plantilla.
 dailyReportFn.addToRolePolicy(
@@ -353,8 +359,12 @@ inviteFn.addToRolePolicy(
     resources: [userPool.userPoolArn],
   }),
 );
+// Igual que daily-report: también sobre los conjuntos de configuración de SES (ver arriba).
 inviteFn.addToRolePolicy(
-  new PolicyStatement({ actions: ['ses:SendEmail', 'ses:SendRawEmail'], resources: [`arn:aws:ses:${inviteFn.stack.region}:${inviteFn.stack.account}:identity/*`] }),
+  new PolicyStatement({
+    actions: ['ses:SendEmail', 'ses:SendRawEmail'],
+    resources: [`arn:aws:ses:${inviteFn.stack.region}:${inviteFn.stack.account}:identity/*`, `arn:aws:ses:${inviteFn.stack.region}:${inviteFn.stack.account}:configuration-set/*`],
+  }),
 );
 if (process.env.SES_SENDER_EMAIL) backend.inviteMember.addEnvironment('SES_SENDER_EMAIL', process.env.SES_SENDER_EMAIL);
 else console.warn('SES_SENDER_EMAIL no definido: invite-member dará acceso, pero no podrá mandar el correo de invitación.');
