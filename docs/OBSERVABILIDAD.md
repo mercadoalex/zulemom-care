@@ -47,11 +47,52 @@ Bronto documenta tres caminos para Lambda ([resumen](https://docs.bronto.io/inte
 - El perfil de AWS necesita permiso para crear secretos y filtros de suscripción.
 - Todo en la región de las funciones (`us-east-1`). Cuenta de Bronto en EE. UU.: `https://ingestion.us.bronto.io`.
 
-### 1. Guardar la clave como secreto
+### 1. Preparar el secreto (AWS exige más de lo que dice la guía de Bronto)
+
+La [guía de AWS](https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/SubscriptionFilters.html) (ejemplo 5, "OTLP endpoint") pide, además de guardar la clave:
+
+- El grupo de logs debe ser de clase **Standard** (los de Lambda lo son; se comprueba abajo).
+- El secreto debe estar cifrado con una **llave KMS propia** (no sirve la llave por defecto `aws/secretsmanager`).
+- El secreto necesita una **política** que deje a CloudWatch Logs leerlo, y la llave una que le deje descifrarlo.
+
+Sin esto, la consola falla con **"Could not deliver test message to HTTP endpoint"** aunque la clave y el endpoint estén bien. La llave KMS propia cuesta alrededor de 1 dólar al mes.
+
+Primero se comprueba que la clave y el endpoint funcionan (debe responder `HTTP 200`):
+
 ```bash
-aws secretsmanager create-secret --region us-east-1 --name bronto/ingestion-api-key --secret-string 'LA_CLAVE_NUEVA' --query ARN --output text
+KEY=$(aws secretsmanager get-secret-value --region us-east-1 --secret-id bronto/ingestion-api-key --query SecretString --output text)
+curl -s -o /dev/null -w "HTTP %{http_code}\n" -X POST https://ingestion.us.bronto.io/v1/logs -H "x-bronto-api-key: $KEY" -H "Content-Type: application/json" -d '{"resourceLogs":[]}'
 ```
-Guarda el ARN. Si la consola pide otro formato (por ejemplo JSON), se ajusta ahí.
+
+**a) Llave KMS propia** (reemplazar `ID_DE_LA_CUENTA` por el número de la cuenta de AWS):
+
+```bash
+cat > /tmp/kms-policy.json <<'EOF'
+{"Version":"2012-10-17","Statement":[{"Sid":"EnableIAM","Effect":"Allow","Principal":{"AWS":"arn:aws:iam::ID_DE_LA_CUENTA:root"},"Action":"kms:*","Resource":"*"},{"Sid":"AllowCloudWatchLogsToDecryptOtlpSecret","Effect":"Allow","Principal":{"Service":"logs.amazonaws.com"},"Action":"kms:Decrypt","Resource":"*","Condition":{"StringEquals":{"kms:ViaService":"secretsmanager.us-east-1.amazonaws.com","aws:SourceAccount":"ID_DE_LA_CUENTA"}}}]}
+EOF
+aws kms create-key --region us-east-1 --description "Zulemom: secreto de Bronto" --policy file:///tmp/kms-policy.json --query KeyMetadata.Arn --output text
+```
+
+**b) Crear el secreto con esa llave.** Las comillas sencillas alrededor de la clave son de la terminal y no forman parte del secreto. Si el secreto ya existía, `update-secret --kms-key-id ARN_DE_LA_LLAVE` lo pasa a la llave nueva sin reescribir la clave.
+
+```bash
+aws secretsmanager create-secret --region us-east-1 --name bronto/ingestion-api-key --kms-key-id ARN_DE_LA_LLAVE --secret-string 'LA_CLAVE_NUEVA' --query ARN --output text
+```
+
+**c) Política del secreto**:
+
+```bash
+cat > /tmp/secret-policy.json <<'EOF'
+{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"Service":"logs.amazonaws.com"},"Action":"secretsmanager:GetSecretValue","Resource":"*","Condition":{"StringEquals":{"aws:SourceAccount":"ID_DE_LA_CUENTA"},"ArnLike":{"aws:SourceArn":"arn:aws:logs:us-east-1:ID_DE_LA_CUENTA:log-group:*"}}}]}
+EOF
+aws secretsmanager put-resource-policy --region us-east-1 --secret-id bronto/ingestion-api-key --resource-policy file:///tmp/secret-policy.json
+```
+
+**d) Clase del grupo de logs** (debe decir `STANDARD`):
+
+```bash
+aws logs describe-log-groups --region us-east-1 --log-group-name-prefix "NOMBRE_DEL_GRUPO" --query "logGroups[0].logGroupClass" --output text
+```
 
 ### 2. Crear el filtro, un grupo de logs a la vez
 En CloudWatch › Logs › Log groups, abrir el grupo y elegir **Create OTLP endpoint destination subscription filter**:
@@ -73,6 +114,7 @@ En CloudWatch › Logs › Log groups, abrir el grupo y elegir **Create OTLP end
 3. `invite-member` y `daily-report` solo si se revisan antes.
 
 ### Comprobar
+0. Al guardar, la consola dice "Log events streamed to your OTEL endpoint": el filtro se creó y el mensaje de prueba llegó.
 1. Esperar la siguiente ejecución (cada 15 minutos para `check-doses`).
 2. En Bronto › Search: colección `zulemom-care`, dataset `check-doses`.
 3. Si no llega nada: métricas de entrega del grupo en CloudWatch, espacio `AWS/Logs`.
@@ -80,6 +122,8 @@ En CloudWatch › Logs › Log groups, abrir el grupo y elegir **Create OTLP end
 ### Qué esperar
 - Los eventos llegan en formato OpenTelemetry "como están": las cifras (por ejemplo "0 dosis creadas") quedan dentro del texto del mensaje, no como campos numéricos. Para tener campos (`doses_created`, `duration_ms`) habría que hacer que las funciones escriban sus registros en JSON; está anotado como mejora, no se ha hecho.
 - CloudWatch ya cobra la entrada de registros con o sin Bronto; el reenvío agrega poco. Los límites del plan de Bronto se revisan en su página.
+
+Hecho el 21 de diciembre de 2026 para `check-doses`: el filtro quedó creado y transmitiendo.
 
 ## Envío manual de prueba (ya hecho una vez)
 
