@@ -27,3 +27,9 @@ La cuenta tiene un conjunto de reglas de recepción activo de otro proyecto (`bl
 
 ## 4. Subir de DMARC
 Con unas semanas sin fallos, pasar `p=none` a `p=quarantine`.
+
+## Notas para zsh (macOS)
+- zsh no separa en palabras una variable sin comillas: pasar los tokens de DKIM como `$TOKENS` los junta en un solo valor y
+  Route 53 responde `DomainLabelTooLong`. Obtener los tokens dentro del propio script (como en el paso 1) o usar `${=TOKENS}`.
+- zsh interpreta los corchetes: `--query Parameters[].ParameterKey` falla con `no matches found`. Poner el valor entre comillas:
+  `--query 'Parameters[].ParameterKey'`.
