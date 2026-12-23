@@ -1,10 +1,10 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useT } from '../lib/i18n';
 import { LangSwitch } from '../components/LangProvider';
 
-/** Dirección de soporte para quien todavía no tiene cuenta. Cuando haya dominio propio, se cambia aquí. */
-export const SUPPORT_EMAIL = 'mercadoalex@gmail.com';
+/** Dirección de soporte. Requiere que el correo de zulemom.care esté habilitado (ver PENDIENTES, URGENTE). */
+export const SUPPORT_EMAIL = 'ayuda@zulemom.care';
 const ECHO_URL = 'https://www.amazon.com.mx/s?k=echo+dot';
 
 function Detail({ title, children }: { title: string; children: ReactNode }) {
@@ -13,6 +13,127 @@ function Detail({ title, children }: { title: string; children: ReactNode }) {
       <summary>{title}</summary>
       <div className="help-body">{children}</div>
     </details>
+  );
+}
+
+
+type Who = 'admin' | 'familia' | 'cuidadora';
+const WHO: Who[] = ['admin', 'familia', 'cuidadora'];
+const WHO_KEY = 'zc.help.who';
+
+/** Pestaña inicial: ?para=... en la dirección, luego lo último que se eligió, y por último administración. */
+function initialWho(): Who {
+  try {
+    const q = new URLSearchParams(window.location.search).get('para');
+    if (q && (WHO as string[]).includes(q)) return q as Who;
+    const saved = window.localStorage.getItem(WHO_KEY);
+    if (saved && (WHO as string[]).includes(saved)) return saved as Who;
+  } catch {
+    /* sin acceso al almacenamiento: se usa el valor por defecto */
+  }
+  return 'admin';
+}
+
+function Steps({ items }: { items: string[] }) {
+  return (
+    <ol>
+      {items.map((x) => (
+        <li key={x}>{x}</li>
+      ))}
+    </ol>
+  );
+}
+
+function RoleTabs() {
+  const { t } = useT();
+  const [who, setWho] = useState<Who>(initialWho);
+  const labels: Record<Who, string> = {
+    admin: t('Administrador/a', 'Admin'),
+    familia: t('Familia', 'Family'),
+    cuidadora: t('Cuidador/a', 'Caregiver'),
+  };
+  const pick = (w: Who) => {
+    setWho(w);
+    try {
+      window.localStorage.setItem(WHO_KEY, w);
+      const u = new URL(window.location.href);
+      u.searchParams.set('para', w);
+      window.history.replaceState(null, '', u);
+    } catch {
+      /* no es esencial */
+    }
+  };
+
+  const content: Record<Who, ReactNode> = {
+    admin: (
+      <>
+        <p>{t('La primera persona de la familia que entra queda como administradora. Estos son los pasos, en orden:', 'The first family member to sign in becomes the admin. These are the steps, in order:')}</p>
+        <Steps items={[
+          t('Entre a Configuración › Datos y registre a la persona: nombre, edad, padecimientos, alergias, doctor, contactos de emergencia. Ahí elige si se le habla de tú o de usted.', 'Go to Settings › Details and register the person: name, age, conditions, allergies, doctor, emergency contacts. There you choose whether to address her formally or informally.'),
+          t('En Medicinas, agregue cada medicina con su dosis y horario. Puede tomarle foto a la receta para llenar los datos.', 'In Medications, add each medication with its dose and schedule. You can photograph the prescription to fill in the details.'),
+          t('En Configuración › Equipo, invite a la familia y a la cuidadora (hasta 30 personas activas). Cada una necesita su propio correo; no se puede repetir uno dentro del mismo círculo. Recibe un correo con una contraseña temporal.', 'In Settings › Team, invite the family and the caregiver (up to 30 active people). Each needs their own email; one cannot be repeated within the same circle. They get an email with a temporary password.'),
+          t('En Equipo verá la etiqueta "NO verificado" junto a quien aún no ha entrado con su contraseña. Cuando entra por primera vez, cambia a "Verificado".', 'In Team you will see a "NOT verified" tag next to anyone who has not yet signed in with their password. After their first sign-in it changes to "Verified".'),
+          t('Vincule la tableta: Configuración › Tableta genera un código. En la tableta abra la dirección de la app seguida de /tableta y escriba el código. Esa tableta solo abre la pantalla de la persona.', 'Link the tablet: Settings › Tablet generates a code. On the tablet open the app address followed by /tableta and type the code. That tablet only opens the person\'s screen.'),
+          t('Vincule Alexa: en Familia › Alexa genere un código de 6 dígitos (dura 15 minutos). Diga "Alexa, abre mi cuidadora" y dicte el código una vez.', 'Link Alexa: in Family › Alexa generate a 6-digit code (valid for 15 minutes). Say "Alexa, abre mi cuidadora" and read the code once.'),
+          t('En Configuración › Avisos defina quién recibe el correo diario y los SMS, y en qué idioma (español o inglés) lo recibe cada persona.', 'In Settings › Notifications set who gets the daily email and texts, and in which language (Spanish or English) each person gets it.'),
+          t('Pruebe: en la tableta toque "Necesito ayuda" y compruebe que la familia y la cuidadora reciben el aviso.', 'Test it: tap "I need help" on the tablet and check that the family and the caregiver get the alert.'),
+        ]} />
+        <p>{t('Lo que solo hace el administrador: invitar y dar de baja personas, vincular la tableta, ceder el papel, descargar todos los datos y eliminar la cuenta. Los SMS solo llegan a números ya verificados por Amazon mientras el servicio esté en pruebas.', 'What only the admin does: invite and remove people, link the tablet, hand over the role, download all the data and delete the account. Texts only reach numbers already verified by Amazon while the service is in testing.')}</p>
+      </>
+    ),
+    familia: (
+      <>
+        <p>{t('Para quien recibe una invitación por correo. No tiene que configurar nada: la familia ve el día completo y solo recibe avisos cuando algo requiere atención.', 'For anyone who gets an invitation by email. There is nothing to set up: the family sees the whole day and only gets alerts when something needs attention.')}</p>
+        <Steps items={[
+          t('Abra el correo de invitación y entre con la contraseña temporal. La app le pedirá una nueva.', 'Open the invitation email and sign in with the temporary password. The app will ask you for a new one.'),
+          t('Revise Hoy: lo que toca ahora, el resumen del día y quién anotó cada cosa.', 'Check Today: what is due now, the day\'s summary and who logged each item.'),
+          t('En Mi cuenta elija sus avisos: correo diario, SMS de alerta y horas de silencio. También el idioma del correo, español o inglés.', 'In My account choose your notifications: daily email, alert texts and quiet hours. Also the email language, Spanish or English.'),
+          t('En Familia suba fotos y voces: la persona las ve y las oye en su tableta. También puede dejar noticias, libros y programas de tele.', 'In Family upload photos and voices: she sees and hears them on her tablet. You can also leave news, books and TV shows.'),
+          t('En Análisis vea las gráficas y descargue el Reporte para el médico, que se imprime como PDF.', 'In Insights see the charts and download the Doctor\'s report, which prints as a PDF.'),
+          t('Cuando una alerta le pida atender, toque "Ya voy" en el enlace del SMS para que la persona lo sepa y el resto de la familia no duplique la llamada.', 'When an alert asks for attention, tap "Ya voy" in the text message link so she knows and the rest of the family does not duplicate the call.'),
+        ]} />
+        <p>{t('Puede editar las medicinas y la información de Familia. Invitar gente, la tableta y los datos del círculo son del administrador; si toca algo que no le corresponde, la app se lo explica.', 'You can edit medications and the Family section. Inviting people, the tablet and the circle\'s data belong to the admin; if you tap something that is not yours, the app explains why.')}</p>
+      </>
+    ),
+    cuidadora: (
+      <>
+        <p>{t('Pensada para usarse con una mano y en segundos. Todo lo que anota queda a la vista de la familia, con su nombre.', 'Designed to be used with one hand and in seconds. Everything you log is visible to the family, with your name.')}</p>
+        <Steps items={[
+          t('Abra el correo de invitación y entre con la contraseña temporal. La app le pedirá una nueva. Si no llega, revise la carpeta de correo no deseado o pida al administrador que lo revise.', 'Open the invitation email and sign in with the temporary password. The app will ask you for a new one. If it does not arrive, check your spam folder or ask the admin to check it.'),
+          t('En Hoy, "Ahora toca" le dice lo pendiente en orden de urgencia: pastillas, cambios de postura, aseo y presión. Toque el botón de cada tarjeta para anotarlo.', 'On Today, "Up next" lists what is pending in order of urgency: pills, repositioning, hygiene and blood pressure. Tap the button on each card to log it.'),
+          t('Pastillas: marque Tomada o Rechazada. Si se equivoca, "Deshacer" la regresa a pendiente.', 'Pills: mark Taken or Refused. If you make a mistake, "Undo" puts it back to pending.'),
+          t('Cuidados en cama y Aseo: anote cada cambio de postura, pañal, dentadura, pies y baño. Si nota piel irritada, anótelo ahí.', 'Bed care and Hygiene: log each repositioning, diaper, dentures, feet and bath. If you notice irritated skin, note it there.'),
+          t('Presión y peso: una lectura al día antes de las 12:00. Si está fuera de los límites, la app avisa a la familia.', 'Blood pressure and weight: one reading a day before 12:00. If it is out of the limits, the app alerts the family.'),
+          t('Si necesita un descanso, la familia lo pone en Familia › Cuidadora y respaldo. Si un día queda sin cobertura, la app lo avisa.', 'If you need a day off, the family sets it in Family › Caregiver and backup. If a day is left uncovered, the app warns them.'),
+        ]} />
+        <p>{t('No ve Configuración ni los datos del círculo: solo lo que necesita para cuidar. Si algo no le deja hacer, la app se lo explica con un mensaje.', 'You do not see Settings or the circle\'s data: only what you need to give care. If something is not allowed, the app explains why with a message.')}</p>
+      </>
+    ),
+  };
+
+  return (
+    <div className="tabs">
+      <div role="tablist" aria-label={t('Elija su papel', 'Choose your role')} className="tablist">
+        {WHO.map((w) => (
+          <button key={w} type="button" role="tab" id={`who-${w}`} aria-controls={`who-panel-${w}`} aria-selected={who === w} tabIndex={who === w ? 0 : -1} className="tab"
+            onClick={() => pick(w)}
+            onKeyDown={(e) => {
+              const i = WHO.indexOf(w);
+              const next = e.key === 'ArrowRight' ? WHO[(i + 1) % WHO.length] : e.key === 'ArrowLeft' ? WHO[(i - 1 + WHO.length) % WHO.length] : null;
+              if (next) {
+                e.preventDefault();
+                pick(next);
+                document.getElementById(`who-${next}`)?.focus();
+              }
+            }}>
+            {labels[w]}
+          </button>
+        ))}
+      </div>
+      <div role="tabpanel" id={`who-panel-${who}`} aria-labelledby={`who-${who}`} className="tabpanel" tabIndex={0}>
+        {content[who]}
+      </div>
+    </div>
   );
 }
 
@@ -81,17 +202,8 @@ export default function Ayuda({ standalone = false }: { standalone?: boolean }) 
       </section>
 
       <section aria-labelledby="t-first">
-        <h2 id="t-first">{t('Primeros pasos (para quien administra)', 'First steps (for the admin)')}</h2>
-        <p>{t('La primera persona de la familia que entra queda como administradora. Estos son los pasos, en orden:', 'The first family member to sign in becomes the admin. These are the steps, in order:')}</p>
-        <ol>
-          <li>{t('Entre a Configuración › Datos y registre a la persona: nombre, edad, padecimientos, alergias, doctor, contactos de emergencia. Ahí también elige si se le habla de tú o de usted.', 'Go to Settings › Details and register the person: name, age, conditions, allergies, doctor, emergency contacts. You also choose there whether to address her formally or informally.')}</li>
-          <li>{t('En Medicinas, agregue cada medicina con su dosis y horario. Puede tomarle foto a la receta para llenar los datos.', 'In Medications, add each medication with its dose and schedule. You can photograph the prescription to fill in the details.')}</li>
-          <li>{t('En Configuración › Equipo, invite a la familia y a la cuidadora. Cada una recibe un correo con una contraseña temporal.', 'In Settings › Team, invite the family and the caregiver. Each gets an email with a temporary password.')}</li>
-          <li>{t('Vincule la tableta: Configuración › Tableta genera un código. En la tableta abra la dirección de la app seguida de /tableta, escriba el código y listo. Esa tableta solo abre la pantalla de la persona.', 'Link the tablet: Settings › Tablet generates a code. On the tablet open the app address followed by /tableta, type the code, and you are done. That tablet only opens the person\'s screen.')}</li>
-          <li>{t('Vincule Alexa: en Familia › Alexa genere un código de 6 dígitos (dura 15 minutos). Diga "Alexa, abre mi cuidadora" y dicte el código una vez.', 'Link Alexa: in Family › Alexa generate a 6-digit code (valid for 15 minutes). Say "Alexa, abre mi cuidadora" and read the code once.')}</li>
-          <li>{t('Cada persona del equipo elige sus avisos en Mi cuenta. El administrador ve quién recibe qué en Configuración › Avisos.', 'Each team member picks their notifications in My account. The admin sees who gets what in Settings › Notifications.')}</li>
-          <li>{t('Pruebe: en la tableta toque "Necesito ayuda" y compruebe que la familia y la cuidadora reciben el aviso.', 'Test it: tap "I need help" on the tablet and check that the family and the caregiver get the alert.')}</li>
-        </ol>
+        <h2 id="t-first">{t('Primeros pasos, según su papel', 'First steps, by role')}</h2>
+        <RoleTabs />
       </section>
 
       <section aria-labelledby="t-tabs">
@@ -108,7 +220,7 @@ export default function Ayuda({ standalone = false }: { standalone?: boolean }) 
           <dt>{t('Modo de la persona', 'Person\'s tablet')}</dt>
           <dd>{t('Su pantalla: la pregunta de la pastilla, fotos de la familia, "Necesito ayuda".', 'Her screen: the pill question, family photos, "I need help".')}</dd>
           <dt>{t('Configuración', 'Settings')}</dt>
-          <dd>{t('Solo para el administrador: datos de la persona, equipo, tableta, respaldo, avisos y cuenta.', 'Admin only: the person\'s details, team, tablet, backup, notifications and account.')}</dd>
+          <dd>{t('Para la familia (lo delicado, solo el administrador): datos de la persona, equipo, tableta, respaldo, avisos y cuenta. La cuidadora no la ve.', 'For the family (sensitive parts, admin only): the person\'s details, team, tablet, backup, notifications and account. The caregiver does not see it.')}</dd>
           <dt>{t('Mi cuenta', 'My account')}</dt>
           <dd>{t('Su nombre, su papel y sus avisos.', 'Your name, your role and your notifications.')}</dd>
         </dl>
@@ -144,7 +256,7 @@ export default function Ayuda({ standalone = false }: { standalone?: boolean }) 
         </Detail>
 
         <Detail title={t('Medicinas', 'Medications')}>
-          <p>{t('Cada medicina tiene dosis, horarios y, si quiere, una foto para reconocerla. Solo el administrador las edita; el resto de la familia las ve y puede marcar el pastillero. Con el pastillero semanal activado, cada toma indica su cajita de color y su compartimento (mañana, tarde o noche). Hay una guía imprimible para llenarlo.', 'Each medication has a dose, schedule and, optionally, a photo to recognize it. Only the admin edits them; the rest of the family sees them and can mark the pill organizer. With the weekly organizer on, each dose shows its colored box and compartment (morning, afternoon or night). There is a printable guide to fill it.')}</p>
+          <p>{t('Cada medicina tiene dosis, horarios y, si quiere, una foto para reconocerla. La familia las edita; la cuidadora las ve y marca las tomas. Con el pastillero semanal activado, cada toma indica su cajita de color y su compartimento (mañana, tarde o noche). Hay una guía imprimible para llenarlo.', 'Each medication has a dose, schedule and, optionally, a photo to recognize it. The family edits them; the caregiver sees them and marks the doses. With the weekly organizer on, each dose shows its colored box and compartment (morning, afternoon or night). There is a printable guide to fill it.')}</p>
         </Detail>
 
         <Detail title={t('Análisis', 'Insights')}>
@@ -155,7 +267,7 @@ export default function Ayuda({ standalone = false }: { standalone?: boolean }) 
           <p>{t('Letra gigante y poco contraste visual. Pregunta por la pastilla a su hora, muestra fotos de la familia como salvapantallas, reproduce mensajes de voz y tiene el botón "Necesito ayuda": pregunta qué necesita, avisa a quien corresponde y, cuando alguien contesta "Ya voy", se lo dice. Hay que tocar la pantalla una vez al encenderla, porque el navegador no permite audio ni micrófono sin un toque.', 'Giant type and little visual noise. It asks about the pill at its time, shows family photos as a screensaver, plays voice messages and has the "I need help" button: it asks what she needs, alerts the right person and, when someone answers "On my way", tells her. Tap the screen once when it starts, because the browser does not allow audio or microphone without a tap.')}</p>
         </Detail>
 
-        <Detail title={t('Configuración (administrador)', 'Settings (admin)')}>
+        <Detail title={t('Configuración', 'Settings')}>
           <ul>
             <li><strong>{t('Datos de la persona', 'Person\'s details')}</strong>: {t('datos médicos, contactos, límites de presión y cómo se le habla (tú o usted).', 'medical details, contacts, blood pressure limits and how she is addressed (informal or formal).')}</li>
             <li><strong>{t('Equipo e invitaciones', 'Team and invitations')}</strong>: {t('quién ayuda, con qué papel y su horario.', 'who helps, in what role and their schedule.')}</li>
@@ -185,6 +297,18 @@ export default function Ayuda({ standalone = false }: { standalone?: boolean }) 
         </Detail>
         <Detail title={t('Olvidé mi contraseña', 'I forgot my password')}>
           <p>{t('En la pantalla de inicio de sesión toque "¿Olvidó su contraseña?" y siga los pasos que llegan por correo.', 'On the sign-in screen tap "Forgot your password?" and follow the steps sent by email.')}</p>
+        </Detail>
+        <Detail title={t('No me llegó la invitación', 'I did not get the invitation')}>
+          <p>{t('Revise la carpeta de correo no deseado. Si no está, pida al administrador que vea en Configuración › Equipo si su correo está bien escrito y si aparece como "NO verificado". Cada persona necesita un correo propio.', 'Check your spam folder. If it is not there, ask the admin to look in Settings › Team to see whether your email is typed correctly and whether it shows "NOT verified". Each person needs their own email.')}</p>
+        </Detail>
+        <Detail title={t('"Ese correo ya está en el equipo"', '"That email is already on the team"')}>
+          <p>{t('No pueden repetirse correos dentro del mismo círculo, sin importar mayúsculas. Si la persona ya estuvo y se dio de baja, el mensaje pide reactivarla en lugar de invitarla de nuevo.', 'Emails cannot repeat within the same circle, regardless of capital letters. If the person was already there and was removed, the message asks you to reactivate them instead of inviting again.')}</p>
+        </Detail>
+        <Detail title={t('"No tiene permiso" para hacer algo', '"You do not have permission" for something')}>
+          <p>{t('Ciertas acciones son solo del administrador (equipo, tableta, datos del círculo) y la cuidadora no ve Configuración. Pida a quien administra que lo haga o que le cambie el papel.', 'Some actions are admin-only (team, tablet, circle data) and the caregiver does not see Settings. Ask whoever administers to do it or to change your role.')}</p>
+        </Detail>
+        <Detail title={t('Quiero el correo o los reportes en inglés', 'I want the email or reports in English')}>
+          <p>{t('Use el botón ES·EN de la parte superior para la app y los documentos impresos. El idioma del correo diario se elige por persona en Mi cuenta. La voz de Alexa, la tableta y los SMS siguen en español.', 'Use the ES·EN button at the top for the app and printed documents. The daily email language is chosen per person in My account. Alexa\'s voice, the tablet and texts remain in Spanish.')}</p>
         </Detail>
         <Detail title={t('¿Qué pasa con mis datos?', 'What happens to my data?')}>
           <p>{t('Solo el círculo de cuidado los ve. El administrador puede descargarlos todos o eliminar la cuenta. Al eliminarla se borran los datos y los archivos; los respaldos de las tablas (hasta 35 días) y los registros técnicos caducan solos.', 'Only the care circle sees them. The admin can download everything or delete the account. Deleting removes the data and files; table backups (up to 35 days) and technical logs expire on their own.')}</p>
