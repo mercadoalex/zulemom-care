@@ -10,6 +10,7 @@ import Field from './Field';
 import FormStatus, { type Result } from './FormStatus';
 import Modal from './Modal';
 import SubmitButton from './SubmitButton';
+import { useConfirm } from '../lib/confirm';
 
 type Form = { id?: string; phrase: string; description: string; category: TvCategory; time: string; days: number[] };
 type Routine = {
@@ -36,6 +37,7 @@ const CATEGORIES: Record<TvCategory, { es: string; en: string }> = {
 export default function TvSection({ elder }: { elder: ElderLite }) {
   const client = getClient();
   const { t, lang } = useT();
+  const ask = useConfirm();
   const days = lang === 'en' ? DAYS_EN : DAYS;
   const [routines, setRoutines] = useState<Routine[]>([]);
   const [form, setForm] = useState<Form | null>(null);
@@ -100,7 +102,7 @@ export default function TvSection({ elder }: { elder: ElderLite }) {
   }
 
   async function remove(r: Routine) {
-    if (!window.confirm(t(`¿Quitar la rutina «${r.phrase}»?`, `Remove the routine "${r.phrase}"?`))) return;
+    if (!(await ask({ title: t(`¿Quitar la rutina «${r.phrase}»?`, `Remove the routine "${r.phrase}"?`), confirmLabel: t('Quitar', 'Remove'), danger: true }))) return;
     const { errors: errs } = await client.models.TvRoutine.delete({ id: r.id });
     if (errs?.length) return setResult({ kind: 'error', text: `${t('No se pudo quitar', 'Could not remove')}: ${friendlyError(errs[0].message, t)}` });
     setResult({ kind: 'ok', text: t('Rutina quitada.', 'Routine removed.') });

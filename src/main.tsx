@@ -6,6 +6,7 @@ import '@aws-amplify/ui-react/styles.css';
 import './lib/amplify';
 import App from './App';
 import LangProvider from './components/LangProvider';
+import ConfirmProvider from './components/ConfirmProvider';
 import './index.css';
 import './design.css';
 
@@ -17,7 +18,9 @@ I18n.putVocabularies({ en: { 'Sign In': 'Sign in' }, es: { Email: 'Correo', 'Ent
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <LangProvider>
-      <App />
+      <ConfirmProvider>
+        <App />
+      </ConfirmProvider>
     </LangProvider>
   </StrictMode>,
 );

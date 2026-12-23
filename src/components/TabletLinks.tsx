@@ -4,6 +4,7 @@ import { getClient } from '../lib/client';
 import { friendlyError } from '../lib/friendlyError';
 import { useT } from '../lib/i18n';
 import { elderName, type ElderLite } from '../lib/types';
+import { useConfirm } from '../lib/confirm';
 
 type Link = { id: string; code: string; status?: 'PENDING' | 'LINKED' | 'REVOKED' | null; name?: string | null; expiresAt: string; linkedAt?: string | null; createdAt: string };
 
@@ -21,6 +22,7 @@ const rand = (n: number) => {
 export default function TabletLinks({ elder }: { elder: ElderLite }) {
   const client = getClient();
   const { t } = useT();
+  const ask = useConfirm();
   const [links, setLinks] = useState<Link[]>([]);
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState(false);
@@ -67,7 +69,7 @@ export default function TabletLinks({ elder }: { elder: ElderLite }) {
   }
 
   async function unlink(l: Link) {
-    if (!window.confirm(t(`¿Desvincular «${l.name ?? 'la tableta'}»? Dejará de mostrar la pantalla de ${name} hasta que la vuelvan a vincular.`, `Unlink "${l.name ?? 'the tablet'}"? It will stop showing ${name}'s screen until it is linked again.`))) return;
+    if (!(await ask({ title: t(`¿Desvincular «${l.name ?? 'la tableta'}»?`, `Unlink "${l.name ?? 'the tablet'}"?`), body: t(`Dejará de mostrar la pantalla de ${name} hasta que la vuelvan a vincular.`, `It will stop showing ${name}'s screen until it is linked again.`), confirmLabel: t('Desvincular', 'Unlink') }))) return;
     setBusy(true);
     const { errors } = await client.mutations.unlinkTablet({ linkId: l.id });
     setBusy(false);

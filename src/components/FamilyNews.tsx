@@ -11,6 +11,7 @@ import { getClient } from '../lib/client';
 import { dayNameIn, useT } from '../lib/i18n';
 import { useSession } from '../lib/session';
 import { elderName, type ElderLite } from '../lib/types';
+import { useConfirm } from '../lib/confirm';
 
 type News = { id: string; kind?: 'CUMPLEANOS' | 'NOTICIA' | null; text: string; startDate: string; endDate?: string | null; createdByName?: string | null; toldOn?: string | null };
 type Form = { kind: 'CUMPLEANOS' | 'NOTICIA'; name: string; relationship: string; date: string; endDate: string; text: string; edited: boolean };
@@ -32,6 +33,7 @@ function nextBirthday(md: string, today: string): string {
 export default function FamilyNews({ elder, canCreate, canDelete }: { elder: ElderLite; canCreate: boolean; canDelete: boolean }) {
   const client = getClient();
   const { t, lang } = useT();
+  const ask = useConfirm();
   const dn = (ymd: string) => dayNameIn(lang, ymd);
   const { displayName } = useSession();
   const [items, setItems] = useState<News[]>([]);
@@ -114,7 +116,7 @@ export default function FamilyNews({ elder, canCreate, canDelete }: { elder: Eld
   }
 
   async function remove(n: News) {
-    if (!window.confirm(t(`¿Borrar «${n.text}»?`, `Delete "${n.text}"?`))) return;
+    if (!(await ask({ title: t('¿Borrar esta noticia?', 'Delete this news item?'), body: `«${n.text}»`, confirmLabel: t('Borrar', 'Delete'), danger: true }))) return;
     const { errors } = await client.models.FamilyNews.delete({ id: n.id });
     if (errors?.length) return setResult({ kind: 'error', text: `${t('No se pudo borrar', 'Could not delete')}: ${friendlyError(errors[0].message, t)}` });
     setResult({ kind: 'ok', text: t('Borrada.', 'Deleted.') });

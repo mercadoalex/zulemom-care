@@ -6,6 +6,7 @@ import { PhotoError, preparePhoto } from '../lib/photo';
 import { uploadUserFile } from '../lib/storage';
 import ElderAvatar from './ElderAvatar';
 import FormStatus, { type Result } from './FormStatus';
+import { useConfirm } from '../lib/confirm';
 
 /**
  * La foto de la persona, en Datos de la persona. Se prepara igual que las demás (se endereza, se reduce y pierde la
@@ -14,6 +15,7 @@ import FormStatus, { type Result } from './FormStatus';
 export default function ElderPhotoControl({ elderId, name, url, onChange }: { elderId: string; name: string; url?: string; onChange: () => void }) {
   const client = getClient();
   const { t } = useT();
+  const ask = useConfirm();
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<Result>(null);
@@ -46,7 +48,7 @@ export default function ElderPhotoControl({ elderId, name, url, onChange }: { el
   }
 
   async function remove() {
-    if (!window.confirm(t(`¿Quitar la foto de ${name}?`, `Remove the photo of ${name}?`))) return;
+    if (!(await ask({ title: t(`¿Quitar la foto de ${name}?`, `Remove the photo of ${name}?`), body: t('Se borra la foto.', 'The photo is deleted.'), confirmLabel: t('Quitar foto', 'Remove photo'), danger: true, irreversible: true }))) return;
     setBusy(true);
     setResult(null);
     const { errors } = await client.mutations.removeElderPhoto({ elderId });

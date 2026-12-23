@@ -14,6 +14,7 @@ import FormStatus, { type Result } from './FormStatus';
 import Icon from './Icon';
 import Modal from './Modal';
 import SubmitButton from './SubmitButton';
+import { useConfirm } from '../lib/confirm';
 
 const parse = <T,>(d: unknown): T => (typeof d === 'string' ? JSON.parse(d) : d) as T;
 
@@ -26,6 +27,7 @@ export default function FamilyPhotos({ elder, canEdit }: { elder: ElderLite; can
   const client = getClient();
   const session = useSession();
   const { t, lang } = useT();
+  const ask = useConfirm();
   const [photos, setPhotos] = useState<PhotoView[]>([]);
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState('');
@@ -153,7 +155,7 @@ export default function FamilyPhotos({ elder, canEdit }: { elder: ElderLite; can
   }
 
   async function remove(p: PhotoView) {
-    if (!window.confirm(t('¿Quitar esta foto? Ya no saldrá en la tableta.', 'Remove this photo? It will no longer show on the tablet.'))) return;
+    if (!(await ask({ title: t('¿Quitar esta foto?', 'Remove this photo?'), body: t('Ya no saldrá en la tableta.', 'It will no longer show on the tablet.'), confirmLabel: t('Quitar foto', 'Remove photo'), danger: true, irreversible: true }))) return;
     const { errors } = await client.mutations.removeFamilyPhoto({ photoId: p.id });
     if (errors?.length) return setResult({ kind: 'error', text: `${t('No se pudo quitar', 'Could not remove it')}: ${friendlyError(errors[0].message, t)}` });
     setPhotos((xs) => xs.filter((x) => x.id !== p.id));
