@@ -115,5 +115,8 @@ export function memberChangeText(before: Record<string, unknown>, fields: Record
   return parts.length ? parts.join('; ') : null;
 }
 
+/** "eliminó a Rosa del equipo". */
+export const memberRemovedText = (name: string, lang: ChangeLang = 'es') => pick(lang)(`eliminó a ${name} del equipo`, `removed ${name} from the team`);
+
 /** "cedió el papel de administrador a Gaby". */
 export const adminTransferText = (name: string, lang: ChangeLang = 'es') => pick(lang)(`cedió el papel de administrador a ${name}`, `handed the admin role to ${name}`);

@@ -291,6 +291,7 @@ async function main() {
     const team = new Map([['m-gaby', 'Gaby'], ['m-rosa', 'Rosa']]);
     const at = '2026-12-09T15:15:00.000Z'; // 09:15 en CDMX (UTC-6)
     check('atribución: miembro + hora CDMX', attributionLabel('m-gaby', at, team, 'Doña Lupe') === 'Registrado por Gaby, 9:15', attributionLabel('m-gaby', at, team, 'Doña Lupe'));
+    check('atribución: un id borrado del equipo no se muestra', attributionLabel('0478a478-3071-7080-df15-28ede54890e7', at, team, 'Doña Lupe') === 'Registrado por alguien que ya no está en el equipo, 9:15' && attributionLabel('0478a478-3071-7080-df15-28ede54890e7', at, team, 'Doña Lupe', 'en').includes('someone no longer on the team'));
     check('atribución: voz = "{persona} (por voz)"', attributionLabel('voz', at, team, 'Doña Lupe') === 'Registrado por Doña Lupe (por voz), 9:15');
     check('atribución: nombre viejo sin id se muestra tal cual; sin hora, solo nombre', attributionLabel('Rosa', at, team, 'X') === 'Registrado por Rosa, 9:15' && attributionLabel('m-rosa', null, team, 'X') === 'Registrado por Rosa');
     const rec = (min: number, by = 'm-gaby', status = 'TAKEN') => ({ status, recordedBy: by, recordedAt: new Date(Date.parse(at) - min * 60_000).toISOString() });

@@ -6,6 +6,8 @@ import { circleAdmin, syncCircleMembership } from '../shared/membership';
 import { duplicateEmailMessage, findDuplicateEmail } from '../shared/member-validation';
 import { listAll } from '../shared/notify-log';
 import { escapeHtml } from '../shared/report-email';
+import { recordChange } from '../shared/change-log';
+import { memberRemovedText } from '../shared/changes';
 
 export type InviteArgs = { memberId: string };
 
@@ -175,4 +177,35 @@ export async function deactivateCareMember(client: DataClient, event: AppSyncRes
   const res = await client.models.CareMember.update({ id: member.id, active: false, cognitoSub: null });
   if (res.errors?.length) throw new Error(res.errors[0].message);
   return { memberId: member.id, active: false, updated, hadAccess: !!member.cognitoSub };
+}
+
+export type DeleteResult = { memberId: string; deleted: true; updated: number };
+
+/**
+ * deleteCareMember: borra para siempre a un miembro del equipo que YA está desactivado. Solo el administrador.
+ * Se borran su ficha (nombre, correo, teléfono, horario) y sus preferencias de aviso. Lo que anotó queda en el historial
+ * del círculo, sin su nombre. Su cuenta de Cognito no se toca (puede estar en otros círculos); sin pertenecer a ningún
+ * círculo no ve nada. Si se vuelve a invitar su correo, se agrega como una persona nueva.
+ */
+export async function deleteCareMember(client: DataClient, event: AppSyncResolverEvent<InviteArgs>): Promise<DeleteResult> {
+  const { data: member } = must(await client.models.CareMember.get({ id: event.arguments.memberId }), 'CareMember.get');
+  if (!member) throw new Error('Miembro no encontrado');
+  assertMember(member, event.identity, true);
+  const { data: circle } = must(await client.models.CareCircle.get({ id: member.careCircleId }), 'CareCircle.get');
+  const i = event.identity as { sub?: string; username?: string } | null;
+  const admin = circle ? circleAdmin(circle) : null;
+  if (!circle || !isCaller(admin, event.identity)) throw new Error('Solo el administrador del círculo puede borrar a alguien.');
+  if (member.cognitoSub && (member.cognitoSub === i?.sub || admin?.startsWith(`${member.cognitoSub}::`))) throw new Error('El administrador no se puede borrar. Primero ceda el papel.');
+  if (member.active !== false) throw new Error('Primero hay que desactivar a la persona; después se puede borrar.');
+  // Por si quedó con acceso (datos viejos), se le quita antes de borrar. Si algo falla, se puede repetir.
+  const updated = member.cognitoSub ? await syncCircleMembership(client, member.careCircleId, { removeSubs: [member.cognitoSub] }) : 0;
+  const prefs = must(await client.models.NotificationPreference.listNotificationPreferenceByMemberId({ memberId: member.id }), 'NotificationPreference').data;
+  for (const p of prefs) {
+    const r = await client.models.NotificationPreference.delete({ id: p.id });
+    if (r.errors?.length) throw new Error(r.errors[0].message);
+  }
+  const res = await client.models.CareMember.delete({ id: member.id });
+  if (res.errors?.length) throw new Error(res.errors[0].message);
+  await recordChange(client, { circle, identity: event.identity, kind: 'EQUIPO', text: memberRemovedText(member.displayName), textEn: memberRemovedText(member.displayName, 'en') });
+  return { memberId: member.id, deleted: true, updated };
 }

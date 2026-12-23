@@ -179,6 +179,21 @@ export default function CareTeam({ elder, canEdit = true }: { elder: ElderLite; 
     void load();
   }
 
+  async function remove(m: Member) {
+    if (!window.confirm(t(
+      `¿Borrar a ${m.displayName} para siempre? Se borran su ficha (nombre, correo, teléfono y horario) y sus avisos. Lo que anotó queda en el historial, sin su nombre. No se puede deshacer.`,
+      `Delete ${m.displayName} for good? Their profile (name, email, phone and schedule) and notification settings are erased. What they logged stays in the history, without their name. This cannot be undone.`,
+    ))) return;
+    setBusy(m.id);
+    setStatus('');
+    const { errors } = await client.mutations.removeCareMember({ memberId: m.id });
+    setBusy(null);
+    if (errors?.length) return setStatus(`${t('No se pudo borrar', 'Could not delete')}: ${friendlyError(errors[0].message, t)}`);
+    setStatus(t(`${m.displayName} se borró del equipo.`, `${m.displayName} was deleted from the team.`));
+    notifyEldersChanged();
+    void load();
+  }
+
   async function invite(m: Member) {
     setBusy(m.id);
     setStatus('');
@@ -297,6 +312,11 @@ export default function CareTeam({ elder, canEdit = true }: { elder: ElderLite; 
                   <button type="button" className="btn" disabled={busy !== null || (m.active === false && full)} onClick={() => void toggle(m)}>
                     {m.active === false ? t('Reactivar', 'Reactivate') : t('Desactivar', 'Deactivate')}
                   </button>
+                  {m.active === false && (
+                    <button type="button" className="btn btn-danger" disabled={busy !== null} onClick={() => void remove(m)}>
+                      {m.role === 'CAREGIVER' ? t('Borrar cuidador/a', 'Delete caregiver') : t('Borrar familiar', 'Delete family member')}
+                    </button>
+                  )}
                   {m.active !== false && m.email && (
                     <button type="button" className="btn" disabled={busy !== null} onClick={() => void invite(m)}>
                       {busy === m.id ? <><span className="spin" aria-hidden="true" /> {t('Invitando…', 'Inviting…')}</> : m.cognitoSub ? t('Volver a invitar', 'Invite again') : t('Invitar por correo', 'Invite by email')}

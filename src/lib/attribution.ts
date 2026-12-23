@@ -6,14 +6,18 @@ export const VOICE_ID = 'voz';
 export const UNDO_WINDOW_MIN = 10;
 
 /** Nombre a mostrar. Valores que no son un id conocido (datos viejos con nombre) se muestran tal cual. */
-export function recorderName(recordedBy: string, members: ReadonlyMap<string, string>, elderName: string): string {
+export function recorderName(recordedBy: string, members: ReadonlyMap<string, string>, elderName: string, lang: 'es' | 'en' = 'es'): string {
   if (recordedBy === VOICE_ID) return `${elderName} (por voz)`;
-  return members.get(recordedBy) ?? recordedBy;
+  const known = members.get(recordedBy);
+  if (known) return known;
+  // Un id que ya no está en el equipo (la persona fue borrada): no se muestra el id.
+  if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(recordedBy)) return lang === 'en' ? 'someone no longer on the team' : 'alguien que ya no está en el equipo';
+  return recordedBy;
 }
 
 /** "Registrado por Gaby, 9:15" (hora de America/Mexico_City). Sin hora, solo el nombre. */
 export function attributionLabel(recordedBy: string, atIso: string | null | undefined, members: ReadonlyMap<string, string>, elderName: string, lang: 'es' | 'en' = 'es'): string {
-  const name = recorderName(recordedBy, members, elderName).replace(' (por voz)', lang === 'en' ? ' (by voice)' : ' (por voz)');
+  const name = recorderName(recordedBy, members, elderName, lang).replace(' (por voz)', lang === 'en' ? ' (by voice)' : ' (por voz)');
   const by = lang === 'en' ? 'Logged by' : 'Registrado por';
   if (!atIso) return `${by} ${name}`;
   const [h, m] = hhmmMx(new Date(atIso)).split(':');
