@@ -20,6 +20,7 @@ import { elderName, type ElderLite } from '../lib/types';
 import { ADMIN_CHANGED, useAdmin } from '../lib/useAdmin';
 import { notifyEldersChanged, useElder } from '../lib/useElder';
 import { ELDERS_LIMIT_MESSAGE, MAX_ELDERS_PER_CIRCLE } from '../../amplify/functions/shared/elder-validation';
+import { useConfirm } from '../lib/confirm';
 
 type SectionId = 'persona' | 'equipo' | 'respaldo' | 'tableta' | 'avisos' | 'personas' | 'admin';
 type Member = { id: string; displayName: string; role?: string | null; active?: boolean | null; cognitoSub?: string | null };
@@ -277,6 +278,7 @@ function People({ elders, elder, onAdded }: { elders: ElderLite[]; elder: ElderL
  */
 function AdminSection({ elder, members }: { elder: ElderLite; members: Member[] }) {
   const { t } = useT();
+  const ask = useConfirm();
   const client = getClient();
   const session = useSession();
   const navigate = useNavigate();
@@ -295,7 +297,7 @@ function AdminSection({ elder, members }: { elder: ElderLite; members: Member[] 
     const m = candidates.find((c) => c.id === target);
     const id = m && identityOf(m);
     if (!m || !id) return;
-    if (!window.confirm(t(`¿Ceder la administración a ${m.displayName}? Usted seguirá en la familia, pero ya no entrará a Configuración.`, `Hand the admin role to ${m.displayName}? You'll stay in the family but will no longer open Settings.`))) return;
+    if (!(await ask({ title: t(`¿Ceder la administración a ${m.displayName}?`, `Hand the admin role to ${m.displayName}?`), body: t('Usted seguirá en la familia, pero ya no entrará a Configuración.', "You'll stay in the family but will no longer open Settings."), confirmLabel: t('Ceder administración', 'Hand over admin role') }))) return;
     // El servidor comprueba que usted sea el administrador y saca la identidad nueva del propio círculo.
     const { errors } = await client.mutations.transferAdmin({ careCircleId: elder.careCircleId, memberId: m.id });
     if (errors?.length) return setStatus(`${t('No se pudo ceder', 'Could not hand it over')}: ${errors[0].message}`);

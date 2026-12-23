@@ -15,6 +15,7 @@ import SubmitButton from './SubmitButton';
 import { useSession } from '../lib/session';
 import { useAdmin } from '../lib/useAdmin';
 import { useRole } from '../lib/roles';
+import { useConfirm } from '../lib/confirm';
 
 type Voice = { id: string; title: string; recordedByName: string; relationship?: string | null; durationSec?: number | null; playCount?: number | null; uploaderIdentity?: string | null; createdAt?: string };
 type Stage = 'idle' | 'recording' | 'ready' | 'saving';
@@ -23,6 +24,7 @@ type Stage = 'idle' | 'recording' | 'ready' | 'saving';
 export default function VoiceRecorder({ elder }: { elder: ElderLite }) {
   const client = getClient();
   const { t, lang } = useT();
+  const ask = useConfirm();
   const session = useSession();
   const role = useRole();
   const { isAdmin } = useAdmin();
@@ -155,7 +157,7 @@ export default function VoiceRecorder({ elder }: { elder: ElderLite }) {
   // Borra quien lo grabó o el administrador (el servidor lo vuelve a comprobar y borra también el archivo).
   const canDelete = (v: Voice) => role === 'FAMILY' && (isAdmin || sameUser(v.uploaderIdentity, me));
   async function remove(v: Voice) {
-    if (!window.confirm(t(`¿Borrar «${v.title}»? ${elderName(elder)} ya no podrá escucharlo.`, `Delete “${v.title}”? ${elderName(elder)} will no longer be able to listen to it.`))) return;
+    if (!(await ask({ title: t(`¿Borrar «${v.title}»?`, `Delete “${v.title}”?`), body: t(`${elderName(elder)} ya no podrá escucharlo.`, `${elderName(elder)} will no longer be able to listen to it.`), confirmLabel: t('Borrar mensaje', 'Delete message'), danger: true, irreversible: true }))) return;
     const { errors } = await client.mutations.removeFamilyVoice({ voiceId: v.id });
     if (errors?.length) return setResult({ kind: 'error', text: `${t('No se pudo borrar', 'Could not delete')}: ${friendlyError(errors[0].message, t)}` });
     setResult({ kind: 'ok', text: t('Mensaje borrado.', 'Message deleted.') });

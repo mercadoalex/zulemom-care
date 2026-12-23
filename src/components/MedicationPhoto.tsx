@@ -4,6 +4,7 @@ import { friendlyError } from '../lib/friendlyError';
 import { useT } from '../lib/i18n';
 import { PhotoError, preparePhoto } from '../lib/photo';
 import { uploadUserFile } from '../lib/storage';
+import { useConfirm } from '../lib/confirm';
 
 /**
  * Foto de una medicina (la caja o la pastilla), en Medicinas. Se prepara igual que las fotos de la familia (se endereza,
@@ -12,6 +13,7 @@ import { uploadUserFile } from '../lib/storage';
 export default function MedicationPhoto({ medicationId, name, url, canEdit, onChange }: { medicationId: string; name: string; url?: string; canEdit: boolean; onChange: () => void }) {
   const client = getClient();
   const { t } = useT();
+  const ask = useConfirm();
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState('');
@@ -44,7 +46,7 @@ export default function MedicationPhoto({ medicationId, name, url, canEdit, onCh
   }
 
   async function remove() {
-    if (!window.confirm(t(`¿Quitar la foto de ${name}?`, `Remove the photo of ${name}?`))) return;
+    if (!(await ask({ title: t(`¿Quitar la foto de ${name}?`, `Remove the photo of ${name}?`), body: t('Se borra la foto.', 'The photo is deleted.'), confirmLabel: t('Quitar foto', 'Remove photo'), danger: true, irreversible: true }))) return;
     setBusy(true);
     const { errors } = await client.mutations.removeMedicationPhoto({ medicationId });
     setBusy(false);

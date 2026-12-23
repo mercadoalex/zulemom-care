@@ -10,6 +10,7 @@ import Field from './Field';
 import FormStatus, { type Result } from './FormStatus';
 import Modal from './Modal';
 import SubmitButton from './SubmitButton';
+import { useConfirm } from '../lib/confirm';
 
 type Contact = { id: string; name: string; relationship?: string | null; phoneE164: string; allowlisted?: boolean | null };
 type Form = { id?: string; name: string; relationship: string; phone: string };
@@ -23,6 +24,7 @@ const DEFAULT_SIP: SipSettings = { wssUrl: 'wss://pbx.casa.example:8089/ws', dom
 export default function PhoneContacts({ elder }: { elder: ElderLite }) {
   const client = getClient();
   const { t, lang } = useT();
+  const ask = useConfirm();
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [allowOnly, setAllowOnly] = useState(elder.phoneAllowlistOnly === true);
   const [result, setResult] = useState<Result>(null);
@@ -96,7 +98,7 @@ export default function PhoneContacts({ elder }: { elder: ElderLite }) {
   }
 
   async function remove(c: Contact) {
-    if (!window.confirm(t(`¿Quitar a ${c.name} de los contactos?`, `Remove ${c.name} from the contacts?`))) return;
+    if (!(await ask({ title: t(`¿Quitar a ${c.name} de los contactos?`, `Remove ${c.name} from the contacts?`), confirmLabel: t('Quitar', 'Remove'), danger: true }))) return;
     const { errors: errs } = await client.models.PhoneContact.delete({ id: c.id });
     if (errs?.length) return setResult({ kind: 'error', text: `${t('No se pudo quitar', 'Could not remove')}: ${friendlyError(errs[0].message, t)}` });
     setResult({ kind: 'ok', text: t(`${c.name} ya no está en los contactos.`, `${c.name} is no longer in the contacts.`) });

@@ -12,6 +12,7 @@ import MemorialCard from './MemorialCard';
 import Modal from './Modal';
 import ShareMemorial from './ShareMemorial';
 import SubmitButton from './SubmitButton';
+import { useConfirm } from '../lib/confirm';
 
 type Row = { id: string; name: string; birthYear?: number | null; deathDate?: string | null; shared?: boolean | null; candleCount?: number | null; photoKeys?: (string | null)[] | null; tributes?: unknown };
 
@@ -24,6 +25,7 @@ const parse = <T,>(v: unknown): T | null => (typeof v === 'string' ? (JSON.parse
 export default function Memorials({ elder, isAdmin }: { elder: ElderLite; isAdmin: boolean }) {
   const client = getClient();
   const { t, lang } = useT();
+  const ask = useConfirm();
   const [rows, setRows] = useState<Row[]>([]);
   const [result, setResult] = useState<Result>(null);
   const [view, setView] = useState<MemorialView | null>(null);
@@ -104,7 +106,7 @@ export default function Memorials({ elder, isAdmin }: { elder: ElderLite; isAdmi
   }
 
   async function remove(r: Row) {
-    if (!window.confirm(t(`¿Borrar el memorial de ${r.name}? Se borran sus fotos y mensajes y no se puede deshacer.`, `Delete the memorial for ${r.name}? Its photos and messages are deleted and this cannot be undone.`))) return;
+    if (!(await ask({ title: t(`¿Borrar el memorial de ${r.name}?`, `Delete the memorial for ${r.name}?`), body: t('Se borran sus fotos y mensajes.', 'Its photos and messages are deleted.'), confirmLabel: t('Borrar memorial', 'Delete memorial'), danger: true, irreversible: true }))) return;
     setBusyId(r.id);
     const { errors } = await client.mutations.removeMemorial({ memorialId: r.id });
     setBusyId(null);

@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { useT } from '../lib/i18n';
 
 /**
@@ -22,7 +22,7 @@ export default function Modal({ open, title, onClose, children, busy = false }: 
       opener.current?.focus?.();
     }
   }, [open]);
-  const titleId = 'modal-title';
+  const titleId = useId();
   return (
     <dialog
       ref={ref}

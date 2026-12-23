@@ -8,6 +8,7 @@ import { notifyEldersChanged } from '../lib/useElder';
 import type { InviteResult } from '../../amplify/functions/invite-member/logic';
 import { hoursText, workDaysText } from '../../amplify/functions/shared/coverage';
 import { duplicateEmailMessage, findDuplicateEmail, MAX_ACTIVE_MEMBERS, MEMBER_LIMITS, normalizePhone, validateMember, type MemberErrors, type MemberField } from '../../amplify/functions/shared/member-validation';
+import { useConfirm } from '../lib/confirm';
 
 type Member = {
   id: string;
@@ -45,6 +46,7 @@ const norm = (x: string) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').t
 export default function CareTeam({ elder, canEdit = true }: { elder: ElderLite; canEdit?: boolean }) {
   const client = getClient();
   const { t, lang } = useT();
+  const ask = useConfirm();
   const [items, setItems] = useState<Member[]>([]);
   const [form, setForm] = useState<Form | null>(null);
   const [errors, setErrors] = useState<MemberErrors>({});
@@ -168,7 +170,7 @@ export default function CareTeam({ elder, canEdit = true }: { elder: ElderLite; 
       setStatus(t(`${m.displayName} vuelve a estar en el equipo. Para que pueda entrar a la app, oprima "Invitar por correo".`, `${m.displayName} is back on the team. To let them sign in, press "Invite by email".`));
       return void load();
     }
-    if (m.cognitoSub && !window.confirm(t(`¿Desactivar a ${m.displayName}? Ya no podrá entrar a ver ni anotar nada de esta persona.`, `Deactivate ${m.displayName}? They will no longer be able to see or log anything for this person.`))) return;
+    if (m.cognitoSub && !(await ask({ title: t(`¿Desactivar a ${m.displayName}?`, `Deactivate ${m.displayName}?`), body: t('Ya no podrá entrar a ver ni anotar nada de esta persona. Se puede reactivar después.', 'They will no longer be able to see or log anything for this person. You can reactivate them later.'), confirmLabel: t('Desactivar', 'Deactivate'), danger: true }))) return;
     setBusy(m.id);
     const { data, errors } = await client.mutations.deactivateCareMember({ memberId: m.id });
     setBusy(null);
@@ -180,10 +182,18 @@ export default function CareTeam({ elder, canEdit = true }: { elder: ElderLite; 
   }
 
   async function remove(m: Member) {
-    if (!window.confirm(t(
-      `¿Borrar a ${m.displayName} para siempre? Se borran su ficha (nombre, correo, teléfono y horario) y sus avisos. Lo que anotó queda en el historial, sin su nombre. No se puede deshacer.`,
-      `Delete ${m.displayName} for good? Their profile (name, email, phone and schedule) and notification settings are erased. What they logged stays in the history, without their name. This cannot be undone.`,
-    ))) return;
+    if (!(await ask({
+      title: t(`¿Borrar a ${m.displayName} para siempre?`, `Delete ${m.displayName} for good?`),
+      body: (
+        <>
+          <p>{t('Se borran su ficha (nombre, correo, teléfono y horario) y sus avisos.', 'Their profile (name, email, phone and schedule) and notification settings are erased.')}</p>
+          <p>{t('Lo que anotó queda en el historial, sin su nombre.', 'What they logged stays in the history, without their name.')}</p>
+        </>
+      ),
+      confirmLabel: t('Borrar para siempre', 'Delete for good'),
+      danger: true,
+      irreversible: true,
+    }))) return;
     setBusy(m.id);
     setStatus('');
     const { errors } = await client.mutations.removeCareMember({ memberId: m.id });

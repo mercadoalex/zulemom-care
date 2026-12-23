@@ -448,6 +448,9 @@ main label input:not([type='checkbox']), main label select, .cfg input, .cfg tex
 .field-error { margin: 0.25rem 0 0; font-size: var(--fs-sm); font-weight: 700; color: #b3261e; }
 .field.has-error input, .field.has-error select { border: 2px solid #b3261e; }
 .form-error { margin: 0; padding: var(--sp-2) var(--sp-3); border: 2px solid #b3261e; border-radius: 8px; background: #fdecea; color: #7a1a14; font-weight: 700; }
+.confirm { display: grid; gap: var(--sp-3); margin-top: var(--sp-3); }
+.confirm-body { margin: 0; font-size: var(--fs-lg, 1.125rem); line-height: 1.5; }
+.confirm-warn { margin: 0; padding: var(--sp-2) var(--sp-3); border: 2px solid #b3261e; border-radius: 8px; background: #fdecea; color: #7a1a14; font-weight: 800; display: flex; align-items: center; gap: var(--sp-2); }
 .modal-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); position: sticky; bottom: 0; background: #fff; padding-top: var(--sp-2); }
 .spin { display: inline-block; width: 1em; height: 1em; border: 3px solid currentColor; border-right-color: transparent; border-radius: 50%; vertical-align: -0.15em; animation: spin 0.8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
