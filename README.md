@@ -137,8 +137,8 @@ opens with a shared test account already filled in; just press Sign in.
 
 | Account | Role | What you'll see |
 |---|---|---|
-| `family-test@aroundk8s.com` | Family member, **not** admin | Today, Family, Medications, Insights, the tablet; Settings shows that only the admin can change things |
-| `caregiver-test@aroundk8s.com` | Caregiver | Today and quick logging; no Settings |
+| `family-test@zulemom.care` | Family member, **not** admin | Today, Family, Medications, Insights, the tablet; Settings shows that only the admin can change things |
+| `caregiver-test@zulemom.care` | Caregiver | Today and quick logging; no Settings |
 
 Both accounts come with 30 days of sample data for "Zulemom" (made up), and their notifications are off, so pressing
 URGENCY does not text anyone ([docs/EVALUACION.md](docs/EVALUACION.md)). The admin account is not public; ask in the

@@ -21,7 +21,7 @@ tranquilo, unas 2.2 palabras por segundo, 130 por minuto); el resto son pausas p
 
 ## Antes de grabar
 
-- **Cuentas:** la app real con `family-test@aroundk8s.com` (familiar, no administradora) y `caregiver-test@aroundk8s.com`
+- **Cuentas:** la app real con `family-test@zulemom.care` (familiar, no administradora) y `caregiver-test@zulemom.care`
   (cuidadora), o la tuya de administrador para la escena 9. Se entra desde `/AmplifyYourIdeas` (ver `docs/EVALUACION.md`).
 - **Rosa:** en Configuración › Equipo, su horario (Lun, Mié, Vie, 09:00 a 16:00) y su teléfono `+52`, verificado en el
   sandbox de SMS. Si los SMS siguen en sandbox, usa el plan B de la escena 4.
