@@ -819,6 +819,17 @@ const schema = a
       .handler(a.handler.function(inviteMember))
       .authorization((allow) => [allow.group('FAMILY')]),
 
+    /**
+     * Borra para siempre a un miembro del equipo que ya está desactivado (su ficha y sus preferencias de aviso; lo que
+     * anotó queda en el historial). Solo el administrador (se comprueba en la Lambda).
+     */
+    removeCareMember: a
+      .mutation()
+      .arguments({ memberId: a.id().required() })
+      .returns(a.json())
+      .handler(a.handler.function(inviteMember))
+      .authorization((allow) => [allow.group('FAMILY')]),
+
     /** Quita a una persona del círculo con todo su historial y sus archivos. Solo el administrador (se comprueba en la Lambda). */
     /** Da de baja a una persona (la borra con todo lo suyo). `reason`: DECEASED, NO_LONGER_NEEDS_CARE u OTHER; `confirm`: "Si entiendo". Solo el administrador. */
     removeElder: a

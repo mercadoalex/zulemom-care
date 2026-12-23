@@ -3,7 +3,7 @@
  * (shared/membership.ts). Cognito y el correo van en memoria. Se llama desde logic-test.ts.
  */
 import { markVerified } from '../amplify/functions/circle-write/logic';
-import { deactivateCareMember, inviteCareMember, inviteEmail, makeTempPassword, type CognitoPort } from '../amplify/functions/invite-member/logic';
+import { deactivateCareMember, deleteCareMember, inviteCareMember, inviteEmail, makeTempPassword, type CognitoPort } from '../amplify/functions/invite-member/logic';
 import { applyMembership, syncCircleMembership } from '../amplify/functions/shared/membership';
 import { createFakeClient } from './fake-data-client';
 
@@ -168,6 +168,30 @@ export async function inviteTests(check: Check) {
     await (w.db.client as { models: { CareMember: { update: (x: object) => Promise<unknown> } } }).models.CareMember.update({ id: w.rosa.id, active: true });
     const back = await run(w.db, cg.port, w.rosa.id, asFam);
     check('reactivar y volver a invitar: recupera el acceso', typeof back === 'object' && back.status === 'RESENT' && (w.db.rows('Elder')[0].caregiverMembers as string[]).includes(id));
+  }
+
+  {
+    // Borrar: solo el administrador, solo si ya está desactivado; se va la ficha y sus preferencias, se queda el historial.
+    const w = setup();
+    const cg = fakeCognito();
+    await run(w.db, cg.port, w.rosa.id, asFam);
+    const del = (memberId: string, who: unknown) => deleteCareMember(w.db.client, { arguments: { memberId }, identity: who, info: { fieldName: 'removeCareMember' } } as never).then((r) => r, (e: Error) => e.message);
+    const off = (memberId: string) => deactivateCareMember(w.db.client, { arguments: { memberId }, identity: asFam, info: { fieldName: 'deactivateCareMember' } } as never);
+    w.db.seed('NotificationPreference', { careCircleId: w.circle.id, memberId: w.rosa.id, dailyEmail: true, smsAlerts: false, familyMembers: F });
+    w.db.seed('NotificationPreference', { careCircleId: w.circle.id, memberId: w.paco.id, dailyEmail: true, smsAlerts: false, familyMembers: F });
+    check('borrar: no se puede si sigue activa', /Primero hay que desactivar/.test(String(await del(w.rosa.id, asFam))));
+    await off(w.rosa.id);
+    check('borrar: la cuidadora no puede borrar a nadie', (await del(w.rosa.id, asCare)) === 'No autorizado');
+    const me = w.db.seed('CareMember', { careCircleId: w.circle.id, familyMembers: F, caregiverMembers: C, displayName: 'Yo', role: 'FAMILY', email: 'yo@casa.mx', active: false, cognitoSub: 'fam-sub' });
+    check('borrar: el administrador no se puede borrar', /no se puede borrar/.test(String(await del(me.id, asFam))));
+    const r = await del(w.rosa.id, asFam);
+    check('borrar: desactivada y por el administrador se borra su ficha y sus preferencias, y queda en el historial', typeof r === 'object' && r.deleted
+      && !w.db.rows('CareMember').some((x) => x.id === w.rosa.id) && !w.db.rows('NotificationPreference').some((x) => x.memberId === w.rosa.id)
+      && w.db.rows('NotificationPreference').some((x) => x.memberId === w.paco.id)
+      && w.db.rows('ChangeLog').some((x) => x.text === 'eliminó a Rosa del equipo' && x.textEn === 'removed Rosa from the team'), JSON.stringify(r));
+    check('borrar: el resto del equipo y el círculo ajeno quedan intactos', w.db.rows('CareMember').some((x) => x.id === w.paco.id) && w.db.rows('Elder').some((x) => x.id === w.alien.id));
+    const again = await run(w.db, cg.port, w.rosa.id, asFam);
+    check('borrar: ya no existe, no se puede volver a invitar', /no encontrado/i.test(String(again)), String(again));
   }
 
   // syncCircleMembership solo: quitar a alguien de todo (lo usará "Desactivar" con el administrador).

@@ -78,7 +78,7 @@ function RoleTabs() {
           t('En Configuración › Avisos defina quién recibe el correo diario y los SMS, y en qué idioma (español o inglés) lo recibe cada persona.', 'In Settings › Notifications set who gets the daily email and texts, and in which language (Spanish or English) each person gets it.'),
           t('Pruebe: en la tableta toque "Necesito ayuda" y compruebe que la familia y la cuidadora reciben el aviso.', 'Test it: tap "I need help" on the tablet and check that the family and the caregiver get the alert.'),
         ]} />
-        <p>{t('Lo que solo hace el administrador: invitar y dar de baja personas, vincular la tableta, ceder el papel, descargar todos los datos y eliminar la cuenta. Los SMS solo llegan a números ya verificados por Amazon mientras el servicio esté en pruebas.', 'What only the admin does: invite and remove people, link the tablet, hand over the role, download all the data and delete the account. Texts only reach numbers already verified by Amazon while the service is in testing.')}</p>
+        <p>{t('Lo que solo hace el administrador: invitar, desactivar y borrar personas del equipo, vincular la tableta, ceder el papel, descargar todos los datos y eliminar la cuenta. Los SMS solo llegan a números ya verificados por Amazon mientras el servicio esté en pruebas.', 'What only the admin does: invite, deactivate and delete team members, link the tablet, hand over the role, download all the data and delete the account. Texts only reach numbers already verified by Amazon while the service is in testing.')}</p>
       </>
     ),
     familia: (
@@ -270,7 +270,7 @@ export default function Ayuda({ standalone = false }: { standalone?: boolean }) 
         <Detail title={t('Configuración', 'Settings')}>
           <ul>
             <li><strong>{t('Datos de la persona', 'Person\'s details')}</strong>: {t('datos médicos, contactos, límites de presión y cómo se le habla (tú o usted).', 'medical details, contacts, blood pressure limits and how she is addressed (informal or formal).')}</li>
-            <li><strong>{t('Equipo e invitaciones', 'Team and invitations')}</strong>: {t('quién ayuda, con qué papel y su horario.', 'who helps, in what role and their schedule.')}</li>
+            <li><strong>{t('Equipo e invitaciones', 'Team and invitations')}</strong>: {t('quién ayuda, con qué papel y su horario. Para quitar a alguien: primero Desactivar (pierde el acceso y se puede reactivar) y, ya inactiva, Borrar para siempre.', 'who helps, in what role and their schedule. To remove someone: first Deactivate (they lose access and can be reactivated) and, once inactive, Delete for good.')}</li>
             <li><strong>{t('Tableta', 'Tablet')}</strong>: {t('el código para vincularla y desvincularla.', 'the code to link it, and to unlink it.')}</li>
             <li><strong>{t('Respaldo', 'Backup')}</strong>: {t('agencias y suplentes a quienes pedir reemplazo.', 'agencies and stand-ins to ask for a replacement.')}</li>
             <li><strong>{t('Avisos', 'Notifications')}</strong>: {t('quién recibe el correo diario y los SMS, y lo que se ha enviado.', 'who gets the daily email and the texts, and what has been sent.')}</li>

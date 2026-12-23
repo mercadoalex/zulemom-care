@@ -24,7 +24,7 @@ import { escalateHelp, notifyAlert } from '../../amplify/functions/alert-notifie
 import { saveNotificationPrefs } from '../../amplify/functions/notification-prefs/logic';
 import { markVerified, renameMe, saveBackupContact, saveBookSuggestion, saveCoverage, saveElder, saveMedication, saveMember, saveNews, savePhoneContact, saveTvRoutine, transferAdmin } from '../../amplify/functions/circle-write/logic';
 import { respond } from '../../amplify/functions/voice-brain/logic';
-import { deactivateCareMember, inviteCareMember, makeTempPassword, type CognitoPort } from '../../amplify/functions/invite-member/logic';
+import { deactivateCareMember, deleteCareMember, inviteCareMember, makeTempPassword, type CognitoPort } from '../../amplify/functions/invite-member/logic';
 import { mediaUrl } from '../../amplify/functions/media-url/logic';
 import { unlinkTablet } from '../../amplify/functions/tablet-link/logic';
 import { removeElderFromCircle } from '../../amplify/functions/remove-elder/logic';
@@ -157,6 +157,7 @@ export function createDemoClient(store: Store, deps: { identity: () => Identity;
       }),
     parsePrescription: async () => fail('Leer recetas requiere AWS (Bedrock); no está disponible en modo demo.'),
     deactivateCareMember: (args: Args<M['deactivateCareMember']>) => wrap(() => deactivateCareMember(self, event('deactivateCareMember', args))),
+    removeCareMember: (args: Args<M['removeCareMember']>) => wrap(() => deleteCareMember(self, event('removeCareMember', args))),
     inviteCareMember: (args: Args<M['inviteCareMember']>) =>
       wrap(() => inviteCareMember(self, { cognito: demoCognito, tempPassword: () => makeTempPassword((n) => Math.floor(Math.random() * n)), appUrl: deps.appUrl, sendEmail: async () => {} }, event('inviteCareMember', args))),
   };
