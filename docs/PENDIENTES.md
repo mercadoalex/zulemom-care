@@ -11,6 +11,11 @@ Lista viva de lo que falta, por prioridad. Al terminar algo, se borra de aquí y
   `CareMember`. Después, borrar la zona y la identidad de SES de `aroundk8s.com` solo si ningún otro proyecto las usa.
 - Subir DMARC de `p=none` a `p=quarantine` tras unas semanas sin fallos.
 
+## Operación y administración (para después del concurso)
+- **Segundo administrador por círculo.** Hoy hay uno solo (`adminIdentity`). Nombrar a otra persona de la familia para que el círculo no dependa de una cuenta. La regla "un círculo no puede quedar sin administrador" ya se cumple (hay que ceder el papel antes de salir).
+- **Script de operador** para círculos huérfanos y borrados pedidos por una familia cuyo administrador no puede entrar: hoy es un procedimiento manual (`docs/OPERACION.md`). Debería traer `--dry-run` por defecto (resumen de lo que borraría), exigir el id y una frase de confirmación, descargar un respaldo antes y reusar `deleteCircleAndData`, no otro camino de borrado.
+- **Sin superadministrador dentro de la app, a propósito:** una cuenta que vea los datos de salud de todas las familias rompe la promesa de privacidad y es el punto más riesgoso si se la roban.
+
 ## Producto
 
 - **Administrador: la insignia** en el equipo de cuidado. El servidor ya impone sus permisos sobre la persona, el equipo,
