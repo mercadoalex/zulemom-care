@@ -2,19 +2,14 @@
 
 Lista viva de lo que falta, por prioridad. Al terminar algo, se borra de aquí y se menciona en el PR.
 
-## URGENTE antes de la entrega (15 ene 2027)
+## Correo propio (hecho el 23 de dic de 2026)
 
-- **Habilitar el correo de `zulemom.care` y dejar de usar `aroundk8s.com`.** /ayuda ya muestra `ayuda@zulemom.care`, así que
-  hasta que exista el buzón, los mensajes a esa dirección rebotan. Pasos:
-  1. Enviar: identidad `zulemom.care` en SES + DNS (`docs/CORREO.md`, sección 1). Esperar DKIM en SUCCESS.
-  2. Poner `SES_SENDER_EMAIL=avisos@zulemom.care` en Amplify, redesplegar y probar una invitación y el correo diario
-     (`docs/CORREO.md`, sección 2). Dejar de usar `zulemom@aroundk8s.com`.
-  3. Recibir `ayuda@zulemom.care`: desplegar `infra/email/ayuda-forward.yaml` (agrega una regla al conjunto
-     `blazebpf-incoming`, de otro proyecto) y probar con un correo de fuera.
-  4. Las cuentas de revisión `family-test@aroundk8s.com` y `caregiver-test@aroundk8s.com` son solo nombres de usuario, pero
-     mantienen la dependencia: recrearlas como `@zulemom.care` y actualizar `src/lib/reviewer.ts`, `docs/EVALUACION.md`,
-     `docs/VIDEO_GUION.md`, los README y `scripts/aws_tag_audit.py`.
-  5. El paso de conectar el dominio a Amplify (arriba) puede esperar hasta después del concurso; el correo no.
+- Envío desde `avisos@zulemom.care` (SES, SPF/DKIM/DMARC en PASS) y recepción de `ayuda@zulemom.care` con reenvío a Gmail
+  (`infra/email/`, stack `zulemom-care-correo`). Ver `docs/CORREO.md`. Las cuentas de revisión ya son `@zulemom.care`.
+- **Queda:** la cuenta administradora semilla `user-family@aroundk8s.com` (y `user-caregiver@…`, `SEED_DOMAIN` en
+  `scripts/seed-accounts.ts`) sigue con ese dominio. Cambiarla exige re-sembrar el círculo o cambiar el correo en Cognito y en
+  `CareMember`. Después, borrar la zona y la identidad de SES de `aroundk8s.com` solo si ningún otro proyecto las usa.
+- Subir DMARC de `p=none` a `p=quarantine` tras unas semanas sin fallos.
 
 ## Producto
 
@@ -63,28 +58,22 @@ Lista viva de lo que falta, por prioridad. Al terminar algo, se borra de aquí y
 
 - **Dominio `zulemom.care` (registrado el 20 de diciembre de 2026, en Route 53). Conectarlo DESPUÉS del hackathon** (cambia
   lo que hoy funciona: invitaciones, enlaces "Ya voy" y del memorial, correos).
-  **Regla: este proyecto no debe depender de `aroundk8s.com`** (es de otro proyecto). Hoy depende solo de forma temporal:
-  los correos salen de `zulemom@aroundk8s.com` y las cuentas de prueba usan correos `@aroundk8s.com`. Pasos, en este orden:
+  **Regla: este proyecto no depende de `aroundk8s.com`.** El correo ya sale y entra por `zulemom.care` (ver arriba). Pasos que quedan:
   1. Route 53: confirmar renovación automática y privacidad del WHOIS. Registrar el dominio crea su zona hospedada
      ($0.50 al mes): esa debe ser la única que se pague.
   2. Amplify › Hosting › Custom domains: agregar `zulemom.care` (y `www`); Amplify crea el certificado y los registros DNS.
-  3. SES: verificar `zulemom.care` (DKIM), poner `SES_SENDER_EMAIL` en `avisos@zulemom.care` y agregar SPF y DMARC. Comprobar
-     que Cognito (invitaciones y verificación) y el reporte diario mandan desde la dirección nueva.
-  4. Variables de Amplify: `APP_URL=https://zulemom.care` y `SES_SENDER_EMAIL`; volver a desplegar (CORS de las Function URL
+  3. (Hecho: SES y remitente, ver `docs/CORREO.md`.)
+  4. Variables de Amplify: `APP_URL=https://zulemom.care`; volver a desplegar (CORS de las Function URL
      sale de `APP_URL`, ver backend.ts).
-  5. **Solo después**, quitar `aroundk8s.com` de este proyecto: cambiar `SEED_DOMAIN` y las cuentas de prueba de
-     `src/lib/reviewer.ts` y `docs/EVALUACION.md` a `@zulemom.care`, el `--ses-identity` de `scripts/aws_tag_audit.py`, y el
-     comentario TEMPORAL de `amplify/backend.ts`. Si ninguna otra cosa usa `aroundk8s.com`, borrar su zona hospedada de
-     Route 53 para no pagar dos (antes revisar que no tenga registros que algo todavía necesite, y que la identidad de SES
-     de `aroundk8s.com` ya no se use: sus registros DKIM viven en esa zona).
+  5. (Hecho en parte: cuentas de revisión, auditoría y comentario de `backend.ts`. Queda la cuenta semilla, arriba.)
   6. Dejar un redireccionamiento desde `https://main.d146fhslf32hq0.amplifyapp.com` y actualizar enlaces: README, artículo,
      landing (`/AmplifyYourIdeas`) y la página de ayuda.
-  7. (Hecho en /ayuda: `SUPPORT_EMAIL` ya es `ayuda@zulemom.care`; falta que el buzón exista, ver URGENTE.)
+  7. (Hecho: `SUPPORT_EMAIL` es `ayuda@zulemom.care` y el buzón recibe.)
   Decidir después: si también se registra `zulemom.com`.
 - **Costos para el artículo, separados:** *únicos* (el logo con Stability AI, $0.16, y el trabajo de desarrollo no se cuenta) y
   *recurrentes*: **fijos** (dominio al año, una zona hospedada de $0.50 al mes) y **por uso** (Polly, SMS, Bedrock, SES,
   DynamoDB, AppSync, Lambda, S3). Sacar del costo de esta app lo que no es suyo (EC2, RDS, Glue, etc. son de otros proyectos).
 
 - `APP_URL` en las variables de entorno de Amplify y volver a desplegar.
-- Auditoría de etiquetas: `python3 scripts/aws_tag_audit.py --app-id d146fhslf32hq0 --apply --ses-identity aroundk8s.com`.
+- Auditoría de etiquetas: `python3 scripts/aws_tag_audit.py --app-id d146fhslf32hq0 --apply --ses-identity zulemom.care`.
 - SMS reales: Sender ID `ZULEMOM` (creado), `SMS_ORIGINATION_IDENTITY` puesto, números de Alejandro y Rosa verificados; faltan el de Gaby y salir del sandbox de SMS (caso de soporte 179762653600144).

@@ -8,7 +8,7 @@ Por defecto es de SOLO LECTURA. Con --apply etiqueta lo que falte (solo agrega l
 Uso:
   AWS_PROFILE=experiment python3 scripts/aws_tag_audit.py --app-id <id de la app de Amplify>
   AWS_PROFILE=experiment python3 scripts/aws_tag_audit.py --app-id <id> --apply \\
-      --ses-identity aroundk8s.com --sms-sender-id ZulemomCare
+      --ses-identity zulemom.care --sms-sender-id ZulemomCare
 
 Los tipos que AWS no permite etiquetar (resolvers de AppSync, políticas de IAM, permisos de Lambda, grupos de Cognito,
 programaciones de Scheduler...) se cuentan aparte: no es un fallo, no existe la etiqueta para ellos.

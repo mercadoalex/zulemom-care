@@ -7,8 +7,8 @@
 export const REVIEWER_PASSWORD = 'Zulemom-Prueba-2027!';
 
 export const REVIEWER_ACCOUNTS = {
-  'family-test': { email: 'family-test@aroundk8s.com', es: 'Familiar de prueba', en: 'Test family member' },
-  'caregiver-test': { email: 'caregiver-test@aroundk8s.com', es: 'Cuidadora de prueba', en: 'Test caregiver' },
+  'family-test': { email: 'family-test@zulemom.care', es: 'Familiar de prueba', en: 'Test family member' },
+  'caregiver-test': { email: 'caregiver-test@zulemom.care', es: 'Cuidadora de prueba', en: 'Test caregiver' },
 } as const;
 
 export type ReviewerKey = keyof typeof REVIEWER_ACCOUNTS;

@@ -5,8 +5,8 @@ formulario con la cuenta ya escrita (`/?cuenta=family-test` o `/?cuenta=caregive
 
 | Cuenta | Rol | Permisos |
 |---|---|---|
-| `family-test@aroundk8s.com` | Familia, **no** administradora | Ve todo; anota; usa la tableta. No edita la persona, el equipo ni las medicinas, ni exporta ni elimina |
-| `caregiver-test@aroundk8s.com` | Cuidadora | Hoy y el registro rápido; sin Configuración |
+| `family-test@zulemom.care` | Familia, **no** administradora | Ve todo; anota; usa la tableta. No edita la persona, el equipo ni las medicinas, ni exporta ni elimina |
+| `caregiver-test@zulemom.care` | Cuidadora | Hoy y el registro rápido; sin Configuración |
 
 Las dos están en el círculo de ejemplo (datos inventados) con los avisos apagados: no mandan SMS ni correos. El círculo
 de la persona real es otro y estas cuentas no lo ven.
@@ -18,7 +18,7 @@ esa constante.
 ## Alta (una sola vez)
 
 1. Entre como administrador (`user-family@aroundk8s.com`) a **Configuración › Equipo e invitaciones** e invite a
-   `family-test@aroundk8s.com` con el papel **Familia** y a `caregiver-test@aroundk8s.com` con el papel **Cuidadora**.
+   `family-test@zulemom.care` con el papel **Familia** y a `caregiver-test@zulemom.care` con el papel **Cuidadora**.
    La invitación los agrega a todos los registros del círculo. El correo de invitación puede rebotar si el buzón no
    existe; la cuenta se crea igual.
 2. Ponga la contraseña definitiva (la misma de `REVIEWER_PASSWORD`), para que no pida cambiarla al entrar:
@@ -28,7 +28,7 @@ POOL=$(AWS_PROFILE=experiment aws cognito-idp list-user-pools --max-results 20 -
   --query "UserPools[?contains(Name, 'amplify')].Id | [0]" --output text)   # compruebe que es el de esta app
 for U in family-test caregiver-test; do
   AWS_PROFILE=experiment aws cognito-idp admin-set-user-password --region us-east-1 \
-    --user-pool-id "$POOL" --username "$U@aroundk8s.com" --password 'LA-CONTRASEÑA' --permanent
+    --user-pool-id "$POOL" --username "$U@zulemom.care" --password 'LA-CONTRASEÑA' --permanent
 done
 ```
 

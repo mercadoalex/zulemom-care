@@ -69,7 +69,7 @@ for (const table of Object.values(backend.data.resources.cfnResources.amplifyDyn
 // Con SES_SENDER_EMAIL, Cognito manda sus correos (código para cambiar la contraseña, invitación por la terminal) desde
 // esa dirección, con la identidad de SES del DOMINIO (verificado en esta cuenta y región). Sin el límite de 50 al día
 // del remitente de Cognito. Costo: el de SES por correo. Si no está definida, Cognito usa su remitente por defecto.
-// TEMPORAL: aroundk8s.com es de otro proyecto; se usa durante el hackathon (ver docs/PENDIENTES.md, "Dominio propio").
+// El dominio de envío es zulemom.care (identidad de SES verificada, ver docs/CORREO.md).
 const sender = process.env.SES_SENDER_EMAIL;
 if (sender && /^[^\s@]+@[^\s@]+$/.test(sender)) {
   const pool = backend.auth.resources.cfnResources.cfnUserPool;

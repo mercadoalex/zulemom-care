@@ -142,8 +142,8 @@ El inicio de sesión se abre con una cuenta de prueba compartida ya escrita; sol
 
 | Cuenta | Papel | Qué verá |
 |---|---|---|
-| `family-test@aroundk8s.com` | Familiar, **no** administradora | Hoy, Familia, Medicinas, Análisis y la tableta; Configuración dice que solo la administradora puede cambiar |
-| `caregiver-test@aroundk8s.com` | Cuidadora | Hoy y el registro rápido; sin Configuración |
+| `family-test@zulemom.care` | Familiar, **no** administradora | Hoy, Familia, Medicinas, Análisis y la tableta; Configuración dice que solo la administradora puede cambiar |
+| `caregiver-test@zulemom.care` | Cuidadora | Hoy y el registro rápido; sin Configuración |
 
 Las dos cuentas traen 30 días de datos de ejemplo de "Zulemom" (inventados) y tienen los avisos apagados: oprimir URGENCIA no
 le manda SMS a nadie ([docs/EVALUACION.md](docs/EVALUACION.md)). La cuenta de administrador no es pública; pídala en el
