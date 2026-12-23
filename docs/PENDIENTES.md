@@ -6,15 +6,14 @@ Lista viva de lo que falta, por prioridad. Al terminar algo, se borra de aquí y
 
 - **Habilitar el correo de `zulemom.care` y dejar de usar `aroundk8s.com`.** /ayuda ya muestra `ayuda@zulemom.care`, así que
   hasta que exista el buzón, los mensajes a esa dirección rebotan. Pasos:
-  1. Crear la identidad de SES para `zulemom.care` (Easy DKIM) y poner en la zona de Route 53 los CNAME de DKIM, el SPF
-     (TXT) y un DMARC (TXT `_dmarc`). Esperar a que quede "Verificada".
-  2. Cambiar `SES_SENDER_EMAIL` a un remitente del dominio (p. ej. `avisos@zulemom.care`) en daily-report, invite-member y
-     alert-notifier, y el remitente de Cognito si aplica. Dejar de usar `zulemom@aroundk8s.com`.
-  3. Recibir correo en `ayuda@zulemom.care`: registros MX hacia un servicio que reenvíe a un buzón real (o SES de entrada
-     con una regla que reenvíe). Probar enviando un correo de fuera.
+  1. Enviar: identidad `zulemom.care` en SES + DNS (`docs/CORREO.md`, sección 1). Esperar DKIM en SUCCESS.
+  2. Poner `SES_SENDER_EMAIL=avisos@zulemom.care` en Amplify, redesplegar y probar una invitación y el correo diario
+     (`docs/CORREO.md`, sección 2). Dejar de usar `zulemom@aroundk8s.com`.
+  3. Recibir `ayuda@zulemom.care`: desplegar `infra/email/ayuda-forward.yaml` (agrega una regla al conjunto
+     `blazebpf-incoming`, de otro proyecto) y probar con un correo de fuera.
   4. Las cuentas de revisión `family-test@aroundk8s.com` y `caregiver-test@aroundk8s.com` son solo nombres de usuario, pero
-     mantienen la dependencia: recrearlas como `@zulemom.care` y actualizar `src/lib/reviewer.ts`, `docs/EVALUACION.md`, la
-     landing, el README y `scripts/aws_tag_audit.py`.
+     mantienen la dependencia: recrearlas como `@zulemom.care` y actualizar `src/lib/reviewer.ts`, `docs/EVALUACION.md`,
+     `docs/VIDEO_GUION.md`, los README y `scripts/aws_tag_audit.py`.
   5. El paso de conectar el dominio a Amplify (arriba) puede esperar hasta después del concurso; el correo no.
 
 ## Producto

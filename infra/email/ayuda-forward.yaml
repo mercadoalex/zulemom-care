@@ -1,0 +1,158 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >
+  Zulemom Care: recibe el correo de ayuda@zulemom.care con SES y lo reenvia a un buzon real.
+  Agrega UNA regla a un conjunto de reglas de recepcion que ya existe (no lo crea ni lo reemplaza)
+  y solo atiende al destinatario indicado. Ver infra/email/README.md.
+
+Parameters:
+  RuleSetName:
+    Type: String
+    Default: blazebpf-incoming
+    Description: Conjunto de reglas de recepcion ACTIVO de la cuenta (de otro proyecto; solo se le agrega una regla).
+  Recipient:
+    Type: String
+    Default: ayuda@zulemom.care
+  ForwardTo:
+    Type: String
+    Default: mercadoalex@gmail.com
+  HostedZoneId:
+    Type: String
+    Description: Zona de Route 53 de zulemom.care (sin el prefijo /hostedzone/).
+  RetentionDays:
+    Type: Number
+    Default: 30
+
+Resources:
+  MailBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      PublicAccessBlockConfiguration: { BlockPublicAcls: true, BlockPublicPolicy: true, IgnorePublicAcls: true, RestrictPublicBuckets: true }
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault: { SSEAlgorithm: AES256 }
+      LifecycleConfiguration:
+        Rules:
+          - { Id: expire, Status: Enabled, ExpirationInDays: !Ref RetentionDays }
+      Tags:
+        - { Key: app, Value: zulemom-care }
+
+  MailBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref MailBucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: AllowSesPut
+            Effect: Allow
+            Principal: { Service: ses.amazonaws.com }
+            Action: s3:PutObject
+            Resource: !Sub '${MailBucket.Arn}/*'
+            Condition:
+              StringEquals: { 'aws:SourceAccount': !Ref 'AWS::AccountId' }
+          - Sid: DenyInsecure
+            Effect: Deny
+            Principal: '*'
+            Action: 's3:*'
+            Resource: [!GetAtt MailBucket.Arn, !Sub '${MailBucket.Arn}/*']
+            Condition: { Bool: { 'aws:SecureTransport': 'false' } }
+
+  ForwardRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - { Effect: Allow, Principal: { Service: lambda.amazonaws.com }, Action: 'sts:AssumeRole' }
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+      Policies:
+        - PolicyName: forward
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - { Effect: Allow, Action: 's3:GetObject', Resource: !Sub '${MailBucket.Arn}/*' }
+              - Effect: Allow
+                Action: ses:SendRawEmail
+                Resource: !Sub 'arn:aws:ses:${AWS::Region}:${AWS::AccountId}:identity/*'
+      Tags:
+        - { Key: app, Value: zulemom-care }
+
+  ForwardFn:
+    Type: AWS::Lambda::Function
+    Properties:
+      Runtime: python3.12
+      Handler: index.handler
+      Timeout: 30
+      MemorySize: 256
+      Role: !GetAtt ForwardRole.Arn
+      Environment:
+        Variables:
+          BUCKET: !Ref MailBucket
+          FORWARD_TO: !Ref ForwardTo
+          FROM_ADDR: !Ref Recipient
+      Tags:
+        - { Key: app, Value: zulemom-care }
+      Code:
+        ZipFile: |
+          import os, email, boto3
+          from email.utils import parseaddr
+          s3, ses = boto3.client('s3'), boto3.client('ses')
+          def handler(event, context):
+              for rec in event['Records']:
+                  mail = rec['ses']['mail']
+                  raw = s3.get_object(Bucket=os.environ['BUCKET'], Key=mail['messageId'])['Body'].read()
+                  if len(raw) > 9_500_000:
+                      print('correo demasiado grande, no se reenvia', mail['messageId'], len(raw))
+                      continue
+                  msg = email.message_from_bytes(raw)
+                  orig = msg.get('From', mail['source'])
+                  addr = parseaddr(orig)[1] or mail['source']
+                  subject = msg.get('Subject', '(sin asunto)')
+                  for h in ['From', 'Return-Path', 'Sender', 'Reply-To', 'To', 'Cc', 'Bcc', 'Message-ID', 'DKIM-Signature', 'Subject', 'Source-Arn']:
+                      del msg[h]
+                  msg['From'] = '"%s via Zulemom Care" <%s>' % (parseaddr(orig)[0].replace('"', '') or addr, os.environ['FROM_ADDR'])
+                  msg['Reply-To'] = addr
+                  msg['To'] = os.environ['FORWARD_TO']
+                  msg['Subject'] = subject
+                  ses.send_raw_email(Source=os.environ['FROM_ADDR'], Destinations=[os.environ['FORWARD_TO']], RawMessage={'Data': msg.as_bytes()})
+                  print('reenviado', mail['messageId'])
+
+  SesInvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref ForwardFn
+      Action: lambda:InvokeFunction
+      Principal: ses.amazonaws.com
+      SourceAccount: !Ref 'AWS::AccountId'
+
+  ReceiptRule:
+    Type: AWS::SES::ReceiptRule
+    DependsOn: [MailBucketPolicy, SesInvokePermission]
+    Properties:
+      RuleSetName: !Ref RuleSetName
+      Rule:
+        Name: zulemom-care-ayuda
+        Enabled: true
+        ScanEnabled: true
+        TlsPolicy: Optional
+        Recipients: [!Ref Recipient]
+        Actions:
+          - S3Action: { BucketName: !Ref MailBucket }
+          - LambdaAction: { FunctionArn: !GetAtt ForwardFn.Arn, InvocationType: Event }
+          - StopAction: { Scope: RuleSet }
+
+  InboundMx:
+    Type: AWS::Route53::RecordSet
+    Properties:
+      HostedZoneId: !Ref HostedZoneId
+      Name: zulemom.care.
+      Type: MX
+      TTL: '300'
+      ResourceRecords: [!Sub '10 inbound-smtp.${AWS::Region}.amazonaws.com']
+
+Outputs:
+  Bucket: { Value: !Ref MailBucket }
+  Function: { Value: !Ref ForwardFn }
