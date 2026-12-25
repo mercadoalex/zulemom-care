@@ -16,6 +16,26 @@ Lista viva de lo que falta, por prioridad. Al terminar algo, se borra de aquí y
 - **Script de operador** para círculos huérfanos y borrados pedidos por una familia cuyo administrador no puede entrar: hoy es un procedimiento manual (`docs/OPERACION.md`). Debería traer `--dry-run` por defecto (resumen de lo que borraría), exigir el id y una frase de confirmación, descargar un respaldo antes y reusar `deleteCircleAndData`, no otro camino de borrado.
 - **Sin superadministrador dentro de la app, a propósito:** una cuenta que vea los datos de salud de todas las familias rompe la promesa de privacidad y es el punto más riesgoso si se la roban.
 
+## IA abierta en GPU (después del concurso; no antes del 15 de enero)
+Borrador completo en [PLAN_GPU_ZULEMOM.md](PLAN_GPU_ZULEMOM.md). Primero el hackathon; esto es un camino por explorar para el programa de AMD y para un futuro SaaS.
+
+**Recorte recomendado de 3 a 4 días** (no las 3 semanas del plan):
+1. Rama `feature/gpu-brain` y variable `BRAIN_PROVIDER` (`rules` por defecto; `bedrock`; `openai-compatible` para vLLM). El modelo se consulta solo cuando las reglas devuelven `SMALL_TALK`, como ya indican los `TODO(Bedrock)` de `voice-brain/classify.ts` y `logic.ts`.
+2. **Seguridad:** tiempo límite de 2 s y regreso automático a las reglas si el servidor no responde; la salida del modelo debe ser JSON validado contra `INTENTS` (si no, se descarta); `ALARM` sigue antes de todo y el modelo nunca crea, apaga ni cambia alertas.
+3. **Conjunto de 100 frases** con su intención esperada, sacado de las pruebas actuales. Medir reglas, Nova y el modelo abierto sobre las mismas frases.
+4. Una corrida en AMD (AMD Developer Cloud, MI300X) y otra en NVIDIA (L4), solo con **datos sintéticos**, para la tabla de comparación.
+5. Si queda tiempo: resumen de turno.
+
+**Verificado contra el código (23 dic 2026):**
+- La tableta usa el reconocimiento de voz del navegador (`src/lib/voice.ts`, es-MX): el audio lo procesa Google o Apple. Solo el *texto* del cerebro se quedaría en infraestructura propia, y aun así viajaría del Lambda a la nube de la GPU: usar datos sintéticos.
+- `alexa-handler` corta a 8 s y Alexa ya resuelve la intención (`intentHint`); las frases libres solo llegan al cerebro por el camino de respaldo.
+- Ya existen: reporte a la familia con Nova Lite (`daily-report`), receta a datos (`parse-prescription`) y avisos de cambios por reglas (Análisis). Lo nuevo sería el cerebro con frases libres, el resumen y la entrega de turno.
+- El modelo de datos es un círculo por familia: un panel de institución con turnos y varios residentes es un trabajo de producto aparte.
+- **AMD en AWS:** solo hay G4ad (Radeon Pro V520, pensada para gráficos); la guía de ROCm para servir modelos cubre solo GPU Instinct. Para la mitad AMD hace falta AMD Developer Cloud; en AWS se puede comparar con Bedrock (modelos abiertos) y GPU NVIDIA (G5/G6).
+- **Voz de salida:** no cambiar Polly en esta fase (riesgo de calidad para una persona con poca vista).
+
+**Whisper con voces mayores (investigación):** no hay datos para español de México con una persona de 86 años. Prueba sencilla: con su consentimiento, grabar 30 a 50 frases reales de su rutina desde la tableta, transcribirlas a mano, medir error de palabras e intención correcta contra la voz del navegador, y borrar el audio al terminar. Cuidar que las pausas largas no corten la frase.
+
 ## Producto
 
 - **Administrador: la insignia** en el equipo de cuidado. El servidor ya impone sus permisos sobre la persona, el equipo,
