@@ -40,7 +40,7 @@ tranquilo, unas 2.2 palabras por segundo, 130 por minuto); el resto son pausas p
 
 ## Lo que cambió en esta versión (y por qué)
 
-- **Costo:** "En diciembre costó menos de un dólar" (dato medido de ese mes: unos $0.43 en toda la cuenta, de los cuales solo el logo, $0.16, es de esta app). Antes decía "hasta hoy, menos de un dólar al mes", que prometía de más para el futuro.
+- **Costo:** "En diciembre, **usarla** costó menos de un dólar". Datos de Cost Explorer del 1 al 23 de diciembre de 2026: lo que se puede atribuir al uso de la app suma entre $0.16 (el logo, Stability AI) y unos $0.42 (si se cuenta también $0.23 de Claude Sonnet de origen no confirmado; la app usa Nova Lite). Ninguna partida de Amplify, Lambda, DynamoDB, AppSync, S3, SES, Polly ni Cognito llega a medio centavo. **El dominio `zulemom.care` ($65 más $10.40 de IVA, un pago anual) no es uso y no entra en la frase**; va en el artículo como costo fijo. La palabra "usarla" importa: sin ella el dominio la volvería falsa. Antes decía "hasta hoy, menos de un dólar al mes", que prometía de más para el futuro.
 - **Idiomas:** ya no es solo la pantalla; los reportes y el correo también salen en inglés. La escena 9 lo enseña con el botón **ES · EN** sobre el Reporte para el médico.
 - **Quien evalúa sin sonido:** texto en pantalla en la escena 1 (la situación) y en la 11 (cómo probarla sin cuenta). Con los subtítulos en inglés, el video se entiende leyendo.
 - **Prueba sin cuenta:** el enlace `/AmplifyYourIdeas` va en pantalla al cerrar y en la descripción; ahí hay botones de entrada de un clic como familiar y como cuidadora.
@@ -142,7 +142,7 @@ Voz en español, subtítulos en inglés. / Spanish voice, English subtitles.
 **PANTALLA:** El diagrama de capas de `docs/DESACOPLAMIENTO.md` y un vistazo a Kiro con el skill de Amplify. Texto en pantalla: **AWS Amplify Your Ideas Competition · #social-good**.
 
 **VOZ:**
-> Hecha para el AWS Amplify Your Ideas Competition, en la categoría social good, con AWS Amplify, Kiro y el skill de Amplify del Agent Toolkit. En diciembre, costó menos de un dólar.
+> Hecha para el AWS Amplify Your Ideas Competition, en la categoría social good, con AWS Amplify, Kiro y el skill de Amplify del Agent Toolkit. En diciembre, usarla costó menos de un dólar.
 
 ### 11. Cierre · 2:48 – 2:55
 
@@ -223,7 +223,7 @@ Voz en español, subtítulos en inglés. / Spanish voice, English subtitles.
 **SCREEN:** The layers diagram from `docs/DESACOPLAMIENTO.md` and a glimpse of Kiro with the Amplify skill. On-screen text: **AWS Amplify Your Ideas Competition · #social-good**.
 
 **VOICE / SUBTITLES:**
-> Made for the AWS Amplify Your Ideas Competition, in the social good category, with AWS Amplify, Kiro and the Amplify skill from the Agent Toolkit. In December, it cost less than a dollar.
+> Made for the AWS Amplify Your Ideas Competition, in the social good category, with AWS Amplify, Kiro and the Amplify skill from the Agent Toolkit. In December, running it cost less than a dollar.
 
 ### 11. Close · 2:48 – 2:55
 

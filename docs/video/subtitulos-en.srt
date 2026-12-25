@@ -108,7 +108,7 @@ Made for the AWS Amplify Your Ideas Competition, in the social good category, wi
 
 28
 00:02:43,671 --> 00:02:47,650
-In December, it cost less than a dollar.
+In December, running it cost less than a dollar.
 
 29
 00:02:48,300 --> 00:02:49,736

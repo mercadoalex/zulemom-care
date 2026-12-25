@@ -95,7 +95,7 @@ Borrador completo en [PLAN_GPU_ZULEMOM.md](PLAN_GPU_ZULEMOM.md). Primero el hack
      landing (`/AmplifyYourIdeas`) y la página de ayuda.
   7. (Hecho: `SUPPORT_EMAIL` es `ayuda@zulemom.care` y el buzón recibe.)
   Decidir después: si también se registra `zulemom.com`.
-- **Costos para el artículo, separados:** *únicos* (el logo con Stability AI, $0.16, y el trabajo de desarrollo no se cuenta) y
+- **Costos para el artículo, separados** (datos de Cost Explorer, 1 al 23 de dic de 2026; confirmar con el mes cerrado en enero): *únicos*: el logo con Stability AI, $0.16. *Fijos*: el dominio `zulemom.care`, $65.00 más $10.40 de IVA (16 %), un pago anual; la zona hospedada de Route 53, unos $0.50 al mes (aún no aparece). *Por uso*: menos de un dólar en diciembre; Amplify, Lambda, DynamoDB, AppSync, S3, SES, Polly, Cognito y Nova no llegan a medio centavo cada una (capa gratuita o uso mínimo). Hay $0.23 de Claude Sonnet 4.6 en Bedrock de origen no confirmado (la app no lo usa) y $0.03 de EC2 que no son de esta app. Frase del video: "En diciembre, *usarla* costó menos de un dólar" (el dominio se cuenta aparte). Para ver costos por etiqueta hay que activar `project` en Billing › Cost allocation tags (hoy da 0). Antes sigue valiendo: sacar del costo de esta app lo que no es suyo (EC2, RDS, Glue, etc. son de otros proyectos).
   *recurrentes*: **fijos** (dominio al año, una zona hospedada de $0.50 al mes) y **por uso** (Polly, SMS, Bedrock, SES,
   DynamoDB, AppSync, Lambda, S3). Sacar del costo de esta app lo que no es suyo (EC2, RDS, Glue, etc. son de otros proyectos).
 
