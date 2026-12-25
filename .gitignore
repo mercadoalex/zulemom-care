@@ -44,3 +44,6 @@ dist-demo
 # Salidas de los scripts de inventario de AWS (incluyen el número de cuenta)
 aws-inventory-*.tsv
 inventario*.txt
+
+# Estudio de voz (audios y transcripciones de personas reales: nunca al repositorio)
+estudio-voz/

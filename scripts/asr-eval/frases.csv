@@ -1,0 +1,41 @@
+id,texto,intencion
+01,ya me tomé la pastilla,CONFIRM_DOSE
+02,ya me tomé mi medicina,CONFIRM_DOSE
+03,ya me la tomé,CONFIRM_DOSE
+04,no quiero tomar la pastilla,REFUSE_DOSE
+05,no me quiero tomar la medicina,REFUSE_DOSE
+06,ya comí,LOG_MEAL
+07,ya desayuné,LOG_MEAL
+08,acabo de comer,LOG_MEAL
+09,ya cené,LOG_MEAL
+10,ya tomé agua,LOG_WATER
+11,me tomé un vaso de agua,LOG_WATER
+12,estoy muy contenta,LOG_MOOD
+13,estoy un poco triste,LOG_MOOD
+14,estoy tranquila,LOG_MOOD
+15,me duele la cabeza,REPORT_SYMPTOM
+16,me siento mal,REPORT_SYMPTOM
+17,tengo mareo,REPORT_SYMPTOM
+18,me duele el pecho,REPORT_SYMPTOM
+19,no puedo respirar,REPORT_SYMPTOM
+20,me caí,REPORT_SYMPTOM
+21,no me acuerdo si ya me tomé la pastilla,ASK_DOSE_TAKEN
+22,¿ya me tomé la medicina o no?,ASK_DOSE_TAKEN
+23,¿qué pastilla me toca?,ASK_STATUS
+24,¿cuándo me toca la medicina?,ASK_STATUS
+25,ayuda,CALL_FAMILY
+26,auxilio,CALL_FAMILY
+27,quiero hablar con mi hija,CALL_FAMILY
+28,llama a mi familia,CALL_FAMILY
+29,necesito que me cambien,NEED_CHANGE
+30,me ensucié,NEED_CHANGE
+31,cámbienme por favor,NEED_CHANGE
+32,¿viene mañana la cuidadora?,ASK_CAREGIVER
+33,¿quién me cuida el sábado?,ASK_CAREGIVER
+34,¿qué hay hoy en la tele?,ASK_TV_SCHEDULE
+35,¿a qué hora es mi novela?,ASK_TV_SCHEDULE
+36,¿hay noticias de la familia?,ASK_NEWS
+37,estoy aburrida,BORED_SUGGEST
+38,sigue leyendo mi libro,RESUME_BOOK
+39,dónde me quedé,RESUME_BOOK
+40,me gustó mucho el libro,RATE_BOOK
