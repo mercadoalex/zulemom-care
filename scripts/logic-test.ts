@@ -20,6 +20,7 @@ import { vitalsTests } from './vitals-tests';
 import { bedcareTests } from './bedcare-tests';
 import { insightsTests } from './insights-tests';
 import { inviteTests } from './invite-tests';
+import { asrEvalTests } from './asr-eval-tests';
 import { photoTests } from './photo-tests';
 import { removeTests } from './remove-tests';
 import { hygieneTests } from './hygiene-tests';
@@ -334,6 +335,7 @@ async function main() {
   // 9. Avisos a la familia: preferencias, reporte diario y SMS
   await notificationTests(check);
   await inviteTests(check);
+  asrEvalTests(check);
   await photoTests(check);
   await removeTests(check);
   await hygieneTests(check);
