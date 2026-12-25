@@ -1,6 +1,6 @@
 # Estudio de voz: ¿entiende la tableta a una persona mayor?
 
-**Estado:** protocolo listo; todavía no se ha hecho ninguna grabación. Es un **estudio de caso con una persona** (la mamá de
+**Estado:** protocolo listo; todavía no se ha hecho ninguna sesión. Para empezar, ver la **versión mínima** (15 frases, sin audio). Es un **estudio de caso con una persona** (la mamá de
 Alejandro, 86 años), no un estudio científico. Sus resultados no se generalizan; sirven para saber si la tableta le haría caso
 a ella y para decidir si vale la pena seguir (ver [PENDIENTES.md](PENDIENTES.md), "IA abierta en GPU").
 
@@ -12,6 +12,32 @@ la voz del navegador (la que usa hoy la tableta) y Whisper (`small` y `medium`),
 - No cambia la app. Es solo medir.
 - No prueba voz espontánea: la persona **repite** frases que se le dictan. La voz espontánea suena distinta; eso queda como una
   segunda fase.
+
+## Versión mínima: empezar por aquí (20 minutos, sin instalar nada, sin guardar audio)
+
+Antes del 15 de enero basta con esto. Responde la pregunta que importa: **¿la tableta entiende a esta persona?** Si la
+respuesta es "sí, casi todo", se cierra el estudio. Si es "no", se sigue después del hackathon con el resto de este documento.
+
+- **Frases (15):** las del listado con id `01, 04, 06, 10, 12, 15, 16, 18, 19, 20, 25, 26, 29, 34, 37`
+  (pastilla, no quiero, comida, agua, ánimo, dolor de cabeza, me siento mal, **dolor de pecho, falta de aire, caída**, ayuda,
+  auxilio, cambio, tele, aburrida). Cada una con su permiso, como en la sección 1; si se cansa, se para.
+- **Cómo:** en el navegador de la tableta (Chrome, Edge o Safari), abrir **Hoy › Registrar** y tocar el micrófono. Se le dice la
+  frase, ella la repite, y la caja de texto muestra lo que el navegador entendió.
+- **No se graba audio:** solo se anota el texto que apareció. Así no hay nada que borrar ni cuidar.
+- **Dónde anotar:** `estudio-voz/transcripciones-navegador.csv` (carpeta ignorada por git), con el formato de la sección 6. Si no
+  apareció nada, dejar el texto vacío.
+- **Informe:** `npx tsx scripts/asr-eval/evaluar.ts estudio-voz`. Con 15 frases, el informe lista las demás como "sin
+  transcripción"; es lo esperado.
+- **Cómo leer el resultado:**
+
+| De 15 frases | Qué sugiere |
+|---|---|
+| 13 o más con la intención correcta, y las 3 alarmas detectadas | La voz le funciona. Cerrar el estudio |
+| Entre 8 y 12, o falla alguna alarma | Reforzar los botones grandes y revisar las alarmas; seguir el estudio después del concurso |
+| Menos de 8 | La voz no es una opción confiable para ella hoy: botones primero; seguir después del concurso |
+
+Con 15 frases y una persona, esto es una señal y no una medición. Las alarmas pesan más que el promedio: si una de las tres no se
+detecta, eso es lo primero que hay que atender.
 
 ## 1. Reglas (no negociables)
 
