@@ -257,6 +257,12 @@ main label input:not([type='checkbox']), main label select, .cfg input, .cfg tex
 .cfg-hub-small .cfg-tile-text strong { font-size: var(--fs-md); }
 .cfg-h2 { display: flex; align-items: center; gap: var(--sp-2); }
 .cfg-crumbs { display: grid; gap: var(--sp-3); margin-bottom: var(--sp-5); }
+.crumbs { margin: 0 0 var(--sp-3); }
+.crumbs ol { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); font-size: var(--fs-sm); }
+.crumbs li { display: inline-flex; align-items: center; gap: var(--sp-2); }
+.crumbs a { font-weight: 700; color: var(--coral-ink); }
+.crumbs [aria-current='page'] { font-weight: 800; color: var(--navy); }
+.crumbs .crumb-sep { color: var(--ink-2); }
 .cfg-back { display: inline-flex; align-items: center; gap: var(--sp-1); justify-self: start; font-weight: 700; color: var(--coral-ink); }
 .cfg-back-ico { transform: rotate(180deg); }
 .cfg-tabs { list-style: none; margin: 0; padding: 0 0 var(--sp-2); display: flex; gap: var(--sp-2); overflow-x: auto; border-bottom: 1px solid var(--line); }

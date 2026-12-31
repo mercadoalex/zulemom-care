@@ -49,6 +49,7 @@ export default function AppRoutes() {
         <Route path="hoy" element={<Hoy />} />
         <Route path="familia" element={<Familia />} />
         <Route path="familia/:seccion" element={<Familia />} />
+        <Route path="familia/:seccion/:sub" element={<Familia />} />
         <Route path="medicinas" element={<Medicinas />} />
         <Route path="analisis" element={<Analisis />} />
         <Route path="configuracion" element={<Configuracion />} />

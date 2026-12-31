@@ -4,6 +4,7 @@ import CareTeam from '../components/CareTeam';
 import BackupContacts from '../components/BackupContacts';
 import TabletLinks from '../components/TabletLinks';
 import ElderConfig from '../components/ElderConfig';
+import Breadcrumb from '../components/Breadcrumb';
 import Icon, { type IconName } from '../components/Icon';
 import NotificationPrefs from '../components/NotificationPrefs';
 import NotificationsSent from '../components/NotificationsSent';
@@ -156,10 +157,8 @@ export default function Configuracion() {
 
   return (
     <section className="config cfg-section" aria-labelledby="t-section">
+      <Breadcrumb items={[{ label: t('Inicio', 'Home'), to: '/hoy' }, { label: t('Configuración', 'Settings'), to: '/configuracion' }, { label: current.short }]} />
       <nav className="cfg-crumbs" aria-label={t('Secciones de Configuración', 'Settings sections')}>
-        <Link to="/configuracion" className="cfg-back">
-          <Icon name="chevron" size={18} className="cfg-back-ico" /> {t('Configuración', 'Settings')}
-        </Link>
         <ul className="cfg-tabs">
           {sections.map((s) => (
             <li key={s.id}>
