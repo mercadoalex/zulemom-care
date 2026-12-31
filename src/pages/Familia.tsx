@@ -1,19 +1,18 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import Icon, { type IconName } from '../components/Icon';
+import Breadcrumb from '../components/Breadcrumb';
+import Entretenimiento from '../components/Entretenimiento';
+import { entSubs } from '../lib/entertainment';
 import { newsOn } from '../../amplify/functions/shared/news';
 import { mxNow } from '../../amplify/functions/shared/time';
 import AlertsList from '../components/AlertsList';
 import ChangeHistory from '../components/ChangeHistory';
-import BookShelf from '../components/BookShelf';
-import FreeBooks from '../components/FreeBooks';
 import CallsToday from '../components/CallsToday';
 import FamilyPhotos from '../components/FamilyPhotos';
 import FamilyNews from '../components/FamilyNews';
 import Coverage from '../components/Coverage';
-import ListeningToday from '../components/ListeningToday';
 import PhoneContacts from '../components/PhoneContacts';
-import TvSection from '../components/TvSection';
 import VoiceRecorder from '../components/VoiceRecorder';
 import { getClient } from '../lib/client';
 import { useT } from '../lib/i18n';
@@ -40,7 +39,7 @@ export default function Familia() {
   const { elders, elder, elderId, setElderId } = useElder();
   const circleId = elder?.careCircleId;
   const { isAdmin } = useAdmin();
-  const { seccion } = useParams();
+  const { seccion, sub } = useParams();
   // Resumen en las tarjetas: alertas sin resolver y noticias de hoy.
   const [counts, setCounts] = useState<{ alerts: number; news: number; memorials: number } | null>(null);
   useEffect(() => {
@@ -105,8 +104,20 @@ export default function Familia() {
   ];
   const current = sections.find((x) => x.id === seccion);
 
+  // Ruta completa: Inicio › Familia › Noticias (y, en Entretenimiento, › Audible).
+  const entSub = current?.id === 'entretenimiento' ? entSubs(t, nm).find((x) => x.id === sub) : undefined;
+  const crumbs = current
+    ? [
+        { label: t('Inicio', 'Home'), to: '/hoy' },
+        { label: t('Familia', 'Family'), to: '/familia' },
+        { label: current.short, ...(entSub ? { to: `/familia/${current.id}` } : {}) },
+        ...(entSub ? [{ label: entSub.short }] : []),
+      ]
+    : [{ label: t('Inicio', 'Home'), to: '/hoy' }, { label: t('Familia', 'Family') }];
+
   return (
     <section aria-labelledby="t-familia">
+      <Breadcrumb items={crumbs} />
       <h1 id="t-familia">{t('Familia', 'Family')}</h1>
       {elders.length > 1 && (
         <p>
@@ -150,9 +161,6 @@ export default function Familia() {
       {elder && current && (
         <>
           <nav className="cfg-crumbs" aria-label={t('Secciones de Familia', 'Family sections')}>
-            <Link to="/familia" className="cfg-back">
-              <Icon name="chevron" size={18} className="cfg-back-ico" /> {t('Familia', 'Family')}
-            </Link>
             <ul className="cfg-tabs">
               {sections.map((x) => (
                 <li key={x.id}>
@@ -196,23 +204,7 @@ export default function Familia() {
 
             </>
           )}
-          {current.id === 'entretenimiento' && (
-            <>
-          <h3>{t('Entretenimiento de hoy', 'Entertainment today')}</h3>
-          <ListeningToday elder={elder} />
-          {/* TODO: DailySummary del día (client.generations.dailySummary) con los minutos escuchados en `events`. */}
-
-          <h3>{t(`Estante de ${elderName(elder)}`, `${elderName(elder)}'s shelf`)}</h3>
-          <BookShelf elder={elder} />
-
-          <h3>{t('Libros libres', 'Free books')}</h3>
-          <FreeBooks elder={elder} />
-
-          <h3>{t('Tele', 'TV')}</h3>
-          <TvSection elder={elder} />
-
-            </>
-          )}
+          {current.id === 'entretenimiento' && <Entretenimiento elder={elder} sub={sub} />}
           {current.id === 'telefono' && (
             <>
           <h3>{t('Contactos del teléfono', 'Phone contacts')}</h3>
