@@ -1,6 +1,6 @@
 /** Estante de libros y rutinas de tele: validación compartida y saveBookSuggestion / saveTvRoutine. Se llama desde logic-test.ts. */
 import { saveBookSuggestion, saveTvRoutine } from '../amplify/functions/circle-write/logic';
-import { MAX_BOOK_SUGGESTIONS, validateBook } from '../amplify/functions/shared/book-validation';
+import { bookPhrase, bookUrlError, MAX_BOOK_SUGGESTIONS, spokenDescription, validateBook } from '../amplify/functions/shared/book-validation';
 import { MAX_TV_ROUTINES, validateTvRoutine } from '../amplify/functions/shared/tv-validation';
 import { createFakeClient } from './fake-data-client';
 
@@ -12,6 +12,12 @@ export async function bookTvTests(check: Check) {
   check('libro: título obligatorio, largo y sin < > { }', !!validateBook({ ...book, title: '' }).title && !!validateBook({ ...book, title: 'x'.repeat(121) }).title && !!validateBook({ ...book, title: '<b>x</b>' }).title);
   check('libro: "de parte de" obligatorio y solo letras', !!validateBook({ ...book, by: '' }).by && !!validateBook({ ...book, by: 'Ale123' }).by && !!validateBook({ ...book, by: 'x'.repeat(61) }).by);
   check('libro: hora HH:mm, origen válido, nota máx. 200', !!validateBook({ ...book, time: '25:00' }).time && !!validateBook({ ...book, time: '4pm' }).time && !!validateBook({ ...book, source: 'OTRO' }).source && !!validateBook({ ...book, note: 'a'.repeat(201) }).note);
+  const aud = 'https://www.audible.com/es_US/pd/El-murmullo-de-las-abejas-Audiolibro/B0HMYGQ6HL';
+  check('libro: enlace de Audible o Amazon https válido; vacío es opcional', !bookUrlError(aud) && !bookUrlError('') && !bookUrlError('https://www.amazon.com.mx/dp/B0HMYGQ6HL') && Object.keys(validateBook({ ...book, url: aud, description: 'Una novela sobre una familia' })).length === 0);
+  check('libro: enlace rechazado si no es https, de otro sitio, con usuario o muy largo', !!bookUrlError('http://www.audible.com/x') && !!bookUrlError('https://evil.example/audible.com') && !!bookUrlError('https://audible.com.evil.example/x') && !!bookUrlError('https://user:pw@www.audible.com/x') && !!bookUrlError('javascript:alert(1)') && !!bookUrlError('audible.com/x') && !!bookUrlError(`https://www.audible.com/${'a'.repeat(300)}`));
+  check('libro: descripción máx. 400 y sin < > { }', !!validateBook({ ...book, description: 'a'.repeat(401) }).description && !!validateBook({ ...book, description: '<b>x</b>' }).description);
+  check('libro: frase de Alexa según el origen', bookPhrase('AUDIBLE', 'El murmullo de las abejas') === 'Alexa, reproduce El murmullo de las abejas de Audible' && bookPhrase('FREE', 'Pedro Páramo') === 'Alexa, lee Pedro Páramo');
+  check('libro: descripción hablada: completa si cabe, primera frase si no, nada si no cabe', spokenDescription('Una novela corta.') === 'Una novela corta.' && spokenDescription(`Una voz que se queda. ${'x'.repeat(200)}`) === 'Una voz que se queda.' && spokenDescription('x'.repeat(300)) === '' && spokenDescription(null) === '');
   const tv = { phrase: 'Alexa, quiero ver las noticias', description: 'Prende la tele y pone el noticiero', category: 'NEWS', time: '19:00', days: [1, 3, 5] };
   check('tele: una válida no tiene errores; la frase sin "Alexa," también', Object.keys(validateTvRoutine(tv)).length === 0 && Object.keys(validateTvRoutine({ ...tv, phrase: 'quiero ver las noticias', time: '', days: [] })).length === 0);
   check('tele: frase obligatoria, ni muy corta ni muy larga ni con < > { }', !!validateTvRoutine({ ...tv, phrase: '' }).phrase && !!validateTvRoutine({ ...tv, phrase: 'Alexa, ' }).phrase && !!validateTvRoutine({ ...tv, phrase: 'a'.repeat(101) }).phrase && !!validateTvRoutine({ ...tv, phrase: '{x} ver tele' }).phrase);
@@ -28,7 +34,9 @@ export async function bookTvTests(check: Check) {
   check('servidor: rechaza un título con símbolos aunque la pantalla se lo salte', /< > \{ \}/.test(await saveBook({ ...book, title: '<script>' })));
   check('servidor: rechaza un campo desconocido', /no permitido/.test(await saveBook({ ...book, status: 'LIKED' })));
   check('servidor: la cuidadora no puede agregar libros', (await saveBook(book, { sub: 'care-sub', username: 'care' })) === 'No autorizado');
-  check('servidor: guarda el libro con su frase de Alexa y estado SUGERIDO', (await saveBook(book)) === 'ok' && db.rows('BookSuggestion').some((b) => b.title === book.title && b.alexaPhrase === 'Alexa, lee Cien años de soledad' && b.status === 'SUGGESTED' && b.suggestedByName === 'Alejandro' && b.suggestedForTime === '16:30'));
+  check('servidor: guarda el libro con su frase de Alexa y estado SUGERIDO', (await saveBook(book)) === 'ok' && db.rows('BookSuggestion').some((b) => b.title === book.title && b.alexaPhrase === 'Alexa, reproduce Cien años de soledad de Audible' && b.status === 'SUGGESTED' && b.suggestedByName === 'Alejandro' && b.suggestedForTime === '16:30'));
+  check('servidor: guarda el enlace y la descripción', (await saveBook({ ...book, title: 'El murmullo de las abejas', author: 'Sofía Segovia', url: aud, description: 'Una novela sobre una familia.' })) === 'ok' && db.rows('BookSuggestion').some((b) => b.title === 'El murmullo de las abejas' && b.author === 'Sofía Segovia' && b.url === aud && b.description === 'Una novela sobre una familia.'));
+  check('servidor: rechaza un enlace de otro sitio aunque la pantalla se lo salte', /Audible o Amazon/.test(await saveBook({ ...book, url: 'https://evil.example/x' })));
   for (let i = 0; db.rows('BookSuggestion').length < MAX_BOOK_SUGGESTIONS; i++) db.seed('BookSuggestion', { ...base, title: `L${i}`, suggestedByName: 'x', source: 'FREE', status: 'SUGGESTED' });
   check(`servidor: máximo ${MAX_BOOK_SUGGESTIONS} libros por persona`, /Ya hay/.test(await saveBook(book)));
 

@@ -442,7 +442,7 @@ main label input:not([type='checkbox']), main label select, .cfg input, .cfg tex
 .modal-x { min-width: 44px; min-height: 44px; border: 0; background: transparent; font-size: 2rem; line-height: 1; cursor: pointer; color: var(--navy); }
 .modal-form { display: grid; gap: var(--sp-3); margin-top: var(--sp-3); }
 .field label { display: block; font-weight: 700; margin-bottom: 0.25rem; }
-.field input:not([type=checkbox]), .field select { width: 100%; min-height: 44px; box-sizing: border-box; }
+.field input:not([type=checkbox]), .field select, .field textarea { width: 100%; min-height: 44px; box-sizing: border-box; }
 .field .req, .req { color: #b3261e; font-weight: 800; }
 .field-hint { margin: 0.25rem 0 0; font-size: var(--fs-sm); color: var(--ink-2); }
 .field-error { margin: 0.25rem 0 0; font-size: var(--fs-sm); font-weight: 700; color: #b3261e; }

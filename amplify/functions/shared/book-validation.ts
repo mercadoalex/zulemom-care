@@ -4,13 +4,45 @@
  */
 import type { Bilingual } from './member-validation';
 
-export const BOOK_LIMITS = { title: 120, titleMin: 2, author: 80, by: 60, byMin: 2, note: 200 } as const;
+export const BOOK_LIMITS = { title: 120, titleMin: 2, author: 80, by: 60, byMin: 2, note: 200, description: 400, url: 300 } as const;
 /** Libros sugeridos por persona. */
 export const MAX_BOOK_SUGGESTIONS = 100;
 export const BOOKS_LIMIT_MESSAGE: Bilingual = { es: `Ya hay ${MAX_BOOK_SUGGESTIONS} libros en el estante.`, en: `There are already ${MAX_BOOK_SUGGESTIONS} books on the shelf.` };
-export type BookField = 'title' | 'author' | 'by' | 'time' | 'source' | 'note';
+export type BookField = 'title' | 'author' | 'by' | 'time' | 'source' | 'note' | 'description' | 'url';
 export type BookErrors = Partial<Record<BookField, Bilingual>>;
-export type BookInput = { title?: unknown; author?: unknown; by?: unknown; time?: unknown; source?: unknown; note?: unknown };
+export type BookInput = { title?: unknown; author?: unknown; by?: unknown; time?: unknown; source?: unknown; note?: unknown; description?: unknown; url?: unknown };
+
+/** Enlaces permitidos: solo https y solo las tiendas de Audible y Amazon (el enlace se abre desde la pantalla de la familia). */
+const URL_HOST_RE = /(^|\.)(audible\.(com|ca|co\.uk|com\.au|de|fr|it|es|co\.jp|in|com\.br)|amazon\.(com|com\.mx|ca|co\.uk|de|fr|it|es|co\.jp|in|com\.br|com\.au))$/i;
+
+/** null si el enlace es válido (o está vacío: es opcional). */
+export function bookUrlError(raw: string): Bilingual | null {
+  const v = raw.trim();
+  if (!v) return null;
+  if (v.length > BOOK_LIMITS.url) return { es: `El enlace es muy largo (máximo ${BOOK_LIMITS.url}).`, en: `The link is too long (at most ${BOOK_LIMITS.url}).` };
+  let u: URL;
+  try {
+    u = new URL(v);
+  } catch {
+    return { es: 'Pegue el enlace completo, empieza con https://', en: 'Paste the full link; it starts with https://' };
+  }
+  if (u.protocol !== 'https:' || u.username || u.password || !URL_HOST_RE.test(u.hostname)) {
+    return { es: 'Solo se aceptan enlaces https de Audible o Amazon.', en: 'Only https links from Audible or Amazon are accepted.' };
+  }
+  return null;
+}
+
+/** Lo que se le dice a Alexa para empezar el libro. Audible: "reproduce … de Audible" (probado en un Echo); libre: "lee …". */
+export const bookPhrase = (source: string | null | undefined, title: string) => (source === 'AUDIBLE' ? `Alexa, reproduce ${title} de Audible` : `Alexa, lee ${title}`);
+
+/** Descripción corta para decirla en voz alta: la completa si cabe; si no, la primera frase si cabe; si no, nada. */
+export function spokenDescription(desc: string | null | undefined, max = 160): string {
+  const d = (desc ?? '').replace(/\s+/g, ' ').trim();
+  if (!d) return '';
+  if (d.length <= max) return d;
+  const first = d.match(/^.+?[.!?](\s|$)/)?.[0].trim() ?? '';
+  return first && first.length <= max ? first : '';
+}
 
 const NAME_RE = /^[\p{L}\p{M}][\p{L}\p{M} .'’-]*$/u;
 /** Título y nota se dicen en voz alta ("Alexa, lee …"): sin < > { }. */
@@ -39,6 +71,11 @@ export function validateBook(input: BookInput): BookErrors {
   const note = text(input.note);
   if (note.length > BOOK_LIMITS.note) e.note = { es: `Máximo ${BOOK_LIMITS.note} caracteres.`, en: `At most ${BOOK_LIMITS.note} characters.` };
   else if (!FREE_RE.test(note)) e.note = { es: 'No use los símbolos < > { }.', en: 'Do not use the symbols < > { }.' };
+  const description = text(input.description);
+  if (description.length > BOOK_LIMITS.description) e.description = { es: `Máximo ${BOOK_LIMITS.description} caracteres.`, en: `At most ${BOOK_LIMITS.description} characters.` };
+  else if (!FREE_RE.test(description)) e.description = { es: 'No use los símbolos < > { }.', en: 'Do not use the symbols < > { }.' };
+  const urlErr = bookUrlError(text(input.url));
+  if (urlErr) e.url = urlErr;
   return e;
 }
 
