@@ -622,6 +622,8 @@ const schema = a
         description: a.string(),
         /** Audible: la familia confirmó que el libro ya está en su biblioteca (comprado o incluido en su plan). Zulemom no puede comprobarlo. */
         ownedConfirmed: a.boolean(),
+        /** El libro de Audible que la tableta le pide al Echo con "Mi audiolibro". Solo uno por persona (setCurrentBook). */
+        isCurrent: a.boolean(),
         /** Prueba guiada: la familia dijo la frase frente al Echo y confirmó que sonó. Lo declara una persona; Zulemom no puede comprobarlo. */
         testedAt: a.string(),
         testedByName: a.string(),
@@ -910,6 +912,13 @@ const schema = a
      * Prueba guiada de un libro de Audible: `worked` = la familia dijo la frase frente al Echo y el libro sonó (guarda cuándo
      * y quién); `worked` = false borra la marca. Solo la familia de la persona; se comprueba en la Lambda.
      */
+    setCurrentBook: a
+      .mutation()
+      .arguments({ elderId: a.id().required(), bookId: a.id().required(), current: a.boolean().required() })
+      .returns(a.json())
+      .handler(a.handler.function(circleWrite))
+      .authorization((allow) => [allow.group('FAMILY')]),
+
     markBookTested: a
       .mutation()
       .arguments({ bookId: a.id().required(), worked: a.boolean().required(), by: a.string() })
@@ -1237,7 +1246,7 @@ const schema = a
     /** Texto a voz con Amazon Polly. Devuelve MP3 en base64. */
     speak: a
       .query()
-      .arguments({ text: a.string().required() })
+      .arguments({ text: a.string().required(), alexaCommand: a.boolean() })
       .returns(a.string())
       .handler(a.handler.function(speak))
       .authorization((allow) => [allow.group('CAREGIVER'), allow.group('FAMILY'), allow.group('TABLET')]),

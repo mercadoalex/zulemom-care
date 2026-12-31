@@ -11,7 +11,7 @@ import FormStatus, { type Result } from './FormStatus';
 import Modal from './Modal';
 import SubmitButton from './SubmitButton';
 
-type Suggestion = { id: string; title: string; author?: string | null; suggestedByName: string; status?: string | null; note?: string | null; description?: string | null; url?: string | null; source?: string | null; ownedConfirmed?: boolean | null; testedAt?: string | null; testedByName?: string | null; alexaPhrase?: string | null };
+type Suggestion = { id: string; title: string; author?: string | null; suggestedByName: string; status?: string | null; note?: string | null; description?: string | null; url?: string | null; source?: string | null; ownedConfirmed?: boolean | null; testedAt?: string | null; testedByName?: string | null; isCurrent?: boolean | null; alexaPhrase?: string | null };
 type Form = { title: string; author: string; by: string; note: string; description: string; url: string; time: string; source: 'AUDIBLE' | 'FREE'; owned: boolean };
 const STATUS: Record<string, { es: string; en: string }> = { SUGGESTED: { es: 'Sugerido', en: 'Suggested' }, STARTED: { es: 'Empezado', en: 'Started' }, LIKED: { es: 'Le gustó', en: 'Liked it' }, DISLIKED: { es: 'No le gustó', en: 'Did not like it' } };
 
@@ -51,6 +51,14 @@ export default function BookShelf({ elder }: { elder: ElderLite }) {
   };
 
   const day = (iso: string) => new Date(iso).toLocaleDateString(lang === 'en' ? 'en-US' : 'es-MX', { day: 'numeric', month: 'short', timeZone: 'America/Mexico_City' });
+  /** El libro actual es el que la tableta le pide al Echo con "Mi audiolibro". Solo uno por persona. */
+  async function setCurrent(b: Suggestion, current: boolean) {
+    setResult(null);
+    const res = await client.mutations.setCurrentBook({ elderId: elder.id, bookId: b.id, current });
+    if (res.errors?.length) return setResult({ kind: 'error', text: `${t('No se pudo cambiar', 'Could not change it')}: ${friendlyError(res.errors[0].message, t)}` });
+    setResult({ kind: 'ok', text: current ? t(`«${b.title}» es ahora el libro actual de ${elderName(elder)}. Su tableta tendrá el botón “Mi audiolibro”.`, `“${b.title}” is now ${elderName(elder)}'s current book. Her tablet will show the “My audiobook” button.`) : t(`«${b.title}» ya no es el libro actual.`, `“${b.title}” is no longer the current book.`) });
+    void load();
+  }
   const openTest = (b: Suggestion) => {
     setTestFailed(false);
     setTestError('');
@@ -135,6 +143,8 @@ export default function BookShelf({ elder }: { elder: ElderLite }) {
             {b.source === 'AUDIBLE' && (
               <span style={{ display: 'block' }}>
                 {b.testedAt ? <span className="book-ok">✓ {t(`Probado el ${day(b.testedAt)} por ${b.testedByName ?? '—'}: sonó en el Echo (lo confirmó una persona).`, `Tested on ${day(b.testedAt)} by ${b.testedByName ?? '—'}: it played on the Echo (confirmed by a person).`)}</span> : <span className="cfg-hint">{t('Sin probar en el Echo.', 'Not tested on the Echo yet.')}</span>}{' '}
+                {b.isCurrent && <strong className="book-ok">★ {t('Libro actual', 'Current book')} </strong>}
+                {b.ownedConfirmed && <button type="button" className="btn btn-secondary" onClick={() => void setCurrent(b, !b.isCurrent)}>{b.isCurrent ? t('Quitar como actual', 'Remove as current') : t('Marcar como actual', 'Set as current')}</button>}{' '}
                 <button type="button" className="btn btn-secondary" onClick={() => openTest(b)}>{b.testedAt ? t('Probar de nuevo', 'Test again') : t('Probar en el Echo', 'Test on the Echo')}</button>
               </span>
             )}

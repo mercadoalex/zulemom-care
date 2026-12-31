@@ -403,6 +403,26 @@ export const respond = async (
         : u('Por ahora no tienes libros recomendados.', 'Por ahora no tiene libros recomendados.');
       break;
     }
+    case 'PLAY_AUDIOBOOK':
+    case 'PAUSE_AUDIOBOOK': {
+      // La tableta le dice la orden al Echo en voz alta (el cliente arma el texto con la forma fija de shared/alexa-command.ts).
+      const { data: all } = await client.models.BookSuggestion.listBookSuggestionByElderId({ elderId: elder.id });
+      const cur = all.find((b) => b.isCurrent && b.source === 'AUDIBLE');
+      const pause = intent === 'PAUSE_AUDIOBOOK';
+      if (!cur) {
+        replyText = u('No tengo un audiolibro listo. Tu familia te lo puede dejar marcado.', 'No tengo un audiolibro listo. Su familia se lo puede dejar marcado.');
+        break;
+      }
+      if (input.channel === 'alexa') {
+        // Desde el Echo no hay a quién pedírselo: ella misma lo dice.
+        replyText = pause ? u('Para pausarlo, di: Alexa, pausa.', 'Para pausarlo, diga: Alexa, pausa.') : u(`Para escucharlo, di: ${bookPhrase('AUDIBLE', cur.title)}.`, `Para escucharlo, diga: ${bookPhrase('AUDIBLE', cur.title)}.`);
+        break;
+      }
+      actions.push({ type: 'ALEXA_COMMAND', detail: pause ? 'pause' : 'play', title: cur.title });
+      // Ojo: esta frase la dice la tableta junto al Echo, así que NO debe llevar la palabra "Alexa" (el Echo la tomaría como orden).
+      replyText = pause ? 'Lo pauso.' : u('Voy a poner tu audiolibro.', 'Voy a poner su audiolibro.');
+      break;
+    }
     case 'RATE_BOOK': {
       const { data: all } = await client.models.BookSuggestion.listBookSuggestionByElderId({ elderId: elder.id });
       const s = all

@@ -22,7 +22,7 @@
 import { phoneBridge } from '../../amplify/functions/phone-bridge/logic';
 import { escalateHelp, notifyAlert } from '../../amplify/functions/alert-notifier/logic';
 import { saveNotificationPrefs } from '../../amplify/functions/notification-prefs/logic';
-import { markVerified, renameMe, saveBackupContact, saveBookSuggestion, markBookTested, saveCoverage, saveElder, saveMedication, saveMember, saveNews, savePhoneContact, saveTvRoutine, transferAdmin } from '../../amplify/functions/circle-write/logic';
+import { markVerified, renameMe, saveBackupContact, saveBookSuggestion, markBookTested, setCurrentBook, saveCoverage, saveElder, saveMedication, saveMember, saveNews, savePhoneContact, saveTvRoutine, transferAdmin } from '../../amplify/functions/circle-write/logic';
 import { respond } from '../../amplify/functions/voice-brain/logic';
 import { deactivateCareMember, deleteCareMember, inviteCareMember, makeTempPassword, type CognitoPort } from '../../amplify/functions/invite-member/logic';
 import { mediaUrl } from '../../amplify/functions/media-url/logic';
@@ -112,6 +112,7 @@ export function createDemoClient(store: Store, deps: { identity: () => Identity;
     saveCoverage: (args: Args<M['saveCoverage']>) => wrap(() => saveCoverage(self, event('saveCoverage', args))),
     saveBookSuggestion: (args: Args<M['saveBookSuggestion']>) => wrap(() => saveBookSuggestion(self, event('saveBookSuggestion', args))),
     markBookTested: (args: Args<M['markBookTested']>) => wrap(() => markBookTested(self, event('markBookTested', args))),
+    setCurrentBook: (args: Args<M['setCurrentBook']>) => wrap(() => setCurrentBook(self, event('setCurrentBook', args))),
     saveTvRoutine: (args: Args<M['saveTvRoutine']>) => wrap(() => saveTvRoutine(self, event('saveTvRoutine', args))),
     deleteCircle: async () => fail('En la demo no se puede eliminar la cuenta.'),
     transferAdmin: (args: Args<M['transferAdmin']>) => wrap(() => transferAdmin(self, event('transferAdmin', args))),

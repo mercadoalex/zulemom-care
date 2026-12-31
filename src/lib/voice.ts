@@ -43,6 +43,16 @@ export function stopAudio() {
   if ('speechSynthesis' in window) window.speechSynthesis.cancel();
 }
 
+/**
+ * Le dice una orden al Echo en voz alta ("Alexa, reproduce … de Audible"). El servidor arma el SSML con la pausa y solo
+ * acepta las formas fijas de shared/alexa-command.ts. Sin respaldo del navegador: sin la voz de Polly el Echo no la entiende.
+ */
+export async function speakAlexaCommand(text: string): Promise<void> {
+  const { data, errors } = await getClient().queries.speak({ text, alexaCommand: true });
+  if (errors?.length || !data) throw new Error('speak falló');
+  await playUrl(`data:audio/mpeg;base64,${data}`);
+}
+
 /** Habla con Polly (función speak); si falla, usa speechSynthesis del navegador. Resuelve al terminar. */
 export async function speakText(text: string): Promise<void> {
   if (!text) return;
