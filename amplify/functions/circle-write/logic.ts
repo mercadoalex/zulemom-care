@@ -8,6 +8,7 @@ import { recordChange } from '../shared/change-log';
 import { duplicateEmailMessage, findDuplicateEmail, firstMemberError, LIMIT_MESSAGE, MAX_ACTIVE_MEMBERS, normalizeEmail, normalizePhone, validateMember } from '../shared/member-validation';
 import { ELDERS_LIMIT_MESSAGE, firstElderError, MAX_ELDERS_PER_CIRCLE, validateElder } from '../shared/elder-validation';
 import { firstMedError, validateMedication } from '../shared/medication-validation';
+import { mentionsAlexa } from '../shared/alexa-command';
 import { BOOKS_LIMIT_MESSAGE, firstBookError, MAX_BOOK_SUGGESTIONS, validateBook, bookPhrase } from '../shared/book-validation';
 import { alexaPhrase } from '../shared/tv';
 import { firstTvError, MAX_TV_ROUTINES, TV_LIMIT_MESSAGE, validateTvRoutine } from '../shared/tv-validation';
@@ -44,6 +45,7 @@ export type CircleAdminArgs = {
   backupId?: string | null;
   routineId?: string | null;
   bookId?: string | null;
+  current?: boolean | null;
   worked?: boolean | null;
   by?: string | null;
   fields?: unknown;
@@ -413,6 +415,39 @@ export async function saveBookSuggestion(client: DataClient, event: Event) {
   });
   if (res.errors?.length || !res.data) throw new Error(res.errors?.[0]?.message ?? 'No se pudo guardar.');
   return { id: res.data.id };
+}
+
+/**
+ * Marca (o desmarca) el libro de Audible "actual" de la persona: el que la tableta le pide al Echo. Solo uno por persona,
+ * solo de Audible y solo si la familia confirmó que ya está en su biblioteca. Solo la familia de la persona.
+ */
+export async function setCurrentBook(client: DataClient, event: Event) {
+  const { elderId, bookId, current } = event.arguments;
+  if (!elderId || !bookId || typeof current !== 'boolean') throw new Error('Datos no válidos.');
+  const { data: elder } = must(await client.models.Elder.get({ id: elderId }), 'Elder.get');
+  if (!elder) throw new Error('Persona no encontrada');
+  if (!isListed([elder.familyMembers], event.identity)) {
+    logDenied('setCurrentBook', event.identity, [elder.familyMembers?.length ?? 0, elder.caregiverMembers?.length ?? 0]);
+    throw new Error('No autorizado');
+  }
+  const all = await listAll((nextToken) => client.models.BookSuggestion.listBookSuggestionByElderId({ elderId: elder.id }, { nextToken }), 'BookSuggestion');
+  const book = all.find((b) => b.id === bookId);
+  if (!book) throw new Error('Libro no encontrado');
+  if (current) {
+    if (book.source !== 'AUDIBLE') throw new Error('Solo un libro de Audible puede ser el libro actual.');
+    if (!book.ownedConfirmed) throw new Error('Primero hay que confirmar que el libro ya está en la biblioteca de Audible.');
+    if (mentionsAlexa(book.title)) throw new Error('El título tiene la palabra «Alexa»: cámbielo antes.');
+  }
+  // Solo uno: se desmarcan los demás antes de marcar este.
+  for (const b of all) {
+    if (b.id !== book.id && b.isCurrent) {
+      const r = await client.models.BookSuggestion.update({ id: b.id, isCurrent: false });
+      if (r.errors?.length) throw new Error(r.errors[0].message);
+    }
+  }
+  const res = await client.models.BookSuggestion.update({ id: book.id, isCurrent: current });
+  if (res.errors?.length) throw new Error(res.errors[0].message);
+  return { id: book.id, current };
 }
 
 /**

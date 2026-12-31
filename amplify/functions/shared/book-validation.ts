@@ -3,6 +3,7 @@
  * circle-write (saveBookSuggestion) la repite al guardar.
  */
 import type { Bilingual } from './member-validation';
+import { mentionsAlexa } from './alexa-command';
 
 export const BOOK_LIMITS = { title: 120, titleMin: 2, author: 80, by: 60, byMin: 2, note: 200, description: 400, url: 300 } as const;
 /** Libros sugeridos por persona. */
@@ -57,6 +58,7 @@ export function validateBook(input: BookInput): BookErrors {
   else if (title.length < BOOK_LIMITS.titleMin) e.title = { es: 'El título es muy corto.', en: 'The title is too short.' };
   else if (title.length > BOOK_LIMITS.title) e.title = { es: `El título es muy largo (máximo ${BOOK_LIMITS.title}).`, en: `The title is too long (at most ${BOOK_LIMITS.title}).` };
   else if (!FREE_RE.test(title)) e.title = { es: 'No use los símbolos < > { }.', en: 'Do not use the symbols < > { }.' };
+  else if (input.source === 'AUDIBLE' && mentionsAlexa(title)) e.title = { es: 'El título no puede contener la palabra «Alexa»: la tableta lo dice en voz alta y el Echo lo tomaría como una orden. Escríbalo sin esa palabra.', en: 'The title cannot contain the word “Alexa”: the tablet says it out loud and the Echo would take it as a command. Write it without that word.' };
   const author = text(input.author);
   if (author.length > BOOK_LIMITS.author) e.author = { es: `Máximo ${BOOK_LIMITS.author} caracteres.`, en: `At most ${BOOK_LIMITS.author} characters.` };
   else if (!FREE_RE.test(author)) e.author = { es: 'No use los símbolos < > { }.', en: 'Do not use the symbols < > { }.' };

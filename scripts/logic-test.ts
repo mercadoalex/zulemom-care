@@ -50,6 +50,7 @@ import { phoneContactTests } from './phone-contact-tests';
 import { elderTests } from './elder-tests';
 import { memorialTests } from './memorial-tests';
 import { speakTests } from './speak-tests';
+import { audiobookTests } from './audiobook-tests';
 
 // Firmar es un cálculo local con credenciales ficticias: sirve para comprobar la forma de la URL.
 const deps = { signAudioUrl: (key: string) => presignGet('bucket-de-prueba', key) };
@@ -217,7 +218,7 @@ async function main() {
     const base = { careCircleId: circle.id as string, elderId: lupe.id as string, ...members };
     const med = db.seed('Medication', { ...base, name: 'Losartán', schedule: [], active: true });
     db.seed('DoseEvent', { ...base, medicationId: med.id, scheduledAt: new Date(Date.now() + 10 * 60_000).toISOString(), status: 'PENDING' });
-    db.seed('BookSuggestion', { ...base, title: 'Cien años de soledad', author: 'Gabriel García Márquez', description: 'La historia de los Buendía.', suggestedByName: 'Gaby', status: 'SUGGESTED', source: 'AUDIBLE' });
+    db.seed('BookSuggestion', { ...base, title: 'Cien años de soledad', author: 'Gabriel García Márquez', description: 'La historia de los Buendía.', suggestedByName: 'Gaby', status: 'SUGGESTED', source: 'AUDIBLE', isCurrent: true });
 
     const take = await say(db, lupe.id as string, 'ya me tomé la pastilla');
     check('CONFIRM_DOSE la llama por su displayName ("Doña Lupe")', /Doña Lupe\./.test(take.replyText), take.replyText);
@@ -234,6 +235,12 @@ async function main() {
     check('check-doses escribe "Doña Lupe" en la Alert de toma perdida', /de Doña Lupe/.test(String(missed?.reason)), String(missed?.reason));
     const book = await say(db, lupe.id as string, '¿qué libro me recomendaron?');
     check('ASK_BOOK_SUGGESTION dice el autor, la descripción corta y la frase de Audible', /Cien años de soledad de Gabriel García Márquez\./.test(book.replyText) && /La historia de los Buendía\./.test(book.replyText) && /Alexa, reproduce Cien años de soledad de Audible/.test(book.replyText), book.replyText);
+    const play = await say(db, lupe.id as string, 'pon mi audiolibro');
+    check('PLAY_AUDIOBOOK: pide el libro actual a la tableta, sin la palabra "Alexa" en lo que dice', play.intent === 'PLAY_AUDIOBOOK' && play.actions.some((a) => a.type === 'ALEXA_COMMAND' && a.detail === 'play' && a.title === 'Cien años de soledad') && !/alexa/i.test(play.replyText), JSON.stringify(play));
+    const pause = await say(db, lupe.id as string, 'pausa el audiolibro');
+    check('PAUSE_AUDIOBOOK: pide la pausa y tampoco dice "Alexa"', pause.intent === 'PAUSE_AUDIOBOOK' && pause.actions.some((a) => a.type === 'ALEXA_COMMAND' && a.detail === 'pause') && !/alexa/i.test(pause.replyText), JSON.stringify(pause));
+    const viaEcho = await respond(db.client, { arguments: { elderId: lupe.id as string, utterance: 'pon mi audiolibro', channel: 'alexa', locale: 'es-MX' }, identity: asCaregiver, info: { fieldName: 'voiceBrain' } } as never, deps);
+    check('PLAY_AUDIOBOOK por el Echo: no hay orden para la tableta; se le dice la frase', viaEcho.actions.length === 0 && /Alexa, reproduce Cien años de soledad de Audible/.test(viaEcho.replyText), viaEcho.replyText);
     const texts = [take.replyText, meal.replyText, idle.replyText, String(refusal?.reason), String(missed?.reason), book.replyText, ...db.rows('Alert').map((a) => String(a.reason))];
     check('Con displayName "Doña Lupe" NINGÚN texto de voz o alerta contiene "Zulemom"', texts.every((t) => !/zulemom/i.test(t)), JSON.stringify(texts.filter((t) => /zulemom/i.test(t))));
     // Sin displayName configurado, la app usa el campo `name` del Elder.
@@ -365,6 +372,7 @@ async function main() {
   await elderTests(check);
   await memorialTests(check);
   await speakTests(check);
+  await audiobookTests(check);
   await tabletTests(check);
 
   // Presión, pulso y peso

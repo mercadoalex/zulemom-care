@@ -36,6 +36,9 @@ Borrador completo en [PLAN_GPU_ZULEMOM.md](PLAN_GPU_ZULEMOM.md). Primero el hack
 
 **Whisper con voces mayores (investigación):** no hay datos para español de México con una persona de 86 años. Prueba sencilla: con su consentimiento, grabar 30 a 50 frases reales de su rutina desde la tableta, transcribirlas a mano, medir error de palabras e intención correcta contra la voz del navegador, y borrar el audio al terminar. Cuidar que las pausas largas no corten la frase.
 
+## Audiolibro de Audible por la tableta
+Ver [AUDIOLIBRO_ECHO.md](AUDIOLIBRO_ECHO.md). Construido en el PR "audiolibro-tableta" (libro actual, botones en la tableta, orden hablada, escucha de 10 s y pantalla encendida). **Falta, en AWS real y con la tableta de ella:** probar el volumen y la distancia, calibrar el umbral de `roomSound.ts`, desactivar las compras por voz del Echo, y decidir qué hacer con las frases "Alexa, …" que la tableta ya dice en otras respuestas. **Después:** la retroalimentación estilo "si a los 10 segundos te sales" (diseño en el mismo documento).
+
 ## Producto
 
 - **Administrador: la insignia** en el equipo de cuidado. El servidor ya impone sus permisos sobre la persona, el equipo,

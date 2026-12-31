@@ -11,6 +11,9 @@ import { findDoseToAsk } from '../../amplify/functions/shared/dose-ask';
 import { newsOn } from '../../amplify/functions/shared/news';
 import { ackSpeech, ackToTell, HELP_ANSWER_SEC } from '../../amplify/functions/shared/help';
 import { createRecognition, playUrl, speakText, stopAudio } from '../lib/voice';
+import { runAudiobookCommand } from '../lib/audiobook';
+import { useWakeLock } from '../lib/wakeLock';
+import type { AudiobookCommand } from '../../amplify/functions/shared/alexa-command';
 import { elderName, membersOf } from '../lib/types';
 import { useElder } from '../lib/useElder';
 import { useRole } from '../lib/roles';
@@ -56,6 +59,11 @@ export default function Zulemom() {
   const askRef = useRef<DoseAsk | null>(null);
   askRef.current = ask;
   const hasSpeech = useRef(createRecognition() !== null);
+  // Audiolibro de Audible: la tableta le pide al Echo (en voz alta) el libro actual. Solo aparece si la familia marcó uno.
+  const [book, setBook] = useState<{ id: string; title: string } | null>(null);
+  const [bookBusy, setBookBusy] = useState(false);
+  // Pantalla siempre encendida: es la tableta de emergencia junto a la cama.
+  const wake = useWakeLock();
   // Botón de Urgencias: cuenta regresiva (cancelable) y luego una Alert URGENT, que dispara el SMS a la familia.
   const [sos, setSos] = useState<number | null>(null);
   // "Necesito ayuda": se le preguntó qué necesita; segundos que quedan antes de tratarlo como urgente.
@@ -192,6 +200,39 @@ export default function Zulemom() {
     if (unlocked.current) await speakText(text);
   }, []);
 
+  // Libro actual de Audible (lo marca la familia en Familia › Entretenimiento). Se revisa al abrir y cada minuto.
+  useEffect(() => {
+    if (!elderId) return;
+    const load = () =>
+      client.models.BookSuggestion.listBookSuggestionByElderId({ elderId }).then(({ data }) => {
+        const cur = data.find((b) => b.isCurrent && b.source === 'AUDIBLE');
+        setBook(cur ? { id: cur.id, title: cur.title } : null);
+      });
+    void load();
+    const timer = setInterval(() => void load(), 60_000);
+    return () => clearInterval(timer);
+  }, [client, elderId]);
+
+  // Pide el libro (o lo pausa) en voz alta junto al Echo. OJO: nada de lo que dice la tableta aquí lleva la palabra "Alexa",
+  // salvo la orden misma, para que el Echo no se confunda.
+  const runAudiobook = useCallback(
+    async (kind: AudiobookCommand, title: string) => {
+      unlocked.current = true;
+      setBookBusy(true);
+      try {
+        const verdict = await runAudiobookCommand(kind, title);
+        if (kind === 'play' && verdict === 'silent') {
+          await say(u('No pude confirmar que empezara tu audiolibro. Si quieres, avísale a tu familia.', 'No pude confirmar que empezara su audiolibro. Si quiere, avísele a su familia.'));
+        }
+      } catch {
+        await say(u('No pude poner tu audiolibro. Inténtalo otra vez.', 'No pude poner su audiolibro. Inténtelo otra vez.'));
+      } finally {
+        setBookBusy(false);
+      }
+    },
+    [say, u],
+  );
+
   const send = useCallback(
     async (utterance: string) => {
       if (!elderId || !utterance.trim()) return;
@@ -210,6 +251,8 @@ export default function Zulemom() {
           setHelp(HELP_ANSWER_SEC);
         }
         await say(data.replyText);
+        const cmd = data.actions.find((a) => a?.type === 'ALEXA_COMMAND' && a.title);
+        if (cmd?.title) await runAudiobook(cmd.detail === 'pause' ? 'pause' : 'play', cmd.title);
         const play = data.actions.find((a) => a?.type === 'PLAY_AUDIO' && a.url);
         if (play?.url) {
           setPhase('playing');
@@ -221,7 +264,7 @@ export default function Zulemom() {
         setPhase('idle');
       }
     },
-    [client, elderId, say, u],
+    [client, elderId, say, u, runAudiobook],
   );
 
   // Noticias del día (para el botón "Noticias de hoy").
@@ -533,6 +576,16 @@ export default function Zulemom() {
             {todayNews === 1 ? t('Noticia de hoy', "Today's news item") : t('Noticias de hoy', "Today's news")}
           </button>
         )}
+        {book && !ask && (
+          <>
+            <button type="button" className="z-wide z-audiobook" onClick={() => void runAudiobook('play', book.title)} disabled={busy || bookBusy}>
+              {bookBusy ? t('Un momento…', 'One moment…') : t('Mi audiolibro', 'My audiobook')}
+            </button>
+            <button type="button" className="z-wide" onClick={() => void runAudiobook('pause', book.title)} disabled={busy || bookBusy}>
+              {t('Pausar audiolibro', 'Pause audiobook')}
+            </button>
+          </>
+        )}
         <button type="button" className="z-wide z-change" onClick={() => { unlock(); void send('necesito que me cambien'); }} disabled={busy}>
           {t('Necesito que me cambien', 'I need to be changed')}
         </button>
@@ -596,6 +649,11 @@ export default function Zulemom() {
       {elders.length === 0 && <p className="z-small">{t(u('Aún no hay una persona registrada. Pide ayuda a tu familia.', 'Aún no hay una persona registrada. Pida ayuda a su familia.'), 'No person has been registered yet. Ask your family for help.')}</p>}
       {phoneEnabled && elderId && <IncomingCall elderId={elderId} address={a} onActiveChange={setCallActive} />}
       {saver && !important && photos.length > 0 && <PhotoScreensaver photos={photos} address={a} onDismiss={dismissSaver} />}
+      {wake.supported && wake.status === 'off' && (
+        <button type="button" className="z-small z-toggle" onClick={() => { unlock(); void wake.request(); }}>
+          {t('Toque aquí para mantener la pantalla encendida', 'Tap here to keep the screen on')}
+        </button>
+      )}
       {__DEMO__ && hasSpeech.current && (
         <button type="button" className="z-small z-toggle" onClick={() => setTyping((t) => !t)}>
           {typing ? t('Usar la voz', 'Use voice') : t('Escribir una frase', 'Type a phrase')}

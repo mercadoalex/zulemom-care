@@ -26,6 +26,10 @@ const ASK_TOOK = /\b(si|sabes si|no se si|no me acuerdo si|recuerdas si) (ya )?m
 const ASK = /^¿|\?$|que (pastilla|medicina) me toca|cuando me toca|me toca|como voy|que me falta/;
 const DISLIKE = /no me (gusto|gusta|gustaron|encanto|agrado)|me aburrio|no quiero (ese|este) libro|ya no quiero (ese|este) libro/;
 const LIKE = /me (gusto|encanto|fascino|gusta|gustaron)|estuvo (muy )?bonito|muy bonito|muy bueno/;
+/** "Mi audiolibro" (el libro actual de Audible): la tableta se lo pide al Echo en voz alta. Va antes que RESUME_BOOK. */
+const AUDIOBOOK = /\baudio ?libros?\b/;
+const PAUSE_AUDIOBOOK = /\b(pausa|pausar|pausale|deten|detener|detenlo|parar|paralo|calla|silencio)\b/;
+const PLAY_AUDIOBOOK = /\b(pon|pone|ponme|poner|reproduce|reproducir|quiero (escuchar|oir)|quiero mi|abre|abrir|sigue|seguir|continua|continuar|reanuda|retoma|escuchar)\b/;
 const RESUME_BOOK = /(sigue|seguir|sigamos|continua|continuar|retoma) (con|leyendo) (mi|el) (libro|cuento|audiolibro)|donde me quede|sigue leyendo/;
 const ASK_BOOK = /(que|cual) (libro|audiolibro|cuento) (me )?(recomendaron|sugirieron|mandaron|dejaron)|libro (nuevo|recomendado)|que me recomendaron/;
 const PLAY_VOICE = /(quiero|quisiera|me gustaria) (oir|escuchar) (a |un |el |los |las )?(mi|mis|mensaje|audio|voz|[a-z]+)|\bpon(me|er)? a [a-z]+|que me mandaron|mensajes? de (mi|mis)|(oir|escuchar) (a )?(mi|mis) (nieta|nieto|hij|familia)|(audio|mensaje|voz)(es)? de (mi|mis)/;
@@ -62,6 +66,8 @@ export function classify(utterance: string): Intent {
   if (ASK_TV.test(t)) return 'ASK_TV_SCHEDULE';
   if (DISLIKE.test(t)) return 'RATE_BOOK';
   if (LIKE.test(t) && !/gusta (el|la|los|las) /.test(t)) return 'RATE_BOOK';
+  if (AUDIOBOOK.test(t) && PAUSE_AUDIOBOOK.test(t)) return 'PAUSE_AUDIOBOOK';
+  if (AUDIOBOOK.test(t) && PLAY_AUDIOBOOK.test(t)) return 'PLAY_AUDIOBOOK';
   if (RESUME_BOOK.test(t)) return 'RESUME_BOOK';
   if (ASK_BOOK.test(t)) return 'ASK_BOOK_SUGGESTION';
   if (PLAY_VOICE.test(t) && !WATER.test(t)) return 'PLAY_FAMILY_VOICE';

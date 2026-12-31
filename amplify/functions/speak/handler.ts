@@ -12,11 +12,11 @@ const bucket = process.env.STORAGE_BUCKET_NAME;
  * Devuelve el audio MP3 en base64 (string). El cliente cae a speechSynthesis si falla. Las frases se guardan en S3
  * (speech-cache/, vencen a los 30 días): una frase repetida no vuelve a pagarse a Polly. La lógica está en logic.ts.
  */
-export const handler: AppSyncResolverHandler<{ text: string }, string> = (event) =>
+export const handler: AppSyncResolverHandler<{ text: string; alexaCommand?: boolean | null }, string> = (event) =>
   speakText(event.arguments.text, {
     voiceId,
-    synthesize: async (text) => {
-      const res = await polly.send(new SynthesizeSpeechCommand({ Text: text, OutputFormat: 'mp3', Engine: 'neural', LanguageCode: 'es-MX', VoiceId: voiceId as 'Mia' }));
+    synthesize: async (text, ssml) => {
+      const res = await polly.send(new SynthesizeSpeechCommand({ Text: ssml ?? text, ...(ssml ? { TextType: 'ssml' as const } : {}), OutputFormat: 'mp3', Engine: 'neural', LanguageCode: 'es-MX', VoiceId: voiceId as 'Mia' }));
       const bytes = await res.AudioStream?.transformToByteArray();
       if (!bytes) throw new Error('Polly no devolvió audio');
       return bytes;
@@ -36,4 +36,4 @@ export const handler: AppSyncResolverHandler<{ text: string }, string> = (event)
         }
       : {}),
     log: (m) => console.log(m),
-  });
+  }, { alexaCommand: !!event.arguments.alexaCommand });
