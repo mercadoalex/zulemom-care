@@ -5,6 +5,7 @@ import { friendlyError } from '../lib/friendlyError';
 import { useT } from '../lib/i18n';
 import { useSession } from '../lib/session';
 import { elderName, type ElderLite } from '../lib/types';
+import BookCover from './BookCover';
 import Field from './Field';
 import Icon from './Icon';
 import FormStatus, { type Result } from './FormStatus';
@@ -16,7 +17,7 @@ type Form = { title: string; author: string; by: string; note: string; descripti
 const STATUS: Record<string, { es: string; en: string }> = { SUGGESTED: { es: 'Sugerido', en: 'Suggested' }, STARTED: { es: 'Empezado', en: 'Started' }, LIKED: { es: 'Le gustó', en: 'Liked it' }, DISLIKED: { es: 'No le gustó', en: 'Did not like it' } };
 
 /**
- * Estante de la persona mayor: la familia sugiere libros (Audible o libres). Alexa los reproduce. Agregar se hace en una
+ * Librero de la persona mayor: la familia sugiere libros (Audible o libres). Alexa los reproduce. Agregar se hace en una
  * ventana modal (regla de formularios, .kiro/steering/formularios.md); el servidor (saveBookSuggestion) repite la validación.
  */
 export default function BookShelf({ elder }: { elder: ElderLite }) {
@@ -104,7 +105,7 @@ export default function BookShelf({ elder }: { elder: ElderLite }) {
     try {
       const res = await client.mutations.saveBookSuggestion({ elderId: elder.id, fields: JSON.stringify({ title: form.title.trim(), author: form.author.trim(), by: form.by.trim(), time: form.time, source: form.source, note: form.note.trim(), description: form.description.trim(), url: form.url.trim(), owned: form.owned }) });
       if (res.errors?.length) return setFormError(`${t('No se pudo guardar', 'Could not save')}: ${friendlyError(res.errors[0].message, t)}`);
-      setResult({ kind: 'ok', text: t(`Agregado al estante: ${form.title.trim()}.`, `Added to the shelf: ${form.title.trim()}.`) });
+      setResult({ kind: 'ok', text: t(`Agregado al librero: ${form.title.trim()}.`, `Added to the shelf: ${form.title.trim()}.`) });
       setForm(null);
       void load();
     } catch (err) {
@@ -131,12 +132,14 @@ export default function BookShelf({ elder }: { elder: ElderLite }) {
           `Note here the books you already have in your Audible library. Zulemom does not connect to Audible or store your account: it only tells ${elderName(elder)} the title, the author and how to ask for it (“Alexa, reproduce <title> de Audible”). Buying and choosing the book happens in Audible.`,
         )}
       </p>
-      <p><button type="button" className="btn" onClick={openForm}>{t('Agregar al estante', 'Add to the shelf')}</button></p>
+      <p><button type="button" className="btn" onClick={openForm}>{t('Agregar al librero', 'Add to the shelf')}</button></p>
       <FormStatus result={result} />
-      {items.length === 0 && <p className="empty">{t('Todavía no hay libros en el estante.', 'No books on the shelf yet.')}</p>}
+      {items.length === 0 && <p className="empty">{t('Todavía no hay libros en el librero.', 'No books on the shelf yet.')}</p>}
       <ul>
         {items.map((b) => (
-          <li key={b.id}>
+          <li key={b.id} className="book-row">
+            <BookCover title={b.title} />
+            <div className="book-info">
             <strong>{b.title}</strong>
             {b.author ? ` ${t('de', 'by')} ${b.author}` : ''} · {t('sugerido por', 'from')} {b.suggestedByName}: {t(STATUS[b.status ?? 'SUGGESTED'].es, STATUS[b.status ?? 'SUGGESTED'].en)}. <em>{b.alexaPhrase}</em>
             {b.source === 'AUDIBLE' && <span className="cfg-hint" style={{ display: 'block' }}>{b.ownedConfirmed ? t(`${b.suggestedByName} confirmó que está en su biblioteca de Audible.`, `${b.suggestedByName} confirmed it is in their Audible library.`) : t('Sin confirmar que esté en su biblioteca de Audible.', 'Not confirmed as being in the Audible library.')}</span>}
@@ -155,6 +158,7 @@ export default function BookShelf({ elder }: { elder: ElderLite }) {
                 <a href={b.url} target="_blank" rel="noopener noreferrer">{t('Abrir en Audible', 'Open in Audible')}</a>
               </>
             )}
+            </div>
           </li>
         ))}
       </ul>

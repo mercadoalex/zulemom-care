@@ -1,4 +1,4 @@
-/** Estante de libros y rutinas de tele: validación compartida y saveBookSuggestion / saveTvRoutine. Se llama desde logic-test.ts. */
+/** Librero de libros y rutinas de tele: validación compartida y saveBookSuggestion / saveTvRoutine. Se llama desde logic-test.ts. */
 import { markBookTested, saveBookSuggestion, saveTvRoutine } from '../amplify/functions/circle-write/logic';
 import { bookPhrase, bookUrlError, MAX_BOOK_SUGGESTIONS, spokenDescription, validateBook } from '../amplify/functions/shared/book-validation';
 import { MAX_TV_ROUTINES, validateTvRoutine } from '../amplify/functions/shared/tv-validation';

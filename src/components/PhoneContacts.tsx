@@ -136,7 +136,12 @@ export default function PhoneContacts({ elder }: { elder: ElderLite }) {
   return (
     <div>
       {!phoneEnabled && (
-        <p className="empty">{t('La telefonía está desactivada (VITE_ENABLE_PHONE=false). Los contactos se pueden registrar igual.', 'Telephony is turned off (VITE_ENABLE_PHONE=false). Contacts can still be registered.')}</p>
+        <p className="phone-note" role="note">
+          {t(
+            'Las llamadas todavía no están disponibles. Contestar el teléfono con la voz en la tableta es un prototipo que aún no se ha probado con una línea real. Puede ir guardando desde ahora a las personas que podrán llamarle: quedarán listas cuando se active.',
+            'Calls are not available yet. Answering the phone by voice on the tablet is a prototype that has not been tested on a real line. You can save the people who will be able to call her from now on: they will be ready when it is turned on.',
+          )}
+        </p>
       )}
       <FormStatus result={result} />
       {contacts.length === 0 && <p className="empty">{t('Todavía no hay contactos.', 'No contacts yet.')}</p>}

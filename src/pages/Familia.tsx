@@ -16,6 +16,7 @@ import PhoneContacts from '../components/PhoneContacts';
 import VoiceRecorder from '../components/VoiceRecorder';
 import { getClient } from '../lib/client';
 import { useT } from '../lib/i18n';
+import { phoneEnabled } from '../lib/phone';
 import { useRole } from '../lib/roles';
 import { useAdmin } from '../lib/useAdmin';
 import Memorials from '../components/Memorials';
@@ -96,8 +97,8 @@ export default function Familia() {
     { id: 'cobertura', icon: 'calendar', title: t('Cuidadora y respaldo', 'Caregiver and backup'), short: t('Cuidadora', 'Caregiver'), desc: t('Calendario de descansos, quién la cubre y pedir reemplazo.', 'Calendar of days off, who covers, and requesting a replacement.') },
     { id: 'alertas', icon: 'alert', title: t('Alertas', 'Alerts'), short: t('Alertas', 'Alerts'), desc: t('Lo que pidió una decisión o fue urgente.', 'What needed a decision or was urgent.'), badge: counts?.alerts ? t(`${counts.alerts} sin resolver`, `${counts.alerts} unresolved`) : undefined },
     { id: 'fotos', icon: 'image', title: t('Fotos y voces', 'Photos and voices'), short: t('Fotos y voces', 'Photos and voices'), desc: t('Lo que ve y escucha en su tableta: fotos de la familia y mensajes de voz.', 'What she sees and hears on her tablet: family photos and voice messages.') },
-    { id: 'entretenimiento', icon: 'smile', title: t('Entretenimiento', 'Entertainment'), short: t('Entretenimiento', 'Entertainment'), desc: t('Lo que escuchó hoy, su estante, libros libres y la tele.', 'What she listened to today, her shelf, free books and TV.') },
-    { id: 'telefono', icon: 'users', title: t('Teléfono', 'Phone'), short: t('Teléfono', 'Phone'), desc: t('Quién puede llamarle y las llamadas de hoy.', 'Who can call her and today\'s calls.') },
+    { id: 'entretenimiento', icon: 'smile', title: t('Entretenimiento', 'Entertainment'), short: t('Entretenimiento', 'Entertainment'), desc: t('Lo que escuchó hoy, su librero, libros libres y la tele.', 'What she listened to today, her shelf, free books and TV.') },
+    { id: 'telefono', icon: 'users', title: t('Teléfono', 'Phone'), short: t('Teléfono', 'Phone'), desc: phoneEnabled ? t('Quién puede llamarle y las llamadas de hoy.', 'Who can call her and today\'s calls.') : t('Los contactos que podrán llamarle. Las llamadas todavía no están disponibles.', 'The contacts who will be able to call her. Calls are not available yet.') },
     { id: 'alexa', icon: 'tablet', title: 'Alexa', short: 'Alexa', desc: t('Vincular su Echo con un código y los recordatorios de pastillas.', 'Link her Echo with a code, and the pill reminders.') },
     ...(counts?.memorials ? [{ id: 'memoriales' as const, icon: 'heart' as const, title: t('Memoriales', 'Memorials'), short: t('Memoriales', 'Memorials'), desc: t('El recuerdo de quienes ya no están, y un lugar para dejarles un mensaje.', 'In memory of those who are no longer with us, and a place to leave a message.'), badge: t(`${counts.memorials}`, `${counts.memorials}`) }] : []),
     { id: 'historial', icon: 'list', title: t('Historial de cambios', 'Change history'), short: t('Historial', 'History'), desc: t('Quién cambió qué y cuándo: medicinas, datos y equipo.', 'Who changed what and when: medications, details and team.') },
@@ -210,8 +211,12 @@ export default function Familia() {
           <h3>{t('Contactos del teléfono', 'Phone contacts')}</h3>
           <PhoneContacts elder={elder} />
 
-          <h3>{t('Llamadas de hoy', 'Calls today')}</h3>
-          <CallsToday elder={elder} />
+          {phoneEnabled && (
+            <>
+              <h3>{t('Llamadas de hoy', 'Calls today')}</h3>
+              <CallsToday elder={elder} />
+            </>
+          )}
 
             </>
           )}

@@ -7,6 +7,7 @@ import { validateBook } from '../amplify/functions/shared/book-validation';
 import { speakText } from '../amplify/functions/speak/logic';
 import { classify } from '../amplify/functions/voice-brain/classify';
 import { setCurrentBook } from '../amplify/functions/circle-write/logic';
+import { coverInitials } from '../src/lib/bookCover';
 import { decideHeard, MIN_THRESHOLD } from '../src/lib/roomSound';
 import { createFakeClient } from './fake-data-client';
 
@@ -59,6 +60,9 @@ export async function audiobookTests(check: Check) {
   check('libro actual: se marca uno', (await setCur(String(a.id), true)) === 'ok' && currents().join() === 'Libro A');
   check('libro actual: al marcar otro, el anterior se desmarca (solo hay uno)', (await setCur(String(b.id), true)) === 'ok' && currents().join() === 'Libro B');
   check('libro actual: se puede quitar', (await setCur(String(b.id), false)) === 'ok' && currents().length === 0);
+
+  // --- Portada de libro (iniciales)
+  check('portada: iniciales sin artículos ni preposiciones', coverInitials('El murmullo de las abejas') === 'MA' && coverInitials('Cien años de soledad') === 'CA' && coverInitials('Pedro Páramo') === 'PP' && coverInitials('La') === 'L' && coverInitials('') === '?');
 
   // --- ¿Se oyó algo? (volumen, no audio)
   const quiet = Array(15).fill(0.004);
