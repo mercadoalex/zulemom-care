@@ -87,7 +87,7 @@ Idea de Alejandro: medir si un libro engancha, como en Netflix. Si lo abandona, 
 1. Un registro por sesión (`BookSession`: persona, libro, inicio, fin si lo hubo, motivo, si se oyó audio). Solo marcas de tiempo;
    nada de audio.
 2. Regla de abandono: dos sesiones seguidas de menos de 2 minutos, o una semana sin pedirlo = **"Quizá no le engancha"**.
-3. Qué pasa entonces: aviso a la familia con la sugerencia del siguiente libro del estante, y, por voz, la tableta le pregunta a ella
+3. Qué pasa entonces: aviso a la familia con la sugerencia del siguiente libro del librero, y, por voz, la tableta le pregunta a ella
    "¿Quieres probar otro libro?" (ya existe una intención para el aburrimiento, `BORED_SUGGEST`).
 4. Para la familia, una vista simple: libro, sesiones de la semana, duración media y la etiqueta.
 

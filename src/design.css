@@ -257,6 +257,11 @@ main label input:not([type='checkbox']), main label select, .cfg input, .cfg tex
 .cfg-hub-small .cfg-tile-text strong { font-size: var(--fs-md); }
 .cfg-h2 { display: flex; align-items: center; gap: var(--sp-2); }
 .cfg-crumbs { display: grid; gap: var(--sp-3); margin-bottom: var(--sp-5); }
+.phone-note { margin: 0 0 var(--sp-4); padding: var(--sp-3) var(--sp-4); border-left: 4px solid var(--coral); background: var(--surface-2); border-radius: 8px; }
+.book-row { list-style: none; display: flex; gap: var(--sp-3); align-items: flex-start; margin: 0 0 var(--sp-4); }
+.book-info { flex: 1; min-width: 0; }
+.book-cover { flex: none; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border-radius: 6px 10px 10px 6px; border-left: 4px solid rgba(0, 0, 0, 0.18); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18); }
+.book-cover strong { font-size: 1.05rem; letter-spacing: 0.04em; }
 .crumbs { margin: 0 0 var(--sp-3); }
 .crumbs ol { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); font-size: var(--fs-sm); }
 .crumbs li { display: inline-flex; align-items: center; gap: var(--sp-2); }
@@ -406,6 +411,9 @@ main label input:not([type='checkbox']), main label select, .cfg input, .cfg tex
 .help-top { display: flex; justify-content: space-between; align-items: center; gap: var(--sp-3); }
 .help-need { border: 2px solid var(--line); border-radius: 12px; padding: var(--sp-3) var(--sp-4); background: var(--surface, #fff); }
 .help-need h2 { margin-top: 0; }
+.help-index { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); margin: 0 0 var(--sp-4); padding: var(--sp-2) var(--sp-3); border: 1px solid var(--line); border-radius: 10px; background: var(--surface, #fff); }
+.help-index span { font-weight: 700; color: var(--ink-2); }
+.help-index a { font-weight: 700; color: var(--coral-ink); min-height: 32px; display: inline-flex; align-items: center; }
 .help-dl dt { font-weight: 700; margin-top: var(--sp-2); }
 .help-dl dd { margin: 0; }
 .help-detail { border: 1px solid var(--line); border-radius: 10px; margin: var(--sp-2) 0; }

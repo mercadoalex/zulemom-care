@@ -1,5 +1,5 @@
 /**
- * Validación de un libro sugerido para el estante de la persona. Una sola fuente: la pantalla la usa antes de enviar y
+ * Validación de un libro sugerido para el librero de la persona. Una sola fuente: la pantalla la usa antes de enviar y
  * circle-write (saveBookSuggestion) la repite al guardar.
  */
 import type { Bilingual } from './member-validation';
@@ -8,7 +8,7 @@ import { mentionsAlexa } from './alexa-command';
 export const BOOK_LIMITS = { title: 120, titleMin: 2, author: 80, by: 60, byMin: 2, note: 200, description: 400, url: 300 } as const;
 /** Libros sugeridos por persona. */
 export const MAX_BOOK_SUGGESTIONS = 100;
-export const BOOKS_LIMIT_MESSAGE: Bilingual = { es: `Ya hay ${MAX_BOOK_SUGGESTIONS} libros en el estante.`, en: `There are already ${MAX_BOOK_SUGGESTIONS} books on the shelf.` };
+export const BOOKS_LIMIT_MESSAGE: Bilingual = { es: `Ya hay ${MAX_BOOK_SUGGESTIONS} libros en el librero.`, en: `There are already ${MAX_BOOK_SUGGESTIONS} books on the shelf.` };
 export type BookField = 'title' | 'author' | 'by' | 'time' | 'source' | 'note' | 'description' | 'url' | 'owned';
 export type BookErrors = Partial<Record<BookField, Bilingual>>;
 export type BookInput = { title?: unknown; author?: unknown; by?: unknown; time?: unknown; source?: unknown; note?: unknown; description?: unknown; url?: unknown; owned?: unknown };

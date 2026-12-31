@@ -5,7 +5,7 @@ Zulemom se aburre y casi no camina. Esta parte de la app le da compañía por vo
 | Prioridad | Función | Estado |
 |---|---|---|
 | 1 | Voces de la familia | Implementada, sin probar contra AWS ni en un Echo |
-| 2 | Estante de Zulemom (sugerencias de Audible) | Implementada, sin probar |
+| 2 | Librero de Zulemom (sugerencias de Audible) | Implementada, sin probar |
 | 3 | Libros libres (LibriVox) | Búsqueda, alta y reanudación implementadas; encolado de capítulos y verificación en Echo pendientes |
 
 ## Prioridad 1: Voces de la familia
@@ -46,7 +46,7 @@ Si algún día hacen falta URLs de larga duración: CloudFront con URLs firmadas
 - La lectura por otros miembros pasa por `voiceUrl` (query, función `media-url`) o por `voice-brain`, que comprueban pertenencia al círculo y firman la URL.
 - Datos: `FamilyVoice` da CRUD a la familia, y lectura más actualización a cuidadores. Esa actualización no se limita a `playCount`; limitarla por campo queda como TODO.
 
-## Prioridad 2: Estante de Zulemom
+## Prioridad 2: Librero de Zulemom
 
 Audible no tiene API pública. La app **no reproduce Audible**. La familia compra el audiolibro en la cuenta de Amazon ligada al Echo de Zulemom y ella dice "Alexa, lee <título>" (fuera de nuestra skill, lo reproduce Alexa de forma nativa). La app solo sugiere.
 

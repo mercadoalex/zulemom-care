@@ -153,6 +153,15 @@ export default function Ayuda({ standalone = false }: { standalone?: boolean }) 
         </p>
       )}
       <h1 id="t-ayuda">{t('Ayuda y cómo comenzar', 'Help and getting started')}</h1>
+      <nav className="help-index" aria-label={t('Contenido de la ayuda', 'Help contents')}>
+        <span>{t('Ir a:', 'Jump to:')}</span>
+        <a href="#t-need">{t('Antes de empezar', 'Before you start')}</a>
+        <a href="#t-first">{t('Primeros pasos', 'First steps')}</a>
+        <a href="#t-detail">{t('Cada pantalla', 'Each screen')}</a>
+        <a href="#audiolibros">{t('Audiolibros', 'Audiobooks')}</a>
+        <a href="#memorial">{t('El memorial', 'The memorial')}</a>
+        <a href="#t-faq">{t('Preguntas frecuentes', 'FAQ')}</a>
+      </nav>
 
       <section className="help-need" aria-labelledby="t-need">
         <h2 id="t-need">{t('Antes de empezar: lo que hace falta', 'Before you start: what you need')}</h2>
@@ -165,7 +174,18 @@ export default function Ayuda({ standalone = false }: { standalone?: boolean }) 
             )}{' '}
             <a href={ECHO_URL} target="_blank" rel="noreferrer">{t('Ver Echo Dot en Amazon México (consulte el precio actual)', 'See Echo Dot on Amazon Mexico (check the current price)')}</a>
             <br />
-            <img className="help-echo" src="/echo-dot.svg" alt={t('Un Echo Dot', 'An Echo Dot')} width={240} height={160} />
+            <img
+              className="help-echo"
+              src="/echo-dot.png"
+              alt={t('Un Echo Dot (tercera generación) con su anillo de luz azul', 'An Echo Dot (3rd generation) with its blue light ring')}
+              width={240}
+              height={160}
+              onError={(e) => {
+                // Mientras no esté la foto real, se usa el dibujo.
+                e.currentTarget.onerror = null;
+                e.currentTarget.src = '/echo-dot.svg';
+              }}
+            />
           </li>
           <li>
             <strong>{t('Google Assistant y Siri no funcionan.', 'Google Assistant and Siri do not work.')}</strong>{' '}
@@ -212,7 +232,7 @@ export default function Ayuda({ standalone = false }: { standalone?: boolean }) 
           <dt>{t('Hoy', 'Today')}</dt>
           <dd>{t('Lo que toca ahora y el resumen del día. Es donde la cuidadora anota.', 'What is due now and the day\'s summary. It is where the caregiver logs things.')}</dd>
           <dt>{t('Familia', 'Family')}</dt>
-          <dd>{t('Noticias, cuidadora y respaldo, alertas, fotos y voces, entretenimiento, teléfono, Alexa e historial.', 'News, caregiver and backup, alerts, photos and voices, entertainment, phone, Alexa and history.')}</dd>
+          <dd>{t('Noticias, cuidadora y respaldo, alertas, fotos y voces, entretenimiento (Audible, libros libres, tele y rutinas), teléfono, Alexa, memoriales e historial.', 'News, caregiver and backup, alerts, photos and voices, entertainment (Audible, free books, TV and routines), phone, Alexa, memorials and history.')}</dd>
           <dt>{t('Medicinas', 'Medications')}</dt>
           <dd>{t('La lista de medicinas, sus horarios y el pastillero semanal.', 'The medication list, its schedule and the weekly pill organizer.')}</dd>
           <dt>{t('Análisis', 'Insights')}</dt>
@@ -248,8 +268,9 @@ export default function Ayuda({ standalone = false }: { standalone?: boolean }) 
             <li><strong>{t('Cuidadora y respaldo', 'Caregiver and backup')}</strong>: {t('calendario de descansos y de quién cubre. Si un día queda sin nadie, la app avisa y "Pedir reemplazo" arma el mensaje para WhatsApp, llamada o correo. La app nunca contacta a nadie por su cuenta.', 'calendar of days off and who covers. If a day has nobody, the app warns you and "Request a replacement" prepares the message for WhatsApp, a call or email. The app never contacts anyone on its own.')}</li>
             <li><strong>{t('Alertas', 'Alerts')}</strong>: {t('lo que pidió una decisión o fue urgente, con quién lo atendió.', 'what needed a decision or was urgent, and who handled it.')}</li>
             <li><strong>{t('Fotos y voces', 'Photos and voices')}</strong>: {t('lo que la persona ve y oye en su tableta. Las fotos pierden su ubicación antes de subirse.', 'what the person sees and hears on her tablet. Photos lose their location before upload.')}</li>
-            <li><strong>{t('Entretenimiento', 'Entertainment')}</strong>: {t('lo que escuchó hoy, su estante de libros y la tele.', 'what she listened to today, her book shelf and TV.')}</li>
-            <li><strong>{t('Teléfono', 'Phone')}</strong>: {t('quién puede llamarle y las llamadas de hoy. Es un prototipo.', 'who can call her and today\'s calls. It is a prototype.')}</li>
+            <li><strong>{t('Entretenimiento', 'Entertainment')}</strong>: {t('tarjetas para entrar a cada parte. Audible: el librero con los libros que ya tiene en su biblioteca, el libro actual y la prueba en el Echo (ver "Audiolibros" más abajo). Libros libres: libros gratuitos con su avance guardado. Tele y rutinas: qué le gusta ver y las frases para pedírselo a Alexa a su hora.', 'cards to enter each part. Audible: the bookshelf with the books already in your library, the current book and the Echo test (see "Audiobooks" below). Free books: free books with her progress saved. TV and routines: what she likes to watch and the phrases to ask Alexa at the right time.')}</li>
+            <li><strong>{t('Teléfono', 'Phone')}</strong>: {t('aquí se guardan los contactos que podrán llamarle. Las llamadas todavía no están disponibles: contestar el teléfono con la voz en la tableta es un prototipo que aún no se ha probado con una línea real. Guardar los contactos desde ahora no cuesta nada: quedan listos para cuando se active.', 'this is where the contacts who will be able to call her are saved. Calls are not available yet: answering the phone by voice on the tablet is a prototype that has not been tested on a real line. Saving the contacts now costs nothing: they will be ready when it is turned on.')}</li>
+            <li><strong>{t('Memoriales', 'Memorials')}</strong>: {t('aparece solo cuando la familia ha creado un memorial (ver "El memorial" más abajo).', 'it only appears once the family has created a memorial (see "The memorial" below).')}</li>
             <li><strong>Alexa</strong>: {t('vincular el Echo con un código y activar los recordatorios de pastillas.', 'link the Echo with a code and turn on the pill reminders.')}</li>
             <li><strong>{t('Historial de cambios', 'Change history')}</strong>: {t('quién cambió qué y cuándo en medicinas, datos y equipo.', 'who changed what and when in medications, details and team.')}</li>
           </ul>
@@ -284,6 +305,68 @@ export default function Ayuda({ standalone = false }: { standalone?: boolean }) 
         </Detail>
       </section>
 
+      <section id="audiolibros" aria-labelledby="t-audio">
+        <h2 id="t-audio">{t('Audiolibros de Audible por la tableta', 'Audible audiobooks through the tablet')}</h2>
+        <p>
+          {t(
+            'Audible no permite que otra aplicación lea su biblioteca ni inicie un libro, así que Zulemom no se conecta a Audible ni guarda su cuenta. Lo que hace es otra cosa: la tableta, que está junto a la cama, le dice la orden en voz alta al Echo que está a su lado ("Alexa, reproduce … de Audible") y el Echo la obedece con su propia cuenta y su propia biblioteca.',
+            'Audible does not let another app read your library or start a book, so Zulemom does not connect to Audible or store your account. It does something else: the tablet, next to the bed, says the command out loud to the Echo beside it ("Alexa, play … from Audible") and the Echo obeys with its own account and library.',
+          )}
+        </p>
+        <Detail title={t('Antes de empezar (importante)', 'Before you start (important)')}>
+          <ul>
+            <li>{t('El libro debe estar ya en la biblioteca de Audible: comprado, o incluido en su plan Audible Premium Plus, con el plan activo. Zulemom no puede comprobarlo: si el libro no está, Alexa dirá que no lo encuentra o podría ofrecer comprarlo.', 'The book must already be in the Audible library: purchased, or included in your Audible Premium Plus plan, with the plan active. Zulemom cannot check this: if the book is not there, Alexa will say it cannot find it or might offer to buy it.')}</li>
+            <li>{t('Audible y el Echo deben ser de la misma cuenta de Amazon (el mismo correo), y Audible debe estar vinculado en la app de Alexa.', 'Audible and the Echo must belong to the same Amazon account (the same email), and Audible must be linked in the Alexa app.')}</li>
+            <li>{t('Desactive las compras por voz en la app de Alexa (o ponga un código de confirmación que ella no conozca), por si Alexa ofrece comprar un libro.', 'Turn off voice purchases in the Alexa app (or set a confirmation code she does not know), in case Alexa offers to buy a book.')}</li>
+            <li>{t('Debe haber un solo Echo en el cuarto: otro cercano también obedecería la orden.', 'There should be only one Echo in the room: another nearby one would obey the command too.')}</li>
+          </ul>
+        </Detail>
+        <Detail title={t('Paso a paso', 'Step by step')}>
+          <ol>
+            <li>{t('Entre a Familia › Entretenimiento › Audible y toque "Agregar al librero".', 'Go to Family › Entertainment › Audible and tap "Add to the shelf".')}</li>
+            <li>{t('Escriba el título exactamente como aparece en Audible (el autor, la descripción y el enlace son opcionales) y marque la casilla que confirma que el libro ya está en su biblioteca.', 'Type the title exactly as it appears in Audible (author, description and link are optional) and tick the box that confirms the book is already in your library.')}</li>
+            <li>{t('Toque "Probar en el Echo": diga la frase que aparece frente al Echo de ella y responda "Sí, sonó" o "No sonó". Queda anotado quién lo probó y cuándo.', 'Tap "Test on the Echo": say the phrase shown in front of her Echo and answer "Yes, it played" or "It did not play". Who tested it and when is recorded.')}</li>
+            <li>{t('Toque "Marcar como actual": es el libro que la tableta le pide al Echo. Solo hay uno por persona.', 'Tap "Set as current": it is the book the tablet asks the Echo for. There is only one per person.')}</li>
+            <li>{t('En la tableta aparecen "Mi audiolibro" y "Pausar audiolibro". También puede decir "pon mi audiolibro" o "pausa el audiolibro".', 'On the tablet, "My audiobook" and "Pause audiobook" appear. She can also say "pon mi audiolibro" or "pausa el audiolibro".')}</li>
+            <li>{t('Cuando termine el libro, marque el siguiente como actual.', 'When the book ends, set the next one as current.')}</li>
+          </ol>
+        </Detail>
+        <Detail title={t('Para que funcione bien', 'To make it work well')}>
+          <ul>
+            <li>{t('La tableta cerca del Echo (como a un metro), con el volumen medio o alto y la pantalla encendida. Mejor enchufada y sin apagado automático.', 'The tablet close to the Echo (about a meter), with medium or high volume and the screen on. Better plugged in and without automatic sleep.')}</li>
+            <li>{t('El título de un libro de Audible no puede contener la palabra "Alexa": la tableta lo diría y el Echo lo tomaría como una orden.', 'The title of an Audible book cannot contain the word "Alexa": the tablet would say it and the Echo would take it as a command.')}</li>
+            <li>{t('Después de la orden, la tableta escucha unos segundos el volumen del cuarto (no graba ni envía audio). Si no sube, avisa que no pudo confirmar. Dice "se oyó audio", no "sonó el libro": una televisión encendida podría confundirla.', 'After the command, the tablet listens to the room volume for a few seconds (it does not record or send audio). If it does not go up, it says it could not confirm. It means "audio was heard", not "the book played": a TV could fool it.')}</li>
+            <li>{t('Solo funciona con lo que se pide desde la tableta. Si ella le habla directo al Echo, Zulemom no se entera.', 'It only works for what is asked from the tablet. If she talks to the Echo directly, Zulemom does not know.')}</li>
+          </ul>
+        </Detail>
+      </section>
+
+      <section id="memorial" aria-labelledby="t-memorial">
+        <h2 id="t-memorial">{t('El memorial: un lugar para recordar', 'The memorial: a place to remember')}</h2>
+        <p>
+          {t(
+            'Cuando una persona a la que cuidaban ya no está, dar de baja su cuenta no tiene por qué ser un borrado frío. Zulemom ofrece crear un memorial: un lugar tranquilo, sin símbolos religiosos, para sus fotos, unas palabras de la familia y los mensajes de quienes la quisieron. Es para cualquier creencia o ninguna.',
+            'When someone you cared for is gone, closing her account does not have to be a cold deletion. Zulemom offers to create a memorial: a quiet place, with no religious symbols, for her photos, a few words from the family and messages from the people who loved her. It is for any belief or none.',
+          )}
+        </p>
+        <Detail title={t('Cómo se crea', 'How to create it')}>
+          <ol>
+            <li>{t('Entre a Configuración › Personas (solo el administrador) y toque "Dar de baja" en esa persona.', 'Go to Settings › People (admin only) and tap "Remove" on that person.')}</li>
+            <li>{t('Elija el motivo "Falleció". Entonces Zulemom ofrece crear el memorial; es opcional.', 'Choose the reason "She passed away". Zulemom then offers to create the memorial; it is optional.')}</li>
+            <li>{t('Elija las fotos (hasta 12) y escriba unas palabras (hasta 1,500 caracteres). El memorial se crea antes de la baja porque la baja borra todo lo demás, y antes de borrar se puede descargar una copia de su información.', 'Pick the photos (up to 12) and write a few words (up to 1,500 characters). The memorial is created before the removal because the removal deletes everything else, and before deleting you can download a copy of her information.')}</li>
+          </ol>
+          <p>{t('Por ahora, la baja está disponible cuando en el círculo hay más de una persona.', 'For now, removal is available when the circle has more than one person.')}</p>
+        </Detail>
+        <Detail title={t('Qué contiene y quién lo ve', 'What it contains and who sees it')}>
+          <ul>
+            <li>{t('Sus fotos y las palabras de la familia. Cualquier miembro de la familia puede dejar un mensaje (hasta 500 caracteres).', 'Her photos and the family\'s words. Any family member can leave a message (up to 500 characters).')}</li>
+            <li>{t('Se puede compartir con un enlace que solo conoce quien lo recibe. No aparece en buscadores. El enlace se puede apagar en cualquier momento.', 'It can be shared with a link only the recipient knows. It does not appear in search engines. The link can be turned off at any time.')}</li>
+            <li>{t('Quien abre el enlace puede encender una vela al día, un gesto de compañía sin cuenta ni datos personales.', 'Anyone who opens the link can light one candle a day, a gesture of company with no account or personal data.')}</li>
+            <li>{t('Cuando existe un memorial aparece la sección "Memoriales" en Familia. Solo el administrador puede borrarlo.', 'Once a memorial exists, a "Memorials" section appears in Family. Only the admin can delete it.')}</li>
+          </ul>
+        </Detail>
+      </section>
+
       <section aria-labelledby="t-faq">
         <h2 id="t-faq">{t('Preguntas frecuentes', 'Frequently asked questions')}</h2>
         <Detail title={t('Alexa no me entiende o no responde', 'Alexa does not understand me or does not answer')}>
@@ -309,6 +392,18 @@ export default function Ayuda({ standalone = false }: { standalone?: boolean }) 
         </Detail>
         <Detail title={t('Quiero el correo o los reportes en inglés', 'I want the email or reports in English')}>
           <p>{t('Use el botón ES·EN de la parte superior para la app y los documentos impresos. El idioma del correo diario se elige por persona en Mi cuenta. La voz de Alexa, la tableta y los SMS siguen en español.', 'Use the ES·EN button at the top for the app and printed documents. The daily email language is chosen per person in My account. Alexa\'s voice, the tablet and texts remain in Spanish.')}</p>
+        </Detail>
+        <Detail title={t('El audiolibro no suena', 'The audiobook does not play')}>
+          <p>{t('Revise esto en orden: 1) el libro está en la biblioteca de Audible (comprado o de su plan activo); 2) el título está escrito exactamente como en Audible; 3) el Echo y Audible son de la misma cuenta de Amazon y Audible está vinculado en la app de Alexa; 4) la tableta está cerca del Echo, con volumen medio o alto; 5) el Echo está encendido y con internet. Pruebe también con "Probar en el Echo", diciendo la frase usted frente al Echo: si así suena, el problema es el volumen o la distancia de la tableta.', 'Check this in order: 1) the book is in the Audible library (purchased or in your active plan); 2) the title is typed exactly as in Audible; 3) the Echo and Audible belong to the same Amazon account and Audible is linked in the Alexa app; 4) the tablet is near the Echo, at medium or high volume; 5) the Echo is on and online. Also try "Test on the Echo", saying the phrase yourself in front of the Echo: if it plays that way, the problem is the tablet\'s volume or distance.')}</p>
+        </Detail>
+        <Detail title={t('¿Zulemom puede ver en qué parte del libro va?', 'Can Zulemom see how far along the book is?')}>
+          <p>{t('No. Audible no permite que otra aplicación lea su biblioteca ni el avance. Zulemom solo sabe lo que usted le anotó y lo que la tableta le pidió al Echo.', 'No. Audible does not let another app read your library or progress. Zulemom only knows what you noted and what the tablet asked the Echo.')}</p>
+        </Detail>
+        <Detail title={t('Dice que las llamadas no están disponibles', 'It says calls are not available')}>
+          <p>{t('Contestar el teléfono con la voz en la tableta es un prototipo y todavía no se ha probado con una línea real, por eso está apagado. No hay nada que arreglar de su lado: puede guardar los contactos desde ahora y quedarán listos cuando se active.', 'Answering the phone by voice on the tablet is a prototype and has not been tested on a real line yet, so it is turned off. There is nothing to fix on your side: you can save the contacts now and they will be ready when it is turned on.')}</p>
+        </Detail>
+        <Detail title={t('No encuentro el memorial', 'I cannot find the memorial')}>
+          <p>{t('El memorial no existe hasta que se crea, y se crea al dar de baja a una persona por fallecimiento (ver "El memorial" arriba). Cuando existe, aparece en Familia › Memoriales.', 'The memorial does not exist until it is created, and it is created when removing a person who passed away (see "The memorial" above). Once it exists, it appears in Family › Memorials.')}</p>
         </Detail>
         <Detail title={t('¿Qué pasa con mis datos?', 'What happens to my data?')}>
           <p>{t('Solo el círculo de cuidado los ve. El administrador puede descargarlos todos o eliminar la cuenta. Al eliminarla se borran los datos y los archivos; los respaldos de las tablas (hasta 35 días) y los registros técnicos caducan solos.', 'Only the care circle sees them. The admin can download everything or delete the account. Deleting removes the data and files; table backups (up to 35 days) and technical logs expire on their own.')}</p>

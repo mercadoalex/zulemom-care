@@ -900,7 +900,7 @@ const schema = a
       .handler(a.handler.function(circleWrite))
       .authorization((allow) => [allow.group('FAMILY')]),
 
-    /** Agrega un libro al estante de la persona. Solo la familia; valida en el servidor. */
+    /** Agrega un libro al librero de la persona. Solo la familia; valida en el servidor. */
     saveBookSuggestion: a
       .mutation()
       .arguments({ elderId: a.id().required(), fields: a.json().required() })

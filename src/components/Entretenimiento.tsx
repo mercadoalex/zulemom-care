@@ -37,7 +37,7 @@ export default function Entretenimiento({ elder, sub }: { elder: ElderLite; sub?
       const open = p.data.filter((x) => !x.completed).length;
       const act = r.data.filter((x) => x.active !== false).length;
       setInfo({
-        audible: cur ? t(`Libro actual: ${cur.title}`, `Current book: ${cur.title}`) : audible.length ? t(`${audible.length} en el estante, sin libro actual`, `${audible.length} on the shelf, no current book`) : t('Todavía no hay libros', 'No books yet'),
+        audible: cur ? t(`Libro actual: ${cur.title}`, `Current book: ${cur.title}`) : audible.length ? t(`${audible.length} en el librero, sin libro actual`, `${audible.length} on the shelf, no current book`) : t('Todavía no hay libros', 'No books yet'),
         libros: open ? t(`${open} en curso`, `${open} in progress`) : t('Ninguno empezado', 'None started'),
         tele: act ? (act === 1 ? t('1 rutina activa', '1 active routine') : t(`${act} rutinas activas`, `${act} active routines`)) : t('Sin rutinas', 'No routines'),
       });

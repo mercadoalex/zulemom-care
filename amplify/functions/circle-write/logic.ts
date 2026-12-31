@@ -378,7 +378,7 @@ export async function saveBackupContact(client: DataClient, event: Event) {
   return { id: found.id };
 }
 
-/** Agrega un libro al estante de la persona (la familia sugiere; Alexa lo lee). Solo la familia de la persona. */
+/** Agrega un libro al librero de la persona (la familia sugiere; Alexa lo lee). Solo la familia de la persona. */
 export async function saveBookSuggestion(client: DataClient, event: Event) {
   const { elderId } = event.arguments;
   if (!elderId) throw new Error('Falta la persona.');

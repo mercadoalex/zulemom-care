@@ -265,6 +265,13 @@ function People({ elders, elder, onAdded }: { elders: ElderLite[]; elder: ElderL
         {full && ` ${lang === 'en' ? ELDERS_LIMIT_MESSAGE.en : ELDERS_LIMIT_MESSAGE.es}`}
       </p>
       <p className="cfg-hint">{t('Cada tableta muestra a una sola persona: la que esté elegida al entrar al modo de la tableta.', 'Each tablet shows one person: whoever is selected when tablet mode is opened.')}</p>
+      <p className="cfg-hint">
+        {t(
+          'Si una persona fallece: al darla de baja con el motivo «Falleció», Zulemom ofrece crear un memorial, un lugar para sus fotos, unas palabras de la familia y los mensajes de quienes la quisieron. No lleva símbolos religiosos y se puede compartir con un enlace. La baja está disponible cuando el círculo tiene más de una persona. ',
+          'If someone passes away: when you remove her with the reason “She passed away”, Zulemom offers to create a memorial, a place for her photos, a few words from the family and messages from those who loved her. It carries no religious symbols and can be shared with a link. Removal is available when the circle has more than one person. ',
+        )}
+        <a href="/ayuda#memorial">{t('Más información', 'More information')}</a>
+      </p>
       {leaving && <BajaPersona elder={leaving} open onClose={() => setLeaving(null)} onDone={() => removed(leaving)} />}
       <p role="status" aria-live="polite">{status}</p>
     </>
