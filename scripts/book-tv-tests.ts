@@ -1,5 +1,5 @@
 /** Estante de libros y rutinas de tele: validación compartida y saveBookSuggestion / saveTvRoutine. Se llama desde logic-test.ts. */
-import { saveBookSuggestion, saveTvRoutine } from '../amplify/functions/circle-write/logic';
+import { markBookTested, saveBookSuggestion, saveTvRoutine } from '../amplify/functions/circle-write/logic';
 import { bookPhrase, bookUrlError, MAX_BOOK_SUGGESTIONS, spokenDescription, validateBook } from '../amplify/functions/shared/book-validation';
 import { MAX_TV_ROUTINES, validateTvRoutine } from '../amplify/functions/shared/tv-validation';
 import { createFakeClient } from './fake-data-client';
@@ -42,6 +42,18 @@ export async function bookTvTests(check: Check) {
   check('servidor: rechaza un enlace de otro sitio aunque la pantalla se lo salte', /Audible o Amazon/.test(await saveBook({ ...book, url: 'https://evil.example/x' })));
   for (let i = 0; db.rows('BookSuggestion').length < MAX_BOOK_SUGGESTIONS; i++) db.seed('BookSuggestion', { ...base, title: `L${i}`, suggestedByName: 'x', source: 'FREE', status: 'SUGGESTED' });
   check(`servidor: máximo ${MAX_BOOK_SUGGESTIONS} libros por persona`, /Ya hay/.test(await saveBook(book)));
+
+  const audibleBook = db.rows('BookSuggestion').find((b) => b.title === book.title && b.source === 'AUDIBLE')!;
+  const freeBook = db.rows('BookSuggestion').find((b) => b.title === 'Libro libre')!;
+  const tested = (bookId: string, worked: boolean, by: string, id = who) => markBookTested(db.client, { arguments: { bookId, worked, by }, identity: id, fieldName: 'markBookTested' } as never, () => new Date('2026-12-31T16:00:00Z')).then((r) => r, (e: Error) => e.message);
+  check('prueba guiada: la cuidadora no puede marcarla', (await tested(String(audibleBook.id), true, 'Alejandro', { sub: 'care-sub', username: 'care' })) === 'No autorizado');
+  check('prueba guiada: solo para libros de Audible', /solo para libros de Audible/.test(String(await tested(String(freeBook.id), true, 'Alejandro'))));
+  check('prueba guiada: exige un nombre válido al marcar que sonó', /Escriba de parte de quién/.test(String(await tested(String(audibleBook.id), true, ''))) && /Solo letras/.test(String(await tested(String(audibleBook.id), true, 'Ale123'))));
+  const okTest = await tested(String(audibleBook.id), true, 'Alejandro');
+  check('prueba guiada: guarda cuándo y quién', typeof okTest === 'object' && db.rows('BookSuggestion').some((b) => b.id === audibleBook.id && b.testedAt === '2026-12-31T16:00:00.000Z' && b.testedByName === 'Alejandro'));
+  await tested(String(audibleBook.id), false, '');
+  check('prueba guiada: "no sonó" borra la marca', db.rows('BookSuggestion').some((b) => b.id === audibleBook.id && b.testedAt === null && b.testedByName === null));
+  check('prueba guiada: libro que no existe', /no encontrado/i.test(String(await tested('no-existe', true, 'Alejandro'))));
 
   const saveTv = (fields: object, routineId?: string, id = who) => saveTvRoutine(db.client, { arguments: { elderId: elder.id, routineId: routineId ?? null, fields: JSON.stringify(fields) }, identity: id, fieldName: 'saveTvRoutine' } as never).then(() => 'ok', (e: Error) => e.message);
   check('servidor: rechaza una hora mal escrita aunque la pantalla se lo salte', /HH:mm/.test(await saveTv({ ...tv, time: '7pm' })));

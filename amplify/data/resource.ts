@@ -622,6 +622,9 @@ const schema = a
         description: a.string(),
         /** Audible: la familia confirmó que el libro ya está en su biblioteca (comprado o incluido en su plan). Zulemom no puede comprobarlo. */
         ownedConfirmed: a.boolean(),
+        /** Prueba guiada: la familia dijo la frase frente al Echo y confirmó que sonó. Lo declara una persona; Zulemom no puede comprobarlo. */
+        testedAt: a.string(),
+        testedByName: a.string(),
         /** Enlace https a la ficha del libro en Audible o Amazon; solo para que la familia lo abra. */
         url: a.string(),
         ...members,
@@ -899,6 +902,17 @@ const schema = a
     saveBookSuggestion: a
       .mutation()
       .arguments({ elderId: a.id().required(), fields: a.json().required() })
+      .returns(a.json())
+      .handler(a.handler.function(circleWrite))
+      .authorization((allow) => [allow.group('FAMILY')]),
+
+    /**
+     * Prueba guiada de un libro de Audible: `worked` = la familia dijo la frase frente al Echo y el libro sonó (guarda cuándo
+     * y quién); `worked` = false borra la marca. Solo la familia de la persona; se comprueba en la Lambda.
+     */
+    markBookTested: a
+      .mutation()
+      .arguments({ bookId: a.id().required(), worked: a.boolean().required(), by: a.string() })
       .returns(a.json())
       .handler(a.handler.function(circleWrite))
       .authorization((allow) => [allow.group('FAMILY')]),

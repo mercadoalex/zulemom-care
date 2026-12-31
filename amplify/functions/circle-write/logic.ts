@@ -43,6 +43,9 @@ export type CircleAdminArgs = {
   contactId?: string | null;
   backupId?: string | null;
   routineId?: string | null;
+  bookId?: string | null;
+  worked?: boolean | null;
+  by?: string | null;
   fields?: unknown;
   name?: string;
 };
@@ -410,6 +413,30 @@ export async function saveBookSuggestion(client: DataClient, event: Event) {
   });
   if (res.errors?.length || !res.data) throw new Error(res.errors?.[0]?.message ?? 'No se pudo guardar.');
   return { id: res.data.id };
+}
+
+/**
+ * Prueba guiada de un libro: la familia dice la frase frente al Echo y confirma si sonó. Solo se guarda cuándo y quién lo
+ * declaró; Zulemom no puede comprobar que Audible haya reproducido nada. `worked` falso borra la marca.
+ */
+export async function markBookTested(client: DataClient, event: Event, now: () => Date = () => new Date()) {
+  const { bookId, worked, by } = event.arguments;
+  if (!bookId || typeof worked !== 'boolean') throw new Error('Datos no válidos.');
+  const { data: book } = must(await client.models.BookSuggestion.get({ id: bookId }), 'BookSuggestion.get');
+  if (!book) throw new Error('Libro no encontrado');
+  if (!isListed([book.familyMembers], event.identity)) {
+    logDenied('markBookTested', event.identity, [book.familyMembers?.length ?? 0, book.caregiverMembers?.length ?? 0]);
+    throw new Error('No autorizado');
+  }
+  if (book.source !== 'AUDIBLE') throw new Error('La prueba es solo para libros de Audible.');
+  const name = (by ?? '').trim();
+  if (worked) {
+    const bad = validateBook({ title: 'xx', by: name, source: 'FREE' }).by;
+    if (bad) throw new Error(bad.es);
+  }
+  const res = await client.models.BookSuggestion.update({ id: book.id, testedAt: worked ? now().toISOString() : null, testedByName: worked ? name : null });
+  if (res.errors?.length) throw new Error(res.errors[0].message);
+  return { id: book.id, tested: worked };
 }
 
 /**

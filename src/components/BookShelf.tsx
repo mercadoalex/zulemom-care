@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { BOOK_LIMITS, bookUrlError, validateBook, type BookErrors, type BookField } from '../../amplify/functions/shared/book-validation';
+import { BOOK_LIMITS, bookPhrase, bookUrlError, validateBook, type BookErrors, type BookField } from '../../amplify/functions/shared/book-validation';
 import { getClient } from '../lib/client';
 import { friendlyError } from '../lib/friendlyError';
 import { useT } from '../lib/i18n';
@@ -11,7 +11,7 @@ import FormStatus, { type Result } from './FormStatus';
 import Modal from './Modal';
 import SubmitButton from './SubmitButton';
 
-type Suggestion = { id: string; title: string; author?: string | null; suggestedByName: string; status?: string | null; note?: string | null; description?: string | null; url?: string | null; source?: string | null; ownedConfirmed?: boolean | null; alexaPhrase?: string | null };
+type Suggestion = { id: string; title: string; author?: string | null; suggestedByName: string; status?: string | null; note?: string | null; description?: string | null; url?: string | null; source?: string | null; ownedConfirmed?: boolean | null; testedAt?: string | null; testedByName?: string | null; alexaPhrase?: string | null };
 type Form = { title: string; author: string; by: string; note: string; description: string; url: string; time: string; source: 'AUDIBLE' | 'FREE'; owned: boolean };
 const STATUS: Record<string, { es: string; en: string }> = { SUGGESTED: { es: 'Sugerido', en: 'Suggested' }, STARTED: { es: 'Empezado', en: 'Started' }, LIKED: { es: 'Le gustó', en: 'Liked it' }, DISLIKED: { es: 'No le gustó', en: 'Did not like it' } };
 
@@ -29,6 +29,10 @@ export default function BookShelf({ elder }: { elder: ElderLite }) {
   const [formError, setFormError] = useState('');
   const [result, setResult] = useState<Result>(null);
   const [saving, setSaving] = useState(false);
+  const [testBook, setTestBook] = useState<Suggestion | null>(null);
+  const [testFailed, setTestFailed] = useState(false);
+  const [testBusy, setTestBusy] = useState(false);
+  const [testError, setTestError] = useState('');
 
   const load = () => client.models.BookSuggestion.listBookSuggestionByElderId({ elderId: elder.id }).then(({ data }) => setItems(data));
   useEffect(() => {
@@ -45,6 +49,34 @@ export default function BookShelf({ elder }: { elder: ElderLite }) {
     setResult(null);
     setForm({ title: '', author: '', by: displayName ?? '', note: '', description: '', url: '', time: '', source: 'AUDIBLE', owned: false });
   };
+
+  const day = (iso: string) => new Date(iso).toLocaleDateString(lang === 'en' ? 'en-US' : 'es-MX', { day: 'numeric', month: 'short', timeZone: 'America/Mexico_City' });
+  const openTest = (b: Suggestion) => {
+    setTestFailed(false);
+    setTestError('');
+    setTestBook(b);
+  };
+  /** La familia dice la frase frente al Echo y declara si sonó. Solo se guarda cuándo y quién; Zulemom no puede comprobarlo. */
+  async function answerTest(worked: boolean) {
+    if (!testBook || testBusy) return;
+    setTestBusy(true);
+    setTestError('');
+    try {
+      const res = await client.mutations.markBookTested({ bookId: testBook.id, worked, by: (displayName ?? '').trim() });
+      if (res.errors?.length) return setTestError(`${t('No se pudo guardar', 'Could not save')}: ${friendlyError(res.errors[0].message, t)}`);
+      void load();
+      if (worked) {
+        setResult({ kind: 'ok', text: t(`Probado: ${testBook.title}. Quedó anotado que sonó.`, `Tested: ${testBook.title}. It was recorded that it played.`) });
+        setTestBook(null);
+      } else {
+        setTestFailed(true);
+      }
+    } catch (err) {
+      setTestError(`${t('No se pudo guardar', 'Could not save')}: ${friendlyError(err instanceof Error ? err.message : undefined, t)}`);
+    } finally {
+      setTestBusy(false);
+    }
+  }
 
   async function add(e: React.FormEvent) {
     e.preventDefault();
@@ -100,6 +132,12 @@ export default function BookShelf({ elder }: { elder: ElderLite }) {
             <strong>{b.title}</strong>
             {b.author ? ` ${t('de', 'by')} ${b.author}` : ''} · {t('sugerido por', 'from')} {b.suggestedByName}: {t(STATUS[b.status ?? 'SUGGESTED'].es, STATUS[b.status ?? 'SUGGESTED'].en)}. <em>{b.alexaPhrase}</em>
             {b.source === 'AUDIBLE' && <span className="cfg-hint" style={{ display: 'block' }}>{b.ownedConfirmed ? t(`${b.suggestedByName} confirmó que está en su biblioteca de Audible.`, `${b.suggestedByName} confirmed it is in their Audible library.`) : t('Sin confirmar que esté en su biblioteca de Audible.', 'Not confirmed as being in the Audible library.')}</span>}
+            {b.source === 'AUDIBLE' && (
+              <span style={{ display: 'block' }}>
+                {b.testedAt ? <span className="book-ok">✓ {t(`Probado el ${day(b.testedAt)} por ${b.testedByName ?? '—'}: sonó en el Echo (lo confirmó una persona).`, `Tested on ${day(b.testedAt)} by ${b.testedByName ?? '—'}: it played on the Echo (confirmed by a person).`)}</span> : <span className="cfg-hint">{t('Sin probar en el Echo.', 'Not tested on the Echo yet.')}</span>}{' '}
+                <button type="button" className="btn btn-secondary" onClick={() => openTest(b)}>{b.testedAt ? t('Probar de nuevo', 'Test again') : t('Probar en el Echo', 'Test on the Echo')}</button>
+              </span>
+            )}
             {b.description && <span className="cfg-hint" style={{ display: 'block' }}>{b.description}</span>}
             {b.url && bookUrlError(b.url) === null && (
               <>
@@ -110,6 +148,41 @@ export default function BookShelf({ elder }: { elder: ElderLite }) {
           </li>
         ))}
       </ul>
+
+      <Modal open={!!testBook} title={testBook ? t(`Probar «${testBook.title}» en el Echo`, `Test “${testBook.title}” on the Echo`) : ''} onClose={() => !testBusy && setTestBook(null)} busy={testBusy}>
+        {testBook && !testFailed && (
+          <div className="confirm">
+            <ol>
+              <li>{t(`Párese frente al Echo de ${elderName(elder)}.`, `Stand in front of ${elderName(elder)}'s Echo.`)}</li>
+              <li>{t('Diga, en voz alta:', 'Say out loud:')} <strong>{testBook.alexaPhrase ?? bookPhrase(testBook.source, testBook.title)}</strong></li>
+              <li>{t('Escuche unos segundos. ¿Empezó a sonar el libro?', 'Listen for a few seconds. Did the book start playing?')}</li>
+            </ol>
+            <p className="cfg-hint">{t('Zulemom no puede comprobarlo por su cuenta: usted lo confirma. Se anota la fecha y quién lo probó.', 'Zulemom cannot check this by itself: you confirm it. The date and who tested it are recorded.')}</p>
+            {testError && <p className="form-error" role="alert">{testError}</p>}
+            <div className="modal-actions">
+              <button type="button" className="btn" disabled={testBusy} onClick={() => void answerTest(true)}>{t('Sí, sonó', 'Yes, it played')}</button>
+              <button type="button" className="btn btn-secondary" disabled={testBusy} onClick={() => void answerTest(false)}>{t('No sonó', 'It did not play')}</button>
+              <button type="button" className="btn btn-secondary" disabled={testBusy} onClick={() => setTestBook(null)}>{t('Cancelar', 'Cancel')}</button>
+            </div>
+          </div>
+        )}
+        {testBook && testFailed && (
+          <div className="confirm">
+            <p className="form-error" role="status">{t('Anotado: no sonó. Revise esto y vuelva a probar:', 'Noted: it did not play. Check this and test again:')}</p>
+            <ul>
+              <li>{t('El Echo y la cuenta de Audible son de la misma cuenta de Amazon (mismo correo).', 'The Echo and the Audible account belong to the same Amazon account (same email).')}</li>
+              <li>{t('Audible está vinculado en la app de Alexa.', 'Audible is linked in the Alexa app.')}</li>
+              <li>{t('El libro está en su biblioteca (comprado o incluido en su plan activo).', 'The book is in your library (purchased or included in your active plan).')}</li>
+              <li>{t('El título está escrito exactamente como aparece en Audible.', 'The title is typed exactly as it appears in Audible.')}</li>
+              <li>{t('El Echo está encendido y con internet.', 'The Echo is on and online.')}</li>
+            </ul>
+            <div className="modal-actions">
+              <button type="button" className="btn" onClick={() => setTestFailed(false)}>{t('Probar otra vez', 'Test again')}</button>
+              <button type="button" className="btn btn-secondary" onClick={() => setTestBook(null)}>{t('Cerrar', 'Close')}</button>
+            </div>
+          </div>
+        )}
+      </Modal>
 
       <Modal open={!!form} title={t('Agregar un libro', 'Add a book')} onClose={() => !saving && setForm(null)} busy={saving}>
         {form && (
