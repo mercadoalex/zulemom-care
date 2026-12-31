@@ -15,6 +15,7 @@ import { addDays, caregiverReply, onDuty, type Shift } from '../shared/coverage'
 import { helpQuestion, helpAnswer, helpReason, helpReply, isPlainHelp, type Need } from '../shared/help';
 import { parseQuickLog, type QuickLogFields } from '../shared/quicklog';
 import { alexaPhrase, programLabel, spokenTime, todaysProgram, upcoming } from '../shared/tv';
+import { bookPhrase, spokenDescription } from '../shared/book-validation';
 import { must } from '../shared/data';
 import { decideReply, joinNames, parseAnswer } from '../shared/dose-confirm';
 import { INTENTS } from './types';
@@ -395,8 +396,10 @@ export const respond = async (
     case 'ASK_BOOK_SUGGESTION': {
       const { data: all } = await client.models.BookSuggestion.listBookSuggestionByElderId({ elderId: elder.id });
       const s = all.filter((b) => b.status === 'SUGGESTED').sort((x, y) => y.createdAt.localeCompare(x.createdAt))[0];
+      const about = s ? `${s.author ? ` de ${s.author}` : ''}` : '';
+      const blurb = spokenDescription(s?.description);
       replyText = s
-        ? u(`${s.suggestedByName} te recomendó ${s.title}.${s.note && s.note.length <= 120 ? ` Dice: ${s.note}.` : ''} Para escucharlo, di: Alexa, lee ${s.title}.`, `${s.suggestedByName} le recomendó ${s.title}.${s.note && s.note.length <= 120 ? ` Dice: ${s.note}.` : ''} Para escucharlo, diga: Alexa, lee ${s.title}.`)
+        ? u(`${s.suggestedByName} te recomendó ${s.title}${about}.${blurb ? ` ${blurb}` : ''}${s.note && s.note.length <= 120 ? ` Dice: ${s.note}.` : ''} Para escucharlo, di: ${bookPhrase(s.source, s.title)}.`, `${s.suggestedByName} le recomendó ${s.title}${about}.${blurb ? ` ${blurb}` : ''}${s.note && s.note.length <= 120 ? ` Dice: ${s.note}.` : ''} Para escucharlo, diga: ${bookPhrase(s.source, s.title)}.`)
         : u('Por ahora no tienes libros recomendados.', 'Por ahora no tiene libros recomendados.');
       break;
     }

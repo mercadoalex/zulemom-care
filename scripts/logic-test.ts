@@ -217,7 +217,7 @@ async function main() {
     const base = { careCircleId: circle.id as string, elderId: lupe.id as string, ...members };
     const med = db.seed('Medication', { ...base, name: 'Losartán', schedule: [], active: true });
     db.seed('DoseEvent', { ...base, medicationId: med.id, scheduledAt: new Date(Date.now() + 10 * 60_000).toISOString(), status: 'PENDING' });
-    db.seed('BookSuggestion', { ...base, title: 'Cien años de soledad', suggestedByName: 'Gaby', status: 'SUGGESTED', source: 'AUDIBLE' });
+    db.seed('BookSuggestion', { ...base, title: 'Cien años de soledad', author: 'Gabriel García Márquez', description: 'La historia de los Buendía.', suggestedByName: 'Gaby', status: 'SUGGESTED', source: 'AUDIBLE' });
 
     const take = await say(db, lupe.id as string, 'ya me tomé la pastilla');
     check('CONFIRM_DOSE la llama por su displayName ("Doña Lupe")', /Doña Lupe\./.test(take.replyText), take.replyText);
@@ -233,6 +233,7 @@ async function main() {
     const missed = db.rows('Alert').find((a) => String(a.reason).includes('No se registró'));
     check('check-doses escribe "Doña Lupe" en la Alert de toma perdida', /de Doña Lupe/.test(String(missed?.reason)), String(missed?.reason));
     const book = await say(db, lupe.id as string, '¿qué libro me recomendaron?');
+    check('ASK_BOOK_SUGGESTION dice el autor, la descripción corta y la frase de Audible', /Cien años de soledad de Gabriel García Márquez\./.test(book.replyText) && /La historia de los Buendía\./.test(book.replyText) && /Alexa, reproduce Cien años de soledad de Audible/.test(book.replyText), book.replyText);
     const texts = [take.replyText, meal.replyText, idle.replyText, String(refusal?.reason), String(missed?.reason), book.replyText, ...db.rows('Alert').map((a) => String(a.reason))];
     check('Con displayName "Doña Lupe" NINGÚN texto de voz o alerta contiene "Zulemom"', texts.every((t) => !/zulemom/i.test(t)), JSON.stringify(texts.filter((t) => /zulemom/i.test(t))));
     // Sin displayName configurado, la app usa el campo `name` del Elder.

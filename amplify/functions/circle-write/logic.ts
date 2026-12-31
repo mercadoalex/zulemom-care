@@ -8,7 +8,7 @@ import { recordChange } from '../shared/change-log';
 import { duplicateEmailMessage, findDuplicateEmail, firstMemberError, LIMIT_MESSAGE, MAX_ACTIVE_MEMBERS, normalizeEmail, normalizePhone, validateMember } from '../shared/member-validation';
 import { ELDERS_LIMIT_MESSAGE, firstElderError, MAX_ELDERS_PER_CIRCLE, validateElder } from '../shared/elder-validation';
 import { firstMedError, validateMedication } from '../shared/medication-validation';
-import { BOOKS_LIMIT_MESSAGE, firstBookError, MAX_BOOK_SUGGESTIONS, validateBook } from '../shared/book-validation';
+import { BOOKS_LIMIT_MESSAGE, firstBookError, MAX_BOOK_SUGGESTIONS, validateBook, bookPhrase } from '../shared/book-validation';
 import { alexaPhrase } from '../shared/tv';
 import { firstTvError, MAX_TV_ROUTINES, TV_LIMIT_MESSAGE, validateTvRoutine } from '../shared/tv-validation';
 import { firstCoverageError, validateCoverage } from '../shared/coverage-validation';
@@ -378,7 +378,7 @@ export async function saveBookSuggestion(client: DataClient, event: Event) {
   const { elderId } = event.arguments;
   if (!elderId) throw new Error('Falta la persona.');
   const raw = parseFields(event.arguments.fields);
-  const extra = Object.keys(raw).find((k) => !['title', 'author', 'by', 'time', 'source', 'note'].includes(k));
+  const extra = Object.keys(raw).find((k) => !['title', 'author', 'by', 'time', 'source', 'note', 'description', 'url', 'owned'].includes(k));
   if (extra) throw new Error(`Campo no permitido: ${extra}`);
   const { data: elder } = must(await client.models.Elder.get({ id: elderId }), 'Elder.get');
   if (!elder) throw new Error('Persona no encontrada');
@@ -398,10 +398,13 @@ export async function saveBookSuggestion(client: DataClient, event: Event) {
     author: str('author') || null,
     suggestedByName: str('by'),
     note: str('note') || null,
+    description: str('description') || null,
+    url: str('url') || null,
+    ownedConfirmed: raw.source === 'AUDIBLE' ? raw.owned === true : null,
     source: raw.source as 'AUDIBLE' | 'FREE',
     status: 'SUGGESTED',
     suggestedForTime: str('time') || null,
-    alexaPhrase: `Alexa, lee ${str('title')}`,
+    alexaPhrase: bookPhrase(raw.source as string, str('title')),
     familyMembers: elder.familyMembers ?? [],
     caregiverMembers: elder.caregiverMembers ?? [],
   });

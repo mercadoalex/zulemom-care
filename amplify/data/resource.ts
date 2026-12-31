@@ -617,7 +617,13 @@ const schema = a
         source: a.enum(['AUDIBLE', 'FREE']),
         status: a.enum(['SUGGESTED', 'STARTED', 'LIKED', 'DISLIKED']),
         suggestedForTime: a.string(), // "HH:mm" opcional
-        alexaPhrase: a.string(), // "Alexa, lee <título>"
+        alexaPhrase: a.string(), // "Alexa, reproduce <título> de Audible" o "Alexa, lee <título>"
+        /** Descripción corta, escrita por la familia (no se copia el texto de la editorial). */
+        description: a.string(),
+        /** Audible: la familia confirmó que el libro ya está en su biblioteca (comprado o incluido en su plan). Zulemom no puede comprobarlo. */
+        ownedConfirmed: a.boolean(),
+        /** Enlace https a la ficha del libro en Audible o Amazon; solo para que la familia lo abra. */
+        url: a.string(),
         ...members,
       })
       .secondaryIndexes((i) => [i('elderId')])
