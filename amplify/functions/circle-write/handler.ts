@@ -5,7 +5,7 @@ import { getAmplifyDataClientConfig } from '@aws-amplify/backend/function/runtim
 import { env } from '$amplify/env/circle-write';
 import type { Schema } from '../../data/resource';
 import { fieldNameOf } from '../shared/appsync';
-import { markVerified, renameMe, saveElder, saveMedication, saveMember, saveBackupContact, saveBookSuggestion, saveCoverage, saveNews, savePhoneContact, saveTvRoutine, transferAdmin, type CircleAdminArgs } from './logic';
+import { markVerified, renameMe, saveElder, saveMedication, saveMember, saveBackupContact, saveBookSuggestion, markBookTested, saveCoverage, saveNews, savePhoneContact, saveTvRoutine, transferAdmin, type CircleAdminArgs } from './logic';
 
 const { resourceConfig, libraryOptions } = await getAmplifyDataClientConfig(env);
 Amplify.configure(resourceConfig, libraryOptions);
@@ -28,6 +28,8 @@ export const handler = (event: AppSyncResolverEvent<CircleAdminArgs>) => {
       return saveBackupContact(client, event);
     case 'saveBookSuggestion':
       return saveBookSuggestion(client, event);
+    case 'markBookTested':
+      return markBookTested(client, event);
     case 'saveTvRoutine':
       return saveTvRoutine(client, event);
     case 'saveCoverage':
