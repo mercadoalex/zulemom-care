@@ -231,7 +231,7 @@ export async function seedDemo(store: Store, client: DataClient, now = new Date(
   photo(DEMO_PHOTO_KEYS.playa, 'Tú y papá en Acapulco', DEMO_USERS.ALEJANDRO, 1500);
   photo(DEMO_PHOTO_KEYS.jardin, 'El jardín de la casa, en primavera', DEMO_USERS.GABY, 3000);
 
-  put('BookSuggestion', { ...e, title: 'Cien años de soledad', author: 'Gabriel García Márquez', suggestedByName: 'Alejandro', note: 'Mamá, este te va a encantar', source: 'AUDIBLE', status: 'SUGGESTED', suggestedForTime: later, alexaPhrase: 'Alexa, lee Cien años de soledad', createdAt: ago(120) });
+  put('BookSuggestion', { ...e, title: 'Cien años de soledad', author: 'Gabriel García Márquez', suggestedByName: 'Alejandro', note: 'Mamá, este te va a encantar', source: 'AUDIBLE', status: 'SUGGESTED', suggestedForTime: later, alexaPhrase: 'Alexa, reproduce Cien años de soledad de Audible', description: 'La historia de los Buendía, a lo largo de siete generaciones.', createdAt: ago(120) });
   put('BookSuggestion', { ...e, title: 'Como agua para chocolate', author: 'Laura Esquivel', suggestedByName: 'Sofi', note: 'Abuelita, es de recetas y de amor', source: 'AUDIBLE', status: 'LIKED', alexaPhrase: 'Alexa, lee Como agua para chocolate', createdAt: yesterday });
 
   const quijote = LIBRIVOX_DEMO[0];

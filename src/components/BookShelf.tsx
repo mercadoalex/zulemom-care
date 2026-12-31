@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { BOOK_LIMITS, validateBook, type BookErrors, type BookField } from '../../amplify/functions/shared/book-validation';
+import { BOOK_LIMITS, bookUrlError, validateBook, type BookErrors, type BookField } from '../../amplify/functions/shared/book-validation';
 import { getClient } from '../lib/client';
 import { friendlyError } from '../lib/friendlyError';
 import { useT } from '../lib/i18n';
@@ -10,8 +10,8 @@ import FormStatus, { type Result } from './FormStatus';
 import Modal from './Modal';
 import SubmitButton from './SubmitButton';
 
-type Suggestion = { id: string; title: string; suggestedByName: string; status?: string | null; note?: string | null; alexaPhrase?: string | null };
-type Form = { title: string; author: string; by: string; note: string; time: string; source: 'AUDIBLE' | 'FREE' };
+type Suggestion = { id: string; title: string; author?: string | null; suggestedByName: string; status?: string | null; note?: string | null; description?: string | null; url?: string | null; alexaPhrase?: string | null };
+type Form = { title: string; author: string; by: string; note: string; description: string; url: string; time: string; source: 'AUDIBLE' | 'FREE' };
 const STATUS: Record<string, { es: string; en: string }> = { SUGGESTED: { es: 'Sugerido', en: 'Suggested' }, STARTED: { es: 'Empezado', en: 'Started' }, LIKED: { es: 'Le gustó', en: 'Liked it' }, DISLIKED: { es: 'No le gustó', en: 'Did not like it' } };
 
 /**
@@ -36,13 +36,13 @@ export default function BookShelf({ elder }: { elder: ElderLite }) {
   }, [elder.id]);
 
   const msg = (e?: { es: string; en: string }) => (e ? (lang === 'en' ? e.en : e.es) : undefined);
-  const asInput = (f: Form) => ({ title: f.title, author: f.author, by: f.by, time: f.time, source: f.source, note: f.note });
+  const asInput = (f: Form) => ({ title: f.title, author: f.author, by: f.by, time: f.time, source: f.source, note: f.note, description: f.description, url: f.url });
   const checkField = (f: Form, field: BookField) => setErrors((prev) => ({ ...prev, [field]: validateBook(asInput(f))[field] }));
   const openForm = () => {
     setErrors({});
     setFormError('');
     setResult(null);
-    setForm({ title: '', author: '', by: displayName ?? '', note: '', time: '', source: 'AUDIBLE' });
+    setForm({ title: '', author: '', by: displayName ?? '', note: '', description: '', url: '', time: '', source: 'AUDIBLE' });
   };
 
   async function add(e: React.FormEvent) {
@@ -54,14 +54,14 @@ export default function BookShelf({ elder }: { elder: ElderLite }) {
     if (keys.length) {
       setErrors(found);
       setFormError(t(`Revise ${keys.length === 1 ? 'el campo marcado' : 'los campos marcados'} antes de guardar.`, `Please fix ${keys.length === 1 ? 'the field marked' : 'the fields marked'} before saving.`));
-      const first = (['title', 'author', 'by', 'time', 'source', 'note'] as BookField[]).find((k) => found[k]);
+      const first = (['title', 'author', 'url', 'description', 'by', 'time', 'source', 'note'] as BookField[]).find((k) => found[k]);
       document.getElementById(`f-book-${first}`)?.focus();
       return;
     }
     setFormError('');
     setSaving(true);
     try {
-      const res = await client.mutations.saveBookSuggestion({ elderId: elder.id, fields: JSON.stringify({ title: form.title.trim(), author: form.author.trim(), by: form.by.trim(), time: form.time, source: form.source, note: form.note.trim() }) });
+      const res = await client.mutations.saveBookSuggestion({ elderId: elder.id, fields: JSON.stringify({ title: form.title.trim(), author: form.author.trim(), by: form.by.trim(), time: form.time, source: form.source, note: form.note.trim(), description: form.description.trim(), url: form.url.trim() }) });
       if (res.errors?.length) return setFormError(`${t('No se pudo guardar', 'Could not save')}: ${friendlyError(res.errors[0].message, t)}`);
       setResult({ kind: 'ok', text: t(`Agregado al estante: ${form.title.trim()}.`, `Added to the shelf: ${form.title.trim()}.`) });
       setForm(null);
@@ -76,7 +76,10 @@ export default function BookShelf({ elder }: { elder: ElderLite }) {
   return (
     <div>
       <p>
-        {t(`Audible no tiene API: aquí solo se sugiere. Compre el libro en la cuenta de Amazon del Echo de ${elderName(elder)} y ella dirá “Alexa, lee <título>”.`, `Audible has no API: here you only suggest. Buy the book on the Amazon account of ${elderName(elder)}'s Echo and she will say “Alexa, lee <title>” (in Spanish).`)}
+        {t(
+          `Anote aquí los libros que ya tiene en su biblioteca de Audible. Zulemom no se conecta a Audible ni guarda su cuenta: solo le dice a ${elderName(elder)} el título, el autor y cómo pedirlo (“Alexa, reproduce <título> de Audible”). Comprar y elegir el libro se hace en Audible.`,
+          `Note here the books you already have in your Audible library. Zulemom does not connect to Audible or store your account: it only tells ${elderName(elder)} the title, the author and how to ask for it (“Alexa, reproduce <title> de Audible”). Buying and choosing the book happens in Audible.`,
+        )}
       </p>
       <p><button type="button" className="btn" onClick={openForm}>{t('Agregar al estante', 'Add to the shelf')}</button></p>
       <FormStatus result={result} />
@@ -84,7 +87,15 @@ export default function BookShelf({ elder }: { elder: ElderLite }) {
       <ul>
         {items.map((b) => (
           <li key={b.id}>
-            <strong>{b.title}</strong> {t('de', 'from')} {b.suggestedByName}: {t(STATUS[b.status ?? 'SUGGESTED'].es, STATUS[b.status ?? 'SUGGESTED'].en)}. <em>{b.alexaPhrase}</em>
+            <strong>{b.title}</strong>
+            {b.author ? ` ${t('de', 'by')} ${b.author}` : ''} · {t('sugerido por', 'from')} {b.suggestedByName}: {t(STATUS[b.status ?? 'SUGGESTED'].es, STATUS[b.status ?? 'SUGGESTED'].en)}. <em>{b.alexaPhrase}</em>
+            {b.description && <span className="cfg-hint" style={{ display: 'block' }}>{b.description}</span>}
+            {b.url && bookUrlError(b.url) === null && (
+              <>
+                {' '}
+                <a href={b.url} target="_blank" rel="noopener noreferrer">{t('Abrir en Audible', 'Open in Audible')}</a>
+              </>
+            )}
           </li>
         ))}
       </ul>
@@ -94,11 +105,17 @@ export default function BookShelf({ elder }: { elder: ElderLite }) {
           <form onSubmit={(e) => void add(e)} noValidate className="modal-form" aria-label={t('Libro', 'Book')}>
             <p className="cfg-hint"><span className="req" aria-hidden="true">*</span> {t('Obligatorio.', 'Required.')}</p>
             {formError && <p className="form-error" role="alert">{formError}</p>}
-            <Field name="book-title" label={t('Título', 'Title')} required error={msg(errors.title)} hint={t(`Hasta ${BOOK_LIMITS.title} caracteres. Alexa lo dirá: “Alexa, lee …”.`, `Up to ${BOOK_LIMITS.title} characters. Alexa will be asked: “Alexa, lee …”.`)}>
+            <Field name="book-title" label={t('Título', 'Title')} required error={msg(errors.title)} hint={t(`Hasta ${BOOK_LIMITS.title} caracteres. Escríbalo como en Audible; es lo que ella dirá.`, `Up to ${BOOK_LIMITS.title} characters. Write it as it appears in Audible; it is what she will say.`)}>
               {(p) => <input {...p} name="title" value={form.title} maxLength={BOOK_LIMITS.title} autoComplete="off" onChange={(e) => setForm({ ...form, title: e.target.value })} onBlur={() => checkField(form, 'title')} />}
             </Field>
             <Field name="book-author" label={t('Autor', 'Author')} error={msg(errors.author)} hint={t('Opcional.', 'Optional.')}>
               {(p) => <input {...p} name="author" value={form.author} maxLength={BOOK_LIMITS.author} autoComplete="off" onChange={(e) => setForm({ ...form, author: e.target.value })} onBlur={() => checkField(form, 'author')} />}
+            </Field>
+            <Field name="book-url" label={t('Enlace del libro', 'Book link')} error={msg(errors.url)} hint={t('Opcional. El enlace de la ficha en Audible o Amazon (empieza con https://).', 'Optional. The link to the book page on Audible or Amazon (starts with https://).')}>
+              {(p) => <input {...p} name="url" type="url" inputMode="url" value={form.url} maxLength={BOOK_LIMITS.url} autoComplete="off" placeholder="https://www.audible.com/..." onChange={(e) => setForm({ ...form, url: e.target.value })} onBlur={() => checkField(form, 'url')} />}
+            </Field>
+            <Field name="book-description" label={t('Descripción corta', 'Short description')} error={msg(errors.description)} hint={t(`Opcional, con sus palabras (hasta ${BOOK_LIMITS.description} caracteres). Si es corta, Alexa se la dice a ella.`, `Optional, in your own words (up to ${BOOK_LIMITS.description} characters). If it is short, Alexa tells it to her.`)}>
+              {(p) => <textarea {...p} name="description" rows={3} value={form.description} maxLength={BOOK_LIMITS.description} onChange={(e) => setForm({ ...form, description: e.target.value })} onBlur={() => checkField(form, 'description')} />}
             </Field>
             <Field name="book-by" label={t('De parte de', 'From')} required error={msg(errors.by)}>
               {(p) => <input {...p} name="by" value={form.by} maxLength={BOOK_LIMITS.by} autoComplete="off" placeholder="Alejandro" onChange={(e) => setForm({ ...form, by: e.target.value })} onBlur={() => checkField(form, 'by')} />}
