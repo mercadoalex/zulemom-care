@@ -4,7 +4,6 @@ import { MEMORIAL_LIMITS, validateTribute } from '../../amplify/functions/shared
 import { getClient } from '../lib/client';
 import { friendlyError } from '../lib/friendlyError';
 import { useT } from '../lib/i18n';
-import type { ElderLite } from '../lib/types';
 import Field from './Field';
 import FormStatus, { type Result } from './FormStatus';
 import { lifeSpan } from '../lib/lifeSpan';
@@ -22,7 +21,7 @@ const parse = <T,>(v: unknown): T | null => (typeof v === 'string' ? (JSON.parse
  * Memoriales de la familia (Familia › Memoriales): los de personas que ya no están. Cualquier miembro de la familia los ve
  * y deja un mensaje; el administrador también los borra. Viven mientras exista la cuenta.
  */
-export default function Memorials({ elder, isAdmin }: { elder: ElderLite; isAdmin: boolean }) {
+export default function Memorials({ careCircleId, isAdmin }: { careCircleId: string; isAdmin: boolean }) {
   const client = getClient();
   const { t, lang } = useT();
   const ask = useConfirm();
@@ -41,11 +40,11 @@ export default function Memorials({ elder, isAdmin }: { elder: ElderLite; isAdmi
   const load = () => setVersion((v) => v + 1);
   useEffect(() => {
     let alive = true;
-    void client.models.Memorial.listMemorialByCareCircleId({ careCircleId: elder.careCircleId }).then(({ data }) => alive && setRows(([...data] as unknown as Row[]).sort((a, b) => a.name.localeCompare(b.name))));
+    void client.models.Memorial.listMemorialByCareCircleId({ careCircleId }).then(({ data }) => alive && setRows(([...data] as unknown as Row[]).sort((a, b) => a.name.localeCompare(b.name))));
     return () => {
       alive = false;
     };
-  }, [client, elder.careCircleId, version]);
+  }, [client, careCircleId, version]);
 
   async function open(id: string, then: 'view' | 'write') {
     setBusyId(id);

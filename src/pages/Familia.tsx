@@ -39,7 +39,7 @@ export default function Familia() {
   const canEdit = role === 'FAMILY';
   const { elders, elder, elderId, setElderId } = useElder();
   const circleId = elder?.careCircleId;
-  const { isAdmin } = useAdmin();
+  const { isAdmin, emptyCircleId } = useAdmin();
   const { seccion, sub } = useParams();
   // Resumen en las tarjetas: alertas sin resolver y noticias de hoy.
   const [counts, setCounts] = useState<{ alerts: number; news: number; memorials: number } | null>(null);
@@ -132,10 +132,22 @@ export default function Familia() {
           </label>
         </p>
       )}
-      {!elder && (
+      {!elder && !emptyCircleId && (
         <p className="empty">
           {t('Todavía no hay una persona registrada. Regístrela en ', 'No person has been registered yet. Register her in ')}<Link to="/configuracion">{t('Configuración', 'Settings')}</Link>.
         </p>
+      )}
+      {!elder && emptyCircleId && (
+        <>
+          <p className="empty">
+            {t('Hoy no hay una persona registrada en este círculo. ', 'There is no person registered in this circle today. ')}
+            {isAdmin && <Link to="/configuracion">{t('Registrar a otra persona', 'Register another person')}</Link>}
+          </p>
+          <h2 className="cfg-head-h">
+            <span className="cfg-h1-ico" aria-hidden="true"><Icon name="heart" size={28} /></span> {t('Memoriales', 'Memorials')}
+          </h2>
+          <Memorials careCircleId={emptyCircleId} isAdmin={isAdmin} />
+        </>
       )}
 
       {elder && !current && (
@@ -176,7 +188,7 @@ export default function Familia() {
             <span className="cfg-h1-ico" aria-hidden="true"><Icon name={current.icon} size={28} /></span> {current.title}
           </h2>
 
-          {current.id === 'memoriales' && <Memorials elder={elder} isAdmin={isAdmin} />}
+          {current.id === 'memoriales' && <Memorials careCircleId={elder.careCircleId} isAdmin={isAdmin} />}
           {current.id === 'noticias' && (
             <>
                     <FamilyNews elder={elder} canCreate={role === 'FAMILY' || role === 'CAREGIVER'} canDelete={canEdit} />
