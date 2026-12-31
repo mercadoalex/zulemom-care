@@ -378,7 +378,7 @@ export async function saveBookSuggestion(client: DataClient, event: Event) {
   const { elderId } = event.arguments;
   if (!elderId) throw new Error('Falta la persona.');
   const raw = parseFields(event.arguments.fields);
-  const extra = Object.keys(raw).find((k) => !['title', 'author', 'by', 'time', 'source', 'note', 'description', 'url'].includes(k));
+  const extra = Object.keys(raw).find((k) => !['title', 'author', 'by', 'time', 'source', 'note', 'description', 'url', 'owned'].includes(k));
   if (extra) throw new Error(`Campo no permitido: ${extra}`);
   const { data: elder } = must(await client.models.Elder.get({ id: elderId }), 'Elder.get');
   if (!elder) throw new Error('Persona no encontrada');
@@ -400,6 +400,7 @@ export async function saveBookSuggestion(client: DataClient, event: Event) {
     note: str('note') || null,
     description: str('description') || null,
     url: str('url') || null,
+    ownedConfirmed: raw.source === 'AUDIBLE' ? raw.owned === true : null,
     source: raw.source as 'AUDIBLE' | 'FREE',
     status: 'SUGGESTED',
     suggestedForTime: str('time') || null,

@@ -8,9 +8,9 @@ export const BOOK_LIMITS = { title: 120, titleMin: 2, author: 80, by: 60, byMin:
 /** Libros sugeridos por persona. */
 export const MAX_BOOK_SUGGESTIONS = 100;
 export const BOOKS_LIMIT_MESSAGE: Bilingual = { es: `Ya hay ${MAX_BOOK_SUGGESTIONS} libros en el estante.`, en: `There are already ${MAX_BOOK_SUGGESTIONS} books on the shelf.` };
-export type BookField = 'title' | 'author' | 'by' | 'time' | 'source' | 'note' | 'description' | 'url';
+export type BookField = 'title' | 'author' | 'by' | 'time' | 'source' | 'note' | 'description' | 'url' | 'owned';
 export type BookErrors = Partial<Record<BookField, Bilingual>>;
-export type BookInput = { title?: unknown; author?: unknown; by?: unknown; time?: unknown; source?: unknown; note?: unknown; description?: unknown; url?: unknown };
+export type BookInput = { title?: unknown; author?: unknown; by?: unknown; time?: unknown; source?: unknown; note?: unknown; description?: unknown; url?: unknown; owned?: unknown };
 
 /** Enlaces permitidos: solo https y solo las tiendas de Audible y Amazon (el enlace se abre desde la pantalla de la familia). */
 const URL_HOST_RE = /(^|\.)(audible\.(com|ca|co\.uk|com\.au|de|fr|it|es|co\.jp|in|com\.br)|amazon\.(com|com\.mx|ca|co\.uk|de|fr|it|es|co\.jp|in|com\.br|com\.au))$/i;
@@ -74,6 +74,8 @@ export function validateBook(input: BookInput): BookErrors {
   const description = text(input.description);
   if (description.length > BOOK_LIMITS.description) e.description = { es: `Máximo ${BOOK_LIMITS.description} caracteres.`, en: `At most ${BOOK_LIMITS.description} characters.` };
   else if (!FREE_RE.test(description)) e.description = { es: 'No use los símbolos < > { }.', en: 'Do not use the symbols < > { }.' };
+  // Audible: la familia confirma que el libro ya está en su biblioteca (comprado o incluido en su plan activo). No se puede comprobar desde aquí.
+  if (input.source === 'AUDIBLE' && input.owned !== true) e.owned = { es: 'Confirme que el libro ya está en su biblioteca de Audible.', en: 'Confirm that the book is already in your Audible library.' };
   const urlErr = bookUrlError(text(input.url));
   if (urlErr) e.url = urlErr;
   return e;
