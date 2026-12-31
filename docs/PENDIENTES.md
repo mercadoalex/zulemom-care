@@ -45,6 +45,9 @@ Ver [AUDIOLIBRO_ECHO.md](AUDIOLIBRO_ECHO.md). Construido en el PR "audiolibro-ta
 - **Logotipos de Audible y Fire TV.** No se agregaron: son marcas de terceros con guías de uso. Si se quieren, hay que tomarlos de los recursos de marca oficiales y agregar el aviso de que pertenecen a sus dueños. Mientras tanto se usan íconos propios (audífonos, tele).
 - **Foto real del Echo Dot.** La ayuda ya pide `public/echo-dot.png` y cae al dibujo si no existe. Falta subir el archivo (PNG, unos 480 px de ancho) a `public/` y cambiar la imagen de ambos README de `echo-dot.svg` a `echo-dot.png`; después se puede borrar el `.svg`.
 
+## Jardín de recuerdos (idea nueva; después del 15 de enero)
+Un lugar para las historias de la vida de la persona que se cuida (su boda, un viaje, el pueblo donde creció), con texto, fotos, audio y video, para contárselas y ayudarla a recordar. No es el memorial ni las noticias. Diseño y límites honestos (la evidencia de la terapia de reminiscencia es modesta) en [JARDIN_DE_RECUERDOS.md](JARDIN_DE_RECUERDOS.md).
+
 ## Producto
 
 - **Administrador: la insignia** en el equipo de cuidado. El servidor ya impone sus permisos sobre la persona, el equipo,
