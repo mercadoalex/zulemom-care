@@ -355,7 +355,7 @@ export default function Ayuda({ standalone = false }: { standalone?: boolean }) 
             <li>{t('Elija el motivo "Falleció". Entonces Zulemom ofrece crear el memorial; es opcional.', 'Choose the reason "She passed away". Zulemom then offers to create the memorial; it is optional.')}</li>
             <li>{t('Elija las fotos (hasta 12) y escriba unas palabras (hasta 1,500 caracteres). El memorial se crea antes de la baja porque la baja borra todo lo demás, y antes de borrar se puede descargar una copia de su información.', 'Pick the photos (up to 12) and write a few words (up to 1,500 characters). The memorial is created before the removal because the removal deletes everything else, and before deleting you can download a copy of her information.')}</li>
           </ol>
-          <p>{t('Por ahora, la baja está disponible cuando en el círculo hay más de una persona.', 'For now, removal is available when the circle has more than one person.')}</p>
+          <p>{t('También se puede dar de baja a la última persona: el círculo conserva el equipo, el historial y los memoriales, y se puede registrar a otra persona en el mismo círculo.', 'The last person can also be removed: the circle keeps the team, the history and the memorials, and another person can be registered in the same circle.')}</p>
         </Detail>
         <Detail title={t('Qué contiene y quién lo ve', 'What it contains and who sees it')}>
           <ul>

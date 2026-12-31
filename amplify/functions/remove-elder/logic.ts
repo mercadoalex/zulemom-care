@@ -49,8 +49,8 @@ export async function removeElderFromCircle(client: DataClient, deps: RemoveElde
   assertMember(elder, event.identity, true);
   const { data: circle } = must(await client.models.CareCircle.get({ id: elder.careCircleId }), 'CareCircle.get');
   if (!circle || !isCaller(circleAdmin(circle), event.identity)) throw new Error('Solo el administrador del círculo puede quitar a una persona.');
-  const { data: siblings } = must(await client.models.Elder.listElderByCareCircleId({ careCircleId: elder.careCircleId }), 'Elder');
-  if (siblings.filter((e) => e.id !== elder.id).length === 0) throw new Error('Es la única persona del círculo: no se puede quitar.');
+  // También se puede dar de baja a la ÚLTIMA persona: el círculo conserva el equipo, el historial y los memoriales, y se puede
+  // registrar a otra persona en el mismo círculo. Para cerrarlo todo está "Eliminar la cuenta".
 
   const purged = await purgeElderData(client, deps, elder.id);
   const deletedRecords = purged.deletedRecords;

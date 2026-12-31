@@ -20,8 +20,10 @@ const YEAR = new Date().getFullYear();
  * cuidado con quien la registra como familia, la persona mayor y su registro en el equipo (CareMember ligado a su
  * cuenta). La cuidadora y el resto de la familia se agregan después en "Equipo de cuidado".
  */
-export default function RegisterElder({ onDone, circleOf, onCancel }: { onDone: (elderId: string) => void; circleOf?: ElderLite; onCancel?: () => void }) {
+export default function RegisterElder({ onDone, circleOf, circleId, onCancel }: { onDone: (elderId: string) => void; circleOf?: ElderLite; circleId?: string; onCancel?: () => void }) {
   const client = getClient();
+  // El círculo al que se agrega: el de otra persona, o uno que se quedó sin personas.
+  const circleKey = circleOf?.careCircleId ?? circleId;
   const { t, lang } = useT();
   const session = useSession();
   const [name, setName] = useState('');
@@ -32,7 +34,7 @@ export default function RegisterElder({ onDone, circleOf, onCancel }: { onDone: 
   const [me, setMe] = useState(session.displayName ?? '');
   const [relationship, setRelationship] = useState('');
   // Agregar otra persona abre la ventana de inmediato; el primer registro la abre con un botón.
-  const [open, setOpen] = useState(!!circleOf);
+  const [open, setOpen] = useState(!!circleKey);
   const [errors, setErrors] = useState<Record<string, { es: string; en: string }>>({});
   const [formError, setFormError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -40,7 +42,7 @@ export default function RegisterElder({ onDone, circleOf, onCancel }: { onDone: 
   const msg = (e?: { es: string; en: string }) => (e ? (lang === 'en' ? e.en : e.es) : '');
   const found = () => ({
     ...validateElder({ name, displayName, birthYear }, { nowYear: YEAR }),
-    ...(circleOf ? {} : Object.fromEntries(Object.entries(validateMember({ displayName: me, relationship }, { partial: true })).map(([k, v]) => [k === 'displayName' ? 'me' : k, v]))),
+    ...(circleKey ? {} : Object.fromEntries(Object.entries(validateMember({ displayName: me, relationship }, { partial: true })).map(([k, v]) => [k === 'displayName' ? 'me' : k, v]))),
   }) as Record<string, { es: string; en: string }>;
   const check = (k: string) => () => setErrors((prev) => { const next = { ...prev }; const e = found()[k]; if (e) next[k] = e; else delete next[k]; return next; });
 
@@ -62,8 +64,8 @@ export default function RegisterElder({ onDone, circleOf, onCancel }: { onDone: 
     try {
       const shown = displayName.trim() || name.trim();
       // Otra persona en el mismo círculo: hereda el círculo y sus listas de miembros (familia y cuidadora).
-      if (circleOf) {
-        const elder = await client.mutations.saveElder({ careCircleId: circleOf.careCircleId, fields: JSON.stringify({ name: name.trim(), displayName: shown, birthYear: year, address }) });
+      if (circleKey) {
+        const elder = await client.mutations.saveElder({ careCircleId: circleKey, fields: JSON.stringify({ name: name.trim(), displayName: shown, birthYear: year, address }) });
         const id = idOf(elder.data);
         if (elder.errors?.length || !id) return setStatus(`${t('No se pudo registrar a la persona', 'Could not register the person')}: ${friendlyError(elder.errors?.[0]?.message, t) || t('sin respuesta', 'no response')}`);
         setOpen(false);
@@ -101,7 +103,7 @@ export default function RegisterElder({ onDone, circleOf, onCancel }: { onDone: 
     }
   }
 
-  const title = circleOf ? t('Agregar otra persona que cuidamos', 'Add another person we care for') : t('Registrar a la persona que cuidamos', 'Register the person we care for');
+  const title = circleKey ? t('Agregar otra persona que cuidamos', 'Add another person we care for') : t('Registrar a la persona que cuidamos', 'Register the person we care for');
   const close = () => {
     if (busy) return;
     setOpen(false);
@@ -116,7 +118,7 @@ export default function RegisterElder({ onDone, circleOf, onCancel }: { onDone: 
     <section className="cfg register" aria-labelledby="t-reg">
       <h2 id="t-reg">{title}</h2>
       <p className="cfg-intro">
-        {circleOf
+        {circleKey
           ? t('Queda en el mismo círculo: la familia y la cuidadora del equipo la verán también. Cada persona tiene sus propias medicinas, registros y análisis; arriba se elige a quién se está viendo.', 'She stays in the same circle: the family and the team caregiver will see her too. Each person has her own medications, logs and insights; at the top you choose whom you are looking at.')
           : t('Es el primer paso. Después podrá agregar a la cuidadora y al resto de la familia en "Equipo de cuidado", y sus medicinas en "Medicinas".', 'This is the first step. Afterwards you can add the caregiver and the rest of the family in "Care team", and her medications in "Medications".')}
       </p>
@@ -139,7 +141,7 @@ export default function RegisterElder({ onDone, circleOf, onCancel }: { onDone: 
               ))}
             </div>
           </fieldset>
-          {!circleOf && (
+          {!circleKey && (
             <fieldset className="cfg-contacts">
               <legend>{t('Usted', 'You')}</legend>
               <Field name="me" label={t('Su nombre', 'Your name')} required error={msg(errors.me)} hint={t('Solo letras.', 'Letters only.')}>{input('me', me, setMe, { max: 80 })}</Field>

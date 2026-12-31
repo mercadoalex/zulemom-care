@@ -51,5 +51,9 @@ export async function removeTests(check: Check) {
   const log = db.rows('ChangeLog').at(-1);
   check('baja: queda anotada en el historial con el motivo y sin más datos', log?.text === 'dio de baja a Fertts (ya no necesita cuidado en casa)' && log?.textEn === 'removed Fertts from the circle (no longer needs care at home)' && log?.kind === 'PERSONA', JSON.stringify(log));
   check('quitar persona: lo de Zulemom queda intacto', db.rows('Medication').filter((x) => x.elderId === mom.id).length === 2 && db.rows('FamilyPhoto').filter((x) => x.elderId === mom.id).length === 3);
-  check('quitar persona: no se puede quitar a la única del círculo', /única persona/.test(String(await run(mom.id, ADMIN))) && db.rows('Elder').some((x) => x.id === mom.id));
+  db.seed('Memorial', { careCircleId: circle.id, name: 'Zulemom', familyMembers: F });
+  db.seed('CareMember', { ...base, displayName: 'Gaby', role: 'FAMILY', active: true });
+  const last = await run(mom.id, ADMIN);
+  check('baja de la última persona: se borra la persona y todo lo suyo', typeof last === 'object' && last.done && !db.rows('Elder').some((x) => x.id === mom.id) && db.rows('Medication').filter((x) => x.elderId === mom.id).length === 0, JSON.stringify(last));
+  check('baja de la última persona: el círculo, el equipo y el memorial se quedan', db.rows('CareCircle').some((x) => x.id === circle.id) && db.rows('CareMember').length > 0 && db.rows('Memorial').some((x) => x.careCircleId === circle.id));
 }

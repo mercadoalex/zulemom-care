@@ -20,7 +20,7 @@ const REASONS: BajaReason[] = ['DECEASED', 'NO_LONGER_NEEDS_CARE', 'OTHER'];
  * Paso 1: el motivo. Paso 2: se avisa qué se borra, se ofrece bajar una copia (ZIP) de esa persona y se confirma escribiendo
  * "Si entiendo". Se borra todo lo suyo (removeElder) y queda anotado en el historial. No se puede deshacer.
  */
-export default function BajaPersona({ elder, open, onClose, onDone }: { elder: ElderLite; open: boolean; onClose: () => void; onDone: () => void }) {
+export default function BajaPersona({ elder, isLast = false, open, onClose, onDone }: { elder: ElderLite; isLast?: boolean; open: boolean; onClose: () => void; onDone: () => void }) {
   const { t, lang } = useT();
   const client = getClient();
   const name = elderName(elder);
@@ -158,6 +158,14 @@ export default function BajaPersona({ elder, open, onClose, onDone }: { elder: E
             ))}
             {reasonError && <p id="baja-reason-err" className="field-error" role="alert">{reasonError}</p>}
           </fieldset>
+          {isLast && (
+            <p className="cfg-hint" role="note">
+              {t(
+                'Es la última persona del círculo. Al darla de baja se conservan el equipo, el historial de cambios y los memoriales; después podrá registrar a otra persona en este mismo círculo. Si prefiere cerrarlo todo, use «Eliminar la cuenta» en Administrador.',
+                'She is the last person in the circle. Removing her keeps the team, the change history and the memorials; afterwards you can register another person in this same circle. If you prefer to close everything, use “Delete the account” in Admin.',
+              )}
+            </p>
+          )}
           {reason === 'DECEASED' && (
             <p className="baja-condolence" role="note">
               {t(`Lamentamos mucho la pérdida de ${name}. En el siguiente paso podrá descargar una copia de toda su información.`, `We are so sorry for the loss of ${name}. In the next step you can download a copy of all of her information.`)}

@@ -37,7 +37,7 @@ export default function Configuracion() {
   const { t } = useT();
   const { seccion } = useParams();
   const { elders, elder, elderId, setElderId } = useElder();
-  const { isAdmin, canSetup, loaded } = useAdmin();
+  const { isAdmin, canSetup, loaded, emptyCircleId } = useAdmin();
   const [members, setMembers] = useState<Member[]>([]);
   const client = getClient();
 
@@ -64,6 +64,25 @@ export default function Configuracion() {
         <h1 id="t-config">{t('Configuración', 'Settings')}</h1>
         <p className="cfg-intro">{t('Empiece por registrar a la persona que cuidan. Usted quedará como administrador del círculo.', 'Start by registering the person you care for. You will be the circle admin.')}</p>
         <RegisterElder onDone={registered} />
+      </section>
+    );
+  }
+  // Se dio de baja a la última persona: el círculo sigue (equipo, historial, memoriales). Se registra a otra en el MISMO círculo.
+  if (emptyCircleId && isAdmin) {
+    return (
+      <section className="config" aria-labelledby="t-config">
+        <Breadcrumb items={[{ label: t('Inicio', 'Home'), to: '/hoy' }, { label: t('Configuración', 'Settings') }]} />
+        <h1 id="t-config">{t('Configuración', 'Settings')}</h1>
+        <p className="cfg-intro">
+          {t(
+            'Ya no hay una persona registrada en este círculo. Se conservan el equipo, el historial de cambios y los memoriales (en Familia). Si cuidan a otra persona, regístrela aquí; quedará en este mismo círculo.',
+            'There is no person registered in this circle anymore. The team, the change history and the memorials (in Family) are kept. If you care for someone else, register her here; she will be in this same circle.',
+          )}
+        </p>
+        <RegisterElder circleId={emptyCircleId} onDone={registered} />
+        <h2>{t('Cerrar la cuenta', 'Close the account')}</h2>
+        <p className="cfg-hint">{t('Si ya no van a cuidar a nadie, puede eliminar la cuenta y todos sus datos, memoriales incluidos.', 'If you will not be caring for anyone, you can delete the account and all its data, memorials included.')}</p>
+        <DeleteAccount key={emptyCircleId} careCircleId={emptyCircleId} />
       </section>
     );
   }
@@ -196,7 +215,7 @@ export default function Configuracion() {
           {__DEMO__ ? (
             <p className="cfg-hint">{t('En la demo no se puede eliminar la cuenta: los datos son de ejemplo y "Reiniciar demo" los restablece.', 'In the demo the account cannot be deleted: the data is sample data and "Reset demo" restores it.')}</p>
           ) : (
-            <DeleteAccount key={elder.careCircleId} elder={elder} />
+            <DeleteAccount key={elder.careCircleId} careCircleId={elder.careCircleId} />
           )}
         </>
       )}
@@ -236,11 +255,9 @@ function People({ elders, elder, onAdded }: { elders: ElderLite[]; elder: ElderL
             ) : (
               <button type="button" className="ui-btn ui-btn-ghost" onClick={() => setElderId(e.id)}>{t('Elegir', 'Select')}</button>
             )}
-            {elders.length > 1 && (
-              <button type="button" className="ui-btn ui-btn-danger" onClick={() => setLeaving(e)}>
-                <Icon name="trash" size={18} /> {t('Dar de baja', 'Remove')}
-              </button>
-            )}
+            <button type="button" className="ui-btn ui-btn-danger" onClick={() => setLeaving(e)}>
+              <Icon name="trash" size={18} /> {t('Dar de baja', 'Remove')}
+            </button>
           </li>
         ))}
       </ul>
@@ -267,12 +284,12 @@ function People({ elders, elder, onAdded }: { elders: ElderLite[]; elder: ElderL
       <p className="cfg-hint">{t('Cada tableta muestra a una sola persona: la que esté elegida al entrar al modo de la tableta.', 'Each tablet shows one person: whoever is selected when tablet mode is opened.')}</p>
       <p className="cfg-hint">
         {t(
-          'Si una persona fallece: al darla de baja con el motivo «Falleció», Zulemom ofrece crear un memorial, un lugar para sus fotos, unas palabras de la familia y los mensajes de quienes la quisieron. No lleva símbolos religiosos y se puede compartir con un enlace. La baja está disponible cuando el círculo tiene más de una persona. ',
-          'If someone passes away: when you remove her with the reason “She passed away”, Zulemom offers to create a memorial, a place for her photos, a few words from the family and messages from those who loved her. It carries no religious symbols and can be shared with a link. Removal is available when the circle has more than one person. ',
+          'Si una persona fallece: al darla de baja con el motivo «Falleció», Zulemom ofrece crear un memorial, un lugar para sus fotos, unas palabras de la familia y los mensajes de quienes la quisieron. No lleva símbolos religiosos y se puede compartir con un enlace. ',
+          'If someone passes away: when you remove her with the reason “She passed away”, Zulemom offers to create a memorial, a place for her photos, a few words from the family and messages from those who loved her. It carries no religious symbols and can be shared with a link. ',
         )}
         <a href="/ayuda#memorial">{t('Más información', 'More information')}</a>
       </p>
-      {leaving && <BajaPersona elder={leaving} open onClose={() => setLeaving(null)} onDone={() => removed(leaving)} />}
+      {leaving && <BajaPersona elder={leaving} isLast={elders.length === 1} open onClose={() => setLeaving(null)} onDone={() => removed(leaving)} />}
       <p role="status" aria-live="polite">{status}</p>
     </>
   );

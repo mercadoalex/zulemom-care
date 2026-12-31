@@ -3,7 +3,6 @@ import { getClient } from '../lib/client';
 import { friendlyError } from '../lib/friendlyError';
 import { useT } from '../lib/i18n';
 import { useSession } from '../lib/session';
-import { type ElderLite } from '../lib/types';
 import { CONFIRM_PHRASE, isConfirmed } from '../../amplify/functions/shared/confirm';
 import Icon from './Icon';
 
@@ -15,7 +14,7 @@ type Totals = { records: number; files: number; accounts: number };
  * Para evitar accidentes hay que ESCRIBIR "Si entiendo" (no se puede pegar) y tocar el botón rojo. El servidor vuelve a
  * comprobar la frase (deleteCircle). Si no alcanza en el tiempo de AppSync, la pantalla repite hasta que termine.
  */
-export default function DeleteAccount({ elder }: { elder: ElderLite }) {
+export default function DeleteAccount({ careCircleId }: { careCircleId: string }) {
   const { t } = useT();
   const client = getClient();
   const session = useSession();
@@ -32,7 +31,7 @@ export default function DeleteAccount({ elder }: { elder: ElderLite }) {
     try {
       // Cada llamada trabaja unos 20 s y dice si terminó; se repite hasta que `done` sea verdadero.
       for (let round = 0; round < 60; round++) {
-        const res = await client.mutations.deleteCircle({ careCircleId: elder.careCircleId, confirm: text });
+        const res = await client.mutations.deleteCircle({ careCircleId, confirm: text });
         if (res.errors?.length) throw new Error(res.errors[0].message);
         const r = (typeof res.data === 'string' ? JSON.parse(res.data) : res.data) as { done?: boolean; deletedRecords?: number; deletedFiles?: number; deletedAccounts?: number } | null;
         totals.records += r?.deletedRecords ?? 0;
