@@ -417,6 +417,7 @@ export default function Ayuda({ standalone = false }: { standalone?: boolean }) 
           <a href={`mailto:${SUPPORT_EMAIL}?subject=${subject}`}>{SUPPORT_EMAIL}</a>
           {t('. Cuéntenos qué intentaba hacer y qué pasó.', '. Tell us what you were trying to do and what happened.')}
         </p>
+        <p><a href="/privacidad">{t('Aviso de privacidad', 'Privacy notice')}</a>: {t('qué datos se guardan, para qué y cómo pedir que se borren.', 'what data is kept, what for and how to ask for it to be deleted.')}</p>
         {!standalone && <p><Link to="/hoy">{lang === 'es' ? 'Volver a Hoy' : 'Back to Today'}</Link></p>}
       </section>
     </Wrap>

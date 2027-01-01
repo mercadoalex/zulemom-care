@@ -18,6 +18,7 @@ export default function Landing() {
     { href: REPO_URL, label: t('Código en GitHub (Apache-2.0)', 'Code on GitHub (Apache-2.0)') },
     { href: `${REPO_URL}#readme`, label: t('README, con la guía para quien evalúa', 'README, with the reviewer guide') },
     { href: '/ayuda', label: t('Ayuda y cómo comenzar', 'Help and getting started') },
+    { href: '/privacidad', label: t('Aviso de privacidad', 'Privacy notice') },
   ];
   return (
     <main className="landing" aria-labelledby="t-landing">

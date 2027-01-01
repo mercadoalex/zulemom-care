@@ -2,7 +2,8 @@ import { useState } from 'react';
 import type { PhotoView } from '../../amplify/functions/media-url/logic';
 import { MEMORIAL_LIMITS, validateMemorial, type MemorialErrors } from '../../amplify/functions/shared/memorial-validation';
 import Field from './Field';
-import { type BajaReason } from '../../amplify/functions/remove-elder/logic';
+import { BAJA_REASON_CHOICES, type BajaReason } from '../../amplify/functions/remove-elder/logic';
+import { BAJA_NOTE_MAX, bajaNoteError } from '../../amplify/functions/shared/baja-validation';
 import { CONFIRM_PHRASE, isConfirmed } from '../../amplify/functions/shared/confirm';
 import { getClient } from '../lib/client';
 import { exportCircleData, type ExportResult } from '../lib/exportData';
@@ -13,7 +14,14 @@ import Icon from './Icon';
 import Modal from './Modal';
 import SubmitButton from './SubmitButton';
 
-const REASONS: BajaReason[] = ['DECEASED', 'NO_LONGER_NEEDS_CARE', 'OTHER'];
+const REASONS: readonly BajaReason[] = BAJA_REASON_CHOICES;
+const REASON_LABEL: Partial<Record<BajaReason, { es: string; en: string }>> = {
+  DECEASED: { es: 'Falleció', en: 'She passed away' },
+  RECOVERED: { es: 'Se recuperó o ya no necesita ayuda', en: 'She recovered or no longer needs help' },
+  MOVED_TO_RESIDENCE: { es: 'Se mudó a una residencia o casa hogar', en: 'She moved to a residence or nursing home' },
+  ANOTHER_CAREGIVER: { es: 'Ahora la cuida otra persona o familia', en: 'She is now cared for by another person or family' },
+  OTHER: { es: 'Otro motivo', en: 'Another reason' },
+};
 
 /**
  * "Dar de baja" a una persona (Configuración › Personas, solo el administrador). Reemplaza al antiguo "Quitar".
@@ -34,6 +42,9 @@ export default function BajaPersona({ elder, isLast = false, open, onClose, onDo
   const [memErrors, setMemErrors] = useState<MemorialErrors>({});
   const [memorialId, setMemorialId] = useState('');
   const [reason, setReason] = useState<BajaReason | ''>('');
+  // Solo con "Otro motivo": unas palabras opcionales que ayudan a mejorar. Queda en el historial del círculo.
+  const [note, setNote] = useState('');
+  const [noteError, setNoteError] = useState('');
   const [reasonError, setReasonError] = useState('');
   const [copy, setCopy] = useState<ExportResult | null>(null);
   const [exporting, setExporting] = useState('');
@@ -69,6 +80,9 @@ export default function BajaPersona({ elder, isLast = false, open, onClose, onDo
     e.preventDefault();
     if (!reason) return setReasonError(t('Elija el motivo de la baja.', 'Choose the reason for the removal.'));
     setReasonError('');
+    const bad = reason === 'OTHER' ? bajaNoteError(note) : null;
+    if (bad) return setNoteError(lang === 'en' ? bad.en : bad.es);
+    setNoteError('');
     if (reason === 'DECEASED') return void openMemorial();
     setStep('confirm');
   }
@@ -132,7 +146,7 @@ export default function BajaPersona({ elder, isLast = false, open, onClose, onDo
         const made = (typeof m.data === 'string' ? JSON.parse(m.data) : m.data) as { id?: string } | null;
         setMemorialId(made?.id ?? 'ok');
       }
-      const res = await client.mutations.removeElder({ elderId: elder.id, reason, confirm: text });
+      const res = await client.mutations.removeElder({ elderId: elder.id, reason, ...(reason === 'OTHER' && note.trim() ? { note: note.trim() } : {}), confirm: text });
       if (res.errors?.length) return setError(`${t('No se pudo dar de baja', 'Could not remove')}: ${friendlyError(res.errors[0].message, t)} ${t('Puede intentarlo de nuevo.', 'You can try again.')}`);
       reset();
       onDone();
@@ -153,11 +167,19 @@ export default function BajaPersona({ elder, isLast = false, open, onClose, onDo
             {REASONS.map((r) => (
               <label key={r} className="baja-reason">
                 <input type="radio" name="baja-reason" value={r} checked={reason === r} onChange={() => { setReason(r); setReasonError(''); }} />
-                <span>{lang === 'en' ? { DECEASED: 'She passed away', NO_LONGER_NEEDS_CARE: 'She no longer needs care at home (moved, recovered…)', OTHER: 'Another reason' }[r] : { DECEASED: 'Falleció', NO_LONGER_NEEDS_CARE: 'Ya no necesita cuidado en casa (se mudó, se recuperó…)', OTHER: 'Otro motivo' }[r]}</span>
+                <span>{lang === 'en' ? REASON_LABEL[r]?.en : REASON_LABEL[r]?.es}</span>
               </label>
             ))}
             {reasonError && <p id="baja-reason-err" className="field-error" role="alert">{reasonError}</p>}
           </fieldset>
+          {reason === 'OTHER' && (
+            <div className={`field${noteError ? ' has-error' : ''}`}>
+              <label htmlFor="f-baja-note">{t('Si quiere contarnos, nos ayuda a mejorar (opcional)', 'If you would like to tell us, it helps us improve (optional)')}</label>
+              <textarea id="f-baja-note" name="note" rows={3} maxLength={BAJA_NOTE_MAX} value={note} aria-invalid={!!noteError} aria-describedby={noteError ? 'f-baja-note-err f-baja-note-hint' : 'f-baja-note-hint'} onChange={(e) => { setNote(e.target.value); if (noteError) setNoteError(''); }} />
+              <p id="f-baja-note-hint" className="field-hint">{t(`Hasta ${BAJA_NOTE_MAX} caracteres (${note.length}). Queda en el historial de cambios del círculo, que solo ve la familia. No escriba datos de salud de otras personas.`, `Up to ${BAJA_NOTE_MAX} characters (${note.length}). It is kept in the circle's change history, which only the family sees. Do not write health details about other people.`)}</p>
+              {noteError && <p id="f-baja-note-err" className="field-error" role="alert">{noteError}</p>}
+            </div>
+          )}
           {isLast && (
             <p className="cfg-hint" role="note">
               {t(
