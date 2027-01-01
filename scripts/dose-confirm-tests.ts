@@ -104,6 +104,20 @@ export async function doseConfirmTests(check: Check, realDeps: Parameters<typeof
     check('responder otra vez a dosis ya registradas no cambia nada ni alerta', /Ya está anotado/.test(again.replyText) && db.rows('Alert').length === 0);
   }
   {
+    // Carrera entre dispositivos: la familia registra la toma justo después de que la tableta leyó las dosis como PENDING.
+    const { db, elder } = await mk();
+    const ids = (await findDoseToAsk(db.client as never, elder as never, plus(nine, 1)))!.doseIds;
+    type Models = Record<string, Record<string, (...a: unknown[]) => Promise<unknown>>>;
+    const real = (db.client as unknown as { models: Models }).models;
+    const racing = { models: new Proxy(real, { get: (t, n: string) => (n !== 'DoseEvent' ? t[n] : new Proxy(t[n], { get: (m, k: string) => (k !== 'get' ? m[k] : async (...args: unknown[]) => {
+      for (const row of db.rows('DoseEvent')) Object.assign(row, { status: 'TAKEN', recordedBy: F, recordedAt: '2026-12-08T15:00:30.000Z' });
+      return m.get(...args);
+    }) })) }) };
+    clock = plus(nine, 1);
+    await respond(racing as never, { arguments: { elderId: elder.id, utterance: 'sí, ya me la tomé', channel: 'web', locale: 'es-MX', doseIds: ids, unclearCount: 0 }, identity: { sub: 'care-sub', username: 'care-user' }, info: { fieldName: 'voiceBrain' } } as never, deps);
+    check('carrera: si la familia ya registró la toma, la voz no la pisa', db.rows('DoseEvent').every((x) => x.status === 'TAKEN' && x.recordedBy === F), db.rows('DoseEvent').map((x) => `${x.status}/${x.recordedBy}`).join());
+  }
+  {
     const { db, elder, say } = await mk();
     const ids = (await findDoseToAsk(db.client as never, elder as never, plus(nine, 1)))!.doseIds;
     const r1 = await say('todavía no', ids);

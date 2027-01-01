@@ -45,3 +45,11 @@ Es irreversible. Borra las personas con su historial, el equipo, los archivos de
 ## Cuentas sueltas de Cognito
 Después de cambiar de dominio o de borrar círculos quedan usuarios sin círculo. Revisar con `list-users` y borrar con
 `aws cognito-idp admin-delete-user --user-pool-id <POOL> --username <correo>`.
+
+## Varias sesiones a la vez
+
+- Una persona puede tener sesión abierta en varios dispositivos a la vez (Cognito da tokens propios a cada inicio de sesión). No se limita a propósito: en una app de cuidado, bloquear a alguien pesa más que el riesgo.
+- Las pantallas se refrescan por sondeo (de 5 s a 60 s según la pantalla), no en vivo: otro dispositivo se ve con unos segundos de retraso.
+- Registrar una toma: antes de escribir, la app (Hoy) y la voz de la tableta releen la dosis. Si ya no está PENDING, no la pisan y avisan quién la registró. Amplify Data no ofrece condiciones de escritura, así que queda una ventana de milisegundos entre leer y escribir.
+- Perdió un celular o dejó la sesión abierta: Mi cuenta › "Cerrar sesión en todos los dispositivos" (`signOut({ global: true })`). Revoca los tokens de renovación; un token de acceso ya emitido sigue valiendo hasta que vence (por defecto, 1 hora).
+- Tabletas: la cuenta de la tableta se guarda en el equipo y vuelve a entrar sola, por eso el botón no aparece ahí. **Por confirmar**: si cada vinculación crea una cuenta propia o se comparte una. Si es compartida, las tabletas no se distinguen en los registros y no se pueden revocar por separado. Revisar después del 15 de enero.

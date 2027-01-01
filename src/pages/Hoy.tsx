@@ -135,11 +135,11 @@ export default function Hoy() {
 
   const markerIndex = nowIndex(timeline, now);
 
-  async function run(work: () => Promise<{ errors?: readonly { message: string }[] | null }>, done: string) {
+  async function run(work: () => Promise<{ errors?: readonly { message: string }[] | null; notice?: string }>, done: string) {
     setBusy(true);
     try {
       const res = await work();
-      setStatus(res.errors?.length ? `${t('No se pudo guardar', 'Could not save')}: ${res.errors[0].message}` : done);
+      setStatus(res.errors?.length ? `${t('No se pudo guardar', 'Could not save')}: ${res.errors[0].message}` : (res.notice ?? done));
       await load();
     } finally {
       setBusy(false);
@@ -149,6 +149,11 @@ export default function Hoy() {
   const markDose = (dose: Dose, value: 'TAKEN' | 'REFUSED') => {
     const name = meds.get(dose.medicationId)?.name ?? t('la medicina', 'the medication');
     return run(async () => {
+      // Otro dispositivo pudo registrarla hace un momento: no se pisa su registro.
+      const current = (await client.models.DoseEvent.get({ id: dose.id })).data;
+      if (current && current.status !== 'PENDING') {
+        return { notice: t(`Esta toma ya estaba registrada${current.recordedBy ? ` por ${current.recordedBy}` : ''}. Se actualizó la lista.`, `This dose was already logged${current.recordedBy ? ` by ${current.recordedBy}` : ''}. The list was refreshed.`) };
+      }
       const res = await client.models.DoseEvent.update({ id: dose.id, status: value, recordedBy: recorder, recordedAt: new Date().toISOString() });
       // Same rule as the voice assistant: a refused dose needs a family decision.
       if (value === 'REFUSED' && !res.errors?.length && elder) {

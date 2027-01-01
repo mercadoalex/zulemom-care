@@ -15,6 +15,8 @@ export type Session = {
   /** Demo mode only: the identity the data rules compare ("sub::username"). Real mode reads it from the ID token. */
   identity?: string;
   signOut?: () => void;
+  /** Cierra la sesión en todos los dispositivos (revoca los tokens de renovación). No existe en modo demo. */
+  signOutEverywhere?: () => Promise<void>;
   /** Demo mode only: a fixed role instead of reading Cognito groups. */
   role?: Role;
 };

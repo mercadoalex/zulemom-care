@@ -124,6 +124,8 @@ export const respond = async (
     ), 'DoseEvent by elder');
     return data.sort((x, y) => x.scheduledAt.localeCompare(y.scheduledAt));
   };
+  /** Otra persona (o la app) pudo registrar la toma mientras la tableta preguntaba: no se pisa un registro que ya existe. */
+  const stillPending = async (id: string) => (await client.models.DoseEvent.get({ id })).data?.status === 'PENDING';
   const medName = async (medicationId: string) =>
     (await client.models.Medication.get({ id: medicationId })).data?.name ?? u('tu medicina', 'su medicina');
 
@@ -152,6 +154,7 @@ export const respond = async (
       const nowIso = (deps.now?.() ?? new Date()).toISOString();
       const record = async (status: 'TAKEN' | 'REFUSED') => {
         for (const d of doses) {
+          if (!(await stillPending(d.id))) continue;
           await client.models.DoseEvent.update({ id: d.id, status, recordedBy: who, recordedAt: nowIso, note: utterance });
           actions.push({ type: 'DOSE_RECORDED', id: d.id, detail: status });
         }
@@ -192,15 +195,17 @@ export const respond = async (
         replyText = u(`No encuentro ninguna pastilla pendiente ahora, ${first}. Si quieres, le aviso a tu familia.`, `No encuentro ninguna pastilla pendiente ahora, ${first}. Si quiere, le aviso a su familia.`);
         break;
       }
-      await client.models.DoseEvent.update({ id: dose.id, status: 'TAKEN', recordedBy: who, recordedAt: new Date().toISOString(), note: utterance });
-      actions.push({ type: 'DOSE_RECORDED', id: dose.id, detail: 'TAKEN' });
+      if (await stillPending(dose.id)) {
+        await client.models.DoseEvent.update({ id: dose.id, status: 'TAKEN', recordedBy: who, recordedAt: new Date().toISOString(), note: utterance });
+        actions.push({ type: 'DOSE_RECORDED', id: dose.id, detail: 'TAKEN' });
+      }
       replyText = u(`Muy bien, ${first}. Ya anoté que tomaste ${await medName(dose.medicationId)}.`, `Muy bien, ${first}. Ya anoté que tomó ${await medName(dose.medicationId)}.`);
       break;
     }
     case 'REFUSE_DOSE': {
       const [dose] = await pendingDoses(-3 * HOUR, 1 * HOUR);
       const name = dose ? await medName(dose.medicationId) : 'una medicina';
-      if (dose) {
+      if (dose && (await stillPending(dose.id))) {
         await client.models.DoseEvent.update({ id: dose.id, status: 'REFUSED', recordedBy: who, recordedAt: new Date().toISOString(), note: utterance });
         actions.push({ type: 'DOSE_RECORDED', id: dose.id, detail: 'REFUSED' });
       }
