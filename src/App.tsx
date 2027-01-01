@@ -6,6 +6,7 @@ import AppRoutes from './AppRoutes';
 import YaVoy from './pages/YaVoy';
 import Tableta from './pages/Tableta';
 import Ayuda from './pages/Ayuda';
+import Privacidad from './pages/Privacidad';
 import Landing from './pages/Landing';
 import MemorialPublic from './pages/Memorial';
 import { forgetTablet, readTabletCreds, signInTablet } from './lib/tabletLink';
@@ -40,6 +41,8 @@ export default function App() {
   // Estas dos páginas no usan el backend: se abren sin iniciar sesión ni configurar nada.
   // La ayuda tampoco pide iniciar sesión: sirve a quien aún decide si la app le conviene.
   if (/^\/ayuda\/?$/.test(window.location.pathname)) return <Ayuda standalone />;
+  // El aviso de privacidad también se lee sin cuenta.
+  if (/^\/privacidad\/?$/.test(window.location.pathname)) return <Privacidad standalone />;
   // El memorial que la familia comparte con un enlace: sin cuenta, y sin backend propio (habla con su Function URL).
   const mem = window.location.pathname.match(/^\/memorial\/([A-Za-z0-9_-]{20,64})\/?$/);
   if (mem) return <MemorialPublic token={mem[1]} />;

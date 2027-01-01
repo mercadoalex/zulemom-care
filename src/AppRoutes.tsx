@@ -11,6 +11,7 @@ import Ficha from './pages/Ficha';
 import Pastillero from './pages/Pastillero';
 import Tableta from './pages/Tableta';
 import Ayuda from './pages/Ayuda';
+import Privacidad from './pages/Privacidad';
 import MemorialPublic from './pages/Memorial';
 import Zulemom from './pages/Zulemom';
 import YaVoy from './pages/YaVoy';
@@ -56,6 +57,7 @@ export default function AppRoutes() {
         <Route path="configuracion/:seccion" element={<Configuracion />} />
         <Route path="cuenta" element={<Cuenta />} />
         <Route path="ayuda" element={<Ayuda />} />
+        <Route path="privacidad" element={<Privacidad />} />
         <Route path="reporte" element={<Reporte />} />
         <Route path="ficha" element={<Ficha />} />
         <Route path="pastillero" element={<Pastillero />} />

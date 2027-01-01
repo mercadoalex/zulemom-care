@@ -845,7 +845,7 @@ const schema = a
     /** Da de baja a una persona (la borra con todo lo suyo). `reason`: DECEASED, NO_LONGER_NEEDS_CARE u OTHER; `confirm`: "Si entiendo". Solo el administrador. */
     removeElder: a
       .mutation()
-      .arguments({ elderId: a.id().required(), reason: a.string().required(), confirm: a.string().required() })
+      .arguments({ elderId: a.id().required(), reason: a.string().required(), note: a.string(), confirm: a.string().required() })
       .returns(a.json())
       .handler(a.handler.function(removeElder))
       .authorization((allow) => [allow.group('FAMILY')]),

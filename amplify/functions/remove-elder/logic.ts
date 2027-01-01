@@ -5,17 +5,24 @@ import { assertMember, isCaller } from '../shared/auth';
 import { circleAdmin, ELDER_MODELS } from '../shared/membership';
 import { CONFIRM_PHRASE, isConfirmed } from '../shared/confirm';
 import { recordChange } from '../shared/change-log';
+import { bajaNoteError } from '../shared/baja-validation';
 
 /** Por qué se da de baja a una persona. Queda anotado en el historial (sin más detalle). */
 export const BAJA_REASONS = {
   DECEASED: { es: 'falleció', en: 'passed away' },
+  RECOVERED: { es: 'se recuperó o ya no necesita ayuda', en: 'recovered or no longer needs help' },
+  MOVED_TO_RESIDENCE: { es: 'se mudó a una residencia o casa hogar', en: 'moved to a residence or nursing home' },
+  ANOTHER_CAREGIVER: { es: 'ahora la cuida otra persona o familia', en: 'is now cared for by another person or family' },
+  // Motivo anterior; ya no se ofrece en la pantalla pero se sigue aceptando (una pestaña abierta con la versión vieja).
   NO_LONGER_NEEDS_CARE: { es: 'ya no necesita cuidado en casa', en: 'no longer needs care at home' },
   OTHER: { es: 'otro motivo', en: 'another reason' },
 } as const;
+/** Los motivos que ofrece la pantalla, en orden. */
+export const BAJA_REASON_CHOICES = ['DECEASED', 'RECOVERED', 'MOVED_TO_RESIDENCE', 'ANOTHER_CAREGIVER', 'OTHER'] as const satisfies readonly (keyof typeof BAJA_REASONS)[];
 export type BajaReason = keyof typeof BAJA_REASONS;
 export const isBajaReason = (v: unknown): v is BajaReason => typeof v === 'string' && Object.prototype.hasOwnProperty.call(BAJA_REASONS, v);
 
-export type RemoveElderArgs = { elderId: string; reason?: string; confirm?: string };
+export type RemoveElderArgs = { elderId: string; reason?: string; note?: string | null; confirm?: string };
 export type RemoveElderDeps = { deleteObject: (key: string) => Promise<void> };
 export type RemoveElderResult = { elderId: string; name: string; deletedRecords: number; deletedFiles: number; done: boolean };
 
@@ -43,6 +50,10 @@ type Models = Record<string, Record<string, (arg: Record<string, unknown>, opts?
 export async function removeElderFromCircle(client: DataClient, deps: RemoveElderDeps, event: AppSyncResolverEvent<RemoveElderArgs>): Promise<RemoveElderResult> {
   const { reason, confirm } = event.arguments;
   if (!isBajaReason(reason)) throw new Error('Diga el motivo de la baja.');
+  // El texto opcional solo cuenta con "Otro motivo"; con los demás se ignora.
+  const noteBad = reason === 'OTHER' ? bajaNoteError(event.arguments.note) : null;
+  if (noteBad) throw new Error(noteBad.es);
+  const note = reason === 'OTHER' && typeof event.arguments.note === 'string' ? event.arguments.note.trim() : '';
   if (!isConfirmed(confirm)) throw new Error(`Para dar de baja hay que escribir "${CONFIRM_PHRASE}".`);
   const { data: elder } = must(await client.models.Elder.get({ id: event.arguments.elderId }), 'Elder.get');
   if (!elder) throw new Error('Persona no encontrada');
@@ -63,7 +74,7 @@ export async function removeElderFromCircle(client: DataClient, deps: RemoveElde
   const res = await client.models.Elder.delete({ id: elder.id });
   if (res.errors?.length) throw new Error(res.errors[0].message);
   const shown = elder.displayName || elder.name;
-  await recordChange(client, { circle, identity: event.identity, kind: 'PERSONA', about: shown, text: `dio de baja a ${shown} (${BAJA_REASONS[reason].es})`, textEn: `removed ${shown} from the circle (${BAJA_REASONS[reason].en})` });
+  await recordChange(client, { circle, identity: event.identity, kind: 'PERSONA', about: shown, text: `dio de baja a ${shown} (${BAJA_REASONS[reason].es}${note ? `: «${note}»` : ''})`, textEn: `removed ${shown} from the circle (${BAJA_REASONS[reason].en}${note ? `: “${note}”` : ''})` });
   return { elderId: elder.id, name: elder.displayName || elder.name, deletedRecords: deletedRecords + 1, deletedFiles, done: true };
 }
 

@@ -140,6 +140,7 @@ export default function Cuenta() {
           )}
         </p>
       )}
+      <p className="cfg-hint"><a href="/privacidad">{t('Aviso de privacidad', 'Privacy notice')}</a></p>
     </section>
   );
 }
