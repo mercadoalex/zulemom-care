@@ -45,6 +45,21 @@ Ver [AUDIOLIBRO_ECHO.md](AUDIOLIBRO_ECHO.md). Construido en el PR "audiolibro-ta
 - **Logotipos de Audible y Fire TV.** No se agregaron: son marcas de terceros con guías de uso. Si se quieren, hay que tomarlos de los recursos de marca oficiales y agregar el aviso de que pertenecen a sus dueños. Mientras tanto se usan íconos propios (audífonos, tele).
 - **Foto real del Echo Dot.** La ayuda ya pide `public/echo-dot.png` y cae al dibujo si no existe. Falta subir el archivo (PNG, unos 480 px de ancho) a `public/` y cambiar la imagen de ambos README de `echo-dot.svg` a `echo-dot.png`; después se puede borrar el `.svg`.
 
+## Exportar en formato abierto FHIR R4 (después del 15 de enero)
+Primer paso hacia integraciones con médicos, residencias y hospitales (conversación del 1 de enero de 2027). **No se ha construido nada.**
+- **Qué:** un botón "Descargar para el médico (FHIR)" que genera un solo archivo JSON (`Bundle` de FHIR R4) que la familia entrega al médico o a la residencia. No se conecta a ningún sistema: no hace falta contrato.
+- **Recursos:** la persona → `Patient`; medicinas y horarios → `MedicationStatement`; cada toma (tomó / no quiso) → `MedicationAdministration`; presión, glucosa, peso → `Observation` con códigos LOINC (presión 85354-9, sistólica 8480-6, diastólica 8462-4; confirmar el de glucosa y peso en loinc.org); alertas importantes → `Flag`.
+- **Por qué R4:** es la versión más usada (R5 existe desde 2023). En México la adopción es desigual: investigarlo con un cliente real.
+- **Antes de empezar:** revisión legal (datos de salud; LFPDPPP y NOM-024-SSA3 citadas de memoria, sin verificar) y validar el archivo con un validador FHIR oficial.
+- **Después, en orden y solo si alguien lo pide:** reporte médico también en FHIR; acceso de solo lectura para un profesional invitado (enlace con vencimiento y consentimiento); API y webhooks para una residencia piloto con acuerdo firmado; conexión directa a expedientes hospitalarios (al final). Para residencias (B2B) primero preguntar a 2 o 3 qué les falta.
+- **Esfuerzo estimado:** unos días para la exportación, con pruebas.
+
+## Modo oscuro (después del 15 de enero)
+Conversación del 1 de enero de 2027. **No se ha construido nada.**
+- **Para la familia y la cuidadora**, no como botón en la tableta de la persona: ahí importa más el contraste alto y la letra grande; de noche conviene atenuar la pantalla en su horario de sueño (confirmar primero con ella si le molesta).
+- **Pasos:** 1) seguir el ajuste del sistema (`prefers-color-scheme`); 2) pasar los colores fijos a variables (hoy 42 variables y unos 220 colores directos en `design.css` e `index.css`, más ~19 en componentes) y definir una paleta oscura con contraste WCAG AA (las alertas rojo/ámbar/verde deben seguir llevando texto, no solo color); 3) selector Automático / Claro / Oscuro en Mi cuenta.
+- **Riesgo:** regresiones visuales en muchas pantallas; por eso no antes del video.
+
 ## Jardín de recuerdos (idea nueva; después del 15 de enero)
 Un lugar para las historias de la vida de la persona que se cuida (su boda, un viaje, el pueblo donde creció), con texto, fotos, audio y video, para contárselas y ayudarla a recordar. No es el memorial ni las noticias. Diseño y límites honestos (la evidencia de la terapia de reminiscencia es modesta) en [JARDIN_DE_RECUERDOS.md](JARDIN_DE_RECUERDOS.md).
 
