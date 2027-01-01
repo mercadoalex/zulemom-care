@@ -233,10 +233,19 @@ function People({ elders, elder, onAdded }: { elders: ElderLite[]; elder: ElderL
   const [status, setStatus] = useState('');
 
   const [leaving, setLeaving] = useState<ElderLite | null>(null);
+  // Tras una baja con memorial: a dónde quedó, con un enlace directo (el formulario se cierra solo).
+  const [memorial, setMemorial] = useState<{ id: string; name: string } | null>(null);
+  const navigate = useNavigate();
 
   /** La baja ya se hizo (BajaPersona): se cambia a otra persona si era la elegida y se avisa. */
-  function removed(e: ElderLite) {
+  function removed(e: ElderLite, memorialId?: string) {
     const name = elderName(e);
+    // Si era la última persona, esta pantalla cambia a "registrar a otra persona" y el aviso se perdería: se va directo al memorial.
+    if (memorialId && elders.length === 1) {
+      notifyEldersChanged();
+      return navigate(`/familia/memoriales/${memorialId}`);
+    }
+    setMemorial(memorialId ? { id: memorialId, name } : null);
     if (e.id === elder.id) setElderId(elders.find((x) => x.id !== e.id)?.id ?? '');
     notifyEldersChanged();
     setLeaving(null);
@@ -289,8 +298,14 @@ function People({ elders, elder, onAdded }: { elders: ElderLite[]; elder: ElderL
         )}
         <a href="/ayuda#memorial">{t('Más información', 'More information')}</a>
       </p>
-      {leaving && <BajaPersona elder={leaving} isLast={elders.length === 1} open onClose={() => setLeaving(null)} onDone={() => removed(leaving)} />}
+      {leaving && <BajaPersona elder={leaving} isLast={elders.length === 1} open onClose={() => setLeaving(null)} onDone={(id) => removed(leaving, id)} />}
       <p role="status" aria-live="polite">{status}</p>
+      {memorial && (
+        <div className="ui-card memorial-created" role="region" aria-label={t('Memorial creado', 'Memorial created')}>
+          <p>{t(`Se creó el memorial de ${memorial.name}. Está en Familia › Memoriales.`, `The memorial for ${memorial.name} was created. It is in Family › Memorials.`)}</p>
+          <Link className="btn" to={`/familia/memoriales/${memorial.id}`}>{t('Ver el memorial', 'View the memorial')}</Link>
+        </div>
+      )}
     </>
   );
 }

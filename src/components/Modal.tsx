@@ -30,6 +30,7 @@ export default function Modal({ open, title, onClose, children, busy = false }: 
       aria-labelledby={titleId}
       onCancel={(e) => {
         e.preventDefault(); // Escape: lo decide el estado, no el navegador
+        e.stopPropagation(); // una ventana dentro de otra (foto del memorial): Escape cierra solo la de arriba
         if (!busy) onClose();
       }}
       onClick={(e) => {

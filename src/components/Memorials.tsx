@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { MemorialView } from '../../amplify/functions/media-url/memorial';
 import { MEMORIAL_LIMITS, validateTribute } from '../../amplify/functions/shared/memorial-validation';
 import { getClient } from '../lib/client';
@@ -22,7 +22,7 @@ const parse = <T,>(v: unknown): T | null => (typeof v === 'string' ? (JSON.parse
  * Memoriales de la familia (Familia › Memoriales): los de personas que ya no están. Cualquier miembro de la familia los ve
  * y deja un mensaje; el administrador también los borra. Viven mientras exista la cuenta.
  */
-export default function Memorials({ careCircleId, isAdmin }: { careCircleId: string; isAdmin: boolean }) {
+export default function Memorials({ careCircleId, isAdmin, openId }: { careCircleId: string; isAdmin: boolean; openId?: string }) {
   const client = getClient();
   const { t, lang } = useT();
   const ask = useConfirm();
@@ -39,14 +39,24 @@ export default function Memorials({ careCircleId, isAdmin }: { careCircleId: str
   const [shareError, setShareError] = useState('');
 
   const [version, setVersion] = useState(0);
+  const opened = useRef('');
+  const openRef = useRef<(id: string, then: 'view') => Promise<void>>(async () => {});
   const load = () => setVersion((v) => v + 1);
   useEffect(() => {
     let alive = true;
-    void client.models.Memorial.listMemorialByCareCircleId({ careCircleId }).then(({ data }) => alive && setRows(([...data] as unknown as Row[]).sort((a, b) => a.name.localeCompare(b.name))));
+    void client.models.Memorial.listMemorialByCareCircleId({ careCircleId }).then(({ data }) => {
+      if (!alive) return;
+      setRows(([...data] as unknown as Row[]).sort((a, b) => a.name.localeCompare(b.name)));
+      // Enlace directo (/familia/memoriales/<id>, p. ej. justo después de crearlo): se abre solo, una vez.
+      if (openId && opened.current !== openId && data.some((m) => m.id === openId)) {
+        opened.current = openId;
+        void openRef.current(openId, 'view');
+      }
+    });
     return () => {
       alive = false;
     };
-  }, [client, careCircleId, version]);
+  }, [client, careCircleId, version, openId]);
 
   async function open(id: string, then: 'view' | 'write' | 'edit') {
     setBusyId(id);
@@ -67,6 +77,10 @@ export default function Memorials({ careCircleId, isAdmin }: { careCircleId: str
       setBusyId(null);
     }
   }
+
+  useEffect(() => {
+    openRef.current = open;
+  });
 
   async function setShared(on: boolean) {
     if (!view || toggling) return;

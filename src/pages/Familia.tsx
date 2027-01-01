@@ -146,7 +146,7 @@ export default function Familia() {
           <h2 className="cfg-head-h">
             <span className="cfg-h1-ico" aria-hidden="true"><Icon name="heart" size={28} /></span> {t('Memoriales', 'Memorials')}
           </h2>
-          <Memorials careCircleId={emptyCircleId} isAdmin={isAdmin} />
+          <Memorials careCircleId={emptyCircleId} isAdmin={isAdmin} openId={seccion === 'memoriales' ? sub : undefined} />
         </>
       )}
 
@@ -188,7 +188,7 @@ export default function Familia() {
             <span className="cfg-h1-ico" aria-hidden="true"><Icon name={current.icon} size={28} /></span> {current.title}
           </h2>
 
-          {current.id === 'memoriales' && <Memorials careCircleId={elder.careCircleId} isAdmin={isAdmin} />}
+          {current.id === 'memoriales' && <Memorials careCircleId={elder.careCircleId} isAdmin={isAdmin} openId={sub} />}
           {current.id === 'noticias' && (
             <>
                     <FamilyNews elder={elder} canCreate={role === 'FAMILY' || role === 'CAREGIVER'} canDelete={canEdit} />

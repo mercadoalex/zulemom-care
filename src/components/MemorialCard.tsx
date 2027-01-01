@@ -1,4 +1,6 @@
+import { useState } from 'react';
 import { useT } from '../lib/i18n';
+import Modal from './Modal';
 import type { MemorialView } from '../../amplify/functions/media-url/memorial';
 import { lifeSpan } from '../lib/lifeSpan';
 import ElderAvatar from './ElderAvatar';
@@ -11,13 +13,23 @@ import Icon from './Icon';
 export default function MemorialCard({ view, onCandle, candleSlot }: { view: MemorialView; onCandle?: () => void; candleSlot?: React.ReactNode }) {
   const { t, lang } = useT();
   const span = lifeSpan(view);
+  // Todas las fotos en orden (la principal primero) para verlas en grande; `shown` es la que está abierta.
+  const photos = [...(view.profilePhotoUrl ? [view.profilePhotoUrl] : []), ...view.photoUrls];
+  const [shown, setShown] = useState<number | null>(null);
+  const go = (d: number) => setShown((i) => (i === null ? i : (i + d + photos.length) % photos.length));
   const date = view.deathDate
     ? new Date(`${view.deathDate}T12:00:00Z`).toLocaleDateString(lang === 'en' ? 'en-US' : 'es-MX', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
     : '';
   return (
     <article className="memorial" aria-label={t(`Memorial de ${view.name}`, `Memorial for ${view.name}`)}>
       <header className="memorial-head">
-        <ElderAvatar name={view.name} url={view.profilePhotoUrl ?? undefined} size={128} />
+        {view.profilePhotoUrl ? (
+          <button type="button" className="memorial-photo-btn memorial-avatar-btn" aria-label={t('Ver la foto en grande', 'View the photo larger')} onClick={() => setShown(0)}>
+            <ElderAvatar name={view.name} url={view.profilePhotoUrl} size={128} />
+          </button>
+        ) : (
+          <ElderAvatar name={view.name} size={128} />
+        )}
         <h2>{view.name}</h2>
         {view.fullName && view.fullName !== view.name && <p className="memorial-full">{view.fullName}</p>}
         {span && <p className="memorial-years">{span}</p>}
@@ -27,7 +39,11 @@ export default function MemorialCard({ view, onCandle, candleSlot }: { view: Mem
       {view.photoUrls.length > 0 && (
         <ul className="memorial-gallery" aria-label={t('Fotos', 'Photos')}>
           {view.photoUrls.map((u, i) => (
-            <li key={i}><img src={u} alt={t(`Foto ${i + 1} de ${view.name}`, `Photo ${i + 1} of ${view.name}`)} loading="lazy" /></li>
+            <li key={i}>
+              <button type="button" className="memorial-photo-btn" aria-label={t(`Ver la foto ${i + 1} en grande`, `View photo ${i + 1} larger`)} onClick={() => setShown(i + (view.profilePhotoUrl ? 1 : 0))}>
+                <img src={u} alt={t(`Foto ${i + 1} de ${view.name}`, `Photo ${i + 1} of ${view.name}`)} loading="lazy" />
+              </button>
+            </li>
           ))}
         </ul>
       )}
@@ -52,6 +68,25 @@ export default function MemorialCard({ view, onCandle, candleSlot }: { view: Mem
         {onCandle && <button type="button" className="btn" onClick={onCandle}>{t('Encender una vela', 'Light a candle')}</button>}
         {candleSlot}
       </section>
+      <Modal open={shown !== null} title={shown !== null ? t(`Foto ${shown + 1} de ${photos.length}`, `Photo ${shown + 1} of ${photos.length}`) : ''} onClose={() => setShown(null)}>
+        {shown !== null && (
+          <div
+            className="photo-viewer"
+            onKeyDown={(e) => {
+              if (e.key === 'ArrowRight') go(1);
+              if (e.key === 'ArrowLeft') go(-1);
+            }}
+          >
+            <img src={photos[shown]} alt={t(`Foto ${shown + 1} de ${view.name}`, `Photo ${shown + 1} of ${view.name}`)} />
+            {photos.length > 1 && (
+              <div className="modal-actions">
+                <button type="button" className="btn btn-secondary" onClick={() => go(-1)}>‹ {t('Anterior', 'Previous')}</button>
+                <button type="button" className="btn btn-secondary" onClick={() => go(1)}>{t('Siguiente', 'Next')} ›</button>
+              </div>
+            )}
+          </div>
+        )}
+      </Modal>
     </article>
   );
 }
