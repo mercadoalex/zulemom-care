@@ -3,6 +3,8 @@ import Icon from '../components/Icon';
 import { getClient } from '../lib/client';
 import NotificationPrefs from '../components/NotificationPrefs';
 import { useT } from '../lib/i18n';
+import { useConfirm } from '../lib/confirm';
+import { readTabletCreds } from '../lib/tabletLink';
 import { useRole } from '../lib/roles';
 import { MEMBER_NAME_CHANGED, useSession } from '../lib/session';
 import { elderName } from '../lib/types';
@@ -22,7 +24,9 @@ import { useElder } from '../lib/useElder';
 export default function Cuenta() {
   const { t, lang } = useT();
   const role = useRole();
-  const { displayName, email, signOut, sub } = useSession();
+  const { displayName, email, signOut, signOutEverywhere, sub } = useSession();
+  const ask = useConfirm();
+  const isTablet = !!readTabletCreds();
   const client = getClient();
   // Su nombre en el equipo de cuidado. La familia lo cambia aquí; a la cuidadora se lo cambia el administrador.
   const [mine, setMine] = useState<{ id: string; displayName: string }[]>([]);
@@ -112,6 +116,26 @@ export default function Cuenta() {
           <button type="button" className="ui-btn ui-btn-secondary" onClick={signOut}>
             <Icon name="logout" size={20} /> {t('Cerrar sesión', 'Sign out')}
           </button>
+        )}
+        {signOutEverywhere && !isTablet && (
+          <>
+            <button
+              type="button"
+              className="ui-btn ui-btn-secondary"
+              onClick={async () => {
+                const ok = await ask({
+                  title: t('¿Cerrar sesión en todos los dispositivos?', 'Sign out on all devices?'),
+                  body: t('Se cierra tu sesión en el celular, la computadora y cualquier otro navegador donde hayas entrado, incluido este. Tendrás que volver a entrar con tu correo y contraseña. Las sesiones ya abiertas pueden seguir funcionando unos minutos.', 'Your session ends on your phone, computer and any other browser where you signed in, including this one. You will need to sign in again. Sessions already open may keep working for a few minutes.'),
+                  confirmLabel: t('Cerrar en todos', 'Sign out everywhere'),
+                  danger: true,
+                });
+                if (ok) await signOutEverywhere().catch(() => undefined);
+              }}
+            >
+              <Icon name="logout" size={20} /> {t('Cerrar sesión en todos los dispositivos', 'Sign out on all devices')}
+            </button>
+            <p className="cfg-hint">{t('Úsalo si perdiste un celular o dejaste tu sesión abierta en una computadora ajena.', 'Use it if you lost a phone or left your session open on someone else’s computer.')}</p>
+          </>
         )}
       </div>
 

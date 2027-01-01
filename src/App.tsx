@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { Authenticator, useAuthenticator } from '@aws-amplify/ui-react';
+import { signOut as signOutAuth } from 'aws-amplify/auth';
 import SignInPage from './components/SignInPage';
 import { BrowserRouter } from 'react-router-dom';
 import AppRoutes from './AppRoutes';
@@ -108,7 +109,7 @@ function AuthGate() {
   if (authStatus === 'configuring' || tabletTrying) return <p className="setup">Cargando…</p>;
   if (authStatus !== 'authenticated') return tabletRetry === 'failed' ? <p className="setup">No hay conexión. La tableta lo vuelve a intentar sola en un momento.</p> : <SignInPage />;
   return (
-    <SessionContext.Provider value={{ displayName: memberName ?? user?.signInDetails?.loginId?.split('@')[0], sub: user?.userId, email: user?.signInDetails?.loginId, signOut }}>
+    <SessionContext.Provider value={{ displayName: memberName ?? user?.signInDetails?.loginId?.split('@')[0], sub: user?.userId, email: user?.signInDetails?.loginId, signOut, signOutEverywhere: () => signOutAuth({ global: true }) }}>
       <BrowserRouter>
         <AppRoutes />
       </BrowserRouter>
