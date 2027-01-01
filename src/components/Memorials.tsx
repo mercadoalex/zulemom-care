@@ -4,6 +4,7 @@ import { MEMORIAL_LIMITS, validateTribute } from '../../amplify/functions/shared
 import { getClient } from '../lib/client';
 import { friendlyError } from '../lib/friendlyError';
 import { useT } from '../lib/i18n';
+import EditMemorial from './EditMemorial';
 import Field from './Field';
 import FormStatus, { type Result } from './FormStatus';
 import { lifeSpan } from '../lib/lifeSpan';
@@ -29,6 +30,7 @@ export default function Memorials({ careCircleId, isAdmin }: { careCircleId: str
   const [result, setResult] = useState<Result>(null);
   const [view, setView] = useState<MemorialView | null>(null);
   const [writing, setWriting] = useState<MemorialView | null>(null);
+  const [editing, setEditing] = useState<MemorialView | null>(null);
   const [text, setText] = useState('');
   const [err, setErr] = useState('');
   const [saving, setSaving] = useState(false);
@@ -46,13 +48,14 @@ export default function Memorials({ careCircleId, isAdmin }: { careCircleId: str
     };
   }, [client, careCircleId, version]);
 
-  async function open(id: string, then: 'view' | 'write') {
+  async function open(id: string, then: 'view' | 'write' | 'edit') {
     setBusyId(id);
     try {
       const { data, errors } = await client.queries.memorialView({ memorialId: id });
       if (errors?.length || !data) throw new Error(errors?.[0]?.message ?? 'sin respuesta');
       const v = parse<MemorialView>(data)!;
       if (then === 'view') setView(v);
+      else if (then === 'edit') setEditing(v);
       else {
         setText('');
         setErr('');
@@ -134,6 +137,7 @@ export default function Memorials({ careCircleId, isAdmin }: { careCircleId: str
                 {busyId === r.id ? <span className="spin" aria-hidden="true" /> : null} {t('Ver el memorial', 'View the memorial')}
               </button>
               <button type="button" className="btn" disabled={busyId !== null} onClick={() => void open(r.id, 'write')}>{t('Escribir un mensaje', 'Write a message')}</button>
+              {isAdmin && <button type="button" className="btn btn-secondary" disabled={busyId !== null} onClick={() => void open(r.id, 'edit')}>{t('Editar', 'Edit')}</button>}
               {isAdmin && <button type="button" className="btn btn-secondary" disabled={busyId !== null} onClick={() => void remove(r)}>{t('Borrar', 'Delete')}</button>}
             </div>
           </li>
@@ -162,6 +166,18 @@ export default function Memorials({ careCircleId, isAdmin }: { careCircleId: str
           </>
         )}
       </Modal>
+
+      {editing && (
+        <EditMemorial
+          view={editing}
+          onClose={() => setEditing(null)}
+          onSaved={() => {
+            setEditing(null);
+            setResult({ kind: 'ok', text: t('Los cambios del memorial quedaron guardados.', 'The memorial changes were saved.') });
+            load();
+          }}
+        />
+      )}
 
       <Modal open={!!writing} title={writing ? t(`Un mensaje para ${writing.name}`, `A message for ${writing.name}`) : ''} onClose={() => !saving && setWriting(null)} busy={saving}>
         {writing && (

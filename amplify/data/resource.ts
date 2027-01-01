@@ -1132,6 +1132,26 @@ const schema = a
       .handler(a.handler.function(mediaUrl))
       .authorization((allow) => [allow.group('FAMILY')]),
 
+    /**
+     * Corrige un memorial: nombre, años, fecha, mensaje, y cuáles fotos se quedan y cuál es la principal. Solo el administrador.
+     * El enlace público no cambia. Los mensajes y las velas no se tocan.
+     */
+    editMemorial: a
+      .mutation()
+      .arguments({
+        memorialId: a.id().required(),
+        name: a.string().required(),
+        fullName: a.string(),
+        birthYear: a.integer(),
+        deathDate: a.string(),
+        message: a.string(),
+        keepKeys: a.string().array(),
+        profileKey: a.string(),
+      })
+      .returns(a.json())
+      .handler(a.handler.function(mediaUrl))
+      .authorization((allow) => [allow.group('FAMILY')]),
+
     /** Borra el memorial y sus fotos. Solo el administrador. */
     removeMemorial: a
       .mutation()

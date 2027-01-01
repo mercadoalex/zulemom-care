@@ -4,7 +4,7 @@ import { must } from '../shared/data';
 import { assertMember, callerSub, isCaller, isListed } from '../shared/auth';
 import { circleAdmin } from '../shared/membership';
 import { recordChange } from '../shared/change-log';
-import { firstMemorialError, isMemorialKey, MEMORIAL_LIMITS, validateMemorial, validateTribute } from '../shared/memorial-validation';
+import { firstMemorialError, isMemorialKey, MEMORIAL_LIMITS, validateMemorial, validateMemorialEdit, validateTribute } from '../shared/memorial-validation';
 import { listAll } from '../shared/notify-log';
 
 export type MemorialDeps = {
@@ -31,6 +31,9 @@ export type MemorialView = {
   shared: boolean;
   /** El token del enlace público: solo se entrega a miembros de la familia. */
   shareToken?: string;
+  /** Claves de las fotos (para editar cuáles se quedan): solo se entregan a la familia, igual que el token. */
+  photoKeys?: string[];
+  profilePhotoKey?: string | null;
   createdAt?: string;
 };
 
@@ -61,19 +64,19 @@ export async function buildMemorialView(m: Row, signUrl: (k: string) => Promise<
     tributes: asTributes(m.tributes).map(publicTribute),
     candleCount: Number(m.candleCount ?? 0),
     shared: m.shared !== false,
-    ...(withToken ? { shareToken: String(m.shareToken) } : {}),
+    ...(withToken ? { shareToken: String(m.shareToken), photoKeys: keys, profilePhotoKey: profile } : {}),
     createdAt: (m.createdAt as string | undefined) ?? undefined,
   };
 }
 
-export const MEMORIAL_FIELDS = ['buildMemorial', 'setMemorialShared', 'removeMemorial', 'addMemorialTribute', 'removeMemorialTribute', 'memorialView'];
+export const MEMORIAL_FIELDS = ['buildMemorial', 'setMemorialShared', 'editMemorial', 'removeMemorial', 'addMemorialTribute', 'removeMemorialTribute', 'memorialView'];
 
 type Args = Record<string, unknown>;
 
 /**
  * Operaciones del memorial (media-url). Se crea antes de dar de baja a una persona porque la baja borra todo lo suyo:
  * las fotos elegidas se COPIAN a `memorials/<círculo>/`, y el memorial vive con el círculo (se borra con la cuenta).
- *  - buildMemorial: solo el administrador. - setMemorialShared / removeMemorial: solo el administrador.
+ *  - buildMemorial: solo el administrador. - setMemorialShared / editMemorial / removeMemorial: solo el administrador.
  *  - addMemorialTribute: cualquier miembro del círculo (el nombre sale de su registro en el equipo).
  *  - removeMemorialTribute: el administrador o quien lo escribió. - memorialView: miembros del círculo.
  */
@@ -163,6 +166,42 @@ export async function memorialOp(client: DataClient, deps: MemorialDeps, event: 
     const res = await models.Memorial.update({ id: m.id, shared: a.shared === true || a.shared === 'true' } as never);
     if (res.errors?.length) throw new Error(res.errors[0].message);
     return { id: m.id, shared: a.shared === true || a.shared === 'true' };
+  }
+
+  if (field === 'editMemorial') {
+    const m = await loadMemorial(a.memorialId);
+    const circle = await requireAdmin(m.careCircleId);
+    const text = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : null);
+    const name = text(a.name) ?? '';
+    const fullName = text(a.fullName);
+    const deathDate = text(a.deathDate);
+    const message = text(a.message);
+    const birthYear = a.birthYear === null || a.birthYear === undefined || a.birthYear === '' ? null : Number(a.birthYear);
+    // Fotos: solo se pueden conservar (y elegir como principal) las que el memorial ya tiene; nunca una clave que mande la pantalla.
+    const current = [...((m.photoKeys as (string | null)[] | null) ?? []), m.profilePhotoKey as string | null].filter((k): k is string => !!k && isMemorialKey(k, circle.id));
+    const keep = Array.isArray(a.keepKeys) ? (a.keepKeys as unknown[]).map(String) : current;
+    const foreign = keep.find((k) => !current.includes(k));
+    if (foreign) throw new Error('Esa foto no pertenece a este memorial.');
+    const keepSet = [...new Set(keep)];
+    const profileKey = typeof a.profileKey === 'string' && a.profileKey ? a.profileKey : null;
+    if (profileKey && !keepSet.includes(profileKey)) throw new Error('La foto principal debe ser una de las que se quedan.');
+    const bad = firstMemorialError(validateMemorialEdit({ name, fullName, birthYear, deathDate, message, photoCount: keepSet.filter((k) => k !== profileKey).length }));
+    if (bad) throw new Error(bad);
+    const res = await models.Memorial.update({
+      id: m.id,
+      name,
+      fullName,
+      birthYear,
+      deathDate,
+      message,
+      photoKeys: keepSet.filter((k) => k !== profileKey),
+      profilePhotoKey: profileKey,
+    } as never);
+    if (res.errors?.length) throw new Error(res.errors[0].message);
+    // Los archivos se borran después de guardar: si el borrado falla, el memorial ya quedó bien y solo sobra un archivo.
+    for (const k of current.filter((x) => !keepSet.includes(x))) await deps.deleteObject(k).catch(() => undefined);
+    await recordChange(client, { circle, identity: event.identity, kind: 'PERSONA', about: name, text: `editó el memorial de ${name}`, textEn: `edited the memorial for ${name}` });
+    return { id: m.id, photos: keepSet.length };
   }
 
   if (field === 'removeMemorial') {

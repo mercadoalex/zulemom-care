@@ -70,10 +70,35 @@ export async function memorialTests(check: Check) {
   check('mensajes: vacío o con símbolos se rechaza', /mensaje/i.test(String(await call('addMemorialTribute', { memorialId: made.id, text: '  ' }, GABY))) && /< > \{ \}/.test(String(await call('addMemorialTribute', { memorialId: made.id, text: '<img>' }, GABY))));
   check('mensajes: lo borra su autora o el administrador, no otra persona', /escribió/.test(String(await call('removeMemorialTribute', { memorialId: made.id, tributeId: tributes[0].id }, ROSA))) && (await call('removeMemorialTribute', { memorialId: made.id, tributeId: tributes[1].id }, ROSA)) !== undefined && (await call('removeMemorialTribute', { memorialId: made.id, tributeId: tributes[0].id }, ADMIN)) !== undefined && (db.rows('Memorial')[0].tributes as unknown[]).length === 0);
 
+  // --- Editar ---
+  {
+    const cur = db.rows('Memorial')[0];
+    const allKeys = [...(cur.photoKeys as string[]), String(cur.profilePhotoKey)];
+    const [k1, k2] = cur.photoKeys as string[];
+    const prof = String(cur.profilePhotoKey);
+    const edit = (who: string, extra: Record<string, unknown> = {}) =>
+      call('editMemorial', { memorialId: made.id, name: 'Abuela Cleotilde', fullName: 'Cleotilde de los Ángeles', birthYear: 1938, deathDate: '2026-12-19', message: 'Nos enseñó a querer.', keepKeys: allKeys, profileKey: prof, ...extra }, who);
+    const tokenBefore = cur.shareToken;
+    const tributesBefore = JSON.stringify(cur.tributes);
+    check('editar: solo el administrador', /administrador/.test(String(await edit(GABY))) && /administrador|autorizado/i.test(String(await edit(ROSA))) && db.rows('Memorial')[0].name === 'Abue Cleo');
+    check('editar: nombre vacío, símbolos, año o fecha inválidos, mensaje largo se rechazan', /nombre/i.test(String(await edit(ADMIN, { name: '  ' }))) && /< > \{ \}/.test(String(await edit(ADMIN, { name: '<b>Cleo</b>' }))) && /año/.test(String(await edit(ADMIN, { birthYear: 1700 }))) && /futura/.test(String(await edit(ADMIN, { deathDate: future }))) && /1500/.test(String(await edit(ADMIN, { message: 'x'.repeat(1501) }))) && db.rows('Memorial')[0].name === 'Abue Cleo');
+    check('editar: no acepta una foto que no es del memorial', /no pertenece/.test(String(await edit(ADMIN, { keepKeys: [...allKeys, 'family-photos/o/9.jpg'] }))) && /no pertenece/.test(String(await edit(ADMIN, { keepKeys: [...allKeys, 'memorials/otro-circulo/x.jpg'] }))) && /principal/.test(String(await edit(ADMIN, { keepKeys: [k1], profileKey: k2 }))));
+    const r = await edit(ADMIN);
+    const after = db.rows('Memorial')[0];
+    check('editar: corrige el texto y deja el enlace, los mensajes y las velas como estaban', typeof r === 'object' && after.name === 'Abuela Cleotilde' && after.shareToken === tokenBefore && JSON.stringify(after.tributes) === tributesBefore && after.candleCount === cur.candleCount && after.deathDate === '2026-12-19');
+    check('editar: queda anotado en el historial', db.rows('ChangeLog').at(-1)?.text === 'editó el memorial de Abuela Cleotilde');
+    // Quitar una foto y cambiar la principal: se borra el archivo quitado y no otros.
+    await edit(ADMIN, { keepKeys: [k1, prof], profileKey: k1 });
+    const a2 = db.rows('Memorial')[0];
+    check('editar: cambia la foto principal y quita una foto (se borra su archivo)', a2.profilePhotoKey === k1 && JSON.stringify(a2.photoKeys) === JSON.stringify([prof]) && !files.has(k2) && files.has(k1) && files.has(prof));
+    const v2 = (await call('memorialView', { memorialId: made.id }, GABY)) as MemorialView;
+    check('ver: la familia recibe las claves de las fotos; la vista pública no', v2.photoKeys?.length === 1 && v2.profilePhotoKey === k1 && !('photoKeys' in (await buildMemorialView(db.rows('Memorial')[0] as never, deps.signUrl, false))));
+  }
+
   check('borrar: solo el administrador', /administrador/.test(String(await call('removeMemorial', { memorialId: made.id }, GABY))) && db.rows('Memorial').length === 1);
   const kept = [...files].filter((f) => f.startsWith('memorials/'));
   await call('removeMemorial', { memorialId: made.id }, ADMIN);
-  check('borrar: borra el registro y sus archivos copiados, no los demás', db.rows('Memorial').length === 0 && kept.length > 0 && ![...files].some((f) => f.startsWith('memorials/')) && files.has('family-photos/o/9.jpg') && db.rows('ChangeLog').at(-1)?.text === 'borró el memorial de Abue Cleo');
+  check('borrar: borra el registro y sus archivos copiados, no los demás', db.rows('Memorial').length === 0 && kept.length > 0 && ![...files].some((f) => f.startsWith('memorials/')) && files.has('family-photos/o/9.jpg') && db.rows('ChangeLog').at(-1)?.text === 'borró el memorial de Abuela Cleotilde');
 
   // --- La página pública: sin sesión, con el token ---
   {

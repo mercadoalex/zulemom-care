@@ -128,6 +128,7 @@ export function createDemoClient(store: Store, deps: { identity: () => Identity;
     unlinkTablet: (args: Args<M['unlinkTablet']>) => wrap(() => unlinkTablet(self, { cognito: { createDevice: async () => ({ username: 'x', sub: 'x' }), addToTabletGroup: async () => {}, deleteUser: async () => {} }, password: () => 'x' }, event('unlinkTablet', args))),
     buildMemorial: (args: Args<M['buildMemorial']>) => wrap(() => mediaUrl(self, media, event('buildMemorial', args))),
     setMemorialShared: (args: Args<M['setMemorialShared']>) => wrap(() => mediaUrl(self, media, event('setMemorialShared', args))),
+    editMemorial: (args: Args<M['editMemorial']>) => wrap(() => mediaUrl(self, media, event('editMemorial', args))),
     removeMemorial: (args: Args<M['removeMemorial']>) => wrap(() => mediaUrl(self, media, event('removeMemorial', args))),
     addMemorialTribute: (args: Args<M['addMemorialTribute']>) => wrap(() => mediaUrl(self, media, event('addMemorialTribute', args))),
     removeMemorialTribute: (args: Args<M['removeMemorialTribute']>) => wrap(() => mediaUrl(self, media, event('removeMemorialTribute', args))),
