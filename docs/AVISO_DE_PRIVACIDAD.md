@@ -11,6 +11,10 @@ círculo; el responsable técnico tiene acceso a la cuenta de AWS); con quién s
 monitoreo técnico en prueba); que se guardan en EE. UU.; micrófono, fotos y ubicación; el memorial; cuánto tiempo se guarda; los
 derechos de acceso, rectificación, cancelación y oposición y cómo ejercerlos; menores y cambios.
 
+## Velas del memorial (qué se guarda)
+
+Verificado en el código (`amplify/functions/memorial-public/logic.ts`, `src/pages/Memorial.tsx`): por cada vela se guarda el día y 16 caracteres de SHA-256 de `memorialId:visitante`, donde "visitante" es un número al azar que el navegador guarda en `zc.visitor`. No se guarda el número original, ni nombre, correo o IP, y la función no los escribe en los registros. Se conservan las últimas 300 velas; el contador sigue sumando. AWS recibe la IP en cada petición (como cualquier sitio); la Function URL no tiene registros de acceso propios configurados. Esto último no se revisó en la cuenta de AWS.
+
 ## Lo que falta antes de ofrecer Zulemom Care como servicio a otras familias
 1. **Revisión por una persona abogada** (Ley Federal de Protección de Datos Personales en Posesión de los Particulares). No se
    verificaron aquí los requisitos formales del aviso.
