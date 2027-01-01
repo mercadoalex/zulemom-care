@@ -3,6 +3,7 @@ import { LangSwitch } from '../components/LangProvider';
 import MemorialCard from '../components/MemorialCard';
 import ShareMemorial from '../components/ShareMemorial';
 import { useT } from '../lib/i18n';
+import { CANDLE_LIMITS } from '../../amplify/functions/shared/memorial-validation';
 import { getMemorial, lightCandleCall, type MemorialView } from '../lib/memorialPublic';
 
 /** Un identificador al azar de este navegador (solo para no encender más de una vela al día). No identifica a nadie. */
@@ -29,6 +30,8 @@ export default function MemorialPublic({ token }: { token: string }) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');
+  const [signName, setSignName] = useState('');
+  const [signPlace, setSignPlace] = useState('');
 
   useEffect(() => {
     const meta = document.createElement('meta');
@@ -46,7 +49,7 @@ export default function MemorialPublic({ token }: { token: string }) {
     setBusy(true);
     setNote('');
     try {
-      const r = await lightCandleCall(token, visitorId());
+      const r = await lightCandleCall(token, visitorId(), { name: signName.trim() || undefined, place: signPlace.trim() || undefined });
       setView({ ...view, candleCount: r.candleCount });
       setNote(r.already ? t('Ya encendió una vela hoy. Gracias por acompañarnos.', 'You already lit a candle today. Thank you for being with us.') : t('Encendió una vela. Gracias por acompañarnos.', 'You lit a candle. Thank you for being with us.'));
     } catch (e) {
@@ -73,6 +76,17 @@ export default function MemorialPublic({ token }: { token: string }) {
             view={view}
             candleSlot={
               <>
+                <div className="memorial-sign">
+                  <p className="cfg-hint">{t('Si quiere, diga quién es. Solo la familia lo verá.', 'If you like, tell the family who you are. Only the family will see it.')}</p>
+                  <label>
+                    {t('Su nombre (opcional)', 'Your name (optional)')}
+                    <input type="text" name="candle-name" autoComplete="name" maxLength={CANDLE_LIMITS.name} value={signName} onChange={(e) => setSignName(e.target.value)} />
+                  </label>
+                  <label>
+                    {t('Desde dónde (opcional)', 'From where (optional)')}
+                    <input type="text" name="candle-place" maxLength={CANDLE_LIMITS.place} placeholder={t('Ej.: Guadalajara', 'E.g.: Madrid')} value={signPlace} onChange={(e) => setSignPlace(e.target.value)} />
+                  </label>
+                </div>
                 <button type="button" className="btn memorial-candle-btn" disabled={busy} onClick={() => void candle()}>
                   {busy ? <><span className="spin" aria-hidden="true" /> {t('Encendiendo…', 'Lighting…')}</> : t('Encender una vela', 'Light a candle')}
                 </button>

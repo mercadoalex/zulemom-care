@@ -17,6 +17,18 @@ export type MemorialDeps = {
 };
 
 export type Tribute = { id: string; author: string; text: string; at: string };
+/** Una vela como la ve la familia: cuándo y, si la persona quiso, su nombre y desde dónde. */
+export type CandleSign = { at: string; name: string | null; place: string | null };
+/** Cómo se guarda cada vela: día, resumen anónimo del navegador y, desde 2027-01, la hora y la firma opcional. */
+export type StoredCandle = { d: string; v: string; at?: string; n?: string; p?: string };
+export const asCandles = (v: unknown): StoredCandle[] => {
+  const x = typeof v === 'string' ? (JSON.parse(v) as unknown) : v;
+  return Array.isArray(x) ? (x as StoredCandle[]) : [];
+};
+const candleSigns = (v: unknown): CandleSign[] =>
+  asCandles(v)
+    .map((c) => ({ at: c.at ?? c.d, name: c.n ?? null, place: c.p ?? null }))
+    .reverse();
 export type MemorialView = {
   id: string;
   name: string;
@@ -31,6 +43,8 @@ export type MemorialView = {
   shared: boolean;
   /** El token del enlace público: solo se entrega a miembros de la familia. */
   shareToken?: string;
+  /** Quién encendió cada vela (lo que quiso contar), de la más reciente a la más antigua. Solo para la familia. */
+  candles?: CandleSign[];
   /** Claves de las fotos (para editar cuáles se quedan): solo se entregan a la familia, igual que el token. */
   photoKeys?: string[];
   profilePhotoKey?: string | null;
@@ -64,7 +78,7 @@ export async function buildMemorialView(m: Row, signUrl: (k: string) => Promise<
     tributes: asTributes(m.tributes).map(publicTribute),
     candleCount: Number(m.candleCount ?? 0),
     shared: m.shared !== false,
-    ...(withToken ? { shareToken: String(m.shareToken), photoKeys: keys, profilePhotoKey: profile } : {}),
+    ...(withToken ? { shareToken: String(m.shareToken), photoKeys: keys, profilePhotoKey: profile, candles: candleSigns(m.candles) } : {}),
     createdAt: (m.createdAt as string | undefined) ?? undefined,
   };
 }

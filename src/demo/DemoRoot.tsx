@@ -96,7 +96,7 @@ setAckOverride((token, confirm) => ackHelp(client as never, token, confirm));
 // Memorial público: se abre y se enciende la vela en memoria, con las mismas reglas del servidor.
 setMemorialPublicOverride({
   view: (token) => viewByToken(client as never, { signUrl: audioUrl }, token),
-  candle: (token, visitor) => lightCandle(client as never, { signUrl: audioUrl }, token, visitor),
+  candle: (token, visitor, sign) => lightCandle(client as never, { signUrl: audioUrl }, token, visitor, sign),
 });
 
 setUploadOverride(async (folder, fileName, data) => {

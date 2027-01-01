@@ -121,6 +121,17 @@ export async function memorialTests(check: Check) {
     check('velas: se guardan como texto JSON', typeof db.rows('Memorial').find((m) => m.id === pub.id)?.candles === 'string');
     check('velas: no se guarda el identificador del visitante, solo un resumen', !stored.includes('visitante-uno') && /"v":"[0-9a-f]{16}"/.test(stored));
     check('velas: un identificador vacío o enorme se rechaza', /encender/.test(await err(lightCandle(db.client, day1, TOKEN, 'x'))) && /encender/.test(await err(lightCandle(db.client, day1, TOKEN, 'x'.repeat(200)))));
+    // Firma opcional (como dar el pésame): solo la ve la familia.
+    const day5 = { ...open, now: () => new Date('2026-12-25T14:15:00Z') };
+    await lightCandle(db.client, day5, TOKEN, 'visitante-rosa-0001', { name: '  Tía Rosa ', place: 'Guadalajara' });
+    await lightCandle(db.client, day5, TOKEN, 'visitante-sin-firma', {});
+    const rowPub = db.rows('Memorial').find((m) => m.id === pub.id)!;
+    const fam = await buildMemorialView(rowPub as never, open.signUrl, true);
+    const pubView = await viewByToken(db.client, open, TOKEN);
+    check('velas con firma: guarda nombre, lugar y hora; la familia los ve (la más reciente primero)', fam.candles?.[1]?.name === 'Tía Rosa' && fam.candles?.[1]?.place === 'Guadalajara' && fam.candles?.[1]?.at === '2026-12-25T14:15:00.000Z' && fam.candles?.[0]?.name === null, JSON.stringify(fam.candles?.slice(0, 2)));
+    check('velas con firma: la página pública no trae la lista ni los nombres', !('candles' in pubView) && !JSON.stringify(pubView).includes('Tía Rosa'));
+    check('velas con firma: velas viejas (solo día, sin firma) se muestran con la fecha', (await buildMemorialView({ ...rowPub, candles: JSON.stringify([{ d: '2026-12-20', v: 'abc' }]) } as never, open.signUrl, true)).candles?.[0]?.at === '2026-12-20');
+    check('velas con firma: nombre largo, lugar con símbolos o tipo raro se rechazan', /largo/.test(await err(lightCandle(db.client, day5, TOKEN, 'visitante-xxxx-0002', { name: 'x'.repeat(61) }))) && /< > \{ \}/.test(await err(lightCandle(db.client, day5, TOKEN, 'visitante-xxxx-0003', { place: '<b>' }))) && /encender/.test(await err(lightCandle(db.client, day5, TOKEN, 'visitante-xxxx-0004', { name: 42 }))));
     // Tope por día
     const crowded = Array.from({ length: 200 }, (_, i) => ({ d: '2026-12-22', v: `v${i}`.padEnd(16, '0') }));
     await db.client.models.Memorial.update({ id: pub.id, candles: JSON.stringify(crowded) } as never);

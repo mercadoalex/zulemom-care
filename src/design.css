@@ -583,6 +583,13 @@ body:has(dialog.drawer[open]) { overflow: hidden; }
 .memorial-tributes p { margin: 0; white-space: pre-wrap; }
 .memorial-by { margin-top: var(--sp-1) !important; color: var(--ink-2); font-weight: 700; }
 .memorial-candles { margin: var(--sp-5) 0 var(--sp-2); }
+.memorial-sign { display: grid; gap: var(--sp-2); max-width: 24rem; margin: var(--sp-3) auto; text-align: left; }
+.memorial-sign label { display: grid; gap: 4px; font-weight: 700; }
+.memorial-sign input { font: inherit; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; }
+.memorial-candle-list { text-align: left; margin-top: var(--sp-3); }
+.memorial-candle-list summary { cursor: pointer; font-weight: 700; }
+.memorial-candle-list ul { list-style: none; margin: var(--sp-2) 0 0; padding: 0; display: grid; gap: var(--sp-1); }
+.memorial-candle-list li { display: flex; justify-content: space-between; gap: var(--sp-2); flex-wrap: wrap; padding: var(--sp-1) var(--sp-2); border-bottom: 1px solid var(--line); }
 .memorial-flames { font-size: 2.2rem; margin: 0; letter-spacing: 0.1em; }
 .memorial-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-3); }
 .baja-photos { border: 1px solid var(--line); border-radius: 12px; padding: var(--sp-2) var(--sp-3); }

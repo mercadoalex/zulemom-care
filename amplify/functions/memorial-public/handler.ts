@@ -27,7 +27,7 @@ const json = (statusCode: number, body: unknown): APIGatewayProxyResultV2 => ({
 /**
  * Function URL pública (CORS en backend.ts, solo el dominio de la app). La página /memorial/<token> la llama:
  *   GET  ?t=<token>                        -> el memorial
- *   POST {"token": "...", "visitor": "..."} -> enciende una vela
+ *   POST {"token": "...", "visitor": "...", "name"?: "...", "place"?: "..."} -> enciende una vela
  */
 export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGatewayProxyResultV2> => {
   const method = event.requestContext.http.method;
@@ -35,8 +35,8 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
     if (method === 'GET') return json(200, await viewByToken(client as never, deps, event.queryStringParameters?.t ?? ''));
     if (method === 'POST') {
       const raw = event.isBase64Encoded && event.body ? Buffer.from(event.body, 'base64').toString('utf8') : (event.body ?? '');
-      const body = JSON.parse(raw || '{}') as { token?: string; visitor?: string };
-      return json(200, await lightCandle(client as never, deps, body.token, body.visitor));
+      const body = JSON.parse(raw || '{}') as { token?: string; visitor?: string; name?: unknown; place?: unknown };
+      return json(200, await lightCandle(client as never, deps, body.token, body.visitor, { name: body.name, place: body.place }));
     }
     return json(405, { error: 'Método no permitido' });
   } catch (e) {

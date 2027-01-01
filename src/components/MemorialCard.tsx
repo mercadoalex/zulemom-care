@@ -67,6 +67,20 @@ export default function MemorialCard({ view, onCandle, candleSlot }: { view: Mem
         <p>{view.candleCount > 0 ? t(`${view.candleCount} ${view.candleCount === 1 ? 'vela encendida' : 'velas encendidas'}`, `${view.candleCount} ${view.candleCount === 1 ? 'candle lit' : 'candles lit'}`) : t('Todavía no hay velas encendidas', 'No candles lit yet')}</p>
         {onCandle && <button type="button" className="btn" onClick={onCandle}>{t('Encender una vela', 'Light a candle')}</button>}
         {candleSlot}
+        {view.candles && view.candles.length > 0 && (
+          <details className="memorial-candle-list">
+            <summary>{t('Quién encendió una vela', 'Who lit a candle')} ({view.candles.length})</summary>
+            <p className="cfg-hint">{t('Solo la familia ve esta lista.', 'Only the family sees this list.')}</p>
+            <ul>
+              {view.candles.map((c, i) => (
+                <li key={i}>
+                  <span>{c.name || c.place ? [c.name, c.place].filter(Boolean).join(', ') : t('Alguien encendió una vela', 'Someone lit a candle')}</span>
+                  <span className="memorial-by">{new Date(c.at.length === 10 ? `${c.at}T12:00:00Z` : c.at).toLocaleString(lang === 'en' ? 'en-US' : 'es-MX', c.at.length === 10 ? { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' } : { day: 'numeric', month: 'long', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'America/Mexico_City' })}</span>
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
       </section>
       <Modal open={shown !== null} title={shown !== null ? t(`Foto ${shown + 1} de ${photos.length}`, `Photo ${shown + 1} of ${photos.length}`) : ''} onClose={() => setShown(null)}>
         {shown !== null && (
