@@ -28,7 +28,7 @@ const REASON_LABEL: Partial<Record<BajaReason, { es: string; en: string }>> = {
  * Paso 1: el motivo. Paso 2: se avisa qué se borra, se ofrece bajar una copia (ZIP) de esa persona y se confirma escribiendo
  * "Si entiendo". Se borra todo lo suyo (removeElder) y queda anotado en el historial. No se puede deshacer.
  */
-export default function BajaPersona({ elder, isLast = false, open, onClose, onDone }: { elder: ElderLite; isLast?: boolean; open: boolean; onClose: () => void; onDone: () => void }) {
+export default function BajaPersona({ elder, isLast = false, open, onClose, onDone }: { elder: ElderLite; isLast?: boolean; open: boolean; onClose: () => void; onDone: (memorialId?: string) => void }) {
   const { t, lang } = useT();
   const client = getClient();
   const name = elderName(elder);
@@ -140,16 +140,18 @@ export default function BajaPersona({ elder, isLast = false, open, onClose, onDo
     setBusy(true);
     try {
       // Primero el memorial (copia las fotos elegidas); si falla, no se borra nada.
+      let createdId = memorialId;
       if (reason === 'DECEASED' && makeMemorial && !memorialId) {
         const m = await client.mutations.buildMemorial({ elderId: elder.id, deathDate: deathDate || null, message: message.trim() || null, photoIds });
         if (m.errors?.length) return setError(`${t('No se pudo crear el memorial. No se borró nada', 'Could not create the memorial. Nothing was deleted')}: ${friendlyError(m.errors[0].message, t)}`);
         const made = (typeof m.data === 'string' ? JSON.parse(m.data) : m.data) as { id?: string } | null;
-        setMemorialId(made?.id ?? 'ok');
+        createdId = made?.id ?? 'ok';
+        setMemorialId(createdId);
       }
       const res = await client.mutations.removeElder({ elderId: elder.id, reason, ...(reason === 'OTHER' && note.trim() ? { note: note.trim() } : {}), confirm: text });
       if (res.errors?.length) return setError(`${t('No se pudo dar de baja', 'Could not remove')}: ${friendlyError(res.errors[0].message, t)} ${t('Puede intentarlo de nuevo.', 'You can try again.')}`);
       reset();
-      onDone();
+      onDone(createdId && createdId !== 'ok' ? createdId : undefined);
     } catch (err) {
       setError(`${t('No se pudo dar de baja', 'Could not remove')}: ${friendlyError(err instanceof Error ? err.message : undefined, t)}`);
     } finally {
