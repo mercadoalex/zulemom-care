@@ -59,7 +59,7 @@ tranquilo, unas 2.2 palabras por segundo, 130 por minuto); el resto son pausas p
 
 Zulemom Care: una app para cuidar juntos a quien nos cuidó. Hecha para mi mamá (86 años, glaucoma y diabetes, en cama): una tableta con letras gigantes y voz, una skill de Alexa, y una app para la cuidadora y la familia. Hecha para el AWS Amplify Your Ideas Competition · #social-good.
 
-Pruébala sin crear cuenta: https://main.d146fhslf32hq0.amplifyapp.com/AmplifyYourIdeas
+Pruébala sin crear cuenta: https://zulemom.care/AmplifyYourIdeas
 Código (Apache-2.0): https://github.com/mercadoalex/zulemom-care
 Artículo en Builder Center: <ENLACE>
 

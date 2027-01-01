@@ -9,7 +9,7 @@ Sugerencias para publicarlo:
   en "Cuando dice necesito ayuda", `guia-pastillero.png` en "El pastillero", `calendario.png` en "El plan B" y
   `docs/screenshots/today.png` en "La familia". (Las capturas nuevas salen del modo demo: recórtelas para quitar la
   barra "MODO DEMO" o tómelas otra vez en la app real.)
-- **Enlaces (el artículo debe llevar los tres, y la categoría):** la app (https://main.d146fhslf32hq0.amplifyapp.com/AmplifyYourIdeas), el
+- **Enlaces (el artículo debe llevar los tres, y la categoría):** la app (https://zulemom.care/AmplifyYourIdeas), el
   repositorio (https://github.com/mercadoalex/zulemom-care) y el video de YouTube. Antes de publicar, llene lo que está entre
   `[corchetes]` (el enlace del video) y confirme el costo medido con Cost Explorer.
 - **Qué pide el concurso del artículo:** más de 500 palabras con una visión general y por qué importa, el momento "aha", un
@@ -271,7 +271,7 @@ familia decide a quién se lo da.
 Y conectar su casa. Con Alexa ya en su cuarto, el siguiente paso son dispositivos que le den independencia desde la cama:
 la luz, el calentador, un portero automático con cámara. Si cuidas a alguien, me encantaría saber qué te haría falta.
 
-**Pruébala:** https://main.d146fhslf32hq0.amplifyapp.com/AmplifyYourIdeas (entra con una cuenta de prueba en un clic) ·
+**Pruébala:** https://zulemom.care/AmplifyYourIdeas (entra con una cuenta de prueba en un clic) ·
 **Código:** https://github.com/mercadoalex/zulemom-care (Apache-2.0) · **Video:** [enlace] · **Categoría:** #social-good
 
 *Cuidar juntos a quien nos cuidó.* Hecho para el AWS Amplify Your Ideas Competition.
@@ -530,7 +530,7 @@ decides who gets it.
 And connecting her home. With Alexa already in her room, the next step is devices that give her independence from bed: the
 light, the heater, a video doorbell. If you care for someone, I'd love to know what you'd need.
 
-**Try it:** https://main.d146fhslf32hq0.amplifyapp.com/AmplifyYourIdeas (sign in with a test account in one click) ·
+**Try it:** https://zulemom.care/AmplifyYourIdeas (sign in with a test account in one click) ·
 **Code:** https://github.com/mercadoalex/zulemom-care (Apache-2.0) · **Video:** [link] · **Category:** #social-good
 
 *Caring together for those who cared for us.* Made for the AWS Amplify Your Ideas Competition.

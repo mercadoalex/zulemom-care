@@ -118,7 +118,8 @@ Un lugar para las historias de la vida de la persona que se cuida (su boda, un v
   4. Variables de Amplify: `APP_URL=https://zulemom.care`; volver a desplegar (CORS de las Function URL
      sale de `APP_URL`, ver backend.ts).
   5. (Hecho en parte: cuentas de revisión, auditoría y comentario de `backend.ts`. Queda la cuenta semilla, arriba.)
-  6. Dejar un redireccionamiento desde `https://main.d146fhslf32hq0.amplifyapp.com` y actualizar enlaces: README, artículo,
+  6. (Hecho el 1 de ene de 2027: dominio conectado con certificado administrado de Amplify, `www` redirige a la raíz; README, artículo y guion
+     apuntan a `https://zulemom.care`. La URL de Amplify sigue funcionando para los enlaces ya compartidos.) Antes decía: actualizar enlaces: README, artículo,
      landing (`/AmplifyYourIdeas`) y la página de ayuda.
   7. (Hecho: `SUPPORT_EMAIL` es `ayuda@zulemom.care` y el buzón recibe.)
   Decidir después: si también se registra `zulemom.com`.
