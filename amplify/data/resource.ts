@@ -1176,6 +1176,14 @@ const schema = a
       .handler(a.handler.function(mediaUrl))
       .authorization((allow) => [allow.group('FAMILY'), allow.group('CAREGIVER')]),
 
+    /** Destaca un mensaje del memorial (va hasta arriba) o le quita el destacado. Uno a la vez. Solo el administrador. */
+    pinMemorialTribute: a
+      .mutation()
+      .arguments({ memorialId: a.id().required(), tributeId: a.string().required(), pinned: a.boolean().required() })
+      .returns(a.json())
+      .handler(a.handler.function(mediaUrl))
+      .authorization((allow) => [allow.group('FAMILY')]),
+
     /** La foto de la persona (URL firmada de 1 h) o null. Miembros del círculo (familia y cuidadora). */
     elderPhoto: a
       .query()

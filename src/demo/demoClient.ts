@@ -131,6 +131,7 @@ export function createDemoClient(store: Store, deps: { identity: () => Identity;
     editMemorial: (args: Args<M['editMemorial']>) => wrap(() => mediaUrl(self, media, event('editMemorial', args))),
     removeMemorial: (args: Args<M['removeMemorial']>) => wrap(() => mediaUrl(self, media, event('removeMemorial', args))),
     addMemorialTribute: (args: Args<M['addMemorialTribute']>) => wrap(() => mediaUrl(self, media, event('addMemorialTribute', args))),
+    pinMemorialTribute: (args: Args<M['pinMemorialTribute']>) => wrap(() => mediaUrl(self, media, event('pinMemorialTribute', args))),
     removeMemorialTribute: (args: Args<M['removeMemorialTribute']>) => wrap(() => mediaUrl(self, media, event('removeMemorialTribute', args))),
     setElderPhoto: (args: Args<M['setElderPhoto']>) => wrap(() => mediaUrl(self, media, event('setElderPhoto', args))),
     removeElderPhoto: (args: Args<M['removeElderPhoto']>) => wrap(() => mediaUrl(self, media, event('removeElderPhoto', args))),

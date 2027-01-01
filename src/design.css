@@ -581,6 +581,9 @@ body:has(dialog.drawer[open]) { overflow: hidden; }
 .memorial-tributes ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-2); }
 .memorial-tributes li { padding: var(--sp-2) var(--sp-3); background: #fff; border: 1px solid var(--line); border-radius: 10px; }
 .memorial-tributes p { margin: 0; white-space: pre-wrap; }
+.memorial-tributes li.is-pinned { border: 2px solid var(--coral); }
+.memorial-pin-tag { display: flex; align-items: center; gap: 6px; color: var(--coral); font-weight: 700; margin-bottom: var(--sp-1) !important; }
+.memorial-pin-btn { margin-top: var(--sp-2); padding: 6px 12px; font-size: 0.95rem; }
 .memorial-by { margin-top: var(--sp-1) !important; color: var(--ink-2); font-weight: 700; }
 .memorial-candles { margin: var(--sp-5) 0 var(--sp-2); }
 .memorial-sign { display: grid; gap: var(--sp-2); max-width: 24rem; margin: var(--sp-3) auto; text-align: left; }

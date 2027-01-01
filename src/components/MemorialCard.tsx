@@ -10,12 +10,28 @@ import Icon from './Icon';
  * El memorial, tal como se ve: foto, nombre, años, mensaje de la familia, fotos, mensajes y velas. Lo usa la familia
  * dentro de la app y (en la siguiente entrega) la página pública que se comparte con un enlace.
  */
-export default function MemorialCard({ view, onCandle, candleSlot }: { view: MemorialView; onCandle?: () => void; candleSlot?: React.ReactNode }) {
+/** `onPin`: solo para el administrador (Familia › Memoriales): destacar un mensaje o quitarle el destacado. `pinBusy`: el que se está guardando. */
+export default function MemorialCard({ view, onCandle, candleSlot, onPin, pinBusy }: { view: MemorialView; onCandle?: () => void; candleSlot?: React.ReactNode; onPin?: (tributeId: string, pinned: boolean) => void; pinBusy?: string | null }) {
   const { t, lang } = useT();
   const span = lifeSpan(view);
   // Todas las fotos en orden (la principal primero) para verlas en grande; `shown` es la que está abierta.
   const photos = [...(view.profilePhotoUrl ? [view.profilePhotoUrl] : []), ...view.photoUrls];
   const [shown, setShown] = useState<number | null>(null);
+  // El destacado va hasta arriba (antes de las fotos); los demás, debajo de las fotos en el orden en que se escribieron.
+  const pinned = view.tributes.find((x) => x.pinned) ?? null;
+  const others = view.tributes.filter((x) => x !== pinned);
+  const tribute = (x: MemorialView['tributes'][number]) => (
+    <li key={x.id} className={x.pinned ? 'is-pinned' : undefined}>
+      {x.pinned && <p className="memorial-pin-tag"><Icon name="pin" size={18} /> {t('Mensaje destacado', 'Pinned message')}</p>}
+      <p>{x.text}</p>
+      <p className="memorial-by">— {x.author}</p>
+      {onPin && (
+        <button type="button" className="btn btn-secondary memorial-pin-btn" disabled={!!pinBusy} onClick={() => onPin(x.id, !x.pinned)}>
+          {pinBusy === x.id ? <span className="spin" aria-hidden="true" /> : <Icon name="pin" size={18} />} {x.pinned ? t('Quitar destacado', 'Unpin') : t('Destacar', 'Pin')}
+        </button>
+      )}
+    </li>
+  );
   const go = (d: number) => setShown((i) => (i === null ? i : (i + d + photos.length) % photos.length));
   const date = view.deathDate
     ? new Date(`${view.deathDate}T12:00:00Z`).toLocaleDateString(lang === 'en' ? 'en-US' : 'es-MX', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
@@ -36,6 +52,11 @@ export default function MemorialCard({ view, onCandle, candleSlot }: { view: Mem
         {date && <p className="memorial-date">{t(`Nos dejó el ${date}`, `She left us on ${date}`)}</p>}
       </header>
       {view.message && <blockquote className="memorial-message">{view.message}</blockquote>}
+      {pinned && (
+        <section className="memorial-tributes memorial-pinned" aria-label={t('Mensaje destacado', 'Pinned message')}>
+          <ul>{tribute(pinned)}</ul>
+        </section>
+      )}
       {view.photoUrls.length > 0 && (
         <ul className="memorial-gallery" aria-label={t('Fotos', 'Photos')}>
           {view.photoUrls.map((u, i) => (
@@ -47,17 +68,10 @@ export default function MemorialCard({ view, onCandle, candleSlot }: { view: Mem
           ))}
         </ul>
       )}
-      {view.tributes.length > 0 && (
+      {others.length > 0 && (
         <section className="memorial-tributes" aria-label={t('Mensajes de la familia', 'Messages from the family')}>
           <h3>{t('Mensajes de la familia', 'Messages from the family')}</h3>
-          <ul>
-            {view.tributes.map((x) => (
-              <li key={x.id}>
-                <p>{x.text}</p>
-                <p className="memorial-by">— {x.author}</p>
-              </li>
-            ))}
-          </ul>
+          <ul>{others.map(tribute)}</ul>
         </section>
       )}
       <section className="memorial-candles" aria-label={t('Velas', 'Candles')}>

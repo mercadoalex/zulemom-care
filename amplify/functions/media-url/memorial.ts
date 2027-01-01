@@ -16,7 +16,8 @@ export type MemorialDeps = {
   uuid?: () => string;
 };
 
-export type Tribute = { id: string; author: string; text: string; at: string };
+/** `pinned`: el mensaje destacado (uno a la vez), que va hasta arriba, antes de las fotos. */
+export type Tribute = { id: string; author: string; text: string; at: string; pinned?: boolean };
 /** Una vela como la ve la familia: cuándo y, si la persona quiso, su nombre y desde dónde. */
 export type CandleSign = { at: string; name: string | null; place: string | null };
 /** Cómo se guarda cada vela: día, resumen anónimo del navegador y, desde 2027-01, la hora y la firma opcional. */
@@ -60,7 +61,7 @@ const asTributes = (v: unknown): Tribute[] => {
   return Array.isArray(x) ? (x as Tribute[]) : [];
 };
 /** Lo que se muestra de un mensaje: nunca la identidad (sub) de quien lo escribió. */
-const publicTribute = (t: Tribute & { sub?: unknown }): Tribute => ({ id: t.id, author: t.author, text: t.text, at: t.at });
+const publicTribute = (t: Tribute & { sub?: unknown }): Tribute => ({ id: t.id, author: t.author, text: t.text, at: t.at, ...(t.pinned ? { pinned: true } : {}) });
 
 /** Arma lo que se ve del memorial (con URLs firmadas). `withToken`: para la familia; el enlace público no lo incluye. */
 export async function buildMemorialView(m: Row, signUrl: (k: string) => Promise<string>, withToken: boolean): Promise<MemorialView> {
@@ -83,7 +84,7 @@ export async function buildMemorialView(m: Row, signUrl: (k: string) => Promise<
   };
 }
 
-export const MEMORIAL_FIELDS = ['buildMemorial', 'setMemorialShared', 'editMemorial', 'removeMemorial', 'addMemorialTribute', 'removeMemorialTribute', 'memorialView'];
+export const MEMORIAL_FIELDS = ['buildMemorial', 'setMemorialShared', 'editMemorial', 'removeMemorial', 'addMemorialTribute', 'removeMemorialTribute', 'pinMemorialTribute', 'memorialView'];
 
 type Args = Record<string, unknown>;
 
@@ -92,7 +93,7 @@ type Args = Record<string, unknown>;
  * las fotos elegidas se COPIAN a `memorials/<círculo>/`, y el memorial vive con el círculo (se borra con la cuenta).
  *  - buildMemorial: solo el administrador. - setMemorialShared / editMemorial / removeMemorial: solo el administrador.
  *  - addMemorialTribute: cualquier miembro del círculo (el nombre sale de su registro en el equipo).
- *  - removeMemorialTribute: el administrador o quien lo escribió. - memorialView: miembros del círculo.
+ *  - removeMemorialTribute: el administrador o quien lo escribió. - pinMemorialTribute: solo el administrador (uno a la vez). - memorialView: miembros del círculo.
  */
 export async function memorialOp(client: DataClient, deps: MemorialDeps, event: AppSyncResolverEvent<Args>, field: string): Promise<unknown> {
   const a = event.arguments as Args;
@@ -259,6 +260,21 @@ export async function memorialOp(client: DataClient, deps: MemorialDeps, event: 
     const res = await models.Memorial.update({ id: m.id, tributes: JSON.stringify(tributes.filter((x) => x.id !== t.id)) } as never);
     if (res.errors?.length) throw new Error(res.errors[0].message);
     return { id: t.id, deleted: true };
+  }
+
+  if (field === 'pinMemorialTribute') {
+    const m = await loadMemorial(a.memorialId);
+    const circle = await requireAdmin(m.careCircleId);
+    const tributes = asTributes(m.tributes) as (Tribute & { sub?: string | null })[];
+    const t = tributes.find((x) => x.id === a.tributeId);
+    if (!t) throw new Error('Mensaje no encontrado');
+    const pin = a.pinned === true || a.pinned === 'true';
+    // Uno a la vez: destacar uno quita el destacado del anterior.
+    const next = tributes.map(({ pinned: _p, ...x }) => (pin && x.id === t.id ? { ...x, pinned: true } : x));
+    const res = await models.Memorial.update({ id: m.id, tributes: JSON.stringify(next) } as never);
+    if (res.errors?.length) throw new Error(res.errors[0].message);
+    await recordChange(client, { circle, identity: event.identity, kind: 'PERSONA', about: String(m.name), text: pin ? `destacó un mensaje de ${t.author} en el memorial de ${String(m.name)}` : `quitó el destacado del memorial de ${String(m.name)}`, textEn: pin ? `pinned a message from ${t.author} on the memorial for ${String(m.name)}` : `unpinned the message on the memorial for ${String(m.name)}` });
+    return { id: t.id, pinned: pin };
   }
 
   throw new Error(`Operación no soportada: ${field}`);
