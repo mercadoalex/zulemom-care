@@ -38,7 +38,7 @@ can barely see. Category: **#social-good** (health, older adults receiving care 
 | Criterion | Where to look |
 |---|---|
 | **Innovation** | "I need help" asks what she needs, alerts the caregiver **on shift** first and the family only if nobody answers, and when someone taps "On my way" the tablet tells her out loud. One shared voice brain serves the tablet and Alexa. Each person is addressed formally or informally (tú / usted), chosen by the admin. |
-| **Craft** | 27 DynamoDB models with per-record member lists; admin permissions and form validation enforced on the **server** (Lambda `circle-write` and `media-url`), not just in the UI; every form validates before sending, shows the error next to the field and reports progress and result; a change history; account export and deletion. **844 logic tests + 36 demo tests**, lint with 0 errors, a CloudFormation synth check, Spanish and English. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). |
+| **Craft** | 27 DynamoDB models with per-record member lists; admin permissions and form validation enforced on the **server** (Lambda `circle-write` and `media-url`), not just in the UI; every form validates before sending, shows the error next to the field and reports progress and result; a change history; account export and deletion; a preliminary privacy notice (`/privacidad`). **932 logic tests + 36 demo tests**, lint with 0 errors, a CloudFormation synth check, Spanish and English. **Accessibility:** 0 WCAG 2.1 A/AA issues with axe-core on 16 screens (tablet, phone menu and public memorial included). **Loads in parts:** the first download went from 526 KB to 331 KB compressed; the phone and MP3 code only load when used. The memorial, session and dose-logging changes also went through an independent code review by a second agent, and its findings were fixed. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). |
 | **Usefulness and impact** | A named user with a real problem. It replaces a family WhatsApp group where "did she take her pill?" went unanswered. It does not diagnose: insights are fixed, reviewed rules ([docs/ANALISIS.md](docs/ANALISIS.md)). |
 | **Agent Toolkit** | Proof that the Amplify skill was installed and used: [docs/AGENT_TOOLKIT_PROOF.md](docs/AGENT_TOOLKIT_PROOF.md). |
 
@@ -69,6 +69,7 @@ can barely see. Category: **#social-good** (health, older adults receiving care 
   and from the caregiver's schedule.
 - **A red circle with a number** on "See my family photos" and "Listen to my family" when something new arrived.
 - Voice messages from her grandchildren, audiobooks and TV routines through Alexa.
+- **Her Audible audiobook, from the tablet:** one button, and the tablet says the command to her Echo ("Alexa, play … from Audible") with a Polly voice. No Audible API, no DRM tricks: only books the family confirms are already in her library. Details in [docs/AUDIOLIBRO_ECHO.md](docs/AUDIOLIBRO_ECHO.md).
 
 **For the caregiver** (phone)
 - Logs doses, blood pressure, meals, fluids, sleep, bathroom and repositioning in one or two taps.
@@ -85,7 +86,7 @@ can barely see. Category: **#social-good** (health, older adults receiving care 
 - **Caregiver and backup:** the caregiver's schedule (days and hours), a monthly calendar of days off and who covers,
   "to be decided" while looking for someone, and a ready-made message to request a replacement from trusted agencies.
 - **Family photos and voices:** everyone uploads from their phone. The person's own photo (optional) shows in Today and in the fact sheet for a replacement caregiver.
-- **Remove a person, with a memorial if she passed away:** the admin picks a reason, downloads a ZIP of her information and types "Si entiendo". If she passed away, a **memorial** (photo, a few words, chosen photos, messages from the family and candles) can be shared with a link that can be turned off. A circle cares for up to 3 people and has up to 30 active members.
+- **Remove a person, with a memorial if she passed away:** the admin picks a reason, downloads a ZIP of her information and types "Si entiendo". If she passed away, a **memorial** (photo, a few words, chosen photos, messages from the family and candles) can be shared with a link that can be turned off. The admin can **edit** it later (spelling, photos, main photo), **pin** one family message to the top and delete messages; each relative can delete their own. Visitors light a candle and may leave their name and where they are from: **only the family sees who**, the public page shows just the count. A circle cares for up to 3 people and has up to 30 active members.
 
 ## Responsible by design
 
@@ -213,9 +214,10 @@ aws ce get-cost-and-usage --time-period Start=2026-12-01,End=2027-01-01 --granul
 | Text alerts and "On my way" | Deployed; SMS is in sandbox, so it only reaches verified numbers |
 | Spanish / English | The whole app, including the printed pages (medical report, fact sheet, pill-organizer guide) and the daily email, which each person receives in the language they pick. The voice (Alexa and the tablet) and the SMS alerts are Spanish only, because they were built for my mother. What the family writes is not translated |
 | Admin permissions, change history, export and delete account | Built; not yet checked on the real AWS deployment |
-| Person's photo, removing a person, memorial (public link and candles) | Built; not yet checked on the real AWS deployment |
+| Person's photo, removing a person, memorial (public link and candles) | Deployed; memorial created and checked on the real deployment (January 1, 2027) |
+| Own domain `zulemom.care` (Amplify-managed certificate) and own email (`avisos@`, `ayuda@`) | Deployed |
 | Forms in a window with validation before sending (team, medications, person, account) | Done; the rest of the forms are in [docs/PENDIENTES.md](docs/PENDIENTES.md) |
-| Landing (`/AmplifyYourIdeas`) and test accounts for reviewers | Built; the two accounts must be created in AWS ([docs/EVALUACION.md](docs/EVALUACION.md)) |
+| Landing (`/AmplifyYourIdeas`) and test accounts for reviewers | Deployed; accounts `family-test@zulemom.care` and `caregiver-test@zulemom.care` ([docs/EVALUACION.md](docs/EVALUACION.md)) |
 | Alexa skill | Development skill, tested in the Alexa console; not yet on her Echo |
 | TV routines | Built; not yet tested on a real Fire TV |
 | Home phone bridge | Prototype behind a flag (`VITE_ENABLE_PHONE`); not tested with the hardware |
