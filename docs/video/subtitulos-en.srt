@@ -91,16 +91,16 @@ It guides, it doesn't diagnose.
 Only the family sees the data.
 
 24
-00:02:18,087 --> 00:02:21,103
-Every change goes into a history.
+00:02:18,087 --> 00:02:20,900
+It can be downloaded or deleted.
 
 25
-00:02:21,153 --> 00:02:24,819
-And it can all be downloaded or deleted.
+00:02:20,950 --> 00:02:24,000
+The app and the reports, in Spanish and English.
 
 26
-00:02:24,869 --> 00:02:29,650
-It all works in Spanish and English, even the reports.
+00:02:24,050 --> 00:02:29,650
+And when someone is no longer here, a memorial to remember them.
 
 27
 00:02:30,300 --> 00:02:43,621

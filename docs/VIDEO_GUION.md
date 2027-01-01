@@ -6,7 +6,7 @@ Versión con la voz en **español** (la tuya) y **subtítulos en inglés**: las 
 subtítulos están listos en [`video/subtitulos-es.srt`](video/subtitulos-es.srt) y [`video/subtitulos-en.srt`](video/subtitulos-en.srt);
 los tiempos son aproximados y se ajustan al audio real al editar. Abajo está también el texto en inglés.
 
-Duración meta: **2:55**. Unas **310 palabras** habladas en español (cerca de 2 minutos y 20 segundos de voz a ritmo
+Duración meta: **2:55**. Unas **312 palabras** habladas en español (cerca de 2 minutos y 20 segundos de voz a ritmo
 tranquilo, unas 2.2 palabras por segundo, 130 por minuto); el resto son pausas para que se vean las pantallas. El momento central es la escena 4.
 
 ## Lo que las reglas exigen del video
@@ -21,6 +21,11 @@ tranquilo, unas 2.2 palabras por segundo, 130 por minuto); el resto son pausas p
 
 ## Antes de grabar
 
+- **El memorial (escena 9):** crear antes el memorial del papá de Alejandro, en la app real, con su permiso y con su foto
+  (`assets/mipapa.png`). Pasos: Configuración › Personas › *Agregar otra persona* (su papá) › elegirlo › Familia › Fotos y voces
+  (subir la foto) › Configuración › Personas › *Dar de baja* › motivo **"Falleció"** › fecha, palabras y marcar la foto ›
+  confirmar. Queda en Familia › Memoriales. Las cuentas de revisión lo verán; es a propósito. Después se puede copiar su
+  enlace público a la descripción del video.
 - **Cuentas:** la app real con `family-test@zulemom.care` (familiar, no administradora) y `caregiver-test@zulemom.care`
   (cuidadora), o la tuya de administrador para la escena 9. Se entra desde `/AmplifyYourIdeas` (ver `docs/EVALUACION.md`).
 - **Rosa:** en Configuración › Equipo, su horario (Lun, Mié, Vie, 09:00 a 16:00) y su teléfono `+52`, verificado en el
@@ -44,6 +49,7 @@ tranquilo, unas 2.2 palabras por segundo, 130 por minuto); el resto son pausas p
 - **Idiomas:** ya no es solo la pantalla; los reportes y el correo también salen en inglés. La escena 9 lo enseña con el botón **ES · EN** sobre el Reporte para el médico.
 - **Quien evalúa sin sonido:** texto en pantalla en la escena 1 (la situación) y en la 11 (cómo probarla sin cuenta). Con los subtítulos en inglés, el video se entiende leyendo.
 - **Prueba sin cuenta:** el enlace `/AmplifyYourIdeas` va en pantalla al cerrar y en la descripción; ahí hay botones de entrada de un clic como familiar y como cuidadora.
+- **Memorial:** ya no es opcional. La escena 9 cierra con unos segundos del memorial del papá de Alejandro (foto, palabras y velas), con la frase "Y cuando alguien ya no está, un memorial para recordarlo". Para hacerle lugar se quitó "Cada cambio queda en un historial" de la voz (el historial sigue en pantalla) y "hasta los reportes" pasó a "la app y los reportes", que es más exacto (la voz de Alexa sigue solo en español). La escena sigue en unos 13 s de voz dentro de sus 15.
 - **Lo que NO se promete:** la voz de Alexa y de la tableta es solo en español (se dice en la landing). En la escena 10 no se afirma que funcione en inglés.
 
 ## Descripción para YouTube (pegar tal cual y completar los enlaces)
@@ -132,10 +138,10 @@ Voz en español, subtítulos en inglés. / Spanish voice, English subtitles.
 
 ### 9. Responsable · 2:15 – 2:30
 
-**PANTALLA:** Configuración › Administrador (copia de los datos y eliminar la cuenta), el historial de cambios, y el botón **ES · EN**: al pulsarlo, el **Reporte para el médico** pasa a inglés. *Opcional, sin voz: unos segundos del memorial (foto, palabras y velas).*
+**PANTALLA:** Primeros ~9 s: Configuración › Administrador (copia de los datos y eliminar la cuenta) y el botón **ES · EN**: al pulsarlo, el **Reporte para el médico** pasa a inglés. Últimos ~6 s, con la última frase: **el memorial del papá de Alejandro** (Familia › Memoriales › *Ver el memorial*): su foto, las palabras de la familia y las velas. Texto en pantalla: *Un lugar para recordar · sin símbolos religiosos*.
 
 **VOZ:**
-> Solo la familia ve los datos. Cada cambio queda en un historial. Y se pueden descargar o eliminar. Todo funciona en español e inglés, hasta los reportes.
+> Solo la familia ve los datos. Se pueden descargar o eliminar. La app y los reportes, en español e inglés. Y cuando alguien ya no está, un memorial para recordarlo.
 
 ### 10. Cómo se hizo y el concurso · 2:30 – 2:48
 
@@ -213,10 +219,10 @@ Voz en español, subtítulos en inglés. / Spanish voice, English subtitles.
 
 ### 9. Responsible · 2:15 – 2:30
 
-**SCREEN:** Settings › Admin (data copy and delete the account), the change history, and the **ES · EN** button: when pressed, the **Report for the doctor** switches to English. *Optional, no voice: a few seconds of the memorial (photo, words and candles).*
+**SCREEN:** First ~9 s: Settings › Admin (data copy and delete the account) and the **ES · EN** button: when pressed, the **Report for the doctor** switches to English. Last ~6 s, with the final sentence: **the memorial for Alejandro's father** (Family › Memorials › *View the memorial*): his photo, the family's words and the candles. On-screen text: *A place to remember · no religious symbols*.
 
 **VOICE / SUBTITLES:**
-> Only the family sees the data. Every change goes into a history. And it can all be downloaded or deleted. It all works in Spanish and English, even the reports.
+> Only the family sees the data. It can be downloaded or deleted. The app and the reports, in Spanish and English. And when someone is no longer here, a memorial to remember them.
 
 ### 10. How it was built, and the contest · 2:30 – 2:48
 
