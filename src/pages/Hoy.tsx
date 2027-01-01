@@ -541,9 +541,10 @@ export default function Hoy() {
             {timeline.length > 0 && (
               <ol className="tl">
                 {timeline.slice(0, markerIndex).map(renderItem)}
-                <li className="tl-now" role="separator" aria-label={t(nowLabel(now), `Now ${hhmm(now)}`)}>
+                <li className="tl-now">
+                  {/* Un <li> normal (una lista solo puede tener <li>); el texto visible ya dice "Ahora 10:30". */}
                   <p className="tl-time tl-now-time" aria-hidden="true">{hhmm(now)}</p>
-                  <div className="tl-now-line" aria-hidden="true">
+                  <div className="tl-now-line">
                     <span className="tl-now-label">{t(nowLabel(now), `Now ${hhmm(now)}`)}</span>
                   </div>
                 </li>

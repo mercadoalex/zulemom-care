@@ -211,7 +211,7 @@ main label input:not([type='checkbox']), main label select, .cfg input, .cfg tex
 /* Selector de idioma ES / EN */
 .lang-switch { display: inline-flex; align-items: center; gap: 0.3rem; min-height: 44px; padding: 0 0.9rem; font: inherit; font-size: var(--fs-sm); font-weight: 700; border-radius: 999px; cursor: pointer; background: transparent; color: var(--cream); border: 2px solid rgba(250, 244, 236, 0.6); }
 .lang-switch:hover { border-color: var(--cream); }
-.lang-switch .lang-other, .lang-switch .lang-sep { opacity: 0.6; }
+.lang-switch .lang-other, .lang-switch .lang-sep { opacity: 0.8; } /* 0.6 no llegaba a 4.5:1 sobre blanco (menú del celular) */
 .auth-main { position: relative; }
 .auth-lang { position: absolute; top: var(--sp-4); right: var(--sp-4); color: var(--navy); border-color: var(--navy); }
 .demo-top { display: flex; justify-content: flex-end; }
@@ -502,7 +502,7 @@ body:has(dialog.modal[open]) { overflow: hidden; }
 .usermenu-btn { display: inline-flex; align-items: center; gap: var(--sp-2); min-height: 44px; padding: 0 var(--sp-3); border: 2px solid var(--cream); border-radius: 999px; background: transparent; color: var(--cream); font: inherit; font-weight: 700; cursor: pointer; }
 .usermenu-btn[aria-expanded="true"] { background: var(--cream); color: var(--navy); }
 .usermenu-name { max-width: 12ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.usermenu-role { padding: 0.1rem 0.5rem; border-radius: 999px; background: var(--coral); color: #fff; font-size: var(--fs-sm); font-weight: 700; }
+.usermenu-role { padding: 0.1rem 0.5rem; border-radius: 999px; background: #C2502F; /* coral más oscuro: blanco encima da 4.7:1 */ color: #fff; font-size: var(--fs-sm); font-weight: 700; }
 .usermenu-list { position: absolute; right: 0; top: calc(100% + 0.4rem); z-index: 30; min-width: 14rem; margin: 0; padding: var(--sp-1); list-style: none; background: #fff; color: var(--navy); border: 2px solid var(--line); border-radius: 14px; box-shadow: var(--shadow-lg, 0 12px 32px rgba(0,0,0,0.25)); }
 .usermenu-list a, .usermenu-list button { display: flex; align-items: center; gap: var(--sp-2); width: 100%; min-height: 44px; padding: 0 var(--sp-3); border: 0; border-radius: 10px; background: transparent; color: var(--navy); font: inherit; font-weight: 600; text-align: left; text-decoration: none; cursor: pointer; box-sizing: border-box; }
 .usermenu-list a:hover, .usermenu-list button:hover, .usermenu-list a.active { background: var(--cream); }

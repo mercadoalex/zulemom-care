@@ -25,7 +25,8 @@ export function LangSwitch({ className = '' }: { className?: string }) {
       type="button"
       className={`lang-switch ${className}`}
       lang={next === 'en' ? 'en' : 'es'}
-      aria-label={next === 'en' ? 'Switch to English' : 'Cambiar a español'}
+      // El nombre accesible empieza con el texto visible (WCAG 2.5.3): quien usa control por voz puede decir "ES EN".
+      aria-label={`${lang.toUpperCase()} · ${next.toUpperCase()}: ${next === 'en' ? 'Switch to English' : 'Cambiar a español'}`}
       onClick={() => setLang(next)}
     >
       <span aria-hidden="true">{lang === 'es' ? 'ES' : 'EN'}</span>

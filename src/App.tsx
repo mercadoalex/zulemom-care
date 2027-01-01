@@ -4,16 +4,18 @@ import { signOut as signOutAuth } from 'aws-amplify/auth';
 import SignInPage from './components/SignInPage';
 import { BrowserRouter } from 'react-router-dom';
 import AppRoutes from './AppRoutes';
-import YaVoy from './pages/YaVoy';
-import Tableta from './pages/Tableta';
-import Ayuda from './pages/Ayuda';
-import Privacidad from './pages/Privacidad';
-import Landing from './pages/Landing';
-import MemorialPublic from './pages/Memorial';
 import { forgetTablet, readTabletCreds, signInTablet } from './lib/tabletLink';
 import { backendConfigured } from './lib/amplify';
 import { MEMBER_NAME_CHANGED, SessionContext } from './lib/session';
 import { getClient } from './lib/client';
+
+// Páginas sin sesión (memorial, ayuda, landing…): se descargan solo si se abren.
+const YaVoy = lazy(() => import('./pages/YaVoy'));
+const Tableta = lazy(() => import('./pages/Tableta'));
+const Ayuda = lazy(() => import('./pages/Ayuda'));
+const Privacidad = lazy(() => import('./pages/Privacidad'));
+const Landing = lazy(() => import('./pages/Landing'));
+const MemorialPublic = lazy(() => import('./pages/Memorial'));
 
 // Demo mode (VITE_DEMO=true). __DEMO__ is a build-time constant: in a normal build this is `null`
 // and the dynamic import is dropped, so no demo code reaches the production bundle.
@@ -31,7 +33,7 @@ function SetupNotice() {
   );
 }
 
-export default function App() {
+function AppInner() {
   if (DemoRoot) {
     return (
       <Suspense fallback={<p className="setup">Cargando demo…</p>}>
@@ -60,6 +62,15 @@ export default function App() {
     <Authenticator.Provider>
       <AuthGate />
     </Authenticator.Provider>
+  );
+}
+
+/** Las páginas se cargan por partes (lazy): mientras llega una, se muestra "Cargando…". */
+export default function App() {
+  return (
+    <Suspense fallback={<p className="setup">Cargando…</p>}>
+      <AppInner />
+    </Suspense>
   );
 }
 

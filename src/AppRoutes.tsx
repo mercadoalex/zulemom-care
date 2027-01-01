@@ -1,22 +1,25 @@
+import { lazy, Suspense } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import Layout from './components/Layout';
-import Familia from './pages/Familia';
 import Hoy from './pages/Hoy';
-import Medicinas from './pages/Medicinas';
-import Analisis from './pages/Analisis';
-import Configuracion from './pages/Configuracion';
-import Cuenta from './pages/Cuenta';
-import Reporte from './pages/Reporte';
-import Ficha from './pages/Ficha';
-import Pastillero from './pages/Pastillero';
-import Tableta from './pages/Tableta';
-import Ayuda from './pages/Ayuda';
-import Privacidad from './pages/Privacidad';
-import MemorialPublic from './pages/Memorial';
-import Zulemom from './pages/Zulemom';
-import YaVoy from './pages/YaVoy';
 import { useLocation, useParams } from 'react-router-dom';
 import { useRole } from './lib/roles';
+
+// Cada pantalla se descarga cuando se abre (Hoy va en el paquete inicial: es la primera que se ve).
+const Familia = lazy(() => import('./pages/Familia'));
+const Medicinas = lazy(() => import('./pages/Medicinas'));
+const Analisis = lazy(() => import('./pages/Analisis'));
+const Configuracion = lazy(() => import('./pages/Configuracion'));
+const Cuenta = lazy(() => import('./pages/Cuenta'));
+const Reporte = lazy(() => import('./pages/Reporte'));
+const Ficha = lazy(() => import('./pages/Ficha'));
+const Pastillero = lazy(() => import('./pages/Pastillero'));
+const Tableta = lazy(() => import('./pages/Tableta'));
+const Ayuda = lazy(() => import('./pages/Ayuda'));
+const Privacidad = lazy(() => import('./pages/Privacidad'));
+const Zulemom = lazy(() => import('./pages/Zulemom'));
+const YaVoy = lazy(() => import('./pages/YaVoy'));
+const MemorialPublic = lazy(() => import('./pages/Memorial'));
 
 function MemorialRoute() {
   return <MemorialPublic token={useParams().token ?? ''} />;
@@ -38,6 +41,7 @@ function TabletOnly({ children }: { children: React.ReactNode }) {
 export default function AppRoutes() {
   return (
     <TabletOnly>
+    <Suspense fallback={<p className="setup"><span className="spin" aria-hidden="true" /> Cargando…</p>}>
     <Routes>
       <Route path="zulemom" element={<Zulemom />} />
       {/* Demo: en la app real, App.tsx la muestra sin iniciar sesión. */}
@@ -64,6 +68,7 @@ export default function AppRoutes() {
         <Route path="*" element={<Navigate to="/hoy" replace />} />
       </Route>
     </Routes>
+    </Suspense>
     </TabletOnly>
   );
 }
