@@ -95,16 +95,16 @@ Orienta, no diagnostica.
 Solo la familia ve los datos.
 
 25
-00:02:18,220 --> 00:02:21,594
-Cada cambio queda en un historial.
+00:02:18,220 --> 00:02:20,900
+Se pueden descargar o eliminar.
 
 26
-00:02:21,644 --> 00:02:24,917
-Y se pueden descargar o eliminar.
+00:02:20,950 --> 00:02:24,000
+La app y los reportes, en español e inglés.
 
 27
-00:02:24,967 --> 00:02:29,650
-Todo funciona en español e inglés, hasta los reportes.
+00:02:24,050 --> 00:02:29,650
+Y cuando alguien ya no está, un memorial para recordarlo.
 
 28
 00:02:30,300 --> 00:02:43,584
