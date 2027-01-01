@@ -260,6 +260,14 @@ Encontrar quién cubra, más rápido. Hoy "Pedir reemplazo" abre WhatsApp y el m
 que sea más parecido a pedir un viaje: la app podría mandar la solicitud a varias agencias al mismo tiempo y recibir sus
 cotizaciones directo en el tablero de la familia. La decisión y el trato seguirían siendo de la familia.
 
+Un jardín de recuerdos. Un lugar donde la familia guarde las historias de su vida (su boda, el pueblo donde creció, la
+primera comunión de una nieta) con fotos, audio y video, para volver a contárselas. La terapia de reminiscencia tiene beneficios
+pequeños pero reales; no promete más que eso.
+
+Llevar sus datos al médico. Un botón para descargar sus medicinas, tomas y mediciones en FHIR, el formato abierto que usan
+muchos sistemas de salud, para entregarlo en la consulta o al llegar a una residencia. Sin conectarse a ningún hospital: la
+familia decide a quién se lo da.
+
 Y conectar su casa. Con Alexa ya en su cuarto, el siguiente paso son dispositivos que le den independencia desde la cama:
 la luz, el calentador, un portero automático con cámara. Si cuidas a alguien, me encantaría saber qué te haría falta.
 
@@ -510,6 +518,14 @@ with a button, and her answer would come back to the app so the tablet tells my 
 Finding cover, faster. Today "Request a replacement" opens WhatsApp and the message goes to one agency at a time. I want it
 to feel more like ordering a ride: the app could send the request to several agencies at once and receive their quotes
 straight on the family's board. The decision and the deal would stay with the family.
+
+A memory garden. A place where the family keeps the stories of her life (her wedding, the town where she grew up, a
+granddaughter's first communion) with photos, audio and video, to tell them to her again. Reminiscence therapy has small but real
+benefits; it promises no more than that.
+
+Taking her data to the doctor. A button to download her medications, doses and readings in FHIR, the open format many health
+systems use, to hand over at an appointment or when moving into a care home. Without connecting to any hospital: the family
+decides who gets it.
 
 And connecting her home. With Alexa already in her room, the next step is devices that give her independence from bed: the
 light, the heater, a video doorbell. If you care for someone, I'd love to know what you'd need.
