@@ -69,6 +69,20 @@ export async function memorialTests(check: Check) {
   const tributes = JSON.parse(String(db.rows('Memorial')[0].tributes)) as { id: string; author: string; text: string }[];
   check('mensajes: la familia y la cuidadora pueden; el nombre sale de su registro; un extraño no', tributes.length === 2 && tributes[0].author === 'Gaby' && tributes[1].author === 'Rosa' && /autorizado/i.test(String(await call('addMemorialTribute', { memorialId: made.id, text: 'hola' }, 'x-sub::x'))));
   check('mensajes: vacío o con símbolos se rechaza', /mensaje/i.test(String(await call('addMemorialTribute', { memorialId: made.id, text: '  ' }, GABY))) && /< > \{ \}/.test(String(await call('addMemorialTribute', { memorialId: made.id, text: '<img>' }, GABY))));
+  {
+    // Destacar: solo el administrador, uno a la vez, y se puede quitar.
+    const ids = (JSON.parse(String(db.rows('Memorial')[0].tributes)) as { id: string }[]).map((x) => x.id);
+    const pinnedIds = () => (JSON.parse(String(db.rows('Memorial')[0].tributes)) as { id: string; pinned?: boolean }[]).filter((x) => x.pinned).map((x) => x.id);
+    check('destacar: solo el administrador', /administrador/.test(String(await call('pinMemorialTribute', { memorialId: made.id, tributeId: ids[0], pinned: true }, GABY))) && pinnedIds().length === 0);
+    await call('pinMemorialTribute', { memorialId: made.id, tributeId: ids[0], pinned: true }, ADMIN);
+    const one = pinnedIds().join();
+    await call('pinMemorialTribute', { memorialId: made.id, tributeId: ids[1], pinned: true }, ADMIN);
+    check('destacar: uno a la vez (destacar otro quita el anterior)', one === ids[0] && pinnedIds().join() === ids[1]);
+    const v = (await call('memorialView', { memorialId: made.id }, GABY)) as MemorialView;
+    check('destacar: la vista lo marca y mantiene el orden en que se escribieron', v.tributes.map((x) => x.id).join() === ids.join() && v.tributes[1].pinned === true && !v.tributes[0].pinned);
+    await call('pinMemorialTribute', { memorialId: made.id, tributeId: ids[1], pinned: false }, ADMIN);
+    check('destacar: se puede quitar y queda en el historial', pinnedIds().length === 0 && /quitó el destacado/.test(String(db.rows('ChangeLog').at(-1)?.text)) && /no encontrado/i.test(String(await call('pinMemorialTribute', { memorialId: made.id, tributeId: 'nope', pinned: true }, ADMIN))));
+  }
   check('mensajes: lo borra su autora o el administrador, no otra persona', /escribió/.test(String(await call('removeMemorialTribute', { memorialId: made.id, tributeId: tributes[0].id }, ROSA))) && (await call('removeMemorialTribute', { memorialId: made.id, tributeId: tributes[1].id }, ROSA)) !== undefined && (await call('removeMemorialTribute', { memorialId: made.id, tributeId: tributes[0].id }, ADMIN)) !== undefined && (JSON.parse(String(db.rows('Memorial')[0].tributes)) as unknown[]).length === 0);
 
   // --- Editar ---
@@ -121,6 +135,17 @@ export async function memorialTests(check: Check) {
     check('velas: se guardan como texto JSON', typeof db.rows('Memorial').find((m) => m.id === pub.id)?.candles === 'string');
     check('velas: no se guarda el identificador del visitante, solo un resumen', !stored.includes('visitante-uno') && /"v":"[0-9a-f]{16}"/.test(stored));
     check('velas: un identificador vacío o enorme se rechaza', /encender/.test(await err(lightCandle(db.client, day1, TOKEN, 'x'))) && /encender/.test(await err(lightCandle(db.client, day1, TOKEN, 'x'.repeat(200)))));
+    // Firma opcional (como dar el pésame): solo la ve la familia.
+    const day5 = { ...open, now: () => new Date('2026-12-25T14:15:00Z') };
+    await lightCandle(db.client, day5, TOKEN, 'visitante-rosa-0001', { name: '  Tía Rosa ', place: 'Guadalajara' });
+    await lightCandle(db.client, day5, TOKEN, 'visitante-sin-firma', {});
+    const rowPub = db.rows('Memorial').find((m) => m.id === pub.id)!;
+    const fam = await buildMemorialView(rowPub as never, open.signUrl, true);
+    const pubView = await viewByToken(db.client, open, TOKEN);
+    check('velas con firma: guarda nombre, lugar y hora; la familia los ve (la más reciente primero)', fam.candles?.[1]?.name === 'Tía Rosa' && fam.candles?.[1]?.place === 'Guadalajara' && fam.candles?.[1]?.at === '2026-12-25T14:15:00.000Z' && fam.candles?.[0]?.name === null, JSON.stringify(fam.candles?.slice(0, 2)));
+    check('velas con firma: la página pública no trae la lista ni los nombres', !('candles' in pubView) && !JSON.stringify(pubView).includes('Tía Rosa'));
+    check('velas con firma: velas viejas (solo día, sin firma) se muestran con la fecha', (await buildMemorialView({ ...rowPub, candles: JSON.stringify([{ d: '2026-12-20', v: 'abc' }]) } as never, open.signUrl, true)).candles?.[0]?.at === '2026-12-20');
+    check('velas con firma: nombre largo, lugar con símbolos o tipo raro se rechazan', /largo/.test(await err(lightCandle(db.client, day5, TOKEN, 'visitante-xxxx-0002', { name: 'x'.repeat(61) }))) && /< > \{ \}/.test(await err(lightCandle(db.client, day5, TOKEN, 'visitante-xxxx-0003', { place: '<b>' }))) && /encender/.test(await err(lightCandle(db.client, day5, TOKEN, 'visitante-xxxx-0004', { name: 42 }))));
     // Tope por día
     const crowded = Array.from({ length: 200 }, (_, i) => ({ d: '2026-12-22', v: `v${i}`.padEnd(16, '0') }));
     await db.client.models.Memorial.update({ id: pub.id, candles: JSON.stringify(crowded) } as never);

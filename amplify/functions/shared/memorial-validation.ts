@@ -54,3 +54,16 @@ export function validateMemorialEdit(
   if (by !== null && (!Number.isInteger(by) || by < 1850 || by > today.getUTCFullYear())) e.birthYear = { es: 'Escriba un año válido (cuatro cifras).', en: 'Enter a valid year (four digits).' };
   return e;
 }
+
+/** Firma opcional de una vela (como dar el pésame): nombre y desde dónde. Solo la ve la familia. */
+export const CANDLE_LIMITS = { name: 60, place: 60 } as const;
+export function validateCandleSign(name: unknown, place: unknown): Bilingual | null {
+  for (const [v, max, what] of [[name, CANDLE_LIMITS.name, ['El nombre', 'The name']], [place, CANDLE_LIMITS.place, ['El lugar', 'The place']]] as const) {
+    if (v === undefined || v === null) continue;
+    if (typeof v !== 'string') return { es: 'No se pudo encender la vela.', en: 'Could not light the candle.' };
+    const x = v.trim();
+    if (x.length > max) return { es: `${what[0]} es muy largo (máximo ${max} caracteres).`, en: `${what[1]} is too long (at most ${max} characters).` };
+    if (!FREE_RE.test(x)) return { es: 'No use los símbolos < > { }.', en: 'Do not use the symbols < > { }.' };
+  }
+  return null;
+}

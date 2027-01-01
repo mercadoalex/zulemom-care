@@ -37,6 +37,8 @@ export default function Memorials({ careCircleId, isAdmin, openId }: { careCircl
   const [busyId, setBusyId] = useState<string | null>(null);
   const [toggling, setToggling] = useState(false);
   const [shareError, setShareError] = useState('');
+  const [pinBusy, setPinBusy] = useState<string | null>(null);
+  const [pinError, setPinError] = useState('');
 
   const [version, setVersion] = useState(0);
   const opened = useRef('');
@@ -81,6 +83,23 @@ export default function Memorials({ careCircleId, isAdmin, openId }: { careCircl
   useEffect(() => {
     openRef.current = open;
   });
+
+  /** Destacar un mensaje (uno a la vez) o quitarle el destacado. Después se vuelve a leer el memorial. */
+  async function pin(tributeId: string, pinned: boolean) {
+    if (!view || pinBusy) return;
+    setPinBusy(tributeId);
+    setPinError('');
+    try {
+      const res = await client.mutations.pinMemorialTribute({ memorialId: view.id, tributeId, pinned });
+      if (res.errors?.length) return setPinError(`${t('No se pudo cambiar', 'Could not change it')}: ${friendlyError(res.errors[0].message, t)}`);
+      const fresh = await client.queries.memorialView({ memorialId: view.id });
+      if (fresh.data) setView(parse<MemorialView>(fresh.data));
+    } catch (x) {
+      setPinError(`${t('No se pudo cambiar', 'Could not change it')}: ${friendlyError(x instanceof Error ? x.message : undefined, t)}`);
+    } finally {
+      setPinBusy(null);
+    }
+  }
 
   async function setShared(on: boolean) {
     if (!view || toggling) return;
@@ -161,7 +180,8 @@ export default function Memorials({ careCircleId, isAdmin, openId }: { careCircl
       <Modal open={!!view} title={view ? t(`Memorial de ${view.name}`, `Memorial for ${view.name}`) : ''} onClose={() => setView(null)}>
         {view && (
           <>
-            <MemorialCard view={view} />
+            {pinError && <p className="form-error" role="alert">{pinError}</p>}
+            <MemorialCard view={view} onPin={isAdmin ? (id, on) => void pin(id, on) : undefined} pinBusy={pinBusy} />
             <section className="memorial-share" aria-label={t('Compartir', 'Share')}>
               <h3>{t('Compartir el memorial', 'Share the memorial')}</h3>
               {isAdmin && (
