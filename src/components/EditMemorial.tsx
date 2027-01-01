@@ -3,6 +3,7 @@ import type { MemorialView } from '../../amplify/functions/media-url/memorial';
 import { MEMORIAL_LIMITS, validateMemorialEdit, type MemorialErrors } from '../../amplify/functions/shared/memorial-validation';
 import { getClient } from '../lib/client';
 import { friendlyError } from '../lib/friendlyError';
+import { useConfirm } from '../lib/confirm';
 import { useT } from '../lib/i18n';
 import Field from './Field';
 import Modal from './Modal';
@@ -15,6 +16,7 @@ import SubmitButton from './SubmitButton';
 export default function EditMemorial({ view, onClose, onSaved }: { view: MemorialView; onClose: () => void; onSaved: () => void }) {
   const { t, lang } = useT();
   const client = getClient();
+  const ask = useConfirm();
   const [name, setName] = useState(view.name);
   const [fullName, setFullName] = useState(view.fullName ?? '');
   const [birthYear, setBirthYear] = useState(view.birthYear ? String(view.birthYear) : '');
@@ -45,6 +47,15 @@ export default function EditMemorial({ view, onClose, onSaved }: { view: Memoria
     setErrors(found);
     const first = (['name', 'fullName', 'birthYear', 'deathDate', 'message', 'photos'] as const).find((f) => found[f]);
     if (first) return document.getElementById(`f-${first === 'photos' ? 'photos' : first}`)?.focus();
+    // Quitar fotos borra su copia: después de la baja es la única que existe.
+    const removed = all.length - keep.length;
+    if (removed > 0 && !(await ask({
+      title: removed === 1 ? t('¿Quitar 1 foto del memorial?', 'Remove 1 photo from the memorial?') : t(`¿Quitar ${removed} fotos del memorial?`, `Remove ${removed} photos from the memorial?`),
+      body: t('Se borran para siempre. Si la persona ya se dio de baja, estas copias son las únicas que hay en Zulemom.', 'They are deleted for good. If the person was already removed, these copies are the only ones in Zulemom.'),
+      confirmLabel: t('Quitar y guardar', 'Remove and save'),
+      danger: true,
+      irreversible: true,
+    }))) return;
     setFailure('');
     setSaving(true);
     try {

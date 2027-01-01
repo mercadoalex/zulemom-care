@@ -114,7 +114,7 @@ export default function Privacidad({ standalone = false }: { standalone?: boolea
       <Section id="tiempo" title={t('Cuánto tiempo se guardan', 'How long it is kept')}>
         <ul>
           <li>{t('Mientras exista la cuenta. Al dar de baja a una persona se borra todo lo suyo (menos el memorial, si se creó). Al eliminar la cuenta se borra todo.', 'While the account exists. When a person is removed, everything about her is deleted (except the memorial, if created). When the account is deleted, everything is deleted.')}</li>
-          <li>{t('El historial de cambios conserva una línea de la baja (el nombre y el motivo) mientras exista el círculo.', 'The change history keeps one line about the removal (the name and the reason) while the circle exists.')}</li>
+          <li>{t('El historial de cambios conserva una línea de la baja (el nombre, el motivo y la nota opcional, si se escribió) mientras exista el círculo.', 'The change history keeps one line about the removal (the name, the reason and the optional note, if one was written) while the circle exists.')}</li>
           <li>{t('Después de borrar, quedan por un tiempo: copias de seguridad de la base de datos (hasta 35 días), registros técnicos (1 mes), fotos de recetas (30 días) y frases de voz guardadas para no repetirlas (30 días).', 'After deleting, these remain for a while: database backups (up to 35 days), technical logs (1 month), prescription photos (30 days) and voice phrases stored to avoid repeating them (30 days).')}</li>
         </ul>
       </Section>

@@ -57,6 +57,8 @@ export function validateMemorialEdit(
 
 /** Firma opcional de una vela (como dar el pésame): nombre y desde dónde. Solo la ve la familia. */
 export const CANDLE_LIMITS = { name: 60, place: 60 } as const;
+/** Quita caracteres de control y de formato (p. ej. marcas bidireccionales) de la firma de una vela. */
+export const cleanCandleText = (v: unknown) => (typeof v === 'string' ? v.replace(/[\p{Cc}\p{Cf}]/gu, '').trim() : '');
 export function validateCandleSign(name: unknown, place: unknown): Bilingual | null {
   for (const [v, max, what] of [[name, CANDLE_LIMITS.name, ['El nombre', 'The name']], [place, CANDLE_LIMITS.place, ['El lugar', 'The place']]] as const) {
     if (v === undefined || v === null) continue;

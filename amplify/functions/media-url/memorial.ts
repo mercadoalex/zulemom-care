@@ -196,11 +196,13 @@ export async function memorialOp(client: DataClient, deps: MemorialDeps, event: 
     const birthYear = a.birthYear === null || a.birthYear === undefined || a.birthYear === '' ? null : Number(a.birthYear);
     // Fotos: solo se pueden conservar (y elegir como principal) las que el memorial ya tiene; nunca una clave que mande la pantalla.
     const current = [...((m.photoKeys as (string | null)[] | null) ?? []), m.profilePhotoKey as string | null].filter((k): k is string => !!k && isMemorialKey(k, circle.id));
-    const keep = Array.isArray(a.keepKeys) ? (a.keepKeys as unknown[]).map(String) : current;
+    const keep = Array.isArray(a.keepKeys) ? (a.keepKeys as unknown[]).filter((k): k is string => typeof k === 'string' && !!k) : current;
     const foreign = keep.find((k) => !current.includes(k));
     if (foreign) throw new Error('Esa foto no pertenece a este memorial.');
     const keepSet = [...new Set(keep)];
-    const profileKey = typeof a.profileKey === 'string' && a.profileKey ? a.profileKey : null;
+    // Sin `profileKey` (no se mandó): la principal no cambia. `null` o vacío: se quita la principal.
+    const currentProfile = typeof m.profilePhotoKey === 'string' && keep.includes(m.profilePhotoKey) ? m.profilePhotoKey : null;
+    const profileKey = a.profileKey === undefined ? currentProfile : typeof a.profileKey === 'string' && a.profileKey ? a.profileKey : null;
     if (profileKey && !keepSet.includes(profileKey)) throw new Error('La foto principal debe ser una de las que se quedan.');
     const bad = firstMemorialError(validateMemorialEdit({ name, fullName, birthYear, deathDate, message, photoCount: keepSet.filter((k) => k !== profileKey).length }));
     if (bad) throw new Error(bad);
