@@ -107,6 +107,9 @@ export async function memorialTests(check: Check) {
     check('editar: corrige el texto y deja el enlace, los mensajes y las velas como estaban', typeof r === 'object' && after.name === 'Abuela Cleotilde' && after.shareToken === tokenBefore && JSON.stringify(after.tributes) === tributesBefore && after.candleCount === cur.candleCount && after.deathDate === '2026-12-19');
     check('editar: queda anotado en el historial', db.rows('ChangeLog').at(-1)?.text === 'editó el memorial de Abuela Cleotilde');
     // Quitar una foto y cambiar la principal: se borra el archivo quitado y no otros.
+    const before = db.rows('Memorial')[0].profilePhotoKey;
+    await call('editMemorial', { memorialId: made.id, name: 'Abuela Cleotilde', keepKeys: [k1, k2, prof, null] }, ADMIN);
+    check('editar: sin profileKey la principal no cambia; un null en keepKeys se ignora', db.rows('Memorial')[0].profilePhotoKey === before && (db.rows('Memorial')[0].photoKeys as string[]).length === 2, String(db.rows('Memorial')[0].profilePhotoKey));
     await edit(ADMIN, { keepKeys: [k1, prof], profileKey: k1 });
     const a2 = db.rows('Memorial')[0];
     check('editar: cambia la foto principal y quita una foto (se borra su archivo)', a2.profilePhotoKey === k1 && JSON.stringify(a2.photoKeys) === JSON.stringify([prof]) && !files.has(k2) && files.has(k1) && files.has(prof));
@@ -150,6 +153,8 @@ export async function memorialTests(check: Check) {
     check('velas con firma: la página pública no trae la lista ni los nombres', !('candles' in pubView) && !JSON.stringify(pubView).includes('Tía Rosa'));
     check('velas con firma: velas viejas (solo día, sin firma) se muestran con la fecha', (await buildMemorialView({ ...rowPub, candles: JSON.stringify([{ d: '2026-12-20', v: 'abc' }]) } as never, open.signUrl, true)).candles?.[0]?.at === '2026-12-20');
     check('velas con firma: nombre largo, lugar con símbolos o tipo raro se rechazan', /largo/.test(await err(lightCandle(db.client, day5, TOKEN, 'visitante-xxxx-0002', { name: 'x'.repeat(61) }))) && /< > \{ \}/.test(await err(lightCandle(db.client, day5, TOKEN, 'visitante-xxxx-0003', { place: '<b>' }))) && /encender/.test(await err(lightCandle(db.client, day5, TOKEN, 'visitante-xxxx-0004', { name: 42 }))));
+    await lightCandle(db.client, day5, TOKEN, 'visitante-bidi-0005', { name: 'Ana\u202E\u0007 ' });
+    check('velas con firma: se quitan caracteres de control y marcas bidireccionales', JSON.parse(String(db.rows('Memorial').find((m) => m.id === pub.id)?.candles)).some((c: { n?: string }) => c.n === 'Ana'));
     // Tope por día
     const crowded = Array.from({ length: 200 }, (_, i) => ({ d: '2026-12-22', v: `v${i}`.padEnd(16, '0') }));
     await db.client.models.Memorial.update({ id: pub.id, candles: JSON.stringify(crowded) } as never);

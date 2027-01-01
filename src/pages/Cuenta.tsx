@@ -125,11 +125,18 @@ export default function Cuenta() {
               onClick={async () => {
                 const ok = await ask({
                   title: t('¿Cerrar sesión en todos los dispositivos?', 'Sign out on all devices?'),
-                  body: t('Se cierra tu sesión en el celular, la computadora y cualquier otro navegador donde hayas entrado, incluido este. Tendrás que volver a entrar con tu correo y contraseña. Las sesiones ya abiertas pueden seguir funcionando unos minutos.', 'Your session ends on your phone, computer and any other browser where you signed in, including this one. You will need to sign in again. Sessions already open may keep working for a few minutes.'),
+                  body: t('Se cierra tu sesión en el celular, la computadora y cualquier otro navegador donde hayas entrado, incluido este. Tendrás que volver a entrar con tu correo y contraseña. Una sesión ya abierta puede seguir funcionando hasta una hora.', 'Your session ends on your phone, computer and any other browser where you signed in, including this one. You will need to sign in again. A session already open may keep working for up to an hour.'),
                   confirmLabel: t('Cerrar en todos', 'Sign out everywhere'),
                   danger: true,
                 });
-                if (ok) await signOutEverywhere().catch(() => undefined);
+                if (!ok) return;
+                setResult(null);
+                try {
+                  await signOutEverywhere();
+                } catch (e) {
+                  // Sin conexión o Cognito falló: se avisa, y se ofrece al menos cerrar la de este navegador.
+                  setResult({ kind: 'error', text: `${t('No se pudo cerrar la sesión en los demás dispositivos. Revise su conexión e inténtelo de nuevo, o cierre al menos la de este navegador con «Cerrar sesión»', 'Could not sign out on the other devices. Check your connection and try again, or at least sign out of this browser with “Sign out”')}: ${friendlyError(e instanceof Error ? e.message : undefined, t)}` });
+                }
               }}
             >
               <Icon name="logout" size={20} /> {t('Cerrar sesión en todos los dispositivos', 'Sign out on all devices')}

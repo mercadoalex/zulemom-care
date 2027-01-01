@@ -116,7 +116,18 @@ export async function doseConfirmTests(check: Check, realDeps: Parameters<typeof
     clock = plus(nine, 1);
     await respond(racing as never, { arguments: { elderId: elder.id, utterance: 'sí, ya me la tomé', channel: 'web', locale: 'es-MX', doseIds: ids, unclearCount: 0 }, identity: { sub: 'care-sub', username: 'care-user' }, info: { fieldName: 'voiceBrain' } } as never, deps);
     check('carrera: si la familia ya registró la toma, la voz no la pisa', db.rows('DoseEvent').every((x) => x.status === 'TAKEN' && x.recordedBy === F), db.rows('DoseEvent').map((x) => `${x.status}/${x.recordedBy}`).join());
+  }  {
+    // Si no se puede leer la dosis antes de escribir, la voz falla (la tableta dice "no pude") y no dice "ya anoté".
+    const { db, elder } = await mk();
+    const ids = (await findDoseToAsk(db.client as never, elder as never, plus(nine, 1)))!.doseIds;
+    type Models = Record<string, Record<string, (...a: unknown[]) => Promise<unknown>>>;
+    const real = (db.client as unknown as { models: Models }).models;
+    const broken = { models: new Proxy(real, { get: (t, n: string) => (n !== 'DoseEvent' ? t[n] : new Proxy(t[n], { get: (m, k: string) => (k !== 'get' ? m[k] : async () => ({ data: null, errors: [{ message: 'red caída' }] })) })) }) };
+    clock = plus(nine, 1);
+    const out = await respond(broken as never, { arguments: { elderId: elder.id, utterance: 'sí, ya me la tomé', channel: 'web', locale: 'es-MX', doseIds: ids, unclearCount: 0 }, identity: { sub: 'care-sub', username: 'care-user' }, info: { fieldName: 'voiceBrain' } } as never, deps).then((r) => r.replyText, (e: Error) => `ERROR ${e.message}`);
+    check('lectura fallida: la voz no confirma y la toma sigue PENDING', out.startsWith('ERROR') && db.rows('DoseEvent').every((x) => x.status === 'PENDING'), out);
   }
+
   {
     const { db, elder, say } = await mk();
     const ids = (await findDoseToAsk(db.client as never, elder as never, plus(nine, 1)))!.doseIds;

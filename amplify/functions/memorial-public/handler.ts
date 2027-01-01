@@ -35,11 +35,15 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
     if (method === 'GET') return json(200, await viewByToken(client as never, deps, event.queryStringParameters?.t ?? ''));
     if (method === 'POST') {
       const raw = event.isBase64Encoded && event.body ? Buffer.from(event.body, 'base64').toString('utf8') : (event.body ?? '');
-      const body = JSON.parse(raw || '{}') as { token?: string; visitor?: string; name?: unknown; place?: unknown };
+      const parsed = JSON.parse(raw || '{}') as unknown;
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return json(400, { error: 'No se pudo encender la vela.' });
+      const body = parsed as { token?: string; visitor?: string; name?: unknown; place?: unknown };
       return json(200, await lightCandle(client as never, deps, body.token, body.visitor, { name: body.name, place: body.place }));
     }
     return json(405, { error: 'Método no permitido' });
   } catch (e) {
-    return json(400, { error: e instanceof Error ? e.message : 'No se pudo' });
+    // Solo se devuelven los mensajes propios (en español, pensados para el visitante); nunca el texto de un error interno.
+    const msg = e instanceof Error && !(e instanceof TypeError) && !(e instanceof SyntaxError) ? e.message : 'No se pudo completar. Inténtelo de nuevo.';
+    return json(400, { error: msg });
   }
 };

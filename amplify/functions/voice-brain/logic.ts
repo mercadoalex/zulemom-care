@@ -125,7 +125,8 @@ export const respond = async (
     return data.sort((x, y) => x.scheduledAt.localeCompare(y.scheduledAt));
   };
   /** Otra persona (o la app) pudo registrar la toma mientras la tableta preguntaba: no se pisa un registro que ya existe. */
-  const stillPending = async (id: string) => (await client.models.DoseEvent.get({ id })).data?.status === 'PENDING';
+  // Si no se puede leer, falla (y la voz da el mensaje de error): nunca se dice "ya anoté" sin haber guardado.
+  const stillPending = async (id: string) => must(await client.models.DoseEvent.get({ id }), 'DoseEvent.get').data?.status === 'PENDING';
   const medName = async (medicationId: string) =>
     (await client.models.Medication.get({ id: medicationId })).data?.name ?? u('tu medicina', 'su medicina');
 
@@ -133,7 +134,8 @@ export const respond = async (
 
   switch (intent) {
     case 'DOSE_REPLY': {
-      const found = await Promise.all((input.doseIds ?? []).map(async (id) => (await client.models.DoseEvent.get({ id })).data));
+      // Un error al leer no es "ya está anotado": falla y la tableta dice que no pudo.
+      const found = await Promise.all((input.doseIds ?? []).map(async (id) => must(await client.models.DoseEvent.get({ id }), 'DoseEvent.get').data));
       const doses = found.filter((d): d is NonNullable<typeof d> => !!d && d.elderId === elder.id && d.status === 'PENDING');
       if (doses.length === 0) {
         // Ya la registró otra persona (o ya se contestó): no se vuelve a preguntar.

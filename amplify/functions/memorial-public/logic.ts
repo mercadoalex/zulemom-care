@@ -1,7 +1,7 @@
 import type { DataClient } from '../shared/notify-log';
 import { must } from '../shared/data';
 import { asCandles, buildMemorialView, type MemorialView, type StoredCandle } from '../media-url/memorial';
-import { validateCandleSign } from '../shared/memorial-validation';
+import { cleanCandleText, validateCandleSign } from '../shared/memorial-validation';
 
 export type PublicDeps = { signUrl: (key: string) => Promise<string>; now?: () => Date };
 
@@ -51,8 +51,8 @@ export async function lightCandle(client: DataClient, deps: PublicDeps, token: u
   const count = Number(m.candleCount ?? 0);
   if (candles.some((c) => c.d === day && c.v === v)) return { candleCount: count, already: true };
   if (candles.filter((c) => c.d === day).length >= MAX_PER_DAY) throw new Error('Hoy ya se encendieron muchas velas. Vuelva mañana.');
-  const name = typeof sign.name === 'string' ? sign.name.trim() : '';
-  const place = typeof sign.place === 'string' ? sign.place.trim() : '';
+  const name = cleanCandleText(sign.name);
+  const place = cleanCandleText(sign.place);
   const candle: StoredCandle = { d: day, v, at: now.toISOString(), ...(name ? { n: name } : {}), ...(place ? { p: place } : {}) };
   const next = [...candles, candle].slice(-KEEP_CANDLES);
   const res = await client.models.Memorial.update({ id: m.id, candles: JSON.stringify(next), candleCount: count + 1 } as never);

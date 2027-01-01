@@ -127,7 +127,7 @@ Alexa hechas para alguien que casi no ve. Categoría: **#social-good** (salud, p
 
 ## Qué hace falta en la casa
 
-<img src="public/echo-dot.svg" alt="Echo Dot (foto pendiente)" width="240" align="right">
+<img src="public/echo-dot.png" alt="Echo Dot en el cuarto de mi mamá" width="240" align="right">
 
 - **Un aparato con Alexa** (un Echo Dot, Pop o Show vendido en México, con Alexa en español de México) para la voz sin manos. La voz habla solo en español, porque se hizo para mi mamá; la app en sí es bilingüe. La app funciona sin él, pero entonces ella tiene que tocar una pantalla para hablarle. Ver [Echo Dot en amazon.com.mx](https://www.amazon.com.mx/s?k=echo+dot).
 - **Una tableta o cualquier aparato con navegador moderno** para su pantalla. Es una página web, no una app nativa, así que Android, iPad, Chromebook y laptop deberían servir. Ninguno se ha probado todavía en equipo real.
