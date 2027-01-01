@@ -5,7 +5,7 @@ import { StartingPosition, FilterCriteria, FilterRule, FunctionUrlAuthType, Http
 import { DynamoEventSource } from 'aws-cdk-lib/aws-lambda-event-sources';
 import { CfnSchedule } from 'aws-cdk-lib/aws-scheduler';
 import { auth } from './auth/resource';
-import { appUrl } from './app-url';
+import { appUrl, corsOrigins } from './app-url';
 import { data } from './data/resource';
 import { storage } from './storage/resource';
 import { checkDoses } from './functions/check-doses/resource';
@@ -308,7 +308,7 @@ const customOutputs: Record<string, string> = {};
 {
   const ackUrl = backend.helpAck.resources.lambda.addFunctionUrl({
     authType: FunctionUrlAuthType.NONE,
-    cors: { allowedOrigins: [appUrl ?? '*', 'http://localhost:5173'].filter((x, i, a) => a.indexOf(x) === i), allowedMethods: [HttpMethod.GET, HttpMethod.POST], allowedHeaders: ['content-type'], maxAge: Duration.hours(1) },
+    cors: { allowedOrigins: appUrl ? corsOrigins : ['*'], allowedMethods: [HttpMethod.GET, HttpMethod.POST], allowedHeaders: ['content-type'], maxAge: Duration.hours(1) },
   });
   customOutputs.helpAckUrl = ackUrl.url;
 }
@@ -320,7 +320,7 @@ backend.memorialPublic.addEnvironment('STORAGE_BUCKET_NAME', backend.storage.res
 {
   const url = backend.memorialPublic.resources.lambda.addFunctionUrl({
     authType: FunctionUrlAuthType.NONE,
-    cors: { allowedOrigins: [appUrl ?? '*', 'http://localhost:5173'].filter((x, i, a) => a.indexOf(x) === i), allowedMethods: [HttpMethod.GET, HttpMethod.POST], allowedHeaders: ['content-type'], maxAge: Duration.hours(1) },
+    cors: { allowedOrigins: appUrl ? corsOrigins : ['*'], allowedMethods: [HttpMethod.GET, HttpMethod.POST], allowedHeaders: ['content-type'], maxAge: Duration.hours(1) },
   });
   customOutputs.memorialPublicUrl = url.url;
 }
@@ -340,7 +340,7 @@ backend.memorialPublic.addEnvironment('STORAGE_BUCKET_NAME', backend.storage.res
   );
   const url = fn.addFunctionUrl({
     authType: FunctionUrlAuthType.NONE,
-    cors: { allowedOrigins: [appUrl ?? '*', 'http://localhost:5173'].filter((x, i, a) => a.indexOf(x) === i), allowedMethods: [HttpMethod.POST], allowedHeaders: ['content-type'], maxAge: Duration.hours(1) },
+    cors: { allowedOrigins: appUrl ? corsOrigins : ['*'], allowedMethods: [HttpMethod.POST], allowedHeaders: ['content-type'], maxAge: Duration.hours(1) },
   });
   customOutputs.tabletLinkUrl = url.url;
 }

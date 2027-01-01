@@ -107,8 +107,9 @@ Un lugar para las historias de la vida de la persona que se cuida (su boda, un v
 - **Seguridad, después del hackathon** (de la revisión con el skill de Amplify, ver docs/AGENT_TOOLKIT_PROOF.md): valorar
   MFA opcional, una política de contraseñas más larga y cifrado KMS propio en los logs.
 
-- **Dominio `zulemom.care` (registrado el 20 de diciembre de 2026, en Route 53). Conectarlo DESPUÉS del hackathon** (cambia
-  lo que hoy funciona: invitaciones, enlaces "Ya voy" y del memorial, correos).
+- **Dominio `zulemom.care` (registrado el 20 de diciembre de 2026, en Route 53). Se decidió conectarlo ANTES del video** (1 de enero de 2027):
+  el CORS de las Function URL ya acepta el dominio propio y la URL de Amplify a la vez (`corsOrigins` en `amplify/app-url.ts`), así que los
+  enlaces ya compartidos siguen funcionando.
   **Regla: este proyecto no depende de `aroundk8s.com`.** El correo ya sale y entra por `zulemom.care` (ver arriba). Pasos que quedan:
   1. Route 53: confirmar renovación automática y privacidad del WHOIS. Registrar el dominio crea su zona hospedada
      ($0.50 al mes): esa debe ser la única que se pague.
