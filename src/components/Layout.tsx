@@ -193,7 +193,7 @@ function MobileMenu({ open, onClose, items, showSettings, name, adminText, onSig
                 </NavLink>
               </li>
             ))}
-            <li className="drawer-sep" role="separator" />
+            <li className="drawer-sep" aria-hidden="true" />
             {showSettings && <li><NavLink to="/configuracion" onClick={onClose}><Icon name="settings" size={22} /> {t('Configuración', 'Settings')}</NavLink></li>}
             <li><NavLink to="/cuenta" onClick={onClose}><Icon name="user" size={22} /> {t('Mi cuenta', 'My account')}</NavLink></li>
             <li><NavLink to="/ayuda" onClick={onClose}><Icon name="help" size={22} /> {t('Ayuda', 'Help')}</NavLink></li>
