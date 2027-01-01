@@ -38,7 +38,7 @@ Alexa hechas para alguien que casi no ve. Categoría: **#social-good** (salud, p
 | Criterio | Dónde mirar |
 |---|---|
 | **Innovación** | "Necesito ayuda" pregunta qué necesita, avisa primero a la cuidadora **que está de turno** y a la familia solo si nadie contesta, y cuando alguien toca "Ya voy" la tableta se lo dice en voz alta. Un mismo cerebro de voz sirve a la tableta y a Alexa. A cada persona se le habla de tú o de usted, según decide el administrador. |
-| **Ejecución** | 27 modelos de DynamoDB con listas de miembros por registro; los permisos del administrador y la validación de los formularios se cumplen en el **servidor** (Lambdas `circle-write` y `media-url`), no solo en la pantalla; cada formulario valida antes de enviar, muestra el error junto al campo y avisa el progreso y el resultado; historial de cambios; exportar y eliminar la cuenta. **844 pruebas de lógica y 36 del demo**, lint sin errores, verificación de plantillas de CloudFormation, español e inglés. Ver [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). |
+| **Ejecución** | 27 modelos de DynamoDB con listas de miembros por registro; los permisos del administrador y la validación de los formularios se cumplen en el **servidor** (Lambdas `circle-write` y `media-url`), no solo en la pantalla; cada formulario valida antes de enviar, muestra el error junto al campo y avisa el progreso y el resultado; historial de cambios; exportar y eliminar la cuenta; aviso de privacidad preliminar (`/privacidad`). **932 pruebas de lógica y 36 del demo**, lint sin errores, verificación de plantillas de CloudFormation, español e inglés. **Accesibilidad:** 0 problemas WCAG 2.1 A/AA con axe-core en 16 pantallas (incluidas la tableta, el menú del celular y el memorial público). **Carga por partes:** la primera descarga bajó de 526 KB a 331 KB comprimidos; el código del teléfono y del MP3 solo se baja cuando se usa. Los cambios del memorial, de las sesiones y del registro de tomas pasaron además por una revisión independiente del código con un segundo agente, y se corrigió lo que encontró. Ver [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). |
 | **Utilidad e impacto** | Una usuaria concreta con un problema real. Sustituye a un grupo de WhatsApp donde "¿ya se tomó la pastilla?" quedaba sin respuesta. No diagnostica: el análisis son reglas fijas y revisadas ([docs/ANALISIS.md](docs/ANALISIS.md)). |
 | **Agent Toolkit** | Prueba de que el skill de Amplify se instaló y se usó: [docs/AGENT_TOOLKIT_PROOF.md](docs/AGENT_TOOLKIT_PROOF.md). |
 
@@ -71,6 +71,7 @@ Alexa hechas para alguien que casi no ve. Categoría: **#social-good** (salud, p
   con el horario de la cuidadora.
 - **Un círculo rojo con el número** en "Ver fotos de mi familia" y "Escuchar a mi familia" cuando llegó algo nuevo.
 - Mensajes de voz de sus nietas, audiolibros y rutinas de tele con Alexa.
+- **Su audiolibro de Audible, desde la tableta:** un botón, y la tableta le dice la orden a su Echo ("Alexa, reproduce … de Audible") con una voz de Polly. Sin API de Audible ni trucos con el DRM: solo libros que la familia confirma que ya están en su biblioteca. Detalle en [docs/AUDIOLIBRO_ECHO.md](docs/AUDIOLIBRO_ECHO.md).
 
 **Para la cuidadora** (celular)
 - Anota tomas, presión, comidas, líquidos, sueño, baño y cambios de postura con uno o dos toques.
@@ -88,7 +89,7 @@ Alexa hechas para alguien que casi no ve. Categoría: **#social-good** (salud, p
 - **Cuidadora y respaldo:** el horario de la cuidadora (días y horas), un calendario del mes con descansos y quién la
   cubre, "por definir" mientras se busca a alguien, y el mensaje listo para pedir reemplazo a agencias de confianza.
 - **Fotos y voces de la familia:** cada quien sube desde su celular. La foto de la persona (opcional) sale en Hoy y en la ficha para una cuidadora de reemplazo.
-- **Dar de baja a una persona, con un memorial si falleció:** el administrador elige el motivo, descarga un ZIP con su información y escribe "Si entiendo". Si falleció, se puede crear un **memorial** (foto, unas palabras, fotos elegidas, mensajes de la familia y velas) que se comparte con un enlace que se puede apagar. Un círculo cuida hasta 3 personas y tiene hasta 30 miembros activos.
+- **Dar de baja a una persona, con un memorial si falleció:** el administrador elige el motivo, descarga un ZIP con su información y escribe "Si entiendo". Si falleció, se puede crear un **memorial** (foto, unas palabras, fotos elegidas, mensajes de la familia y velas) que se comparte con un enlace que se puede apagar. El administrador lo puede **editar** después (ortografía, fotos, foto principal), **destacar** un mensaje de la familia hasta arriba y borrar mensajes; cada familiar puede borrar los suyos. Quien lo visita enciende una vela y, si quiere, deja su nombre y desde dónde: **solo la familia ve quién fue**; la página pública muestra solo el número. Un círculo cuida hasta 3 personas y tiene hasta 30 miembros activos.
 
 ## Responsable desde el diseño
 
@@ -218,9 +219,10 @@ aws ce get-cost-and-usage --time-period Start=2026-12-01,End=2027-01-01 --granul
 | SMS de alertas y "Ya voy" | Publicado; SMS está en sandbox, así que solo llega a números verificados |
 | Español / inglés | Toda la app, incluidas las páginas impresas (reporte médico, ficha, guía del pastillero) y el correo diario, que cada persona recibe en el idioma que elija. La voz (Alexa y la tableta) y los SMS de alerta son solo en español, porque se hicieron para mi mamá. Lo que escribe la familia no se traduce |
 | Permisos del administrador, historial, exportar y eliminar la cuenta | Hechos; falta comprobarlos en el AWS real |
-| Foto de la persona, dar de baja, memorial (enlace público y velas) | Hechos; falta comprobarlos en el AWS real |
+| Foto de la persona, dar de baja, memorial (enlace público y velas) | Desplegados; memorial creado y comprobado en el AWS real (1 de enero de 2027) |
+| Dominio propio `zulemom.care` (certificado administrado por Amplify) y correo propio (`avisos@`, `ayuda@`) | Desplegados |
 | Formularios en ventana con validación antes de enviar (equipo, medicinas, persona, cuenta) | Hechos; el resto está en [docs/PENDIENTES.md](docs/PENDIENTES.md) |
-| Página de entrada (`/AmplifyYourIdeas`) y cuentas de prueba para quien evalúa | Hechas; las dos cuentas hay que crearlas en AWS ([docs/EVALUACION.md](docs/EVALUACION.md)) |
+| Página de entrada (`/AmplifyYourIdeas`) y cuentas de prueba para quien evalúa | Desplegadas; cuentas `family-test@zulemom.care` y `caregiver-test@zulemom.care` ([docs/EVALUACION.md](docs/EVALUACION.md)) |
 | Skill de Alexa | Skill de desarrollo, probada en la consola de Alexa; falta en su Echo |
 | Rutinas de tele | Hechas; falta probarlas en un Fire TV real |
 | Puente con el teléfono de casa | Prototipo detrás de una bandera (`VITE_ENABLE_PHONE`); sin probar con el equipo |
