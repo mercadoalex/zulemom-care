@@ -105,7 +105,7 @@ export async function doseConfirmTests(check: Check, realDeps: Parameters<typeof
   }
   {
     // Carrera entre dispositivos: la familia registra la toma justo después de que la tableta leyó las dosis como PENDING.
-    const { db, elder, say } = await mk();
+    const { db, elder } = await mk();
     const ids = (await findDoseToAsk(db.client as never, elder as never, plus(nine, 1)))!.doseIds;
     type Models = Record<string, Record<string, (...a: unknown[]) => Promise<unknown>>>;
     const real = (db.client as unknown as { models: Models }).models;
