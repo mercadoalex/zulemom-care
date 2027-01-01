@@ -17,7 +17,7 @@ export type MemorialDeps = {
 };
 
 /** `pinned`: el mensaje destacado (uno a la vez), que va hasta arriba, antes de las fotos. */
-export type Tribute = { id: string; author: string; text: string; at: string; pinned?: boolean };
+export type Tribute = { id: string; author: string; text: string; at: string; pinned?: boolean; mine?: boolean };
 /** Una vela como la ve la familia: cuándo y, si la persona quiso, su nombre y desde dónde. */
 export type CandleSign = { at: string; name: string | null; place: string | null };
 /** Cómo se guarda cada vela: día, resumen anónimo del navegador y, desde 2027-01, la hora y la firma opcional. */
@@ -64,7 +64,8 @@ const asTributes = (v: unknown): Tribute[] => {
 const publicTribute = (t: Tribute & { sub?: unknown }): Tribute => ({ id: t.id, author: t.author, text: t.text, at: t.at, ...(t.pinned ? { pinned: true } : {}) });
 
 /** Arma lo que se ve del memorial (con URLs firmadas). `withToken`: para la familia; el enlace público no lo incluye. */
-export async function buildMemorialView(m: Row, signUrl: (k: string) => Promise<string>, withToken: boolean): Promise<MemorialView> {
+/** `viewerSub`: quien mira (solo en la app): marca con `mine` sus propios mensajes para que pueda borrarlos. */
+export async function buildMemorialView(m: Row, signUrl: (k: string) => Promise<string>, withToken: boolean, viewerSub?: string | null): Promise<MemorialView> {
   const keys = ((m.photoKeys as (string | null)[] | null) ?? []).filter((k): k is string => !!k && isMemorialKey(k));
   const profile = typeof m.profilePhotoKey === 'string' && isMemorialKey(m.profilePhotoKey) ? m.profilePhotoKey : null;
   return {
@@ -76,7 +77,7 @@ export async function buildMemorialView(m: Row, signUrl: (k: string) => Promise<
     message: (m.message as string | null) ?? null,
     profilePhotoUrl: profile ? await signUrl(profile) : null,
     photoUrls: await Promise.all(keys.map((k) => signUrl(k))),
-    tributes: asTributes(m.tributes).map(publicTribute),
+    tributes: asTributes(m.tributes).map((t) => ({ ...publicTribute(t), ...(withToken && viewerSub && (t as { sub?: unknown }).sub === viewerSub ? { mine: true } : {}) })),
     candleCount: Number(m.candleCount ?? 0),
     shared: m.shared !== false,
     ...(withToken ? { shareToken: String(m.shareToken), photoKeys: keys, profilePhotoKey: profile, candles: candleSigns(m.candles) } : {}),
@@ -119,7 +120,7 @@ export async function memorialOp(client: DataClient, deps: MemorialDeps, event: 
   if (field === 'memorialView') {
     const m = await loadMemorial(a.memorialId);
     assertMember({ familyMembers: m.familyMembers, caregiverMembers: [] }, event.identity, true);
-    return buildMemorialView(m, deps.signUrl, true);
+    return buildMemorialView(m, deps.signUrl, true, callerSub(event.identity));
   }
 
   if (field === 'buildMemorial') {
