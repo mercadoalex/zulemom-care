@@ -11,7 +11,7 @@ import Icon from './Icon';
  * dentro de la app y (en la siguiente entrega) la página pública que se comparte con un enlace.
  */
 /** `onPin`: solo para el administrador (Familia › Memoriales): destacar un mensaje o quitarle el destacado. `pinBusy`: el que se está guardando. */
-export default function MemorialCard({ view, onCandle, candleSlot, onPin, pinBusy }: { view: MemorialView; onCandle?: () => void; candleSlot?: React.ReactNode; onPin?: (tributeId: string, pinned: boolean) => void; pinBusy?: string | null }) {
+export default function MemorialCard({ view, onCandle, candleSlot, onPin, pinBusy, onRemove, canRemoveAll = false }: { view: MemorialView; onCandle?: () => void; candleSlot?: React.ReactNode; onPin?: (tributeId: string, pinned: boolean) => void; pinBusy?: string | null; onRemove?: (tributeId: string) => void; canRemoveAll?: boolean }) {
   const { t, lang } = useT();
   const span = lifeSpan(view);
   // Todas las fotos en orden (la principal primero) para verlas en grande; `shown` es la que está abierta.
@@ -25,10 +25,19 @@ export default function MemorialCard({ view, onCandle, candleSlot, onPin, pinBus
       {x.pinned && <p className="memorial-pin-tag"><Icon name="pin" size={18} /> {t('Mensaje destacado', 'Pinned message')}</p>}
       <p>{x.text}</p>
       <p className="memorial-by">— {x.author}</p>
-      {onPin && (
-        <button type="button" className="btn btn-secondary memorial-pin-btn" disabled={!!pinBusy} onClick={() => onPin(x.id, !x.pinned)}>
-          {pinBusy === x.id ? <span className="spin" aria-hidden="true" /> : <Icon name="pin" size={18} />} {x.pinned ? t('Quitar destacado', 'Unpin') : t('Destacar', 'Pin')}
-        </button>
+      {(onPin || (onRemove && (canRemoveAll || x.mine))) && (
+        <div className="memorial-tribute-actions">
+          {onPin && (
+            <button type="button" className="btn btn-secondary memorial-pin-btn" disabled={!!pinBusy} onClick={() => onPin(x.id, !x.pinned)}>
+              {pinBusy === x.id ? <span className="spin" aria-hidden="true" /> : <Icon name="pin" size={18} />} {x.pinned ? t('Quitar destacado', 'Unpin') : t('Destacar', 'Pin')}
+            </button>
+          )}
+          {onRemove && (canRemoveAll || x.mine) && (
+            <button type="button" className="btn btn-secondary memorial-pin-btn" disabled={!!pinBusy} onClick={() => onRemove(x.id)}>
+              <Icon name="trash" size={18} /> {t('Borrar', 'Delete')}
+            </button>
+          )}
+        </div>
       )}
     </li>
   );

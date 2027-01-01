@@ -101,6 +101,26 @@ export default function Memorials({ careCircleId, isAdmin, openId }: { careCircl
     }
   }
 
+  /** Borrar un mensaje: el administrador cualquiera; los demás, solo los suyos (el servidor lo vuelve a comprobar). */
+  async function removeTribute(tributeId: string) {
+    if (!view || pinBusy) return;
+    const x = view.tributes.find((y) => y.id === tributeId);
+    if (!(await ask({ title: t('¿Borrar este mensaje?', 'Delete this message?'), body: x ? `“${x.text.length > 120 ? `${x.text.slice(0, 120)}…` : x.text}” — ${x.author}` : undefined, confirmLabel: t('Borrar mensaje', 'Delete message'), danger: true, irreversible: true }))) return;
+    setPinBusy(tributeId);
+    setPinError('');
+    try {
+      const res = await client.mutations.removeMemorialTribute({ memorialId: view.id, tributeId });
+      if (res.errors?.length) return setPinError(`${t('No se pudo borrar', 'Could not delete')}: ${friendlyError(res.errors[0].message, t)}`);
+      const fresh = await client.queries.memorialView({ memorialId: view.id });
+      if (fresh.data) setView(parse<MemorialView>(fresh.data));
+      load();
+    } catch (e) {
+      setPinError(`${t('No se pudo borrar', 'Could not delete')}: ${friendlyError(e instanceof Error ? e.message : undefined, t)}`);
+    } finally {
+      setPinBusy(null);
+    }
+  }
+
   async function setShared(on: boolean) {
     if (!view || toggling) return;
     setToggling(true);
@@ -181,7 +201,7 @@ export default function Memorials({ careCircleId, isAdmin, openId }: { careCircl
         {view && (
           <>
             {pinError && <p className="form-error" role="alert">{pinError}</p>}
-            <MemorialCard view={view} onPin={isAdmin ? (id, on) => void pin(id, on) : undefined} pinBusy={pinBusy} />
+            <MemorialCard view={view} onPin={isAdmin ? (id, on) => void pin(id, on) : undefined} pinBusy={pinBusy} onRemove={(id) => void removeTribute(id)} canRemoveAll={isAdmin} />
             <section className="memorial-share" aria-label={t('Compartir', 'Share')}>
               <h3>{t('Compartir el memorial', 'Share the memorial')}</h3>
               {isAdmin && (

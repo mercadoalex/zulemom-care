@@ -83,6 +83,10 @@ export async function memorialTests(check: Check) {
     await call('pinMemorialTribute', { memorialId: made.id, tributeId: ids[1], pinned: false }, ADMIN);
     check('destacar: se puede quitar y queda en el historial', pinnedIds().length === 0 && /quitó el destacado/.test(String(db.rows('ChangeLog').at(-1)?.text)) && /no encontrado/i.test(String(await call('pinMemorialTribute', { memorialId: made.id, tributeId: 'nope', pinned: true }, ADMIN))));
   }
+  {
+    const mineOf = async (who: string) => ((await call('memorialView', { memorialId: made.id }, who)) as MemorialView).tributes.map((x) => !!x.mine).join();
+    check('borrar mensaje (pantalla): cada quien ve marcados solo los suyos; la vista pública no marca ninguno', (await mineOf(GABY)) === 'true,false' && (await mineOf(ADMIN)) === 'false,false' && !JSON.stringify(await buildMemorialView(db.rows('Memorial')[0] as never, deps.signUrl, false, 'gaby-sub')).includes('"mine"'));
+  }
   check('mensajes: lo borra su autora o el administrador, no otra persona', /escribió/.test(String(await call('removeMemorialTribute', { memorialId: made.id, tributeId: tributes[0].id }, ROSA))) && (await call('removeMemorialTribute', { memorialId: made.id, tributeId: tributes[1].id }, ROSA)) !== undefined && (await call('removeMemorialTribute', { memorialId: made.id, tributeId: tributes[0].id }, ADMIN)) !== undefined && (JSON.parse(String(db.rows('Memorial')[0].tributes)) as unknown[]).length === 0);
 
   // --- Editar ---
