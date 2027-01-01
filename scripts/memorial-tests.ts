@@ -65,10 +65,11 @@ export async function memorialTests(check: Check) {
 
   await call('addMemorialTribute', { memorialId: made.id, text: 'Gracias por todo, abue.' }, GABY);
   await call('addMemorialTribute', { memorialId: made.id, text: 'La recordaremos siempre.' }, ROSA);
-  const tributes = db.rows('Memorial')[0].tributes as { id: string; author: string; text: string }[];
+  check('JSON de AppSync: tributes y candles se guardan como texto, no como arreglo (si no, "Variable has an invalid value")', typeof db.rows('Memorial')[0].tributes === 'string' && typeof db.rows('Memorial')[0].candles === 'string');
+  const tributes = JSON.parse(String(db.rows('Memorial')[0].tributes)) as { id: string; author: string; text: string }[];
   check('mensajes: la familia y la cuidadora pueden; el nombre sale de su registro; un extraño no', tributes.length === 2 && tributes[0].author === 'Gaby' && tributes[1].author === 'Rosa' && /autorizado/i.test(String(await call('addMemorialTribute', { memorialId: made.id, text: 'hola' }, 'x-sub::x'))));
   check('mensajes: vacío o con símbolos se rechaza', /mensaje/i.test(String(await call('addMemorialTribute', { memorialId: made.id, text: '  ' }, GABY))) && /< > \{ \}/.test(String(await call('addMemorialTribute', { memorialId: made.id, text: '<img>' }, GABY))));
-  check('mensajes: lo borra su autora o el administrador, no otra persona', /escribió/.test(String(await call('removeMemorialTribute', { memorialId: made.id, tributeId: tributes[0].id }, ROSA))) && (await call('removeMemorialTribute', { memorialId: made.id, tributeId: tributes[1].id }, ROSA)) !== undefined && (await call('removeMemorialTribute', { memorialId: made.id, tributeId: tributes[0].id }, ADMIN)) !== undefined && (db.rows('Memorial')[0].tributes as unknown[]).length === 0);
+  check('mensajes: lo borra su autora o el administrador, no otra persona', /escribió/.test(String(await call('removeMemorialTribute', { memorialId: made.id, tributeId: tributes[0].id }, ROSA))) && (await call('removeMemorialTribute', { memorialId: made.id, tributeId: tributes[1].id }, ROSA)) !== undefined && (await call('removeMemorialTribute', { memorialId: made.id, tributeId: tributes[0].id }, ADMIN)) !== undefined && (JSON.parse(String(db.rows('Memorial')[0].tributes)) as unknown[]).length === 0);
 
   // --- Editar ---
   {
@@ -116,12 +117,13 @@ export async function memorialTests(check: Check) {
     check('velas: una por visitante y por día; otro visitante suma', c1.candleCount === 1 && !c1.already && c1b.already && c1b.candleCount === 1 && c2.candleCount === 2);
     const c3 = await lightCandle(db.client, { ...open, now: () => new Date('2026-12-21T10:00:00Z') }, TOKEN, 'visitante-uno-1234');
     check('velas: al día siguiente el mismo visitante puede otra vez', c3.candleCount === 3 && !c3.already);
-    const stored = JSON.stringify(db.rows('Memorial').find((m) => m.id === pub.id)?.candles);
+    const stored = String(db.rows('Memorial').find((m) => m.id === pub.id)?.candles);
+    check('velas: se guardan como texto JSON', typeof db.rows('Memorial').find((m) => m.id === pub.id)?.candles === 'string');
     check('velas: no se guarda el identificador del visitante, solo un resumen', !stored.includes('visitante-uno') && /"v":"[0-9a-f]{16}"/.test(stored));
     check('velas: un identificador vacío o enorme se rechaza', /encender/.test(await err(lightCandle(db.client, day1, TOKEN, 'x'))) && /encender/.test(await err(lightCandle(db.client, day1, TOKEN, 'x'.repeat(200)))));
     // Tope por día
     const crowded = Array.from({ length: 200 }, (_, i) => ({ d: '2026-12-22', v: `v${i}`.padEnd(16, '0') }));
-    await db.client.models.Memorial.update({ id: pub.id, candles: crowded } as never);
+    await db.client.models.Memorial.update({ id: pub.id, candles: JSON.stringify(crowded) } as never);
     check('velas: tope de velas por día', /muchas velas/.test(await err(lightCandle(db.client, { ...open, now: () => new Date('2026-12-22T09:00:00Z') }, TOKEN, 'visitante-tres-9999'))));
     // Enlace apagado
     await db.client.models.Memorial.update({ id: pub.id, shared: false } as never);

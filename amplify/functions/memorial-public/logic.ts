@@ -46,7 +46,7 @@ export async function lightCandle(client: DataClient, deps: PublicDeps, token: u
   if (candles.some((c) => c.d === day && c.v === v)) return { candleCount: count, already: true };
   if (candles.filter((c) => c.d === day).length >= MAX_PER_DAY) throw new Error('Hoy ya se encendieron muchas velas. Vuelva mañana.');
   const next = [...candles, { d: day, v }].slice(-KEEP_CANDLES);
-  const res = await client.models.Memorial.update({ id: m.id, candles: next, candleCount: count + 1 } as never);
+  const res = await client.models.Memorial.update({ id: m.id, candles: JSON.stringify(next), candleCount: count + 1 } as never);
   if (res.errors?.length) throw new Error('No se pudo encender la vela.');
   return { candleCount: count + 1, already: false };
 }

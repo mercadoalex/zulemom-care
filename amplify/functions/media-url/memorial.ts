@@ -144,8 +144,9 @@ export async function memorialOp(client: DataClient, deps: MemorialDeps, event: 
         profilePhotoKey: profile,
         shareToken: (deps.token ?? randomToken)(),
         shared: true,
-        tributes: [],
-        candles: [],
+        // AppSync guarda los campos JSON como texto (AWSJSON): un arreglo suelto da "Variable has an invalid value".
+        tributes: JSON.stringify([]),
+        candles: JSON.stringify([]),
         candleCount: 0,
         familyMembers: members,
       } as never);
@@ -228,7 +229,7 @@ export async function memorialOp(client: DataClient, deps: MemorialDeps, event: 
     const members = await listAll((nextToken) => models.CareMember.listCareMemberByCareCircleId({ careCircleId: circle.id }, { nextToken }), 'CareMember');
     const me = members.find((x) => !!sub && x.cognitoSub === sub && x.active !== false);
     const tribute: Tribute & { sub?: string | null } = { id: uuid(), author: me?.displayName?.trim() || 'Alguien de la familia', text: String(a.text).trim(), at: new Date().toISOString(), sub };
-    const res = await models.Memorial.update({ id: m.id, tributes: [...tributes, tribute] } as never);
+    const res = await models.Memorial.update({ id: m.id, tributes: JSON.stringify([...tributes, tribute]) } as never);
     if (res.errors?.length) throw new Error(res.errors[0].message);
     return { id: tribute.id };
   }
@@ -241,7 +242,7 @@ export async function memorialOp(client: DataClient, deps: MemorialDeps, event: 
     if (!t) throw new Error('Mensaje no encontrado');
     const sub = callerSub(event.identity);
     if (!isCaller(circleAdmin(circle), event.identity) && !(sub && t.sub === sub)) throw new Error('Solo quien lo escribió o el administrador pueden borrarlo.');
-    const res = await models.Memorial.update({ id: m.id, tributes: tributes.filter((x) => x.id !== t.id) } as never);
+    const res = await models.Memorial.update({ id: m.id, tributes: JSON.stringify(tributes.filter((x) => x.id !== t.id)) } as never);
     if (res.errors?.length) throw new Error(res.errors[0].message);
     return { id: t.id, deleted: true };
   }
