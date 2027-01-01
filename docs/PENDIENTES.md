@@ -113,3 +113,6 @@ Un lugar para las historias de la vida de la persona que se cuida (su boda, un v
 - `APP_URL` en las variables de entorno de Amplify y volver a desplegar.
 - Auditoría de etiquetas: `python3 scripts/aws_tag_audit.py --app-id d146fhslf32hq0 --apply --ses-identity zulemom.care`.
 - SMS reales: Sender ID `ZULEMOM` (creado), `SMS_ORIGINATION_IDENTITY` puesto, números de Alejandro y Rosa verificados; faltan el de Gaby y salir del sandbox de SMS (caso de soporte 179762653600144).
+
+## Memorial: subir una foto nueva al editar (después del 15 de enero)
+`editMemorial` ya corrige texto y deja quitar fotos o cambiar la principal. Falta subir una foto nueva: las originales se borran al dar de baja, así que hace falta un flujo de subida a `memorials/<círculo>/` con validación de clave en `media-url`.

@@ -1,8 +1,8 @@
 /** Validación del memorial: la usan la pantalla (antes de enviar) y la Lambda (al guardar). */
 import type { Bilingual } from './member-validation';
 
-export const MEMORIAL_LIMITS = { message: 1500, tribute: 500, tributes: 30, photos: 12 } as const;
-export type MemorialField = 'deathDate' | 'message' | 'photos' | 'tribute';
+export const MEMORIAL_LIMITS = { message: 1500, tribute: 500, tributes: 30, photos: 12, name: 80, fullName: 120 } as const;
+export type MemorialField = 'deathDate' | 'message' | 'photos' | 'tribute' | 'name' | 'fullName' | 'birthYear';
 export type MemorialErrors = Partial<Record<MemorialField, Bilingual>>;
 const FREE_RE = /^[^<>{}]*$/;
 const DATE_RE = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
@@ -36,3 +36,21 @@ export function validateTribute(text: unknown): Bilingual | null {
 }
 
 export const firstMemorialError = (e: MemorialErrors): string | null => Object.values(e)[0]?.es ?? null;
+
+/** Al editar un memorial ya creado: además de la fecha, el mensaje y las fotos, el nombre, el nombre completo y el año de nacimiento. */
+export function validateMemorialEdit(
+  input: { name?: unknown; fullName?: unknown; birthYear?: unknown; deathDate?: unknown; message?: unknown; photoCount?: number },
+  today: Date = new Date(),
+): MemorialErrors {
+  const by = input.birthYear === null || input.birthYear === undefined || input.birthYear === '' ? null : Number(input.birthYear);
+  const e = validateMemorial({ deathDate: input.deathDate, message: input.message, photoCount: input.photoCount, birthYear: by && Number.isInteger(by) ? by : null }, today);
+  const name = typeof input.name === 'string' ? input.name.trim() : '';
+  if (!name) e.name = { es: 'Escriba el nombre.', en: 'Enter the name.' };
+  else if (name.length > MEMORIAL_LIMITS.name) e.name = { es: `Máximo ${MEMORIAL_LIMITS.name} caracteres.`, en: `At most ${MEMORIAL_LIMITS.name} characters.` };
+  else if (!FREE_RE.test(name)) e.name = { es: 'No use los símbolos < > { }.', en: 'Do not use the symbols < > { }.' };
+  const full = typeof input.fullName === 'string' ? input.fullName.trim() : '';
+  if (full.length > MEMORIAL_LIMITS.fullName) e.fullName = { es: `Máximo ${MEMORIAL_LIMITS.fullName} caracteres.`, en: `At most ${MEMORIAL_LIMITS.fullName} characters.` };
+  else if (!FREE_RE.test(full)) e.fullName = { es: 'No use los símbolos < > { }.', en: 'Do not use the symbols < > { }.' };
+  if (by !== null && (!Number.isInteger(by) || by < 1850 || by > today.getUTCFullYear())) e.birthYear = { es: 'Escriba un año válido (cuatro cifras).', en: 'Enter a valid year (four digits).' };
+  return e;
+}
