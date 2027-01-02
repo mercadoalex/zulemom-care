@@ -37,6 +37,7 @@ const outputs = existsSync('amplify_outputs.json') ? JSON.parse(readFileSync('am
 if (outputs) {
   const cfg = parseAmplifyConfig(outputs);
   // Con LocalStack, Amplify arma los endpoints de Cognito a partir de la región (AWS real): hay que redirigirlos.
+  // nosemgrep: insecure-object-assign -- script local de prueba; solo copia la URL de LocalStack de una variable de entorno propia.
   if (LOCAL && cfg.Auth) Object.assign(cfg.Auth.Cognito, { userPoolEndpoint: process.env.AWS_ENDPOINT_URL, identityPoolEndpoint: process.env.AWS_ENDPOINT_URL });
   Amplify.configure(cfg);
 }

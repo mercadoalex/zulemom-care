@@ -1,0 +1,32 @@
+# Actualizaciones semanales, agrupadas para no llenar de PRs. Las de seguridad llegan aparte en cuanto se publican
+# (hay que activar "Dependabot security updates" en Settings › Code security).
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    # Espera unos días antes de proponer una versión recién publicada (si sale comprometida, suele retirarse antes).
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 5
+    groups:
+      amplify:
+        patterns: ['@aws-amplify/*', 'aws-amplify', '@aws-sdk/*', 'aws-cdk*', 'constructs']
+      dev:
+        dependency-type: development
+        exclude-patterns: ['@aws-amplify/*', 'aws-cdk*']
+      prod:
+        dependency-type: production
+        exclude-patterns: ['@aws-amplify/*', 'aws-amplify', '@aws-sdk/*']
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ['*']

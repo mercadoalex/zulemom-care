@@ -77,7 +77,7 @@ export const handler = async (event: DynamoDBStreamEvent | { escalateAlertId: st
     try {
       await notifyAlert(client, alertId, deps);
     } catch (e) {
-      console.error(`alert-notifier: falló la alerta ${alertId}`, e);
+      console.error('alert-notifier: falló la alerta %s', alertId, e);
     }
   }
   return { batchItemFailures: [] };
