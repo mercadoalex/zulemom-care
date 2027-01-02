@@ -184,6 +184,7 @@ export function askedDay(utterance: string, today: string): string | null {
   if (/pasado manana/.test(t)) return addDays(today, 2);
   if (/\bmanana\b/.test(t)) return addDays(today, 1);
   if (/\bhoy\b/.test(t)) return today;
+  // nosemgrep: detect-non-literal-regexp -- WEEKDAYS_N es una lista fija de días ('lunes'…), no texto del usuario.
   const wd = WEEKDAYS_N.findIndex((d) => new RegExp(`\\b${d}\\b`).test(t));
   if (wd >= 0) {
     const now = new Date(`${today}T12:00:00Z`).getUTCDay();

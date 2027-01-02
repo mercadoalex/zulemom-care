@@ -130,6 +130,7 @@ async function reportTests(check: Check) {
   check('correo: asunto con displayName y fecha larga en español', mail.subject === `Resumen del día de ${NAME}: martes, 8 de diciembre de 2026`, mail.subject);
   check('correo: HTML accesible (lang es, h1/h2, listas, enlace con texto, sin imágenes) y texto plano equivalente', /<html lang="es">/.test(mail.html) && /<h1[ >]/.test(mail.html) && /<h2[ >]/.test(mail.html) && /<ul/.test(mail.html) && /<a href="https:\/\/app.example.mx"[^>]*>Abrir la app/.test(mail.html) && !/<img/.test(mail.html) && /Hola Gaby,/.test(mail.text) && mail.text.includes('Glucerna: 2') && mail.text.includes('SIN RESOLVER'));
   const xss = renderEmail(buildReport(sampleInput({ alerts: [{ severity: 'INFO', reason: '<script>alert(1)</script>', createdAt: at('10:00') }] })), { summary: 'x', recipientName: 'A&B' });
+  // nosemgrep: unknown-value-with-script-tag -- la prueba comprueba que <script> sale escapado en el correo.
   check('correo: escapa HTML', !xss.html.includes('<script>') && xss.html.includes('&lt;script&gt;') && xss.html.includes('A&amp;B'));
 
   // --- Reporte y correo en inglés: lo que arma la app no trae español; lo que escribió la familia se queda tal cual.

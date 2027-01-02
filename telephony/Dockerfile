@@ -6,4 +6,6 @@ RUN apt-get update \
  && rm -rf /var/lib/apt/lists/*
 COPY asterisk/agi/bridge.sh /var/lib/asterisk/agi-bin/bridge.sh
 RUN chmod 750 /var/lib/asterisk/agi-bin/bridge.sh && chown asterisk:asterisk /var/lib/asterisk/agi-bin/bridge.sh
-CMD ["asterisk", "-f", "-U", "asterisk", "-G", "asterisk"]
+# Sin root desde el arranque (el paquete crea el usuario asterisk y sus carpetas). SIP usa el puerto 5060, que no requiere root.
+USER asterisk
+CMD ["asterisk", "-f"]

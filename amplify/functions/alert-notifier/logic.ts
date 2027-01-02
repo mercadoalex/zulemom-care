@@ -99,7 +99,7 @@ export async function notifyAlert(client: DataClient, alertId: string, deps: Ale
       await writeLog(client, { ...entry, status: deps.mode ?? 'SENT' });
     } catch (e) {
       failed++;
-      console.error(`alert-notifier: no se pudo enviar el SMS a ${m.id} (${elderDisplayName(elder)})`, e instanceof Error ? e.message : e);
+      console.error('alert-notifier: no se pudo enviar el SMS a %s (%s)', m.id, elderDisplayName(elder), e instanceof Error ? e.message : e);
       await writeLog(client, { ...entry, status: 'FAILED', detail: e instanceof Error ? e.message : String(e) });
     }
   }

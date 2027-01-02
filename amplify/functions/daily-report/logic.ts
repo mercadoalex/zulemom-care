@@ -140,12 +140,12 @@ export async function runDailyReport(client: DataClient, deps: DailyReportDeps):
           await writeLog(client, { ...entry, status: deps.mode ?? 'SENT' });
         } catch (e) {
           result.emailsFailed++;
-          console.error(`daily-report: no se pudo enviar a ${m.id} (${name})`, e instanceof Error ? e.message : e);
+          console.error('daily-report: no se pudo enviar a %s (%s)', m.id, name, e instanceof Error ? e.message : e);
           await writeLog(client, { ...entry, status: 'FAILED', detail: e instanceof Error ? e.message : String(e) });
         }
       }
     } catch (e) {
-      console.error(`daily-report: falló ${elder.id}`, e);
+      console.error('daily-report: falló %s', elder.id, e);
     }
   }
   console.log(`daily-report: ${JSON.stringify(result)}`);

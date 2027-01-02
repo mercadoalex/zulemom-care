@@ -7,6 +7,9 @@ updates:
     schedule:
       interval: weekly
       day: monday
+    # Espera unos días antes de proponer una versión recién publicada (si sale comprometida, suele retirarse antes).
+    cooldown:
+      default-days: 7
     open-pull-requests-limit: 5
     groups:
       amplify:
@@ -22,6 +25,8 @@ updates:
     schedule:
       interval: weekly
       day: monday
+    cooldown:
+      default-days: 7
     groups:
       actions:
         patterns: ['*']

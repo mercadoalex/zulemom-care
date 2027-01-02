@@ -17,6 +17,7 @@ export async function phoneContactTests(check: Check) {
 
   const sip = { wssUrl: 'wss://pbx.casa.example:8089/ws', domain: 'pbx.casa.example', user: 'tablet', password: 'x' };
   check('tableta SIP: una válida no tiene errores', Object.keys(validateSip(sip)).length === 0);
+  // nosemgrep: detect-insecure-websocket -- la prueba comprueba que ws:// (sin cifrar) se rechaza.
   check('tableta SIP: exige wss://, dominio sin http, usuario y contraseña', !!validateSip({ ...sip, wssUrl: 'ws://x.com' }).wssUrl && !!validateSip({ ...sip, wssUrl: '' }).wssUrl && !!validateSip({ ...sip, domain: 'http://pbx' }).domain && !!validateSip({ ...sip, user: 'a b' }).user && !!validateSip({ ...sip, password: '' }).password);
 
   const db = createFakeClient();
