@@ -31,6 +31,8 @@ jobs:
       - run: npm ci
       - name: Tipos (app)
         run: npx tsc -b
+      - name: Síntesis de CloudFormation (sin AWS; genera los tipos de .amplify/generated/env)
+        run: npm run synth:check
       - name: Tipos (backend)
         run: npx tsc -p amplify --noEmit
       - name: Lint
@@ -41,7 +43,5 @@ jobs:
         run: npm run test:demo
       - name: Build
         run: npm run build
-      - name: Síntesis de CloudFormation (sin AWS)
-        run: npm run synth:check
       - name: Dependencias de producción sin vulnerabilidades
         run: npm audit --omit=dev --audit-level=high
